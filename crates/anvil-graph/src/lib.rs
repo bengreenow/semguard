@@ -1,0 +1,19 @@
+//! A program's graph: its symbols, what contains what, what refers to what, and the
+//! facts rules query about it (RFD0001).
+//!
+//! - [`Graph`]: symbols in a containment tree, and [`Reference`]s between them.
+//! - [`lift`]: every symbol as a graph of its children ([`Dep`]).
+//! - [`cycles`]: the strongly connected components of those graphs ([`Cycle`]).
+//! - [`core_facts`]: the language-agnostic relations, as a [`FactSet`].
+//!
+//! Frontends build the graph; everything after it is language-agnostic.
+
+mod facts;
+mod graph;
+mod lift;
+mod scc;
+
+pub use facts::{CoreFacts, FactSet, FactValue, core_facts};
+pub use graph::{Graph, Location, NewSymbol, RefKind, Reference, Symbol, SymbolIx, SymbolKind};
+pub use lift::{Dep, lift};
+pub use scc::{Cycle, cycles};

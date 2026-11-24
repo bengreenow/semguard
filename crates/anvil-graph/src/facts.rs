@@ -1,0 +1,294 @@
+//! Facts: the relations rules query, as tuples of strings and integers.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use rustc_hash::{FxHashMap, FxHashSet};
+
+use crate::graph::{Graph, SymbolIx};
+use crate::lift::{Dep, lift};
+use crate::scc::{Cycle, cycles};
+
+/// One value of a fact.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FactValue {
+    Str(Arc<str>),
+    Int(i64),
+}
+
+impl From<&str> for FactValue {
+    fn from(value: &str) -> Self {
+        Self::Str(value.into())
+    }
+}
+
+impl From<Arc<str>> for FactValue {
+    fn from(value: Arc<str>) -> Self {
+        Self::Str(value)
+    }
+}
+
+impl From<i64> for FactValue {
+    fn from(value: i64) -> Self {
+        Self::Int(value)
+    }
+}
+
+impl From<u32> for FactValue {
+    fn from(value: u32) -> Self {
+        Self::Int(i64::from(value))
+    }
+}
+
+impl From<usize> for FactValue {
+    fn from(value: usize) -> Self {
+        Self::Int(i64::try_from(value).unwrap_or(i64::MAX))
+    }
+}
+
+/// Facts by relation name. A relation's tuples all have the same arity.
+#[derive(Debug, Clone, Default)]
+pub struct FactSet {
+    relations: BTreeMap<&'static str, Vec<Vec<FactValue>>>,
+}
+
+impl FactSet {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, relation: &'static str, tuple: Vec<FactValue>) {
+        self.relations.entry(relation).or_default().push(tuple);
+    }
+
+    /// Adds every fact of `other`.
+    pub fn extend(&mut self, other: Self) {
+        for (relation, tuples) in other.relations {
+            self.relations.entry(relation).or_default().extend(tuples);
+        }
+    }
+
+    pub fn relations(&self) -> impl Iterator<Item = (&'static str, &[Vec<FactValue>])> {
+        self.relations
+            .iter()
+            .map(|(name, tuples)| (*name, tuples.as_slice()))
+    }
+
+    #[must_use]
+    pub fn get(&self, relation: &str) -> &[Vec<FactValue>] {
+        self.relations.get(relation).map_or(&[], Vec::as_slice)
+    }
+
+    /// How many facts there are, in every relation.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.relations.values().map(Vec::len).sum()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Consumes the set, relation by relation.
+    pub fn into_relations(self) -> impl Iterator<Item = (&'static str, Vec<Vec<FactValue>>)> {
+        self.relations.into_iter()
+    }
+}
+
+/// The language-agnostic relations of `graph` (RFD0001, "The core relations"), with
+/// what they were computed from.
+#[derive(Debug)]
+pub struct CoreFacts {
+    pub facts: FactSet,
+    pub deps: Vec<Dep>,
+    pub cycles: Vec<Cycle>,
+}
+
+/// Computes the core relations of `graph`.
+#[must_use]
+pub fn core_facts(graph: &Graph) -> CoreFacts {
+    let ids: Vec<Arc<str>> = graph
+        .symbols()
+        .map(|(_, symbol)| Arc::from(symbol.id.as_str()))
+        .collect();
+    let id = |ix: SymbolIx| FactValue::Str(Arc::clone(&ids[ix.index()]));
+    let mut facts = FactSet::new();
+
+    for (ix, symbol) in graph.symbols() {
+        facts.insert(
+            "symbol",
+            vec![
+                id(ix),
+                symbol.kind.as_str().into(),
+                symbol.name.as_str().into(),
+            ],
+        );
+        if let Some(parent) = symbol.parent {
+            facts.insert("contains", vec![id(parent), id(ix)]);
+        }
+        for ancestor in graph.ancestors(ix) {
+            facts.insert("within", vec![id(ix), id(ancestor)]);
+        }
+        if !graph.is_external(ix)
+            && let Some(module) = graph.module_of(ix)
+        {
+            facts.insert("module_of", vec![id(ix), id(module)]);
+        }
+        if let Some(location) = &symbol.location {
+            facts.insert(
+                "defined_at",
+                vec![
+                    id(ix),
+                    Arc::clone(&location.file).into(),
+                    location.line.into(),
+                ],
+            );
+        }
+    }
+
+    let mut referrers: FxHashMap<SymbolIx, FxHashSet<SymbolIx>> = FxHashMap::default();
+    for reference in graph.refs() {
+        facts.insert(
+            "ref",
+            vec![
+                id(reference.from),
+                id(reference.to),
+                reference.kind.as_str().into(),
+                Arc::clone(&reference.site.file).into(),
+                reference.site.line.into(),
+            ],
+        );
+        if reference.from != reference.to {
+            referrers
+                .entry(reference.to)
+                .or_default()
+                .insert(reference.from);
+        }
+    }
+    let mut fan_in: Vec<(SymbolIx, usize)> = referrers
+        .into_iter()
+        .map(|(to, from)| (to, from.len()))
+        .collect();
+    fan_in.sort_unstable();
+    for (to, count) in fan_in {
+        facts.insert("fan_in", vec![id(to), count.into()]);
+    }
+
+    let deps = lift(graph);
+    for dep in &deps {
+        facts.insert("dep", vec![id(dep.parent), id(dep.from), id(dep.to)]);
+    }
+    let cycles = cycles(&deps);
+    for (scc, cycle) in cycles.iter().enumerate() {
+        facts.insert(
+            "scc",
+            vec![id(cycle.parent), scc.into(), cycle.members.len().into()],
+        );
+        for &member in &cycle.members {
+            facts.insert("scc_member", vec![scc.into(), id(member)]);
+        }
+    }
+
+    CoreFacts {
+        facts,
+        deps,
+        cycles,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graph::{Location, NewSymbol, RefKind, Reference, SymbolKind};
+
+    fn add(graph: &mut Graph, id: &str, kind: SymbolKind) -> SymbolIx {
+        let (parent, name) = id
+            .rsplit_once("::")
+            .map_or((None, id), |(parent, name)| (graph.get(parent), name));
+        graph.add(NewSymbol {
+            id: id.to_owned(),
+            kind,
+            name: name.to_owned(),
+            parent,
+            location: Some(Location {
+                file: "src/lib.rs".into(),
+                line: 1,
+            }),
+        })
+    }
+
+    fn call(graph: &mut Graph, from: SymbolIx, to: SymbolIx) {
+        graph.add_ref(Reference {
+            from,
+            to,
+            kind: RefKind::Call,
+            site: Location {
+                file: "src/lib.rs".into(),
+                line: 2,
+            },
+        });
+    }
+
+    fn strings(tuples: &[Vec<FactValue>]) -> Vec<String> {
+        tuples
+            .iter()
+            .map(|tuple| {
+                tuple
+                    .iter()
+                    .map(|value| match value {
+                        FactValue::Str(s) => s.to_string(),
+                        FactValue::Int(i) => i.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect()
+    }
+
+    #[test]
+    fn two_modules_calling_each_other_are_one_cycle() {
+        let mut graph = Graph::new();
+        add(&mut graph, "app", SymbolKind::Crate);
+        add(&mut graph, "app::a", SymbolKind::Module);
+        let f = add(&mut graph, "app::a::f", SymbolKind::Function);
+        add(&mut graph, "app::b", SymbolKind::Module);
+        let g = add(&mut graph, "app::b::g", SymbolKind::Function);
+        call(&mut graph, f, g);
+        call(&mut graph, g, f);
+
+        let core = core_facts(&graph);
+        assert_eq!(
+            strings(core.facts.get("dep")),
+            ["app app::a app::b", "app app::b app::a"]
+        );
+        assert_eq!(strings(core.facts.get("scc")), ["app 0 2"]);
+        assert_eq!(
+            strings(core.facts.get("scc_member")),
+            ["0 app::a", "0 app::b"]
+        );
+        assert_eq!(
+            strings(core.facts.get("fan_in")),
+            ["app::a::f 1", "app::b::g 1"]
+        );
+    }
+
+    #[test]
+    fn within_is_reflexive_and_transitive() {
+        let mut graph = Graph::new();
+        add(&mut graph, "app", SymbolKind::Crate);
+        add(&mut graph, "app::a", SymbolKind::Module);
+        add(&mut graph, "app::a::f", SymbolKind::Function);
+        let core = core_facts(&graph);
+        let within = strings(core.facts.get("within"));
+        assert!(within.contains(&"app::a::f app::a::f".to_owned()));
+        assert!(within.contains(&"app::a::f app::a".to_owned()));
+        assert!(within.contains(&"app::a::f app".to_owned()));
+        assert_eq!(within.len(), 6);
+        assert_eq!(
+            strings(core.facts.get("module_of")),
+            ["app::a app", "app::a::f app::a"]
+        );
+    }
+}
