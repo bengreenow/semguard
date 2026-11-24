@@ -2,6 +2,9 @@
 //!
 //! ```text
 //! $ANVIL_HOME (default ~/.anvil)
+//! ├── server.lock                           held by the running server, with its pid
+//! ├── server.sock                           where it answers, only for its user
+//! ├── server.log                            its log
 //! ├── roots/<digest of the root path>       a checkout's project id
 //! └── cache/<project-id>/
 //!     ├── files/<extractor>/<ab>/<digest>   per-file results, by content
@@ -20,6 +23,28 @@ pub struct Home {
     root: PathBuf,
 }
 
+/// Whether `anvil check` asks `anvil server` (RFD0002).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerMode {
+    /// Ask the server, starting it if none runs.
+    On,
+    /// Check in the process: `ANVIL_SERVER=off`, or in CI, where a daemon would outlive
+    /// the job.
+    Off,
+}
+
+impl ServerMode {
+    /// `ANVIL_SERVER` (`on` or `off`), else `Off` when `CI` is set, else `On`.
+    #[must_use]
+    pub fn from_env() -> Self {
+        let off = match std::env::var("ANVIL_SERVER") {
+            Ok(mode) => matches!(mode.as_str(), "off" | "0" | "false"),
+            Err(_) => std::env::var_os("CI").is_some(),
+        };
+        if off { Self::Off } else { Self::On }
+    }
+}
+
 impl Home {
     /// `$ANVIL_HOME`, or `~/.anvil`; `None` if neither it nor `HOME` is set.
     #[must_use]
@@ -29,6 +54,24 @@ impl Home {
         }
         let home = std::env::var_os("HOME")?;
         Some(Self::at(PathBuf::from(home).join(".anvil")))
+    }
+
+    /// The lock the running server holds.
+    #[must_use]
+    pub fn server_lock(&self) -> PathBuf {
+        self.root.join("server.lock")
+    }
+
+    /// Where the server answers.
+    #[must_use]
+    pub fn server_socket(&self) -> PathBuf {
+        self.root.join("server.sock")
+    }
+
+    /// The server's log.
+    #[must_use]
+    pub fn server_log(&self) -> PathBuf {
+        self.root.join("server.log")
     }
 
     #[must_use]

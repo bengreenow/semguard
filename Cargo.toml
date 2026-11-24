@@ -19,6 +19,7 @@ clap = { version = "4", features = ["derive"] }
 datafox = { git = "https://github.com/leostera/datafox", rev = "7ccd3b2" }
 glob = "0.3"
 globset = "0.4"
+notify = "8"
 postcard = { version = "1", features = ["use-std"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 rayon = "1"

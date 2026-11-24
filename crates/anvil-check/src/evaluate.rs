@@ -5,6 +5,7 @@ use std::sync::Arc;
 use anvil_graph::{FactSet, FactValue};
 use datafox::{DatafoxClient, DatafoxConfig, Value};
 use rustc_hash::{FxHashMap, FxHashSet};
+use serde::{Deserialize, Serialize};
 
 use crate::config::Severity;
 use crate::rules::Rule;
@@ -18,7 +19,8 @@ pub struct EvalError {
 }
 
 /// A value a violation binds.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
 pub enum Binding {
     Str(String),
     Int(i64),
@@ -34,14 +36,14 @@ impl std::fmt::Display for Binding {
 }
 
 /// Where a violation is: a file relative to the project root, and a line.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Site {
     pub file: String,
     pub line: u32,
 }
 
 /// One answer to a rule.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Violation {
     pub rule: String,
     pub severity: Severity,

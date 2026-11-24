@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use anvil_cache::{FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
+use serde::{Deserialize, Serialize};
 
 use crate::config::{Config, ConfigError, Severity};
 use crate::evaluate::{EvalError, Store, Violation, evaluate};
@@ -56,12 +57,12 @@ pub struct Project {
 }
 
 /// How long each stage of a check took, in the order they ran.
-#[derive(Debug, Clone, Default)]
-pub struct Stages(Vec<(&'static str, Duration)>);
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Stages(Vec<(String, Duration)>);
 
 impl Stages {
     fn push(&mut self, stage: &'static str, took: Duration) {
-        self.0.push((stage, took));
+        self.0.push((stage.to_owned(), took));
     }
 
     /// Runs `f` as the stage `stage`.
@@ -72,8 +73,8 @@ impl Stages {
         value
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, Duration)> + '_ {
-        self.0.iter().copied()
+    pub fn iter(&self) -> impl Iterator<Item = (&str, Duration)> + '_ {
+        self.0.iter().map(|(stage, took)| (stage.as_str(), *took))
     }
 
     fn sum(&self, prefix: &str) -> Duration {
@@ -95,7 +96,7 @@ pub struct Analysis {
 }
 
 /// What a report says about a rule that ran.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuleInfo {
     pub name: String,
     pub severity: Severity,
@@ -118,7 +119,7 @@ impl RuleInfo {
 }
 
 /// What checking found.
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Report {
     pub violations: Vec<Violation>,
     /// The rules that ran.

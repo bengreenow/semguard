@@ -67,7 +67,7 @@ pub struct Stages {
 }
 
 /// How each file's summary was found.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileStats {
     pub by_stat: usize,
     pub by_content: usize,

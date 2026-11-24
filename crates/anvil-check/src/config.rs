@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use anvil_cache::Inputs;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use rustc_hash::FxHashMap;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The configuration file's name, at the project root.
 pub const FILE: &str = "anvil.toml";
@@ -36,13 +36,16 @@ pub enum ConfigError {
 }
 
 /// What a rule's violations do to a check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Severity {
     /// Fail the check.
+    #[serde(rename = "error")]
     Deny,
     /// Are reported, but don't fail the check.
+    #[serde(rename = "warning")]
     Warn,
     /// Aren't looked for.
+    #[serde(rename = "off")]
     Off,
 }
 
