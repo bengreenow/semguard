@@ -1,0 +1,243 @@
+//! `anvil check` through `anvil server` (RFD0002): the same answers as without it, never a
+//! stale one.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use common::{json, project, write};
+use serde_json::Value;
+
+/// An anvil home whose server is stopped when the test ends, however it ends.
+struct Home {
+    dir: tempfile::TempDir,
+}
+
+impl Home {
+    fn new() -> Self {
+        Self {
+            dir: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    /// `anvil` with `args`: `bin`, or the one built, asking the server.
+    fn run(&self, bin: Option<&Path>, root: &Path, args: &[&str]) -> Output {
+        let bin = bin.map_or_else(
+            || PathBuf::from(env!("CARGO_BIN_EXE_anvil")),
+            Path::to_path_buf,
+        );
+        Command::new(bin)
+            .args(["--root", root.to_str().unwrap()])
+            .args(args)
+            .env("ANVIL_HOME", self.path())
+            .env("ANVIL_SERVER", "on")
+            .output()
+            .unwrap()
+    }
+
+    fn anvil(&self, root: &Path, args: &[&str]) -> Output {
+        self.run(None, root, args)
+    }
+
+    /// `anvil check --format json`, which the server answered.
+    fn check(&self, root: &Path) -> Value {
+        let output = self.anvil(root, &["check", "--format", "json"]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            "",
+            "the server answered"
+        );
+        let report = json(&output);
+        assert!(report["server"].is_object(), "{report}");
+        report
+    }
+
+    fn status(&self) -> String {
+        let output = self.anvil(self.path(), &["server", "status"]);
+        String::from_utf8(output.stdout).unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = self.anvil(self.path(), &["server", "stop"]);
+    }
+}
+
+/// Each violation's rule and what it binds.
+fn violations(report: &Value) -> Vec<String> {
+    report["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|violation| format!("{} {}", violation["rule"], violation["bindings"]))
+        .collect()
+}
+
+fn check_here(root: &Path, home: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_anvil"))
+        .args(["--root", root.to_str().unwrap(), "check", "--no-server"])
+        .args(["--format", "json"])
+        .env("ANVIL_HOME", home)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn the_server_answers_as_a_check_without_it_would() {
+    let tmp = project();
+    let home = Home::new();
+    let here = check_here(tmp.path(), home.path());
+    assert_eq!(json(&here)["server"], Value::Null);
+
+    let output = home.anvil(tmp.path(), &["check", "--format", "json"]);
+    assert_eq!(output.status.code(), here.status.code());
+    let first = json(&output);
+    assert_eq!(first["server"]["answer"], "checked");
+    assert_eq!(first["violations"], json(&here)["violations"]);
+
+    let second = home.check(tmp.path());
+    assert_eq!(second["server"]["answer"], "reused");
+    assert_eq!(second["violations"], first["violations"]);
+
+    let human = home.anvil(tmp.path(), &["check"]);
+    let text = String::from_utf8(human.stdout).unwrap();
+    assert!(
+        text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_change_is_seen_and_a_report_is_never_reused_stale() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    let before = violations(&home.check(root));
+    assert_eq!(before.len(), 3);
+
+    // A new module, declared in a file that changed: both are inputs.
+    let lib = std::fs::read_to_string(root.join("src/lib.rs")).unwrap();
+    write(root, "src/lib.rs", &format!("mod extra;\n{lib}"));
+    write(
+        root,
+        "src/extra.rs",
+        "pub fn home() -> Option<String> {\n    std::env::var(\"HOME\").ok()\n}\n",
+    );
+    let after = violations(&home.check(root));
+    assert_eq!(after.len(), 4, "{after:#?}");
+    assert!(
+        after.iter().any(|v| v.contains("demo::extra::home")),
+        "{after:#?}"
+    );
+
+    write(root, "src/lib.rs", &lib);
+    std::fs::remove_file(root.join("src/extra.rs")).unwrap();
+    assert_eq!(violations(&home.check(root)), before);
+}
+
+#[test]
+fn a_module_file_created_where_one_was_looked_for_is_seen() {
+    let tmp = project();
+    let root = tmp.path();
+    let lib = std::fs::read_to_string(root.join("src/lib.rs")).unwrap();
+    write(root, "src/lib.rs", &format!("mod later;\n{lib}"));
+    let home = Home::new();
+    assert_eq!(violations(&home.check(root)).len(), 3);
+
+    write(
+        root,
+        "src/later.rs",
+        "pub fn user() -> Option<String> {\n    std::env::var(\"USER\").ok()\n}\n",
+    );
+    let after = violations(&home.check(root));
+    assert!(
+        after.iter().any(|v| v.contains("demo::later::user")),
+        "{after:#?}"
+    );
+}
+
+#[test]
+fn a_rule_added_is_seen() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    assert_eq!(home.check(root)["rules"].as_array().unwrap().len(), 2);
+    write(
+        root,
+        ".anvil/rules/no-dbg.dl",
+        "% No dbg!.\nref(From, \"std::dbg\", macro, File, Line)\n",
+    );
+    assert_eq!(home.check(root)["rules"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn a_check_that_fails_fails_as_it_would_without_the_server_and_is_not_kept() {
+    let tmp = project();
+    let root = tmp.path();
+    write(
+        root,
+        ".anvil/rules/typo.dl",
+        "% Typo.\nrefs(A, B, _, _, _)\n",
+    );
+    let home = Home::new();
+    let here = check_here(root, home.path());
+    let served = home.anvil(root, &["check", "--format", "json"]);
+    assert_eq!(served.status.code(), Some(2));
+    assert_eq!(served.stdout, here.stdout);
+    assert_eq!(
+        String::from_utf8_lossy(&served.stderr),
+        String::from_utf8_lossy(&here.stderr)
+    );
+
+    write(
+        root,
+        ".anvil/rules/typo.dl",
+        "% Typo.\nref(A, B, _, _, _), A != A\n",
+    );
+    assert_eq!(home.check(root)["passed"], false);
+}
+
+#[test]
+fn a_server_of_another_build_is_replaced() {
+    let tmp = project();
+    let home = Home::new();
+    // A copy is another build: another inode.
+    let bins = tempfile::tempdir().unwrap();
+    let copy = bins.path().join("anvil");
+    std::fs::copy(env!("CARGO_BIN_EXE_anvil"), &copy).unwrap();
+
+    let output = home.run(Some(&copy), tmp.path(), &["check", "--format", "json"]);
+    assert_eq!(json(&output)["server"]["answer"], "checked");
+    let old = home.status();
+
+    let report = home.check(tmp.path());
+    assert_eq!(report["server"]["answer"], "checked", "a new server checks");
+    let new = home.status();
+    let pid = |status: &str| status.split(", ").nth(1).unwrap().to_owned();
+    assert_ne!(pid(&old), pid(&new), "{old}\n{new}");
+}
+
+#[test]
+fn status_lists_the_projects_kept_and_stop_stops() {
+    let tmp = project();
+    let home = Home::new();
+    assert_eq!(home.status(), "No server is running.\n");
+    home.check(tmp.path());
+    home.check(tmp.path());
+    let status = home.status();
+    assert!(status.contains(tmp.path().to_str().unwrap()), "{status}");
+    assert!(status.contains("1 checks, 1 reused"), "{status}");
+
+    let stopped = home.anvil(tmp.path(), &["server", "stop"]);
+    assert!(
+        String::from_utf8_lossy(&stopped.stdout).starts_with("Stopped the server (pid "),
+        "{stopped:?}"
+    );
+    assert_eq!(home.status(), "No server is running.\n");
+}

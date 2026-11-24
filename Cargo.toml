@@ -13,6 +13,7 @@ anvil-cache = { path = "crates/anvil-cache" }
 anvil-check = { path = "crates/anvil-check" }
 anvil-graph = { path = "crates/anvil-graph" }
 anvil-rust = { path = "crates/anvil-rust" }
+anvil-server = { path = "crates/anvil-server" }
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
 # `!=` and `%` comments landed in 7ccd3b2.

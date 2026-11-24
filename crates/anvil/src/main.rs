@@ -2,11 +2,12 @@
 
 mod init;
 mod render;
+mod server;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anvil_cache::{Home, Inputs};
+use anvil_cache::{Home, Inputs, ServerMode};
 use anvil_check::evaluate::Store;
 use anvil_check::rules::{Relations, parse};
 use anvil_check::{CacheMode, Project, Severity, find_root};
@@ -32,9 +33,15 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Run every rule; exit 1 if a rule that denies has a violation.
+    ///
+    /// Asks `anvil server`, starting it if none runs, unless `--no-server`, `--no-cache`,
+    /// `ANVIL_SERVER=off`, or `CI` is set.
     Check {
         #[arg(long, value_enum, default_value_t = Format::Human)]
         format: Format,
+        /// Check in this process.
+        #[arg(long)]
+        no_server: bool,
     },
     /// Answer a Datalog query over the project's facts.
     Query {
@@ -49,6 +56,19 @@ enum Command {
     Rules,
     /// Write an anvil.toml and a first rule, if the project has neither.
     Init,
+    /// Run the server `anvil check` asks, in the foreground; or describe or stop it.
+    Server {
+        #[command(subcommand)]
+        command: Option<ServerCommand>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ServerCommand {
+    /// What the server runs, and the projects it keeps.
+    Status,
+    /// Stop the server.
+    Stop,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -85,15 +105,65 @@ fn run(cli: Cli) -> Result<ExitCode> {
         _ => CacheMode::Disabled,
     };
     match cli.command {
-        Command::Check { format } => check(&root, &cache, format),
+        Command::Check { format, no_server } => {
+            let place = match &cache {
+                CacheMode::Home(home) if !no_server && ServerMode::from_env() == ServerMode::On => {
+                    Place::Server(home)
+                }
+                _ => Place::Here,
+            };
+            check(&root, &cache, &place, format)
+        }
         Command::Query { query, format } => query_command(&root, &cache, &query, format),
         Command::Facts { relations } => facts(&root, &cache, &relations),
         Command::Rules => rules(&root),
         Command::Init => init::run(&root).map(|()| ExitCode::SUCCESS),
+        Command::Server { command } => {
+            let home = Home::from_env().ok_or("no anvil home: set ANVIL_HOME, or HOME")?;
+            server::run(&home, command)
+        }
     }
 }
 
-fn check(root: &Path, cache: &CacheMode, format: Format) -> Result<ExitCode> {
+/// Where a check runs.
+enum Place<'a> {
+    /// In the server of this home; in this process if it doesn't answer.
+    Server(&'a Home),
+    /// In this process.
+    Here,
+}
+
+fn check(root: &Path, cache: &CacheMode, place: &Place<'_>, format: Format) -> Result<ExitCode> {
+    let (report, served) = match place {
+        Place::Server(home) => match server::check(home, root) {
+            Ok(Ok(checked)) => {
+                let served = render::Served {
+                    answer: checked.answer,
+                    waited: checked.waited,
+                    took: checked.took,
+                };
+                (checked.report, Some(served))
+            }
+            Ok(Err(failed)) => return Err(failed.into()),
+            Err(err) => {
+                eprintln!("anvil: server: {err}; checking in this process");
+                (check_here(root, cache)?, None)
+            }
+        },
+        Place::Here => (check_here(root, cache)?, None),
+    };
+    match format {
+        Format::Human => print!("{}", render::human(&report, served.as_ref())),
+        Format::Json => println!("{}", render::json(&report, served.as_ref())),
+    }
+    Ok(if report.passed() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+fn check_here(root: &Path, cache: &CacheMode) -> Result<anvil_check::Report> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let analysis = project.analyze(cache, &inputs)?;
@@ -101,15 +171,7 @@ fn check(root: &Path, cache: &CacheMode, format: Format) -> Result<ExitCode> {
     // The process is about to exit, and freeing the graph and its facts one allocation at a
     // time costs more than the rest of a cached check (140 ms of rust-analyzer's 500).
     std::mem::forget(analysis);
-    match format {
-        Format::Human => print!("{}", render::human(&report)),
-        Format::Json => println!("{}", render::json(&report)),
-    }
-    Ok(if report.passed() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    })
+    Ok(report)
 }
 
 fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) -> Result<ExitCode> {

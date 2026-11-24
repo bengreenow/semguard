@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use anvil_check::{Binding, Report, Severity, Violation};
 use anvil_graph::FactValue;
+use anvil_server::Answer;
 use serde_json::{Value, json};
 
 fn millis(duration: Duration) -> f64 {
@@ -15,8 +16,16 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// A report, as a compiler would print it.
-pub fn human(report: &Report) -> String {
+/// How the server answered a check.
+pub struct Served {
+    pub answer: Answer,
+    pub waited: Duration,
+    pub took: Duration,
+}
+
+/// A report, as a compiler would print it. It took as long as the server took to answer,
+/// if it answered.
+pub fn human(report: &Report, served: Option<&Served>) -> String {
     let mut out = String::new();
     for violation in &report.violations {
         human_violation(&mut out, violation);
@@ -24,7 +33,8 @@ pub fn human(report: &Report) -> String {
     let errors = report.count(Severity::Deny);
     let warnings = report.count(Severity::Warn);
     let rules = plural(report.rules.len(), "rule", "rules");
-    let took = format!("{:.0}ms", millis(report.total()));
+    let took = served.map_or_else(|| report.total(), |served| served.took);
+    let took = format!("{:.0}ms", millis(took));
     if report.violations.is_empty() {
         let _ = writeln!(
             out,
@@ -82,8 +92,9 @@ fn bindings_json(bindings: &[(String, Binding)]) -> Value {
     )
 }
 
-/// A report as one JSON object.
-pub fn json(report: &Report) -> Value {
+/// A report as one JSON object: `server` says how the server answered, or is `null` if it
+/// was checked in this process.
+pub fn json(report: &Report, served: Option<&Served>) -> Value {
     let violations: Vec<Value> = report
         .violations
         .iter()
@@ -137,6 +148,11 @@ pub fn json(report: &Report) -> Value {
                 .map(|(stage, took)| (stage.to_owned(), json!(millis(took))))
                 .collect()
         ),
+        "server": served.map(|served| json!({
+            "answer": served.answer.as_str(),
+            "waited_ms": millis(served.waited),
+            "took_ms": millis(served.took),
+        })),
     })
 }
 
