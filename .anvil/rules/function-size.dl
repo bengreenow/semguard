@@ -1,0 +1,5 @@
+% A function fits on a screen: at most 80 lines, nested at most 4 deep.
+%
+% Past that, it does several things: give each a name.
+rust:lines(F, N), N > 80, !test_code(F);
+rust:nesting(F, D), D > 4, !test_code(F)

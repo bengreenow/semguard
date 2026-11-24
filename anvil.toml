@@ -4,4 +4,4 @@
 exclude = []
 
 [rules]
-warn = ["module-size", "single-impl-trait", "unwrap"]
+warn = ["forwarding", "function-size", "module-size", "single-impl-trait", "unwrap"]

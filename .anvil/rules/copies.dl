@@ -1,0 +1,7 @@
+% A function body is written once.
+%
+% Two functions with the same tokens are one function with two names, and
+% the next fix goes into one of them. Keep one and call it from both places.
+% Test code may repeat itself.
+rust:body_hash(A, H), rust:body_hash(B, H), A < B, rust:lines(A, N), N >= 4,
+!test_code(A), !test_code(B), defined_at(B, File, Line)
