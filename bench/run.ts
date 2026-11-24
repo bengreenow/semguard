@@ -1,6 +1,7 @@
 // Times `anvil check --format json`, the operation pi-anvil runs twice per agent run, on real
 // workspaces, in the states a check meets: a cold cache, a warm one, a new worktree of a
-// cached project, and one edited file. Writes bench/results/<run>.json after every point.
+// cached project, and one edited file; in its own process, and through `anvil server`.
+// Writes bench/results/<run>.json after every point.
 //
 //   node bench/run.ts [--anvil target/release/anvil] [--target NAME]... [--runs N] [--label L]
 
@@ -11,7 +12,7 @@ import { arch, cpus, loadavg, platform, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const BENCH = dirname(new URL(import.meta.url).pathname);
 const REPO = resolve(BENCH, "..");
 
@@ -40,8 +41,11 @@ const TARGETS: Target[] = [
   },
 ];
 
-type Scenario = "cold" | "cached" | "worktree" | "edit";
-const SCENARIOS: Scenario[] = ["cold", "cached", "worktree", "edit"];
+type Scenario = "cold" | "cached" | "worktree" | "edit" | "server-cached" | "server-edit" | "server-settled";
+const SCENARIOS: Scenario[] = ["cold", "cached", "worktree", "edit", "server-cached", "server-edit", "server-settled"];
+
+/** How long the server may take to check an edit by itself. */
+const SETTLE_TIMEOUT_MS = 30_000;
 
 interface Run {
   wallMs: number;
@@ -55,6 +59,10 @@ interface Run {
   warnings: number;
   /** The violations, hashed: the same tree must give the same ones in every scenario. */
   violationsDigest: string;
+  /** How the server answered (`reused`, `checked`), or null if checked in the process. */
+  answer: string | null;
+  /** server-settled: from the edit to the server's own check of it ending. */
+  settledMs: number | null;
 }
 
 interface Point {
@@ -63,6 +71,8 @@ interface Point {
   /** The machine's 1, 5 and 15 minute load averages when the point started. */
   loadAvg: number[];
   runs: Run[];
+  /** The server's resident set size after the runs, for server scenarios. */
+  serverRssBytes: number | null;
 }
 
 function git(args: string[], cwd: string): string {
@@ -88,18 +98,24 @@ function checkout(target: Target): string {
   return dir;
 }
 
-function check(anvil: string, root: string, home: string): Run {
+function check(anvil: string, root: string, home: string, server: boolean): Run {
   const timeArgs = platform() === "darwin" ? ["-l"] : ["-v"];
   const started = process.hrtime.bigint();
   const child = spawnSync("/usr/bin/time", [...timeArgs, anvil, "--root", root, "check", "--format", "json"], {
-    env: { ...process.env, ANVIL_HOME: home },
+    env: { ...process.env, ANVIL_HOME: home, ANVIL_SERVER: server ? "on" : "off" },
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
   const wallMs = Number(process.hrtime.bigint() - started) / 1e6;
   const exit = child.status ?? -1;
   if (exit !== 0 && exit !== 1) throw new Error(`anvil check exited with ${exit}: ${child.stderr}`);
+  if (server && child.stderr.includes("anvil: server:")) {
+    throw new Error(`the server didn't answer: ${child.stderr}`);
+  }
   const report = JSON.parse(child.stdout);
+  // Builds before the server have no `server` in their report.
+  const served = (report.server ?? null) !== null;
+  if (server !== served) throw new Error(`asked the server: ${server}, answered by it: ${served}`);
   const rss = /(\d+)\s+maximum resident set size/.exec(child.stderr) ?? /Maximum resident set size \(kbytes\): (\d+)/.exec(child.stderr);
   const maxRssBytes = rss === null ? null : Number(rss[1]) * (platform() === "darwin" ? 1 : 1024);
   return {
@@ -113,57 +129,113 @@ function check(anvil: string, root: string, home: string): Run {
     errors: report.counts.errors,
     warnings: report.counts.warnings,
     violationsDigest: createHash("sha256").update(JSON.stringify(report.violations)).digest("hex").slice(0, 16),
+    answer: report.server?.answer ?? null,
+    settledMs: null,
   };
+}
+
+/** Naps `ms` without spinning: this harness is synchronous. */
+function nap(ms: number) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Waits for the server's log to say, after byte `from`, that it checked a change itself. */
+function waitForWatcher(log: string, from: number) {
+  const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+  while (!readFileSync(log).subarray(from).toString("utf8").includes("by=watcher")) {
+    if (Date.now() > deadline) throw new Error(`the server didn't check the edit in ${SETTLE_TIMEOUT_MS}ms`);
+    nap(2);
+  }
+}
+
+function size(path: string): number {
+  return existsSync(path) ? statSync(path).size : 0;
+}
+
+/** The running server's resident set size, and stops it. */
+function stopServer(anvil: string, home: string): number | null {
+  const env = { ...process.env, ANVIL_HOME: home };
+  const status = spawnSync(anvil, ["server", "status"], { env, encoding: "utf8" }).stdout;
+  const pid = /, pid (\d+),/.exec(status)?.[1];
+  const rss = pid === undefined ? "" : spawnSync("ps", ["-o", "rss=", "-p", pid], { encoding: "utf8" }).stdout.trim();
+  spawnSync(anvil, ["server", "stop"], { env });
+  return rss === "" ? null : Number(rss) * 1024;
 }
 
 /** Build outputs a worktree doesn't have: a `target` or `node_modules` path segment. */
 const SKIPPED = /\/(target|node_modules)(\/|$)/;
 
 /** Runs one scenario `runs` times, each from the state the scenario names. */
-function measure(anvil: string, target: Target, root: string, scenario: Scenario, runs: number): Run[] {
+function measure(anvil: string, target: Target, root: string, scenario: Scenario, runs: number): Omit<Point, "target" | "scenario" | "loadAvg"> {
   const scratch = mkdtempSync(join(tmpdir(), `anvil-bench-${target.name}-`));
   const warmHome = join(scratch, "warm-home");
-  check(anvil, root, warmHome); // unmeasured: fills the cache and the stat index
+  const server = scenario.startsWith("server-");
+  // Unmeasured: fills the cache and the stat index, and starts the server.
+  check(anvil, root, warmHome, server);
+  const log = join(warmHome, "server.log");
   const results: Run[] = [];
+  let serverRssBytes: number | null = null;
+  const edited = (i: number, during: () => void) => {
+    const file = join(root, target.edit);
+    const original = readFileSync(file);
+    try {
+      appendFileSync(file, `\n// anvil bench edit ${Date.now()}-${i}\n`);
+      during();
+    } finally {
+      writeFileSync(file, original);
+    }
+  };
   try {
     for (let i = 0; i < runs; i++) {
       switch (scenario) {
         case "cold":
-          results.push(check(anvil, root, join(scratch, `cold-home-${i}`)));
+          results.push(check(anvil, root, join(scratch, `cold-home-${i}`), false));
           break;
         case "cached":
-          results.push(check(anvil, root, warmHome));
+        case "server-cached":
+          results.push(check(anvil, root, warmHome, server));
           break;
         case "worktree": {
           // A copy at a new path has no stat index yet, but every file's content is cached.
           const copy = join(scratch, `worktree-${i}`);
           cpSync(root, copy, { recursive: true, filter: (src) => !SKIPPED.test(src.slice(root.length)) });
-          results.push(check(anvil, copy, warmHome));
+          results.push(check(anvil, copy, warmHome, false));
           rmSync(copy, { recursive: true, force: true });
           break;
         }
-        case "edit": {
-          const file = join(root, target.edit);
-          const original = readFileSync(file);
-          try {
-            appendFileSync(file, `\n// anvil bench edit ${Date.now()}-${i}\n`);
-            results.push(check(anvil, root, warmHome));
-          } finally {
-            writeFileSync(file, original);
-          }
+        case "edit":
+          edited(i, () => results.push(check(anvil, root, warmHome, false)));
           break;
-        }
+        case "server-edit":
+          // Asked at once: the request finds the change before the server's watcher does.
+          edited(i, () => results.push(check(anvil, root, warmHome, true)));
+          check(anvil, root, warmHome, true); // unmeasured: the tree restored
+          break;
+        case "server-settled":
+          // Asked once the server has checked the edit by itself, as after an agent's turn.
+          edited(i, () => {
+            const from = size(log);
+            const edit = process.hrtime.bigint();
+            waitForWatcher(log, from);
+            const settledMs = Number(process.hrtime.bigint() - edit) / 1e6;
+            results.push({ ...check(anvil, root, warmHome, true), settledMs });
+          });
+          check(anvil, root, warmHome, true); // unmeasured: the tree restored
+          break;
       }
       const last = results[results.length - 1]!;
       console.log(
         `  ${target.name} ${scenario} #${i + 1}: ${last.wallMs.toFixed(0)}ms wall, ` +
-          `computed ${last.files.computed}/${last.files.total}, ${last.errors} errors`,
+          `computed ${last.files.computed}/${last.files.total}, ${last.errors} errors` +
+          (last.answer === null ? "" : `, ${last.answer}`) +
+          (last.settledMs === null ? "" : `, settled in ${last.settledMs.toFixed(0)}ms`),
       );
     }
   } finally {
+    if (server) serverRssBytes = stopServer(anvil, warmHome);
     rmSync(scratch, { recursive: true, force: true });
   }
-  return results;
+  return { runs: results, serverRssBytes };
 }
 
 function save(path: string, data: unknown) {
@@ -220,7 +292,11 @@ function main() {
       "around /usr/bin/time, whose max RSS is recorded. Stage timings are anvil's own. Before each point, one " +
       "unmeasured check fills a fresh cache. cold: an empty ANVIL_HOME per run. cached: the warm cache, tree " +
       "unchanged. worktree: a copy of the tree at a new path (no stat index; every file's content cached). edit: " +
-      "one line appended to `edit`, restored after. External targets without an anvil.toml use bench/rules.",
+      "one line appended to `edit`, restored after. server-*: through `anvil server` (ANVIL_SERVER=on, off " +
+      "otherwise), started by the unmeasured check and stopped after the point; max RSS is the client's, " +
+      "serverRssBytes the server's after the runs. server-cached: tree unchanged. server-edit: checked at once " +
+      "after the edit. server-settled: checked once the server's log says it checked the edit itself " +
+      "(settledMs: from the edit). External targets without an anvil.toml use bench/rules.",
     targets: targets.map((t) => ({ name: t.name, rev: t.rev ?? "self", url: t.url ?? null })),
     points: [] as Point[],
   };
@@ -229,7 +305,7 @@ function main() {
     for (const scenario of scenarios) {
       console.log(`${target.name} ${scenario}`);
       const loadAvg = loadavg();
-      results.points.push({ target: target.name, scenario, loadAvg, runs: measure(anvil, target, root, scenario, runs) });
+      results.points.push({ target: target.name, scenario, loadAvg, ...measure(anvil, target, root, scenario, runs) });
       save(path, results);
     }
   }
