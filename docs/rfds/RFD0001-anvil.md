@@ -187,7 +187,7 @@ facts, rules) is shared.
 | Relation | Meaning |
 |---|---|
 | `symbol(S, Kind, Name)` | `S` is a symbol. Kinds: `crate`, `module`, `function`, `struct`, `enum`, `variant`, `union`, `trait`, `impl`, `type`, `const`, `static`, `macro`, `external` |
-| `contains(Parent, Child)` | `Child` is written directly in `Parent` |
+| `parent(S, Parent)` | `S` is written directly in `Parent` (named `contains(Parent, Child)` until RFD0003: datafox's `contains` is a string builtin, so rules could never read it) |
 | `within(S, Ancestor)` | `S` is `Ancestor` or written anywhere in it |
 | `module_of(S, M)` | `M` is the innermost module strictly containing `S` |
 | `defined_at(S, File, Line)` | where `S` is defined (files relative to the project root) |
@@ -303,8 +303,8 @@ broken rule fails the check before any work.
 
 - A file summary depends only on the file's bytes and the extractor's key.
 - Every symbol except a crate or an external root has exactly one parent,
-  and `within` is the reflexive, transitive closure of `contains`.
-- `dep(P, A, B)` implies `contains(P, A)`, `contains(P, B)` and `A != B`.
+  and `within` is the reflexive, transitive closure of `parent`.
+- `dep(P, A, B)` implies `parent(A, P)`, `parent(B, P)` and `A != B`.
 - A cache failure never changes a check's result.
 - `anvil check`'s exit code is 1 exactly when a `deny` rule has a
   violation.

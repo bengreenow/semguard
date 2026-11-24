@@ -23,6 +23,21 @@ Every answer to a rule is a violation. Cycles between modules, a second
 way to read configuration, `domain` depending on `http`, a trait with a
 single implementation: each is a few lines in `.anvil/rules/`.
 
+A rule file is a Datalog program: facts and rules of its own, then the
+query. Rules can be recursive and count, and `.anvil/lib/*.dl` holds the
+ones every rule shares:
+
+```prolog
+% .anvil/lib/layers.dl
+layer("app::http", 3).
+layer("app::domain", 2).
+in_layer(S, L) :- layer(M, L), within(S, M).
+
+% .anvil/rules/layers.dl
+% Nothing refers to a layer above its own.
+ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
+```
+
 It is fast enough to run after every agent turn, and `pi-anvil` does: it
 hands the agent the violations its turn introduced, and the agent fixes
 them before it stops.

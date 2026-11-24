@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{Config, ConfigError, Severity};
 use crate::evaluate::{EvalError, Store, Violation, evaluate};
-use crate::rules::{Rule, RuleError};
+use crate::rules::{Library, Rule, RuleError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -53,6 +53,8 @@ pub enum CacheMode {
 pub struct Project {
     pub root: PathBuf,
     pub config: Config,
+    /// The facts and rules every rule may use.
+    pub library: Library,
     pub rules: Vec<Rule>,
 }
 
@@ -178,10 +180,12 @@ impl Project {
     /// If the configuration or a rule is invalid.
     pub fn open(root: &Path, inputs: &Inputs) -> Result<Self, Error> {
         let config = Config::load(root, inputs)?;
-        let rules = crate::rules::load(root, &config, inputs)?;
+        let library = Library::load(root, &config, inputs)?;
+        let rules = crate::rules::load(root, &config, &library, inputs)?;
         Ok(Self {
             root: root.to_path_buf(),
             config,
+            library,
             rules,
         })
     }
@@ -232,12 +236,14 @@ impl Project {
     /// If a rule can't be evaluated.
     pub fn evaluate(&self, analysis: &Analysis) -> Result<Report, Error> {
         let mut stages = analysis.stages.clone();
-        let relations = self
+        let running: Vec<&Rule> = self
             .rules
             .iter()
             .filter(|rule| rule.severity != Severity::Off)
-            .flat_map(|rule| rule.relations.iter().map(String::as_str));
-        let store = stages.time("store", || Store::new(&analysis.facts, relations));
+            .collect();
+        let store = stages.time("store", || {
+            Store::new(&analysis.facts, &self.library, &running)
+        })?;
         let violations = stages.time("evaluate", || evaluate(&self.rules, &store))?;
         // Nothing waits for the store to be freed.
         std::thread::spawn(move || drop(store));

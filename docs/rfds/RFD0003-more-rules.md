@@ -97,7 +97,7 @@ reaches(F, To), startsWith(To, "std::fs::"), defined_at(F, File, Line)
 
 ```prolog
 % A module holds at most 40 items.
-items(M, count(S)) :- contains(M, S), symbol(M, module, _).
+items(M, count(S)) :- parent(S, M), symbol(M, module, _).
 
 items(M, N), N > 40, defined_at(M, File, Line)
 ```

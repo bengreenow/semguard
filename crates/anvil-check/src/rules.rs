@@ -1,13 +1,16 @@
-//! Rules: `.anvil/rules/<rule>.dl`, a leading comment and datafox queries.
+//! Rules: `.anvil/rules/<rule>.dl`, a leading comment and a datafox program: facts and
+//! rules of its own, then the queries whose answers are violations. `.anvil/lib/*.dl` holds
+//! facts and rules every rule may use.
 //!
 //! Rules are parsed and checked against the relations anvil produces before anything is
 //! extracted, so a typo fails the check instead of silently matching nothing.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use anvil_cache::Inputs;
-use datafox::{Clause, Query, Term};
+use datafox::{Clause, Program, Query, Term};
 use rustc_hash::FxHashMap;
 
 use crate::config::{Config, Severity};
@@ -32,6 +35,82 @@ pub enum RuleError {
     Unknown { rule: String, dir: String },
 }
 
+/// The facts and rules of `.anvil/lib/*.dl`, which every rule may use.
+#[derive(Debug, Clone, Default)]
+pub struct Library {
+    pub program: Program,
+    /// The arity of each relation the library defines.
+    arities: FxHashMap<String, usize>,
+    /// Where each relation the library defines is defined, relative to the project root.
+    origins: FxHashMap<String, PathBuf>,
+}
+
+impl Library {
+    /// Loads every `.dl` file in the project's library directory, in name order. A missing
+    /// directory is an empty library.
+    ///
+    /// # Errors
+    /// If a file can't be read or parsed, has a query, defines one of anvil's relations or
+    /// one another file defines, or its rules can't be evaluated (as [`Program::strata`]).
+    pub fn load(root: &Path, config: &Config, inputs: &Inputs) -> Result<Self, RuleError> {
+        let dir = root.join(&config.lib_dir);
+        let relations = Relations::known();
+        let mut library = Self::default();
+        for path in dl_files(inputs, &dir)? {
+            let source = read(inputs, &path)?;
+            let relative = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+            library.add(&relative, &source, &relations)?;
+        }
+        Ok(library)
+    }
+
+    /// Adds one file's facts and rules.
+    ///
+    /// # Errors
+    /// As [`Self::load`].
+    pub fn add(
+        &mut self,
+        path: &Path,
+        source: &str,
+        relations: &Relations,
+    ) -> Result<(), RuleError> {
+        let invalid = |message: String| RuleError::Invalid {
+            path: path.to_path_buf(),
+            message,
+        };
+        let program =
+            datafox::parse_program(source).map_err(|err| parse_error(path, source, &err))?;
+        if !program.queries.is_empty() {
+            return Err(invalid(
+                "has a query: a library defines relations, and rules ask about them".to_owned(),
+            ));
+        }
+        relations.check_program(&program, self).map_err(invalid)?;
+        let arities = program.arities().map_err(|err| invalid(err.to_string()))?;
+        for defined in program.defined() {
+            self.arities.insert(defined.to_owned(), arities[defined]);
+            self.origins.insert(defined.to_owned(), path.to_path_buf());
+        }
+        self.program.extend(program);
+        self.program
+            .strata()
+            .map_err(|err| invalid(err.to_string()))?;
+        Ok(())
+    }
+
+    /// The arity of a relation the library defines.
+    #[must_use]
+    pub fn arity(&self, relation: &str) -> Option<usize> {
+        self.arities.get(relation).copied()
+    }
+
+    /// Whether the library defines no relations.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.arities.is_empty()
+    }
+}
+
 /// A rule, ready to run.
 #[derive(Debug, Clone)]
 pub struct Rule {
@@ -44,11 +123,15 @@ pub struct Rule {
     pub severity: Severity,
     /// The rule's file, relative to the project root.
     pub path: PathBuf,
+    /// The facts and rules of its own, without its queries.
+    pub program: Program,
     pub queries: Vec<Query>,
     /// Every variable the queries name, in the order they first appear.
     pub variables: Vec<String>,
-    /// Every relation the queries read.
+    /// Every relation of anvil's the rule reads, through its own rules and the library's.
     pub relations: Vec<String>,
+    /// Every relation the queries read, anvil's or not.
+    pub reads: Vec<String>,
 }
 
 /// The relations rules may name, with their arities.
@@ -68,41 +151,79 @@ impl Relations {
         )
     }
 
-    fn check(&self, query: &Query) -> Result<(), String> {
-        for clause in query.clauses() {
-            let atom = match &clause {
-                Clause::Atom(atom) | Clause::Negated(atom) => atom,
-                Clause::Builtin { .. } => continue,
-            };
-            match self.0.get(atom.predicate.as_str()) {
-                Some(&arity) if arity == atom.args.len() => {}
-                Some(&arity) => {
+    /// Whether anvil produces `relation`.
+    #[must_use]
+    pub fn contains(&self, relation: &str) -> bool {
+        self.0.contains_key(relation)
+    }
+
+    /// Checks that `program` defines none of anvil's relations nor the library's, reads
+    /// only relations that are anvil's, the library's or its own, each with its arity, and
+    /// can be evaluated.
+    fn check_program(&self, program: &Program, library: &Library) -> Result<(), String> {
+        let arities = program.arities().map_err(|err| match err {
+            datafox::Error::ArityMismatch {
+                predicate,
+                expected,
+                found,
+            } => format!("`{predicate}` is used with {expected} arguments and with {found}"),
+            other => other.to_string(),
+        })?;
+        let defined = program.defined();
+        for relation in &defined {
+            if self.contains(relation) {
+                return Err(format!(
+                    "defines `{relation}`, one of anvil's relations: name it otherwise"
+                ));
+            }
+            if let Some(origin) = library.origins.get(*relation) {
+                return Err(format!(
+                    "defines `{relation}`, which {} defines: name it otherwise",
+                    origin.display()
+                ));
+            }
+        }
+        for (relation, &arity) in &arities {
+            if defined.contains(relation.as_str()) {
+                continue;
+            }
+            let expected = self
+                .0
+                .get(relation.as_str())
+                .copied()
+                .or_else(|| library.arity(relation));
+            match expected {
+                Some(expected) if expected == arity => {}
+                Some(expected) => {
                     return Err(format!(
-                        "`{}` takes {arity} arguments, not {}",
-                        atom.predicate,
-                        atom.args.len()
+                        "`{relation}` takes {expected} arguments, not {arity}"
                     ));
                 }
                 None => {
-                    let mut message = format!("there is no relation `{}`", atom.predicate);
-                    if let Some(close) = self.closest(&atom.predicate) {
+                    let mut message = format!("there is no relation `{relation}`");
+                    let candidates = self
+                        .0
+                        .keys()
+                        .copied()
+                        .chain(library.arities.keys().map(String::as_str))
+                        .chain(defined.iter().copied());
+                    if let Some(close) = closest(relation, candidates) {
                         let _ = write!(message, " (did you mean `{close}`?)");
                     }
                     return Err(message);
                 }
             }
         }
-        Ok(())
+        program.strata().map(drop).map_err(|err| err.to_string())
     }
+}
 
-    fn closest(&self, name: &str) -> Option<&'static str> {
-        self.0
-            .keys()
-            .map(|&known| (edit_distance(name, known), known))
-            .filter(|(distance, _)| *distance <= 2)
-            .min()
-            .map(|(_, known)| known)
-    }
+fn closest<'a>(name: &str, candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    candidates
+        .map(|known| (edit_distance(name, known), known))
+        .filter(|(distance, _)| *distance <= 2)
+        .min()
+        .map(|(_, known)| known)
 }
 
 fn edit_distance(a: &str, b: &str) -> usize {
@@ -125,32 +246,22 @@ fn edit_distance(a: &str, b: &str) -> usize {
 /// # Errors
 /// If a rule can't be read or parsed, names a relation anvil doesn't produce, or
 /// `anvil.toml` names a rule that doesn't exist.
-pub fn load(root: &Path, config: &Config, inputs: &Inputs) -> Result<Vec<Rule>, RuleError> {
+pub fn load(
+    root: &Path,
+    config: &Config,
+    library: &Library,
+    inputs: &Inputs,
+) -> Result<Vec<Rule>, RuleError> {
     let dir = root.join(&config.rules_dir);
     let relations = Relations::known();
     let mut rules = Vec::new();
-    let entries = match inputs.read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return unknown_names(config, &rules).map(|()| rules);
-        }
-        Err(source) => return Err(RuleError::Read { path: dir, source }),
-    };
-    let paths = entries
-        .into_iter()
-        .filter(|path| path.extension().is_some_and(|ext| ext == "dl"));
-    for path in paths {
+    for path in dl_files(inputs, &dir)? {
         let name = path
             .file_stem()
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let source = inputs
-            .read_to_string(&path)
-            .map_err(|source| RuleError::Read {
-                path: path.clone(),
-                source,
-            })?;
+        let source = read(inputs, &path)?;
         let relative = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
         rules.push(parse(
             &name,
@@ -158,10 +269,35 @@ pub fn load(root: &Path, config: &Config, inputs: &Inputs) -> Result<Vec<Rule>, 
             &source,
             config.severity(&name),
             &relations,
+            library,
         )?);
     }
     unknown_names(config, &rules)?;
     Ok(rules)
+}
+
+/// The `.dl` files in `dir`, sorted; none if it doesn't exist.
+fn dl_files(inputs: &Inputs, dir: &Path) -> Result<Vec<PathBuf>, RuleError> {
+    match inputs.read_dir(dir) {
+        Ok(entries) => Ok(entries
+            .into_iter()
+            .filter(|path| path.extension().is_some_and(|ext| ext == "dl"))
+            .collect()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(source) => Err(RuleError::Read {
+            path: dir.to_path_buf(),
+            source,
+        }),
+    }
+}
+
+fn read(inputs: &Inputs, path: &Path) -> Result<String, RuleError> {
+    inputs
+        .read_to_string(path)
+        .map_err(|source| RuleError::Read {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 fn unknown_names(config: &Config, rules: &[Rule]) -> Result<(), RuleError> {
@@ -181,13 +317,15 @@ fn unknown_names(config: &Config, rules: &[Rule]) -> Result<(), RuleError> {
 /// Parses one rule's source.
 ///
 /// # Errors
-/// If it doesn't parse, or names a relation that isn't in `relations`.
+/// If it doesn't parse, has no query, names a relation that is neither in `relations`,
+/// the library's nor its own, or its rules can't be evaluated.
 pub fn parse(
     name: &str,
     path: &Path,
     source: &str,
     severity: Severity,
     relations: &Relations,
+    library: &Library,
 ) -> Result<Rule, RuleError> {
     let (summary, help) = header(source);
     if source
@@ -199,26 +337,41 @@ pub fn parse(
             message: "has no query".to_owned(),
         });
     }
-    let queries = datafox::parse_queries(source).map_err(|err| parse_error(path, source, &err))?;
-    for query in &queries {
-        relations
-            .check(query)
-            .map_err(|message| RuleError::Invalid {
-                path: path.to_path_buf(),
-                message,
-            })?;
+    let invalid = |message: String| RuleError::Invalid {
+        path: path.to_path_buf(),
+        message,
+    };
+    let mut program =
+        datafox::parse_program(source).map_err(|err| parse_error(path, source, &err))?;
+    if program.queries.is_empty() {
+        return Err(invalid("has no query".to_owned()));
     }
+    relations
+        .check_program(&program, library)
+        .map_err(invalid)?;
+    let queries = std::mem::take(&mut program.queries);
     let variables = variables(&queries);
-    let read = read_relations(&queries);
+    let reads = read_relations(&queries);
+
+    // What the queries need, through the rule's own rules and the library's.
+    let mut whole = library.program.clone();
+    whole.extend(program.clone());
+    let needed: BTreeSet<String> = whole.needed(reads.iter().map(String::as_str));
+    let anvils = needed
+        .into_iter()
+        .filter(|relation| relations.contains(relation))
+        .collect();
     Ok(Rule {
         name: name.to_owned(),
         summary,
         help,
         severity,
         path: path.to_path_buf(),
+        program,
         queries,
         variables,
-        relations: read,
+        relations: anvils,
+        reads,
     })
 }
 
@@ -320,13 +473,24 @@ mod tests {
     use super::*;
 
     fn rule(source: &str) -> Result<Rule, RuleError> {
+        with_library(source, &Library::default())
+    }
+
+    fn with_library(source: &str, library: &Library) -> Result<Rule, RuleError> {
         parse(
             "r",
             Path::new(".anvil/rules/r.dl"),
             source,
             Severity::Deny,
             &Relations::known(),
+            library,
         )
+    }
+
+    fn library(source: &str) -> Result<Library, RuleError> {
+        let mut library = Library::default();
+        library.add(Path::new(".anvil/lib/l.dl"), source, &Relations::known())?;
+        Ok(library)
     }
 
     #[test]
@@ -358,6 +522,93 @@ mod tests {
     fn a_parse_error_says_where() {
         let err = rule("% Broken.\nsymbol(S, K,").unwrap_err().to_string();
         assert!(err.starts_with(".anvil/rules/r.dl:2:"), "{err}");
+    }
+
+    #[test]
+    fn a_rule_reads_what_its_own_rules_and_the_library_read() {
+        let library =
+            library("% Calls between functions.\ncalls(F, G) :- ref(F, G, call, _, _).\n").unwrap();
+        let rule = with_library(
+            "% Handlers never reach the file system.\n\
+             reaches(F, G) :- calls(F, G), within(F, \"app::http\").\n\
+             reaches(F, H) :- reaches(F, G), calls(G, H).\n\
+             reaches(F, To), startsWith(To, \"std::fs::\")\n",
+            &library,
+        )
+        .unwrap();
+        assert_eq!(rule.program.rules.len(), 2);
+        assert_eq!(rule.queries.len(), 1);
+        assert_eq!(rule.reads, ["reaches"]);
+        assert_eq!(rule.relations, ["ref", "within"]);
+    }
+
+    #[test]
+    fn a_rule_may_not_define_anvils_relations_or_the_librarys() {
+        let err = rule("ref(\"a\", \"b\", call, \"f\", 1).\nref(A, B, _, _, _)")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("defines `ref`, one of anvil's relations"),
+            "{err}"
+        );
+        let library = library("calls(F, G) :- ref(F, G, call, _, _).").unwrap();
+        let err = with_library(
+            "calls(F, F) :- symbol(F, function, _).\ncalls(A, B)",
+            &library,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("which .anvil/lib/l.dl defines"), "{err}");
+    }
+
+    #[test]
+    fn a_relation_of_the_rule_is_checked_like_anvils() {
+        let err = rule("reach(F, G) :- ref(F, G, _, _, _).\nreaches(F, G)")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("there is no relation `reaches` (did you mean `reach`?)"),
+            "{err}"
+        );
+        let err = rule("reach(F, G) :- ref(F, G, _, _, _).\nreach(F)")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("`reach` is used with 2 arguments and with 1"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_rule_that_cannot_be_stratified_says_why() {
+        let err = rule("p(X) :- symbol(X, _, _), !q(X).\nq(X) :- p(X).\np(X)")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("`p` depends on `q` through a negation"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn every_relation_of_anvils_is_read_as_a_relation_not_a_builtin() {
+        // datafox reads some names (`contains`, `before`) as builtins wherever they appear.
+        for (relation, arity) in &Relations::known().0 {
+            let args = vec!["_"; *arity].join(", ");
+            let query = datafox::parse_query(&format!("{relation}({args})")).unwrap();
+            assert!(
+                matches!(query.clauses().as_slice(), [Clause::Atom(_)]),
+                "`{relation}` is a datafox builtin"
+            );
+        }
+    }
+
+    #[test]
+    fn a_library_has_no_queries() {
+        let err = library("calls(F, G) :- ref(F, G, call, _, _).\ncalls(F, G)")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("has a query"), "{err}");
     }
 
     #[test]

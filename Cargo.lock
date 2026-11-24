@@ -320,7 +320,7 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 [[package]]
 name = "datafox"
 version = "0.1.0"
-source = "git+https://github.com/leostera/datafox?rev=7ccd3b2#7ccd3b20971ca5e31a5fc293740e907200db1674"
+source = "git+https://github.com/leostera/datafox?rev=3f52f4b#3f52f4bad2f95d372fa913ded096e1d997215918"
 dependencies = [
  "async-trait",
  "rayon",

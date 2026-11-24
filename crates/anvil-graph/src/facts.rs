@@ -122,7 +122,7 @@ impl FactSet {
 /// The core relations and their arities: what [`core_facts`] produces.
 pub const CORE_RELATIONS: &[(&str, usize)] = &[
     ("symbol", 3),
-    ("contains", 2),
+    ("parent", 2),
     ("within", 2),
     ("module_of", 2),
     ("defined_at", 3),
@@ -154,7 +154,7 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
     let mut facts = FactSet::new();
 
     let mut symbols = Vec::with_capacity(graph.len());
-    let mut contains = Vec::with_capacity(graph.len());
+    let mut parents = Vec::with_capacity(graph.len());
     let mut within = Vec::with_capacity(graph.len() * 4);
     let mut module_of = Vec::with_capacity(graph.len());
     let mut defined_at = Vec::with_capacity(graph.len());
@@ -165,7 +165,7 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
             atoms.get(&symbol.name),
         ]);
         if let Some(parent) = symbol.parent {
-            contains.push(vec![id(parent), id(ix)]);
+            parents.push(vec![id(ix), id(parent)]);
         }
         for ancestor in graph.ancestors(ix) {
             within.push(vec![id(ix), id(ancestor)]);
@@ -184,7 +184,7 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
         }
     }
     facts.extend_relation("symbol", symbols);
-    facts.extend_relation("contains", contains);
+    facts.extend_relation("parent", parents);
     facts.extend_relation("within", within);
     facts.extend_relation("module_of", module_of);
     facts.extend_relation("defined_at", defined_at);

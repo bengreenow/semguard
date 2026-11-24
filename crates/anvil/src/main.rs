@@ -186,13 +186,11 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         query,
         Severity::Deny,
         &Relations::known(),
+        &project.library,
     )?;
     let analysis = project.analyze(cache, &inputs)?;
-    let store = Store::new(&analysis.facts, rule.relations.iter().map(String::as_str));
-    let mut answers = Vec::new();
-    for query in &rule.queries {
-        answers.extend(store.answers(query, &rule.variables)?);
-    }
+    let store = Store::new(&analysis.facts, &project.library, &[&rule])?;
+    let answers = store.answers(&rule)?;
     match format {
         Format::Human => print!("{}", render::answers(&answers)),
         Format::Json => println!("{}", render::answers_json(&answers)),

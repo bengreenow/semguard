@@ -3,12 +3,12 @@
 use std::sync::Arc;
 
 use anvil_graph::{FactSet, FactValue};
-use datafox::{DatafoxClient, DatafoxConfig, Value};
+use datafox::{DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, Value};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::config::Severity;
-use crate::rules::Rule;
+use crate::rules::{Library, Rule};
 use crate::store::FactIndex;
 
 #[derive(Debug, thiserror::Error)]
@@ -55,18 +55,49 @@ pub struct Violation {
     pub bindings: Vec<(String, Binding)>,
 }
 
-/// The facts some queries read, as a datafox store, and where each symbol is defined.
+/// The facts some rules read, as a datafox store, the library's relations over them, and
+/// where each symbol is defined.
 pub struct Store {
     storage: FactIndex,
+    derived: Derived,
     definitions: FxHashMap<Arc<str>, Site>,
 }
 
 impl Store {
-    /// The store for queries that read `relations`; [`Store::answers`] finds nothing in any
-    /// other relation.
-    #[must_use]
-    pub fn new<'a>(facts: &FactSet, relations: impl IntoIterator<Item = &'a str>) -> Self {
+    /// The store for `rules`: [`Store::answers`] finds nothing in any relation of anvil's
+    /// they don't read.
+    ///
+    /// # Errors
+    /// If the library's relations the rules read can't be evaluated.
+    pub fn new(facts: &FactSet, library: &Library, rules: &[&Rule]) -> Result<Self, EvalError> {
+        let relations = rules
+            .iter()
+            .flat_map(|rule| rule.relations.iter().map(String::as_str));
         let storage = FactIndex::new(facts, relations);
+        let wanted: Vec<&str> = rules
+            .iter()
+            .flat_map(|rule| {
+                let own = rule.program.rules.iter().flat_map(|r| r.body.iter());
+                let read = own.filter_map(|clause| match clause {
+                    datafox::Clause::Atom(atom) | datafox::Clause::Negated(atom) => {
+                        Some(atom.predicate.as_str())
+                    }
+                    datafox::Clause::Builtin { .. } => None,
+                });
+                read.chain(rule.reads.iter().map(String::as_str))
+            })
+            .filter(|relation| library.arity(relation).is_some())
+            .collect();
+        let derived = if wanted.is_empty() {
+            Derived::default()
+        } else {
+            datafox::evaluate(&library.program, &storage, Some(&wanted)).map_err(|source| {
+                EvalError {
+                    rule: "the library".to_owned(),
+                    source,
+                }
+            })?
+        };
         let mut definitions = FxHashMap::default();
         for row in facts.get("defined_at") {
             if let [
@@ -85,33 +116,28 @@ impl Store {
                 );
             }
         }
-        Self {
+        Ok(Self {
             storage,
+            derived,
             definitions,
-        }
+        })
     }
 
-    /// Every answer to `query`, as variable bindings.
+    /// Every answer to `rule`'s queries, as variable bindings, each once.
     ///
     /// # Errors
-    /// If datafox can't evaluate the query.
-    pub fn answers(
-        &self,
-        query: &datafox::Query,
-        variables: &[String],
-    ) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
-        let client = DatafoxClient::new(DatafoxConfig::new(&self.storage))?;
-        Ok(client
-            .eval(query)?
-            .map(|answer| {
-                variables
-                    .iter()
-                    .filter_map(|variable| {
-                        Some((variable.clone(), binding(answer.lookup(variable)?)))
-                    })
-                    .collect()
-            })
-            .collect())
+    /// If datafox can't evaluate the rule's program or a query.
+    pub fn answers(&self, rule: &Rule) -> Result<Vec<Vec<(String, Binding)>>, EvalError> {
+        let failed = |source| EvalError {
+            rule: rule.name.clone(),
+            source,
+        };
+        let below = Layered::new(&self.storage, &self.derived);
+        if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
+            return answers(&below, rule).map_err(failed);
+        }
+        let own = datafox::evaluate(&rule.program, &below, None).map_err(failed)?;
+        answers(&Layered::new(&below, &own), rule).map_err(failed)
     }
 
     fn site(&self, bindings: &[(String, Binding)]) -> Option<Site> {
@@ -135,6 +161,28 @@ impl Store {
     }
 }
 
+fn answers<S: FactStore + Sync>(
+    store: &S,
+    rule: &Rule,
+) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
+    let client = DatafoxClient::new(DatafoxConfig::new(store))?;
+    let mut seen = FxHashSet::default();
+    let mut found = Vec::new();
+    for query in &rule.queries {
+        for answer in client.eval(query)? {
+            let bindings: Vec<(String, Binding)> = rule
+                .variables
+                .iter()
+                .filter_map(|variable| Some((variable.clone(), binding(answer.lookup(variable)?))))
+                .collect();
+            if seen.insert(bindings.clone()) {
+                found.push(bindings);
+            }
+        }
+    }
+    Ok(found)
+}
+
 fn binding(value: &Value) -> Binding {
     match value {
         Value::String(text) => Binding::Str(text.clone()),
@@ -150,26 +198,14 @@ fn binding(value: &Value) -> Binding {
 pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Vec<Violation>, EvalError> {
     let mut violations = Vec::new();
     for rule in rules.iter().filter(|rule| rule.severity != Severity::Off) {
-        let mut seen = FxHashSet::default();
-        for query in &rule.queries {
-            let answers = store
-                .answers(query, &rule.variables)
-                .map_err(|source| EvalError {
-                    rule: rule.name.clone(),
-                    source,
-                })?;
-            for bindings in answers {
-                if !seen.insert(bindings.clone()) {
-                    continue;
-                }
-                violations.push(Violation {
-                    rule: rule.name.clone(),
-                    severity: rule.severity,
-                    summary: rule.summary.clone(),
-                    site: store.site(&bindings),
-                    bindings,
-                });
-            }
+        for bindings in store.answers(rule)? {
+            violations.push(Violation {
+                rule: rule.name.clone(),
+                severity: rule.severity,
+                summary: rule.summary.clone(),
+                site: store.site(&bindings),
+                bindings,
+            });
         }
     }
     violations.sort_by(|a, b| {
@@ -188,7 +224,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::rules::{Relations, parse};
+    use crate::rules::{Library, Relations, parse};
 
     fn facts() -> FactSet {
         let mut facts = FactSet::new();
@@ -223,7 +259,7 @@ mod tests {
     }
 
     fn store(rule: &Rule) -> Store {
-        Store::new(&facts(), rule.relations.iter().map(String::as_str))
+        Store::new(&facts(), &Library::default(), &[rule]).unwrap()
     }
 
     fn rule(source: &str, severity: Severity) -> Rule {
@@ -233,6 +269,7 @@ mod tests {
             source,
             severity,
             &Relations::known(),
+            &Library::default(),
         )
         .unwrap()
     }
@@ -283,5 +320,124 @@ mod tests {
         let rule = rule("ref(From, _, _, _, _)", Severity::Off);
         let store = store(&rule);
         assert_eq!(evaluate(&[rule], &store).unwrap(), []);
+    }
+}
+
+#[cfg(test)]
+mod program_tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::rules::{Library, Relations, parse};
+
+    fn facts() -> FactSet {
+        let mut facts = FactSet::new();
+        let s = |text: &str| FactValue::from(text);
+        let call = |from: &str, to: &str, line: u32| {
+            vec![s(from), s(to), s("call"), s("src/lib.rs"), line.into()]
+        };
+        facts.insert("ref", call("app::http::get", "app::domain::load", 3));
+        facts.insert("ref", call("app::domain::load", "app::store::read", 7));
+        facts.insert("ref", call("app::store::read", "std::fs::read", 11));
+        facts.insert("ref", call("app::cli::main", "std::fs::write", 15));
+        for (symbol, module) in [
+            ("app::http::get", "app::http"),
+            ("app::domain::load", "app::domain"),
+            ("app::store::read", "app::store"),
+            ("app::cli::main", "app::cli"),
+        ] {
+            facts.insert("within", vec![s(symbol), s(module)]);
+            facts.insert("parent", vec![s(symbol), s(module)]);
+        }
+        facts
+    }
+
+    fn violations(library: &str, source: &str) -> Vec<Violation> {
+        let relations = Relations::known();
+        let mut lib = Library::default();
+        lib.add(Path::new(".anvil/lib/l.dl"), library, &relations)
+            .unwrap();
+        let rule = parse(
+            "r",
+            Path::new("r.dl"),
+            source,
+            Severity::Deny,
+            &relations,
+            &lib,
+        )
+        .unwrap();
+        let store = Store::new(&facts(), &lib, &[&rule]).unwrap();
+        evaluate(&[rule], &store).unwrap()
+    }
+
+    fn bound(violation: &Violation, name: &str) -> String {
+        violation
+            .bindings
+            .iter()
+            .find(|(variable, _)| variable == name)
+            .map(|(_, value)| value.to_string())
+            .unwrap()
+    }
+
+    #[test]
+    fn a_rule_reaches_through_the_librarys_relations() {
+        let violations = violations(
+            "calls(F, G) :- ref(F, G, call, _, _).",
+            "reaches(F, G) :- calls(F, G), within(F, \"app::http\").\n\
+             reaches(F, H) :- reaches(F, G), calls(G, H).\n\
+             reaches(F, To), startsWith(To, \"std::fs::\")",
+        );
+        assert_eq!(violations.len(), 1);
+        assert_eq!(bound(&violations[0], "F"), "app::http::get");
+        assert_eq!(bound(&violations[0], "To"), "std::fs::read");
+    }
+
+    #[test]
+    fn layers_are_facts_and_counts_are_rules() {
+        let violations = violations(
+            "layer(\"app::http\", 3).\nlayer(\"app::domain\", 2).\nlayer(\"app::store\", 1).\n\
+             in_layer(S, L) :- layer(M, L), within(S, M).",
+            "items(M, count(S)) :- parent(S, M).\n\
+             ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B;\n\
+             items(M, N), N > 5",
+        );
+        assert!(violations.is_empty(), "{violations:?}");
+        let violations = violations_upward();
+        assert_eq!(violations.len(), 1);
+        assert_eq!(bound(&violations[0], "From"), "app::store::read");
+    }
+
+    fn violations_upward() -> Vec<Violation> {
+        let mut facts = facts();
+        let s = |text: &str| FactValue::from(text);
+        facts.insert(
+            "ref",
+            vec![
+                s("app::store::read"),
+                s("app::http::get"),
+                s("call"),
+                s("src/lib.rs"),
+                20u32.into(),
+            ],
+        );
+        let relations = Relations::known();
+        let mut lib = Library::default();
+        lib.add(
+            Path::new(".anvil/lib/l.dl"),
+            "layer(\"app::http\", 3).\nlayer(\"app::store\", 1).\nin_layer(S, L) :- layer(M, L), within(S, M).",
+            &relations,
+        )
+        .unwrap();
+        let rule = parse(
+            "r",
+            Path::new("r.dl"),
+            "ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B",
+            Severity::Deny,
+            &relations,
+            &lib,
+        )
+        .unwrap();
+        let store = Store::new(&facts, &lib, &[&rule]).unwrap();
+        evaluate(&[rule], &store).unwrap()
     }
 }
