@@ -294,3 +294,45 @@ fn every_input_of_an_analysis_is_recorded() {
             .is_some_and(|path| path.ends_with("missing.rs"))
     );
 }
+
+#[test]
+fn a_method_call_is_never_an_edge_to_a_method_its_crate_cannot_have() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"core\", \"app\", \"other\"]\n",
+    );
+    write(root, "core/Cargo.toml", "[package]\nname = \"core\"\n");
+    write(
+        root,
+        "core/src/lib.rs",
+        "pub struct Set;\nimpl Set {\n    pub fn grow(&self) {}\n}\n\n#[cfg(test)]\nmod tests {\n    struct Tree;\n    impl Tree {\n        fn add(&self) {}\n    }\n    #[test]\n    fn t() {\n        Tree.add();\n    }\n}\n",
+    );
+    write(
+        root,
+        "app/Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\ncore = { path = \"../core\" }\n",
+    );
+    write(
+        root,
+        "app/src/lib.rs",
+        "pub fn run(set: &core::Set, b: &mut Vec<u8>) {\n    set.grow();\n    b.add();\n    b.shrink();\n}\n",
+    );
+    write(root, "other/Cargo.toml", "[package]\nname = \"other\"\n");
+    write(
+        root,
+        "other/src/lib.rs",
+        "pub struct Pool;\nimpl Pool {\n    pub fn shrink(&self) {}\n}\n",
+    );
+    let graph = analyze(root).graph;
+    let methods = refs(&graph, RefKind::Method);
+    assert_eq!(
+        methods,
+        [
+            pair("app::run", "core::Set::grow"),
+            pair("core::tests::t", "core::tests::Tree::add"),
+        ]
+    );
+}

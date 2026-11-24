@@ -791,6 +791,17 @@ impl<'a> Builder<'a> {
 
     fn resolve_references(&mut self) {
         let methods = self.methods_by_name();
+        let test_only = self.test_only();
+        let reachable = self.reachable_crates();
+        // A method can be the callee only if the caller's crate can reach its crate, and,
+        // if it's test code, only from test code of its own crate: neither another crate
+        // nor a build without `cfg(test)` has it.
+        let callable = |builder: &Self, from: SymbolIx, to: SymbolIx| {
+            let (from_crate, to_crate) = (builder.krate(from), builder.krate(to));
+            reachable[from_crate].contains(&to_crate)
+                && (!test_only.contains(&to)
+                    || (from_crate == to_crate && test_only.contains(&from)))
+        };
         let mut names = Atoms::default();
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
@@ -822,11 +833,15 @@ impl<'a> Builder<'a> {
                         call.line.into(),
                     ],
                 );
-                let candidates = methods
+                let candidates: Vec<SymbolIx> = methods
                     .get(call.name.as_str())
-                    .map_or(&[][..], Vec::as_slice);
+                    .map_or(&[][..], Vec::as_slice)
+                    .iter()
+                    .copied()
+                    .filter(|&to| callable(self, site, to))
+                    .collect();
                 if candidates.len() <= MAX_METHOD_CANDIDATES {
-                    for &to in candidates {
+                    for to in candidates {
                         let site_location = Location {
                             file: Arc::clone(&file),
                             line: call.line,
@@ -934,29 +949,34 @@ impl<'a> Builder<'a> {
         methods
     }
 
-    // Facts.
-
-    fn item_facts(&mut self) {
-        let symbols: Vec<(SymbolIx, Origin)> = {
-            let mut symbols: Vec<_> = self
-                .origins
-                .iter()
-                .map(|(&ix, &origin)| (ix, origin))
-                .collect();
-            symbols.sort_unstable_by_key(|(ix, _)| *ix);
-            symbols
-        };
-        let mut test_only: FxHashSet<SymbolIx> = FxHashSet::default();
-        let mut unsafe_scopes: FxHashSet<SymbolIx> = FxHashSet::default();
-        for instance in 0..self.tree.instances.len() {
-            for &scope in &self.summary(instance).unsafe_blocks {
-                if let Some(symbol) = self.scope_symbol(instance, scope) {
-                    unsafe_scopes.insert(symbol);
+    /// Each crate, and every workspace crate it depends on, directly or not.
+    fn reachable_crates(&self) -> Vec<FxHashSet<usize>> {
+        (0..self.tree.crates.len())
+            .map(|krate| {
+                let mut reached = FxHashSet::default();
+                let mut stack = vec![krate];
+                while let Some(next) = stack.pop() {
+                    if reached.insert(next) {
+                        stack.extend(self.tree.crates[next].externs.values().flatten());
+                    }
                 }
-            }
-        }
+                reached
+            })
+            .collect()
+    }
+
+    /// The symbols only compiled for tests: items under `#[cfg(test)]`, `#[test]`
+    /// functions, and everything in them.
+    fn test_only(&self) -> FxHashSet<SymbolIx> {
+        let mut symbols: Vec<(SymbolIx, Origin)> = self
+            .origins
+            .iter()
+            .map(|(&ix, &origin)| (ix, origin))
+            .collect();
+        // A parent is created before its children, so it comes first.
+        symbols.sort_unstable_by_key(|(ix, _)| *ix);
+        let mut test_only = FxHashSet::default();
         for (ix, origin) in symbols {
-            let id: FactValue = Arc::clone(&self.graph.symbol(ix).id).into();
             let parent_test = self
                 .graph
                 .symbol(ix)
@@ -972,6 +992,38 @@ impl<'a> Builder<'a> {
                     .any(|attr| attr == "test" || attr.ends_with("::test"));
             if parent_test || is_test {
                 test_only.insert(ix);
+            }
+        }
+        test_only
+    }
+
+    // Facts.
+
+    fn item_facts(&mut self) {
+        let symbols: Vec<(SymbolIx, Origin)> = {
+            let mut symbols: Vec<_> = self
+                .origins
+                .iter()
+                .map(|(&ix, &origin)| (ix, origin))
+                .collect();
+            symbols.sort_unstable_by_key(|(ix, _)| *ix);
+            symbols
+        };
+        let test_only = self.test_only();
+        let mut unsafe_scopes: FxHashSet<SymbolIx> = FxHashSet::default();
+        for instance in 0..self.tree.instances.len() {
+            for &scope in &self.summary(instance).unsafe_blocks {
+                if let Some(symbol) = self.scope_symbol(instance, scope) {
+                    unsafe_scopes.insert(symbol);
+                }
+            }
+        }
+        for (ix, origin) in symbols {
+            let id: FactValue = Arc::clone(&self.graph.symbol(ix).id).into();
+            // A crate has no item.
+            let Some(item_ix) = origin.item else { continue };
+            let item = self.item(origin.instance, item_ix);
+            if test_only.contains(&ix) {
                 self.facts.insert("rust:test_only", vec![id.clone()]);
             }
             if item.is_unsafe || unsafe_scopes.contains(&ix) {
