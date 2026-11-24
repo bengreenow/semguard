@@ -116,6 +116,7 @@ dependencies = [
  "anvil-graph",
  "glob",
  "proc-macro2",
+ "quote",
  "rayon",
  "rustc-hash",
  "serde",

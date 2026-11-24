@@ -336,3 +336,85 @@ fn a_method_call_is_never_an_edge_to_a_method_its_crate_cannot_have() {
         ]
     );
 }
+
+#[test]
+fn functions_fields_literals_and_manifests_are_facts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nserde = \"1\"\n[dev-dependencies]\nlocal = { path = \"../local\" }\n",
+    );
+    write(
+        root,
+        "src/lib.rs",
+        r#"
+pub struct Point(pub u8, u8);
+
+pub enum Shape {
+    Circle { radius: f64 },
+}
+
+pub fn area(shape: &Shape, scale: bool) -> f64 {
+    let label = "circle";
+    match shape {
+        Shape::Circle { radius } => radius * 3.14 * 2.0,
+    }
+}
+
+pub fn measure(shape: &Shape, scale: bool) -> f64 {
+    area(shape, scale)
+}
+
+pub struct Wrapper {
+    inner: Point,
+}
+
+impl Wrapper {
+    pub fn first(&self) -> u8 {
+        self.inner.first()
+    }
+}
+
+impl Point {
+    pub fn first(&self) -> u8 {
+        self.0
+    }
+}
+"#,
+    );
+    let facts = analyze(root).facts;
+    let has = |relation: &str, row: &str| {
+        let rows = rows(&facts, relation);
+        assert!(
+            rows.contains(&row.to_owned()),
+            "no {relation}({row}) in {rows:#?}"
+        );
+    };
+    has("rust:params", "app::area 2");
+    has("rust:param", "app::area 1 scale bool");
+    has("rust:param", "app::Wrapper::first 0 self &Self");
+    has("rust:returns", "app::area f64");
+    has("rust:lines", "app::area 6");
+    has("rust:nesting", "app::area 1");
+    has("rust:forwards", "app::measure app::area");
+    has("rust:delegates", "app::Wrapper::first first");
+    has("rust:field", "app::Point 1 1 u8");
+    has("rust:field", "app::Shape::Circle 0 radius f64");
+    has("rust:field", "app::Wrapper 0 inner Point");
+    has("rust:literal", "app::area str circle src/lib.rs 9");
+    has("rust:literal", "app::area float 3.14 src/lib.rs 11");
+    has("cargo:package", "app .");
+    has("cargo:dependency", "app serde normal registry");
+    has("cargo:dependency", "app local dev path");
+    let hashes = rows(&facts, "rust:body_hash");
+    let hash_of = |f: &str| {
+        hashes
+            .iter()
+            .find_map(|row| row.strip_prefix(&format!("{f} ")))
+            .unwrap()
+            .to_owned()
+    };
+    assert_ne!(hash_of("app::area"), hash_of("app::measure"));
+}

@@ -15,7 +15,9 @@ use anvil_graph::{
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::summary::{FileSummary, Item, ItemIx, ItemKind, PathKind, RustPath, Scope, UseKind};
+use crate::summary::{
+    FileSummary, Forward, Function, Item, ItemIx, ItemKind, PathKind, RustPath, Scope, UseKind,
+};
 
 /// A crate to assemble: its id, its root file, and the crates its code can name.
 #[derive(Debug, Clone)]
@@ -209,6 +211,7 @@ pub fn resolve(tree: &Tree) -> Resolved {
     builder.memo.borrow_mut().clear();
     builder.resolve_references();
     builder.item_facts();
+    builder.body_facts();
     builder.impl_facts();
     builder.graph.dedup_refs();
     Resolved {
@@ -947,6 +950,99 @@ impl<'a> Builder<'a> {
             }
         }
         methods
+    }
+
+    /// What functions, fields and literals are: sizes, signatures, bodies' shapes, and what
+    /// a function passes its parameters on to.
+    fn body_facts(&mut self) {
+        let mut atoms = Atoms::default();
+        for instance in 0..self.tree.instances.len() {
+            let summary = self.summary(instance);
+            for function in &summary.functions {
+                if let Some(symbol) = self.item_symbols[instance][function.item as usize] {
+                    self.function_facts(symbol, function, &mut atoms);
+                }
+            }
+            for field in &summary.fields {
+                let Some(symbol) = self.item_symbols[instance][field.item as usize] else {
+                    continue;
+                };
+                self.facts.insert(
+                    "rust:field",
+                    vec![
+                        Arc::clone(&self.graph.symbol(symbol).id).into(),
+                        field.index.into(),
+                        atoms.get(&field.name),
+                        atoms.get(&field.ty),
+                    ],
+                );
+            }
+            let file = self.file(instance);
+            for literal in &summary.literals {
+                let Some(symbol) = self.scope_symbol(instance, literal.scope) else {
+                    continue;
+                };
+                self.facts.insert(
+                    "rust:literal",
+                    vec![
+                        Arc::clone(&self.graph.symbol(symbol).id).into(),
+                        literal.kind.as_str().into(),
+                        atoms.get(&literal.text),
+                        Arc::clone(&file).into(),
+                        literal.line.into(),
+                    ],
+                );
+            }
+        }
+    }
+
+    fn function_facts(&mut self, symbol: SymbolIx, function: &'a Function, atoms: &mut Atoms<'a>) {
+        let id: FactValue = Arc::clone(&self.graph.symbol(symbol).id).into();
+        let count = u32::try_from(function.params.len()).unwrap_or(u32::MAX);
+        self.facts
+            .insert("rust:lines", vec![id.clone(), function.lines.into()]);
+        self.facts
+            .insert("rust:params", vec![id.clone(), count.into()]);
+        for (index, param) in (0u32..).zip(&function.params) {
+            self.facts.insert(
+                "rust:param",
+                vec![
+                    id.clone(),
+                    index.into(),
+                    atoms.get(&param.name),
+                    atoms.get(&param.ty),
+                ],
+            );
+        }
+        self.facts.insert(
+            "rust:returns",
+            vec![id.clone(), atoms.get(&function.returns)],
+        );
+        let Some(body) = &function.body else { return };
+        self.facts
+            .insert("rust:nesting", vec![id.clone(), body.nesting.into()]);
+        self.facts.insert(
+            "rust:body_hash",
+            vec![id.clone(), body.hash.as_str().into()],
+        );
+        self.facts
+            .insert("rust:body_shape", vec![id.clone(), atoms.get(&body.shape)]);
+        match &body.forwards {
+            Some(Forward::Call(path)) => {
+                let to = match self.resolve_path(symbol, path, ns_of(PathKind::Call)) {
+                    Some(Target::Symbol(to)) => to,
+                    Some(Target::External(segments)) => self.graph.external(&segments),
+                    None => return,
+                };
+                let to = Arc::clone(&self.graph.symbol(to).id).into();
+                self.facts.insert("rust:forwards", vec![id, to]);
+            }
+            Some(Forward::Method(name)) => {
+                self.facts
+                    .insert("rust:delegates", vec![id, atoms.get(name)]);
+            }
+            None => {}
+        }
     }
 
     /// Each crate, and every workspace crate it depends on, directly or not.

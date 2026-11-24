@@ -222,18 +222,23 @@ Only the relations some query needs, transitively, are evaluated.
 | `rust:param(F, I, Name, Type)` | parameter `I` (0-based, `self` first): its pattern and type, as written, without spaces |
 | `rust:returns(F, Type)` | its return type as written; `()` when none |
 | `rust:field(S, I, Name, Type)` | a struct's or variant's field `I`: its name (or `I`) and type |
-| `rust:doc(S)` | an item with a doc comment |
-| `rust:literal(F, Kind, Text, Line)` | a literal in a body: `str`, `int` or `float`, as written |
+| `rust:literal(S, Kind, Text, File, Line)` | a literal written in `S`, outside macro calls: `str` (its value, up to 100 characters), `int` or `float` (its digits) |
 | `rust:body_hash(F, H)` | the hash of a function body's tokens |
 | `rust:body_shape(F, H)` | the same, with every identifier and literal replaced by a placeholder |
 | `rust:forwards(F, G)` | `F`'s body is one call of the path `G` (resolved), passing `F`'s parameters in order |
 | `rust:delegates(F, M)` | the same, as a method call `.M(...)` on `self` or a field of it |
-| `cargo:package(P, Dir)` | a workspace member |
-| `cargo:target(P, Crate)` | its crates |
-| `cargo:dependency(P, Name, Kind, Source)` | a dependency, by the name code uses; `normal`, `dev` or `build`; `registry`, `path` or `git` |
+| `cargo:package(P, Dir)` | a workspace member, its directory relative to the root (`.` for the root) |
+| `cargo:dependency(P, Name, Kind, Source)` | a dependency, by the name code uses; `normal`, `dev` or `build`; `registry`, `path` or `git`, after `workspace = true` is looked up |
+
+A doc comment is already `rust:attribute(S, "doc")`, and a package's crates
+are already `rust:crate(C, Package, Kind)`, so neither has a relation of its
+own.
 
 Body facts are part of the per-file summary, cached by content; the
 summary's version changes, so every cache entry is computed once more.
+Measured on rust-analyzer (5 interleaved runs, M4 Pro): facts 887k → 1.10M,
+cache 9.4 → 12.3 MB, a cold check 596 → 652 ms and a cached one 266 →
+277 ms (medians; `bench/results/*-facts-cost.txt`).
 
 ### Revisions
 

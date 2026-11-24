@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +19,13 @@ pub struct FileSummary {
     pub method_calls: Vec<MethodCall>,
     /// Scopes with an `unsafe` block in them.
     pub unsafe_blocks: Vec<Scope>,
+    /// Every function's signature, and its body's if it has one, in item order.
+    pub functions: Vec<Function>,
+    /// The fields of every struct, union and variant, in item order.
+    pub fields: Vec<Field>,
+    /// Literals written in code, outside macro calls; strings only up to
+    /// [`MAX_LITERAL`] characters.
+    pub literals: Vec<Literal>,
     /// Why the file couldn't be parsed, if it couldn't.
     pub error: Option<String>,
 }
@@ -167,4 +174,86 @@ pub struct MethodCall {
     pub scope: Scope,
     pub name: String,
     pub line: u32,
+}
+
+/// A function: its size and signature, and its body's shape.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Function {
+    pub item: ItemIx,
+    /// From `fn` to the closing brace (to the parameters' `)` without a body).
+    pub lines: u32,
+    /// `self` first, if it takes it.
+    pub params: Vec<Param>,
+    /// The return type as written; `()` when none is.
+    pub returns: String,
+    pub body: Option<Body>,
+}
+
+/// A parameter: its name (or pattern) and type, as written with a space only between two
+/// words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Param {
+    pub name: String,
+    pub ty: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Body {
+    /// The deepest nesting of branches, loops, closures and blocks; 0 for straight code.
+    pub nesting: u32,
+    /// The digest of its tokens.
+    pub hash: String,
+    /// The digest of its tokens with every name and literal the same.
+    pub shape: String,
+    /// What it passes its parameters on to, if that's all it does.
+    pub forwards: Option<Forward>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Forward {
+    /// A call of this path.
+    Call(RustPath),
+    /// A call of this method on `self` or a field of it.
+    Method(String),
+}
+
+/// A field of a struct, union or variant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Field {
+    pub item: ItemIx,
+    pub index: u32,
+    /// Its name, or its index for a tuple field.
+    pub name: String,
+    pub ty: String,
+}
+
+/// Strings longer than this are fixtures or prose, not constants a rule asks about.
+pub const MAX_LITERAL: usize = 100;
+
+/// A literal written in code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Literal {
+    pub scope: Scope,
+    pub kind: LiteralKind,
+    /// A string's value; a number's digits, without a suffix.
+    pub text: String,
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LiteralKind {
+    Str,
+    Int,
+    Float,
+}
+
+impl LiteralKind {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Str => "str",
+            Self::Int => "int",
+            Self::Float => "float",
+        }
+    }
 }

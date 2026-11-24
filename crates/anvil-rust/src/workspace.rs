@@ -79,6 +79,67 @@ pub struct Dependency {
     pub name: String,
     /// The package it is.
     pub package: String,
+    pub kind: DependencyKind,
+    pub source: DependencySource,
+}
+
+/// Which table a dependency is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DependencyKind {
+    Normal,
+    Dev,
+    Build,
+}
+
+impl DependencyKind {
+    const TABLES: [(&str, Self); 3] = [
+        ("dependencies", Self::Normal),
+        ("dev-dependencies", Self::Dev),
+        ("build-dependencies", Self::Build),
+    ];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Dev => "dev",
+            Self::Build => "build",
+        }
+    }
+}
+
+/// Where a dependency comes from, after `workspace = true` is looked up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DependencySource {
+    Registry,
+    Path,
+    Git,
+}
+
+impl DependencySource {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Registry => "registry",
+            Self::Path => "path",
+            Self::Git => "git",
+        }
+    }
+
+    fn of(value: &toml::Value) -> Self {
+        let has = |key: &str| {
+            value
+                .as_table()
+                .is_some_and(|table| table.contains_key(key))
+        };
+        if has("path") {
+            Self::Path
+        } else if has("git") {
+            Self::Git
+        } else {
+            Self::Registry
+        }
+    }
 }
 
 impl Workspace {
@@ -101,6 +162,12 @@ impl Workspace {
             });
         }
         let manifest = read_manifest(&manifest_path, inputs)?;
+        let inherited = manifest
+            .get("workspace")
+            .and_then(|workspace| workspace.get("dependencies"))
+            .and_then(toml::Value::as_table)
+            .cloned()
+            .unwrap_or_default();
         let mut dirs = Vec::new();
         if manifest.contains_key("package") {
             dirs.push(root.to_path_buf());
@@ -123,7 +190,9 @@ impl Workspace {
             } else {
                 read_manifest(&path, inputs)?
             };
-            packages.push(Package::from_manifest(&dir, &path, &manifest, inputs)?);
+            packages.push(Package::from_manifest(
+                &dir, &path, &manifest, &inherited, inputs,
+            )?);
         }
         Ok(Self { packages })
     }
@@ -236,6 +305,7 @@ impl Package {
         dir: &Path,
         path: &Path,
         manifest: &Table,
+        inherited: &Table,
         inputs: &Inputs,
     ) -> Result<Self, WorkspaceError> {
         let package = manifest.get("package").and_then(toml::Value::as_table);
@@ -248,7 +318,7 @@ impl Package {
             .to_owned();
         Ok(Self {
             targets: targets(dir, &name, manifest, inputs),
-            dependencies: dependencies(manifest),
+            dependencies: dependencies(manifest, inherited),
             dir: dir.to_path_buf(),
             name,
         })
@@ -342,8 +412,9 @@ fn conventional(dir: &Path, inputs: &Inputs) -> Vec<(String, PathBuf)> {
     found
 }
 
-/// Every dependency table's entries, including target-specific ones.
-fn dependencies(manifest: &Table) -> Vec<Dependency> {
+/// Every dependency table's entries, including target-specific ones; one inherited from the
+/// workspace (`workspace = true`) is as `inherited` declares it.
+fn dependencies(manifest: &Table, inherited: &Table) -> Vec<Dependency> {
     let targets = manifest
         .get("target")
         .and_then(toml::Value::as_table)
@@ -353,26 +424,47 @@ fn dependencies(manifest: &Table) -> Vec<Dependency> {
     let mut found: Vec<Dependency> = std::iter::once(manifest)
         .chain(targets)
         .flat_map(|table| {
-            ["dependencies", "dev-dependencies", "build-dependencies"]
+            DependencyKind::TABLES
                 .into_iter()
-                .filter_map(move |key| table.get(key).and_then(toml::Value::as_table))
+                .filter_map(move |(key, kind)| {
+                    Some((table.get(key).and_then(toml::Value::as_table)?, kind))
+                })
         })
-        .flat_map(|deps| deps.iter().map(|(key, value)| dependency(key, value)))
+        .flat_map(|(deps, kind)| {
+            deps.iter()
+                .map(move |(key, value)| dependency(key, value, kind, inherited))
+        })
         .collect();
-    found.sort_by(|a, b| a.name.cmp(&b.name));
+    found.sort_by(|a, b| (&a.name, a.kind).cmp(&(&b.name, b.kind)));
     found.dedup();
     found
 }
 
-fn dependency(key: &str, value: &toml::Value) -> Dependency {
-    let package = value
-        .as_table()
-        .and_then(|table| table.get("package"))
+fn dependency(
+    key: &str,
+    value: &toml::Value,
+    kind: DependencyKind,
+    inherited: &Table,
+) -> Dependency {
+    let from_workspace = value
+        .get("workspace")
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false);
+    let declared = if from_workspace {
+        inherited.get(key).unwrap_or(value)
+    } else {
+        value
+    };
+    let package = declared
+        .get("package")
+        .or_else(|| value.get("package"))
         .and_then(toml::Value::as_str)
         .unwrap_or(key);
     Dependency {
         name: crate_name(key),
         package: package.to_owned(),
+        kind,
+        source: DependencySource::of(declared),
     }
 }
 
@@ -395,12 +487,12 @@ mod tests {
         write(
             root,
             "Cargo.toml",
-            "[workspace]\nmembers = [\"crates/*\"]\nexclude = [\"crates/skip\"]\n",
+            "[workspace]\nmembers = [\"crates/*\"]\nexclude = [\"crates/skip\"]\n[workspace.dependencies]\nshared = { path = \"crates/shared\", package = \"shared-lib\" }\n",
         );
         write(
             root,
             "crates/app-core/Cargo.toml",
-            "[package]\nname = \"app-core\"\n[dependencies]\nserde = \"1\"\nfmt-lib = { package = \"fmt\", version = \"1\" }\n",
+            "[package]\nname = \"app-core\"\n[dependencies]\nserde = \"1\"\nfmt-lib = { package = \"fmt\", version = \"1\" }\nshared = { workspace = true }\n[dev-dependencies]\nserde = \"1\"\n",
         );
         write(root, "crates/app-core/src/lib.rs", "");
         write(root, "crates/app-core/src/main.rs", "");
@@ -450,11 +542,27 @@ mod tests {
             [
                 Dependency {
                     name: "fmt_lib".into(),
-                    package: "fmt".into()
+                    package: "fmt".into(),
+                    kind: DependencyKind::Normal,
+                    source: DependencySource::Registry,
                 },
                 Dependency {
                     name: "serde".into(),
-                    package: "serde".into()
+                    package: "serde".into(),
+                    kind: DependencyKind::Normal,
+                    source: DependencySource::Registry,
+                },
+                Dependency {
+                    name: "serde".into(),
+                    package: "serde".into(),
+                    kind: DependencyKind::Dev,
+                    source: DependencySource::Registry,
+                },
+                Dependency {
+                    name: "shared".into(),
+                    package: "shared-lib".into(),
+                    kind: DependencyKind::Normal,
+                    source: DependencySource::Path,
                 },
             ]
         );

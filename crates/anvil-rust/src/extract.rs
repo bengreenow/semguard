@@ -6,10 +6,12 @@ use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
+use crate::body;
 use crate::summary::{
-    FileSummary, Item, ItemIx, ItemKind, MethodCall, PathKind, PathRef, RustPath, Scope, Use,
-    UseKind, Visibility,
+    FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, PathKind,
+    PathRef, RustPath, Scope, Use, UseKind, Visibility,
 };
+use crate::syntax::{line, rust_path};
 
 /// Summarizes a file. Never fails: a file that isn't UTF-8 or doesn't parse is a summary
 /// with only an [`FileSummary::error`].
@@ -45,21 +47,8 @@ struct Extractor {
     /// The names bound by patterns in each scope's function body (empty for other scopes),
     /// innermost last: a one-segment path naming one of them is a local, not an item.
     locals: Vec<FxHashSet<String>>,
-}
-
-fn line(span: Span) -> u32 {
-    u32::try_from(span.start().line).unwrap_or(u32::MAX)
-}
-
-fn rust_path(path: &syn::Path) -> RustPath {
-    RustPath {
-        global: path.leading_colon.is_some(),
-        segments: path
-            .segments
-            .iter()
-            .map(|segment| segment.ident.to_string())
-            .collect(),
-    }
+    /// How many macro calls deep the visit is: their literals aren't recorded.
+    in_macro: u32,
 }
 
 fn path_string(path: &syn::Path) -> String {
@@ -215,6 +204,7 @@ impl Extractor {
     }
 
     fn function(&mut self, ix: ItemIx, sig: &syn::Signature, body: Option<&syn::Block>) {
+        self.summary.functions.push(body::function(ix, sig, body));
         self.inside(ix, locals(sig, body), |this| {
             this.visit_signature(sig);
             if let Some(body) = body {
@@ -417,6 +407,7 @@ impl<'ast> Visit<'ast> for Extractor {
             declared(&item.ident, ItemKind::Struct, &item.vis),
             &item.attrs,
         );
+        self.summary.fields.extend(body::fields(ix, &item.fields));
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
             this.visit_fields(&item.fields);
@@ -428,6 +419,9 @@ impl<'ast> Visit<'ast> for Extractor {
             declared(&item.ident, ItemKind::Union, &item.vis),
             &item.attrs,
         );
+        self.summary
+            .fields
+            .extend(body::fields(ix, &item.fields.named));
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
             this.visit_fields_named(&item.fields);
@@ -446,6 +440,9 @@ impl<'ast> Visit<'ast> for Extractor {
                     declared(&variant.ident, ItemKind::Variant, &item.vis),
                     &variant.attrs,
                 );
+                this.summary
+                    .fields
+                    .extend(body::fields(variant_ix, &variant.fields));
                 this.inside(variant_ix, FxHashSet::default(), |this| {
                     this.visit_fields(&variant.fields);
                     if let Some((_, discriminant)) = &variant.discriminant {
@@ -688,7 +685,36 @@ impl<'ast> Visit<'ast> for Extractor {
         visit::visit_expr_unsafe(self, expr);
     }
 
+    fn visit_lit(&mut self, lit: &'ast syn::Lit) {
+        if self.in_macro > 0 {
+            return;
+        }
+        let (kind, text) = match lit {
+            syn::Lit::Str(text) => (LiteralKind::Str, text.value()),
+            syn::Lit::Int(int) => (LiteralKind::Int, int.base10_digits().to_owned()),
+            syn::Lit::Float(float) => (LiteralKind::Float, float.base10_digits().to_owned()),
+            _ => return,
+        };
+        if kind == LiteralKind::Str && text.chars().count() > MAX_LITERAL {
+            return;
+        }
+        self.summary.literals.push(Literal {
+            scope: self.scope(),
+            kind,
+            text,
+            line: line(lit.span()),
+        });
+    }
+
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        self.in_macro += 1;
+        self.macro_arguments(mac);
+        self.in_macro -= 1;
+    }
+}
+
+impl Extractor {
+    fn macro_arguments(&mut self, mac: &syn::Macro) {
         self.record(&mac.path, PathKind::Macro);
         match Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
             Ok(args) => {

@@ -1,0 +1,14 @@
+# Cost of the new Rust and Cargo facts on rust-analyzer 9c74e78e, interleaved, 5 runs each.
+# machine: Apple M4 Pro, 26.7.3; load before: 3.79 4.18 5.08
+# d23ccdc: before; facts: d23ccdc plus the facts (this commit). cold: empty ANVIL_HOME; cached: the next check. ANVIL_SERVER=off.
+# script: /tmp/anvil-bench/facts-cost.sh, under bench-lock
+d23ccdc run=1 cold_ms_facts=722.2 886568 cached_ms=257.0 home_kb=9416
+facts run=1 cold_ms_facts=652.7 1100798 cached_ms=276.3 home_kb=12260
+d23ccdc run=2 cold_ms_facts=555.3 886568 cached_ms=267.9 home_kb=9416
+facts run=2 cold_ms_facts=666.6 1100798 cached_ms=279.7 home_kb=12260
+d23ccdc run=3 cold_ms_facts=612.3 886568 cached_ms=265.7 home_kb=9416
+facts run=3 cold_ms_facts=643.2 1100798 cached_ms=279.1 home_kb=12260
+d23ccdc run=4 cold_ms_facts=546.4 886568 cached_ms=264.5 home_kb=9416
+facts run=4 cold_ms_facts=640.6 1100798 cached_ms=274.9 home_kb=12260
+d23ccdc run=5 cold_ms_facts=596.0 886568 cached_ms=268.8 home_kb=9416
+facts run=5 cold_ms_facts=656.5 1100798 cached_ms=274.9 home_kb=12260

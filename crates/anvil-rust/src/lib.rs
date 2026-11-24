@@ -8,9 +8,11 @@
 //! Resolution is syntactic: method calls, macro expansions and `cfg` are approximated as the
 //! RFD describes.
 
+mod body;
 pub mod extract;
 pub mod resolve;
 pub mod summary;
+mod syntax;
 pub mod workspace;
 
 use std::path::{Path, PathBuf};
@@ -19,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::Inputs;
 use anvil_cache::{FileCache, Found};
-use anvil_graph::{FactSet, Graph};
+use anvil_graph::{FactSet, FactValue, Graph};
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -44,6 +46,19 @@ pub const RELATIONS: &[(&str, usize)] = &[
     ("rust:method_call", 4),
     ("rust:unresolved", 4),
     ("rust:parse_error", 2),
+    ("rust:lines", 2),
+    ("rust:params", 2),
+    ("rust:param", 4),
+    ("rust:returns", 2),
+    ("rust:nesting", 2),
+    ("rust:body_hash", 2),
+    ("rust:body_shape", 2),
+    ("rust:forwards", 2),
+    ("rust:delegates", 2),
+    ("rust:field", 4),
+    ("rust:literal", 5),
+    ("cargo:package", 2),
+    ("cargo:dependency", 4),
 ];
 
 /// A project's graph and its Rust facts.
@@ -81,6 +96,31 @@ impl FileStats {
     }
 }
 
+/// The workspace's packages, where they are, and what they depend on.
+fn cargo_facts(root: &Path, workspace: &Workspace, facts: &mut FactSet) {
+    for package in &workspace.packages {
+        let name: FactValue = package.name.as_str().into();
+        let dir = package.dir.strip_prefix(root).unwrap_or(&package.dir);
+        let dir = if dir.as_os_str().is_empty() {
+            ".".to_owned()
+        } else {
+            dir.to_string_lossy().into_owned()
+        };
+        facts.insert("cargo:package", vec![name.clone(), dir.as_str().into()]);
+        for dependency in &package.dependencies {
+            facts.insert(
+                "cargo:dependency",
+                vec![
+                    name.clone(),
+                    dependency.name.as_str().into(),
+                    dependency.kind.as_str().into(),
+                    dependency.source.as_str().into(),
+                ],
+            );
+        }
+    }
+}
+
 /// Analyzes the Cargo workspace at `root`. Paths `excluded` (relative to `root`) are left
 /// out: a member package, or a module's file.
 ///
@@ -108,7 +148,8 @@ pub fn analyze(
     let tree = loader.tree(&workspace);
     let load = started.elapsed();
     let started = Instant::now();
-    let resolved = resolve::resolve(&tree);
+    let mut resolved = resolve::resolve(&tree);
+    cargo_facts(root, &workspace, &mut resolved.facts);
     // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
     // nothing waits for it.
     std::thread::spawn(move || drop(tree));
