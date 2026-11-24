@@ -1,0 +1,306 @@
+//! anvil's Rust frontend: a Cargo workspace to a [`Graph`] and the `rust:*` facts
+//! (RFD0001, "Extracting Rust").
+//!
+//! - [`workspace`]: the packages, their targets and dependencies, from the manifests.
+//! - [`extract`]: one file to a [`summary::FileSummary`], with `syn`; cached by content.
+//! - [`resolve`]: the summaries to a graph, resolving every path through the module system.
+//!
+//! Resolution is syntactic: method calls, macro expansions and `cfg` are approximated as the
+//! RFD describes.
+
+pub mod extract;
+pub mod resolve;
+pub mod summary;
+pub mod workspace;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use anvil_cache::{FileCache, Found};
+use anvil_graph::{FactSet, Graph};
+use rayon::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
+
+use crate::resolve::{CrateSpec, Instance, LoadedFile, Tree};
+use crate::summary::{FileSummary, ItemIx, ItemKind, Scope};
+use crate::workspace::{TargetKind, Workspace, WorkspaceError};
+
+/// The extractor's name and version, for [`anvil_cache::extractor_key`].
+pub const EXTRACTOR: (&str, u32) = ("rust-syn", summary::VERSION);
+
+/// A project's graph and its Rust facts.
+#[derive(Debug)]
+pub struct Analysis {
+    pub graph: Graph,
+    pub facts: FactSet,
+    pub files: FileStats,
+}
+
+/// How each file's summary was found.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FileStats {
+    pub by_stat: usize,
+    pub by_content: usize,
+    pub computed: usize,
+}
+
+impl FileStats {
+    #[must_use]
+    pub const fn total(&self) -> usize {
+        self.by_stat + self.by_content + self.computed
+    }
+}
+
+/// Analyzes the Cargo workspace at `root`. Paths `excluded` (relative to `root`) are left
+/// out: a member package, or a module's file.
+///
+/// # Errors
+/// If a manifest can't be read or parsed.
+pub fn analyze(
+    root: &Path,
+    cache: &FileCache,
+    excluded: &(dyn Fn(&str) -> bool + Sync),
+) -> Result<Analysis, WorkspaceError> {
+    let workspace = Workspace::discover(root, excluded)?;
+    let mut loader = Loader {
+        root,
+        cache,
+        excluded,
+        files: Vec::new(),
+        by_path: FxHashMap::default(),
+        stats: FileStats::default(),
+    };
+    let tree = loader.tree(&workspace);
+    let resolved = resolve::resolve(&tree);
+    Ok(Analysis {
+        graph: resolved.graph,
+        facts: resolved.facts,
+        files: loader.stats,
+    })
+}
+
+struct Loader<'a> {
+    root: &'a Path,
+    cache: &'a FileCache,
+    excluded: &'a (dyn Fn(&str) -> bool + Sync),
+    files: Vec<LoadedFile>,
+    by_path: FxHashMap<PathBuf, Option<usize>>,
+    stats: FileStats,
+}
+
+/// A module file to instantiate: who declares it, in which crate, and where it is.
+struct Pending {
+    declared_by: Option<(usize, ItemIx)>,
+    krate: usize,
+    path: PathBuf,
+    /// Whether its own `mod` declarations are relative to its directory (a crate root,
+    /// a `mod.rs`, or a file loaded by `#[path]`), not to a directory named after it.
+    is_mod_rs: bool,
+}
+
+impl Loader<'_> {
+    fn tree(&mut self, workspace: &Workspace) -> Tree {
+        let crates = crate_specs(workspace);
+        let mut tree = Tree::default();
+        let mut pending: Vec<Pending> = Vec::new();
+        for (krate, (_, root)) in crates.iter().enumerate() {
+            pending.push(Pending {
+                declared_by: None,
+                krate,
+                path: root.clone(),
+                is_mod_rs: true,
+            });
+        }
+        tree.crates = crates.into_iter().map(|(spec, _)| spec).collect();
+
+        let mut instantiated: FxHashSet<(usize, PathBuf)> = FxHashSet::default();
+        while !pending.is_empty() {
+            self.load(pending.iter().map(|p| &p.path));
+            let mut next = Vec::new();
+            for p in pending {
+                let file = self.by_path.get(&p.path).copied().flatten();
+                let Some(file) = file.filter(|_| instantiated.insert((p.krate, p.path.clone())))
+                else {
+                    if let Some(declared_by) = p.declared_by {
+                        tree.missing.push(declared_by);
+                    }
+                    continue;
+                };
+                let instance = tree.instances.len();
+                tree.instances.push(Instance {
+                    file,
+                    krate: p.krate,
+                    declared_by: p.declared_by,
+                });
+                if let Some(declared_by) = p.declared_by {
+                    tree.children.insert(declared_by, instance);
+                }
+                let summary = Arc::clone(&self.files[file].summary);
+                for (ix, item) in summary.items.iter().enumerate() {
+                    let ItemKind::FileModule { path: attr } = &item.kind else {
+                        continue;
+                    };
+                    let ix = ItemIx::try_from(ix).expect("fewer than 2^32 items");
+                    let candidates = module_candidates(&p.path, p.is_mod_rs, &summary, ix);
+                    let found = candidates
+                        .into_iter()
+                        .find(|candidate| self.includes(candidate));
+                    match found {
+                        Some(path) => {
+                            let is_mod_rs = attr.is_some()
+                                || path.file_name().is_some_and(|name| name == "mod.rs");
+                            next.push(Pending {
+                                declared_by: Some((instance, ix)),
+                                krate: p.krate,
+                                path,
+                                is_mod_rs,
+                            });
+                        }
+                        None => tree.missing.push((instance, ix)),
+                    }
+                }
+            }
+            pending = next;
+        }
+        tree.files = std::mem::take(&mut self.files);
+        tree
+    }
+
+    fn relative(&self, path: &Path) -> Option<String> {
+        path.strip_prefix(self.root)
+            .ok()
+            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+    }
+
+    /// Whether `path` is a file of the project that isn't excluded.
+    fn includes(&self, path: &Path) -> bool {
+        path.is_file()
+            && self
+                .relative(path)
+                .is_some_and(|rel| !(self.excluded)(&rel))
+    }
+
+    /// Loads the files not loaded yet, in parallel.
+    fn load<'p>(&mut self, paths: impl Iterator<Item = &'p PathBuf>) {
+        let mut new: Vec<PathBuf> = paths
+            .filter(|path| !self.by_path.contains_key(*path))
+            .cloned()
+            .collect();
+        new.sort();
+        new.dedup();
+        let loaded: Vec<(PathBuf, Option<(String, FileSummary, Found)>)> = new
+            .into_par_iter()
+            .map(|path| {
+                let found = self.relative(&path).and_then(|rel| {
+                    let loaded = self.cache.load(&rel, &path, extract::summarize).ok()?;
+                    Some((rel, loaded.value, loaded.found))
+                });
+                (path, found)
+            })
+            .collect();
+        for (path, found) in loaded {
+            let Some((rel, summary, how)) = found else {
+                self.by_path.insert(path, None);
+                continue;
+            };
+            match how {
+                Found::ByStat => self.stats.by_stat += 1,
+                Found::ByContent => self.stats.by_content += 1,
+                Found::Computed => self.stats.computed += 1,
+            }
+            self.by_path.insert(path, Some(self.files.len()));
+            self.files.push(LoadedFile {
+                name: rel.into(),
+                summary: Arc::new(summary),
+            });
+        }
+    }
+}
+
+/// Where the file of `mod name;` (item `ix` of the file at `file`) may be, in order.
+fn module_candidates(
+    file: &Path,
+    is_mod_rs: bool,
+    summary: &FileSummary,
+    ix: ItemIx,
+) -> Vec<PathBuf> {
+    let item = &summary.items[ix as usize];
+    let file_dir = file.parent().unwrap_or(Path::new(""));
+    let mut dir = if is_mod_rs {
+        file_dir.to_path_buf()
+    } else {
+        file_dir.join(file.file_stem().unwrap_or_default())
+    };
+    let mut inline = Vec::new();
+    let mut scope = item.scope;
+    while let Scope::Item(parent) = scope {
+        let parent = &summary.items[parent as usize];
+        if parent.kind == ItemKind::InlineModule {
+            inline.push(parent.name.as_str());
+        }
+        scope = parent.scope;
+    }
+    for name in inline.iter().rev() {
+        dir.push(name);
+    }
+    match &item.kind {
+        ItemKind::FileModule { path: Some(path) } if inline.is_empty() => vec![file_dir.join(path)],
+        ItemKind::FileModule { path: Some(path) } => vec![dir.join(path)],
+        _ => vec![
+            dir.join(format!("{}.rs", item.name)),
+            dir.join(&item.name).join("mod.rs"),
+        ],
+    }
+}
+
+/// Every target of every package as a crate, with the extern crates its code can name.
+fn crate_specs(workspace: &Workspace) -> Vec<(CrateSpec, PathBuf)> {
+    let mut lib_of: FxHashMap<&str, usize> = FxHashMap::default();
+    let mut index = 0;
+    for package in &workspace.packages {
+        for target in &package.targets {
+            if target.kind == TargetKind::Lib {
+                lib_of.insert(package.name.as_str(), index);
+            }
+            index += 1;
+        }
+    }
+    let mut specs = Vec::new();
+    for package in &workspace.packages {
+        for target in &package.targets {
+            let mut externs: FxHashMap<String, Option<usize>> = package
+                .dependencies
+                .iter()
+                .map(|dep| (dep.name.clone(), lib_of.get(dep.package.as_str()).copied()))
+                .collect();
+            if target.kind != TargetKind::Lib
+                && let Some(&lib) = lib_of.get(package.name.as_str())
+            {
+                let lib_name = package
+                    .targets
+                    .iter()
+                    .find(|t| t.kind == TargetKind::Lib)
+                    .map(|t| t.name.clone());
+                externs.insert(
+                    lib_name.unwrap_or_else(|| package.name.replace('-', "_")),
+                    Some(lib),
+                );
+            }
+            let id = match target.kind {
+                TargetKind::Lib => target.name.clone(),
+                kind => format!("{}:{}", kind.as_str(), target.name),
+            };
+            specs.push((
+                CrateSpec {
+                    id,
+                    name: target.name.clone(),
+                    package: package.name.clone(),
+                    target: target.kind.as_str(),
+                    externs,
+                },
+                target.root.clone(),
+            ));
+        }
+    }
+    specs
+}

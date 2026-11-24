@@ -1,0 +1,235 @@
+//! Resolution on a small workspace written to a temporary directory.
+
+use std::fs;
+use std::path::Path;
+
+use anvil_cache::FileCache;
+use anvil_graph::{FactSet, FactValue, Graph, RefKind, core_facts};
+
+fn write(root: &Path, path: &str, text: &str) {
+    let path = root.join(path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn fixture() -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nserde = \"1\"\n",
+    );
+    write(
+        root,
+        "src/lib.rs",
+        r#"
+mod config;
+pub mod graph;
+pub use graph::Graph;
+use std::env;
+
+pub fn start() -> Graph {
+    let g = Graph::new();
+    helper();
+    config::port();
+    env::var("X").ok();
+    g
+}
+
+fn helper() {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn t() {
+        start();
+    }
+}
+"#,
+    );
+    write(
+        root,
+        "src/config.rs",
+        "pub fn port() -> u16 {\n    std::env::var(\"PORT\").map(|p| p.len() as u16).unwrap_or(80)\n}\n",
+    );
+    write(
+        root,
+        "src/graph/mod.rs",
+        r#"
+mod node;
+pub use self::node::Node;
+
+#[derive(Debug)]
+pub struct Graph {
+    nodes: Vec<Node>,
+}
+
+impl Graph {
+    pub fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    pub fn lift(&self) {}
+}
+
+impl std::fmt::Display for Graph {
+    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.lift();
+        Ok(())
+    }
+}
+"#,
+    );
+    write(
+        root,
+        "src/graph/node.rs",
+        r#"
+use crate::graph::Graph;
+
+pub struct Node;
+
+pub trait Visit {
+    fn visit(&self, graph: &Graph);
+}
+
+impl Visit for Node {
+    fn visit(&self, _: &Graph) {
+        crate::start();
+    }
+}
+"#,
+    );
+    write(root, "src/main.rs", "fn main() {\n    app::start();\n}\n");
+    tmp
+}
+
+fn analyze(root: &Path) -> anvil_rust::Analysis {
+    anvil_rust::analyze(root, &FileCache::disabled(), &|_| false).unwrap()
+}
+
+fn has_symbol(graph: &Graph, id: &str) -> bool {
+    graph.get(id).is_some()
+}
+
+fn refs(graph: &Graph, kind: RefKind) -> Vec<(String, String)> {
+    let mut refs: Vec<(String, String)> = graph
+        .refs()
+        .iter()
+        .filter(|reference| reference.kind == kind)
+        .map(|reference| {
+            (
+                graph.symbol(reference.from).id.clone(),
+                graph.symbol(reference.to).id.clone(),
+            )
+        })
+        .collect();
+    refs.sort();
+    refs.dedup();
+    refs
+}
+
+fn pair(from: &str, to: &str) -> (String, String) {
+    (from.to_owned(), to.to_owned())
+}
+
+fn rows(facts: &FactSet, relation: &str) -> Vec<String> {
+    facts
+        .get(relation)
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|value| match value {
+                    FactValue::Str(s) => s.to_string(),
+                    FactValue::Int(i) => i.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+}
+
+#[test]
+fn items_become_symbols_named_by_their_paths() {
+    let tmp = fixture();
+    let analysis = analyze(tmp.path());
+    let graph = &analysis.graph;
+    for id in [
+        "app",
+        "app::config::port",
+        "app::graph",
+        "app::graph::node::Node",
+        "app::graph::Graph",
+        "impl app::graph::Graph",
+        "app::graph::Graph::new",
+        "impl std::fmt::Display for app::graph::Graph",
+        "<app::graph::Graph as std::fmt::Display>::fmt",
+        "impl app::graph::node::Visit for app::graph::node::Node",
+        "<app::graph::node::Node as app::graph::node::Visit>::visit",
+        "bin:app::main",
+    ] {
+        assert!(has_symbol(graph, id), "no symbol {id}");
+    }
+    assert_eq!(analysis.files.total(), 5);
+}
+
+#[test]
+fn calls_resolve_through_imports_reexports_and_impls() {
+    let tmp = fixture();
+    let graph = analyze(tmp.path()).graph;
+    let calls = refs(&graph, RefKind::Call);
+    for expected in [
+        pair("app::start", "app::graph::Graph::new"),
+        pair("app::start", "app::helper"),
+        pair("app::start", "app::config::port"),
+        pair("app::start", "std::env::var"),
+        pair("app::config::port", "std::env::var"),
+        pair("bin:app::main", "app::start"),
+        pair(
+            "<app::graph::node::Node as app::graph::node::Visit>::visit",
+            "app::start",
+        ),
+        pair("app::tests::t", "app::start"),
+    ] {
+        assert!(
+            calls.contains(&expected),
+            "no call {expected:?} in {calls:#?}"
+        );
+    }
+    let methods = refs(&graph, RefKind::Method);
+    assert!(methods.contains(&pair(
+        "<app::graph::Graph as std::fmt::Display>::fmt",
+        "app::graph::Graph::lift"
+    )));
+}
+
+#[test]
+fn a_function_and_a_module_calling_each_other_are_a_cycle() {
+    let tmp = fixture();
+    let graph = analyze(tmp.path()).graph;
+    let core = core_facts(&graph);
+    let members: Vec<String> = rows(&core.facts, "scc_member");
+    assert!(members.contains(&"0 app::graph".to_owned()), "{members:?}");
+    assert!(members.contains(&"0 app::start".to_owned()), "{members:?}");
+}
+
+#[test]
+fn rust_facts_describe_impls_tests_and_visibility() {
+    let tmp = fixture();
+    let facts = analyze(tmp.path()).facts;
+    assert!(rows(&facts, "rust:trait_impl").contains(
+        &"impl app::graph::node::Visit for app::graph::node::Node app::graph::node::Node app::graph::node::Visit".to_owned()
+    ));
+    assert!(rows(&facts, "rust:impl_count").contains(&"app::graph::node::Visit 1".to_owned()));
+    let test_only = rows(&facts, "rust:test_only");
+    assert!(
+        test_only.contains(&"app::tests".to_owned())
+            && test_only.contains(&"app::tests::t".to_owned())
+    );
+    assert!(rows(&facts, "rust:visibility").contains(&"app::graph::Graph pub".to_owned()));
+    assert!(rows(&facts, "rust:derive").contains(&"app::graph::Graph Debug".to_owned()));
+    assert!(rows(&facts, "rust:crate").contains(&"bin:app app bin".to_owned()));
+    assert_eq!(rows(&facts, "rust:unresolved"), Vec::<String>::new());
+}
