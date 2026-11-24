@@ -1,0 +1,20 @@
+# /tmp/anvil-bench/types-cost.sh under bench-lock; rules in /tmp/ra-types-rules:
+#   unwrap: rust:method_call(From, "unwrap", File, Line), !test_code(From)
+#   typed-unwrap: unwrap_target("core::result::Result::unwrap").
+#   typed-unwrap: unwrap_target("core::option::Option::unwrap").
+#   typed-unwrap: rust:method_target(From, To, File, Line), unwrap_target(To), !test_code(From)
+#   method-edge: ref(From, To, method, File, Line)
+#   unconfirmed-method-edge: ref(From, To, method, File, Line), !rust:method_target(From, To, File, Line)
+# anvil 3307977 plus the uncommitted types change; anvil_rss_mb is the largest of anvil and rust-analyzer (time -l)
+# rust-analyzer 1.99.0 (b940084d 2026-09-28); target rust-analyzer 9c74e78; Apple M4 Pro, 48 GB
+warmup total_ms=55809.1 types_ms=54710.9 extract_ms=664.0 evaluate_ms=393.5 anvil_rss_mb=4359 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925
+syntactic warmup total_ms=514.2 types_ms=0.0 extract_ms=241.4 evaluate_ms=230.7 anvil_rss_mb=870 facts=1100798 method-edge=121392 unwrap=925
+syntactic run=1 total_ms=492.3 types_ms=0.0 extract_ms=221.8 evaluate_ms=230.4 anvil_rss_mb=867 facts=1100798 method-edge=121392 unwrap=925
+types-cold run=1 total_ms=55255.1 types_ms=54544.7 extract_ms=238.9 evaluate_ms=431.5 anvil_rss_mb=4347 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925
+types-kept run=1 total_ms=734.0 types_ms=39.4 extract_ms=232.8 evaluate_ms=422.5 anvil_rss_mb=1342 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925
+syntactic run=2 total_ms=487.3 types_ms=0.0 extract_ms=220.0 evaluate_ms=228.7 anvil_rss_mb=867 facts=1100798 method-edge=121392 unwrap=925
+types-cold run=2 total_ms=53991.0 types_ms=53298.8 extract_ms=244.6 evaluate_ms=408.3 anvil_rss_mb=4349 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925
+types-kept run=2 total_ms=747.1 types_ms=41.0 extract_ms=244.7 evaluate_ms=421.2 anvil_rss_mb=1293 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925
+syntactic run=3 total_ms=487.1 types_ms=0.0 extract_ms=224.9 evaluate_ms=221.6 anvil_rss_mb=853 facts=1100798 method-edge=121392 unwrap=925
+types-cold run=3 total_ms=54508.4 types_ms=53804.6 extract_ms=236.0 evaluate_ms=428.2 anvil_rss_mb=4359 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925
+types-kept run=3 total_ms=733.4 types_ms=41.4 extract_ms=237.9 evaluate_ms=412.5 anvil_rss_mb=1328 facts=1191881 method-edge=121392 typed-unwrap=912 unconfirmed-method-edge=90289 unwrap=925

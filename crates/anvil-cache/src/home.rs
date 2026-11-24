@@ -45,6 +45,18 @@ impl ServerMode {
     }
 }
 
+/// The rust-analyzer to run for type facts: `ANVIL_RUST_ANALYZER`, else a `rust-analyzer`
+/// on `PATH`.
+#[must_use]
+pub fn rust_analyzer_from_env() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("ANVIL_RUST_ANALYZER") {
+        return Some(PathBuf::from(path));
+    }
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|dir| dir.join("rust-analyzer"))
+        .find(|path| path.is_file())
+}
+
 impl Home {
     /// `$ANVIL_HOME`, or `~/.anvil`; `None` if neither it nor `HOME` is set.
     #[must_use]

@@ -210,7 +210,8 @@ fn check_against(root: &Path, cache: &CacheMode, revision: &str) -> Result<anvil
             Home::at(scratch.as_ref().expect("made above").path().to_path_buf())
         }
     };
-    let analysis = project.analyze(cache, &inputs)?;
+    // With a base, every rule runs: those that read it too.
+    let analysis = project.analyze_for(cache, &inputs, &project.running())?;
     let (base, base_analysis) = project.analyze_base(cache, &home, revision)?;
     let report = project.evaluate(&analysis, Some((&base, &base_analysis)))?;
     std::mem::forget((analysis, base_analysis));
@@ -248,7 +249,7 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &Relations::known(),
         &project.library,
     )?;
-    let analysis = project.analyze(cache, &inputs)?;
+    let analysis = project.analyze_for(cache, &inputs, &[&rule])?;
     let mut store = Store::new(Facts::of(&analysis.facts), &[&rule]);
     store.evaluate_library(&project.library, &[&rule])?;
     let answers = store.answers(&rule)?;

@@ -166,7 +166,7 @@ error, not a pass.
 ```text
 datafox            + programs: rules, recursion, aggregates, facts; parse_program
 crates/
-├── anvil-cache    Inputs over a Source: the worktree, or a git tree
+├── anvil-cache    a base revision's tree, extracted into ~/.anvil/bases
 ├── anvil-rust     + bodies, signatures, literals, docs; Cargo facts
 ├── anvil-scip     rust-analyzer's SCIP index, as anvil facts (new)
 ├── anvil-check    rule files as programs; .anvil/lib; base: relations;
@@ -280,6 +280,47 @@ As built:
 - The facts are cached by the digest of every input the check read; a
   check runs rust-analyzer only when one changed.
 
+As built:
+
+- Occurrences carry no column anvil has (`rust:method_call` has a line),
+  so a call is matched by file, line and method name. Two calls of the
+  same name on one line on different types get both targets.
+- Only functions and methods (`name().`) are targets: a field of the
+  same name (`name.`) isn't.
+- A target defined in the workspace is the anvil symbol defined at the
+  definition occurrence's file and line with its name; derived impls
+  (`#[derive(Clone)]`) have none and are named by their path
+  (`anvil_cache::home::Home::clone`).
+- The cache key is the digest of what `Inputs` read, rust-analyzer's
+  path, size and modification time, and anvil's version. rust-analyzer
+  reads more than anvil does, so `Cargo.lock`, `rust-toolchain(.toml)`
+  and `.cargo/config.toml` are read through `Inputs` too; a file only
+  rust-analyzer reads (an `include!`d one) can change unseen. One file
+  per tree is kept, `types/<digest of its path>`.
+- Facts are computed when a rule that isn't off reads
+  `rust:method_target` (or its `base:` form), and for `anvil query`
+  when the query does. rust-analyzer is `ANVIL_RUST_ANALYZER`, a
+  `rust-analyzer` on `PATH`, or `rustup which rust-analyzer`; the
+  server uses its own environment's.
+- For the working tree rust-analyzer builds in the project's `target`,
+  as an editor's does. For a base tree it's given the project's
+  `target` (`cargo.targetDir`): dependencies are shared, and the base's
+  crates have other paths, so cargo keeps their artifacts apart.
+- anvil's own rules don't read type facts: its self-check runs on every
+  `cargo test`, uncached, and would need rust-analyzer and 10 s.
+  `crates/anvil/tests/types.rs` checks the path with a rust-analyzer
+  that serves a written index, and once (`--ignored`) with the real one.
+
+Measured on rust-analyzer (9c74e78e, M4 Pro, three interleaved runs,
+`bench/results/*-types-cost.txt`): rust-analyzer takes 53–55 s and 4.3
+GB, once per change; a check with type facts kept takes 735 ms against
+490 ms for the same project without type rules (40 ms to read them, the
+rest is the two rules over 121k method edges). It gives 99.2% of method
+calls a target (90,630 of 91,402). Of the 121,392 `method` references
+anvil finds by name, 90,289 (74%) aren't calls rust-analyzer finds, and
+12,876 calls into the workspace it finds have no `method` reference.
+A typed `unwrap` rule finds 912 where the name finds 925.
+
 ### Lifecycle and failure semantics
 
 - A program that isn't stratifiable, or names an unknown relation, fails
@@ -301,7 +342,7 @@ As built:
 rust-analyzer runs build scripts and proc macros, as `cargo check`
 does; a rule naming a precise relation opts a project into that. The
 report's stages time the library (`library`) and each rule (`evaluate.<rule>`),
-and include `base` and `scip` when they ran.
+and include `base.*` and `types` when they ran.
 
 ### Rollout and validation
 
@@ -373,6 +414,10 @@ Rules stay limited to names, and no existing project can adopt one.
 
 ## Future possibilities
 
+- Method references from type facts: with them, `ref`'s `method` edges
+  (74% wrong on rust-analyzer) could be rust-analyzer's, and lifting
+  could use them, making `dep` and cycles precise for projects that opt
+  in.
 - More precise relations from SCIP: implementations of traits across
   crates, references from macro expansions.
 - Rules over other languages' facts, once there are frontends.

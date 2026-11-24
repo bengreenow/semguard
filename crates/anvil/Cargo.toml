@@ -16,6 +16,8 @@ serde_json.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
+protobuf.workspace = true
+scip.workspace = true
 tempfile.workspace = true
 
 [lints]

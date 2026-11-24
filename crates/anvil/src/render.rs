@@ -205,6 +205,7 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
         "timings_ms": {
             "extract": millis(report.extract()),
             "derive": millis(report.derive()),
+            "types": millis(report.types()),
             "evaluate": millis(report.evaluate()),
             "base": millis(report.base()),
             "total": millis(report.total()),

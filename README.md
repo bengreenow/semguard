@@ -44,6 +44,15 @@ A project adopts a rule without fixing everything it finds first:
 only to what `main` didn't have. Rules can ask about the base too
 (`!base:ref(From, To, _, _, _)`: no new callers of `legacy`).
 
+Where a rule needs types, `rust:method_target` says what a method call
+calls, from rust-analyzer (run once per change, then kept):
+
+```prolog
+% Only `store` executes SQL.
+rust:method_target(From, "sqlx::query::Query::execute", File, Line),
+!within(From, "app::store")
+```
+
 It is fast enough to run after every agent turn, and `pi-anvil` does: it
 hands the agent the violations its turn introduced, and the agent fixes
 them before it stops.
@@ -57,5 +66,7 @@ usually finds its answer ready. `--no-server`, `ANVIL_SERVER=off` and
 `CI` check in the process instead; `anvil server status` says what the
 server keeps.
 
-See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design, and
-[RFD0002](docs/rfds/RFD0002-anvil-server.md) for the server.
+See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design,
+[RFD0002](docs/rfds/RFD0002-anvil-server.md) for the server, and
+[RFD0003](docs/rfds/RFD0003-more-rules.md) for programs, the newer
+facts, base revisions and types.

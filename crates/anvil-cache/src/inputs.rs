@@ -37,7 +37,7 @@ impl Kind {
 }
 
 /// How a path was looked at. A path looked at in two ways is two inputs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Look {
     Kind,
     Read,
@@ -86,6 +86,41 @@ impl Inputs {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert((path.to_path_buf(), look), seen);
+    }
+
+    /// The digest of what was read: every file's contents, every path's kind and every
+    /// directory's entries, not when they were seen. The same project read the same way has
+    /// the same fingerprint, whatever its files' times.
+    #[must_use]
+    pub fn fingerprint(&self) -> Digest {
+        let seen = self
+            .seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut entries: Vec<(&PathBuf, Look, Vec<u8>)> = seen
+            .iter()
+            .map(|((path, look), seen)| {
+                let what = match seen {
+                    Seen::Kind(kind) => vec![*kind as u8],
+                    Seen::Read { digest, .. } | Seen::Listed(digest) => digest.as_ref().to_vec(),
+                };
+                (path, *look, what)
+            })
+            .collect();
+        entries.sort();
+        let looks: Vec<[u8; 1]> = entries.iter().map(|(_, look, _)| [*look as u8]).collect();
+        Digest::of_parts(
+            entries
+                .iter()
+                .zip(&looks)
+                .flat_map(|((path, _, what), look)| {
+                    [
+                        path.as_os_str().as_encoded_bytes(),
+                        look.as_slice(),
+                        what.as_slice(),
+                    ]
+                }),
+        )
     }
 
     /// What is at `path`.
@@ -240,6 +275,27 @@ fn list(path: &Path) -> io::Result<(Vec<PathBuf>, Digest)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_reads_have_the_same_fingerprint() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("a.rs");
+        let fingerprint = || {
+            let inputs = Inputs::new();
+            inputs.read(&file).unwrap();
+            inputs.is_file(&tmp.path().join("b.rs"));
+            inputs.fingerprint()
+        };
+        fs::write(&file, "fn a() {}").unwrap();
+        let first = fingerprint();
+        fs::write(&file, "fn a() {}").unwrap();
+        assert_eq!(fingerprint(), first, "a file written again, unchanged");
+        fs::write(&file, "fn b() {}").unwrap();
+        assert_ne!(fingerprint(), first, "a file changed");
+        fs::write(&file, "fn a() {}").unwrap();
+        fs::write(tmp.path().join("b.rs"), "").unwrap();
+        assert_ne!(fingerprint(), first, "a file looked for appeared");
+    }
 
     #[test]
     fn nothing_changed_is_nothing_changed() {

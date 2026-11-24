@@ -155,7 +155,8 @@ impl Relations {
     pub fn known() -> Self {
         let now = anvil_graph::CORE_RELATIONS
             .iter()
-            .chain(anvil_rust::RELATIONS);
+            .chain(anvil_rust::RELATIONS)
+            .chain(anvil_scip::RELATIONS);
         let base = now
             .clone()
             .map(|&(relation, arity)| (format!("{BASE}{relation}"), arity));

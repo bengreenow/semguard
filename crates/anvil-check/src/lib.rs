@@ -7,6 +7,7 @@ pub mod evaluate;
 pub mod project;
 pub mod rules;
 pub mod store;
+pub mod types;
 
 pub use compare::{Baseline, Gone, Identity};
 pub use config::{Config, Severity};

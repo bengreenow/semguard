@@ -13,6 +13,7 @@ use crate::config::{Config, ConfigError, Severity};
 use crate::evaluate::{EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::store::Facts;
+use crate::types;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -28,6 +29,8 @@ pub enum Error {
     Baseline(#[from] BaselineError),
     #[error(transparent)]
     Base(#[from] anvil_cache::BaseError),
+    #[error("type facts: {0}")]
+    Types(#[from] anvil_scip::ScipError),
 }
 
 /// The directory `start` is in that has an `anvil.toml`, or else an `.anvil` directory; else
@@ -198,6 +201,12 @@ impl Report {
         self.stages.sum("cache.") + self.stages.sum("rust.")
     }
 
+    /// Type facts: running rust-analyzer, or reading what it found last time.
+    #[must_use]
+    pub fn types(&self) -> Duration {
+        self.stages.sum("types")
+    }
+
     /// Lifting, cycles and the core relations.
     #[must_use]
     pub fn derive(&self) -> Duration {
@@ -243,7 +252,34 @@ impl Project {
     /// # Errors
     /// If a manifest can't be read.
     pub fn analyze(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Analysis, Error> {
-        self.analyze_tree(&self.root, cache, inputs)
+        let running: Vec<&Rule> = self
+            .running()
+            .into_iter()
+            .filter(|rule| !rule.needs_base())
+            .collect();
+        self.analyze_for(cache, inputs, &running)
+    }
+
+    /// Analyzes the project for `rules`: with type facts if one of them reads them.
+    ///
+    /// # Errors
+    /// As [`Self::analyze`].
+    pub fn analyze_for(
+        &self,
+        cache: &CacheMode,
+        inputs: &Inputs,
+        rules: &[&Rule],
+    ) -> Result<Analysis, Error> {
+        self.analyze_tree(&self.root, cache, inputs, reads(rules, types::RELATION))
+    }
+
+    /// The rules that aren't off.
+    #[must_use]
+    pub fn running(&self) -> Vec<&Rule> {
+        self.rules
+            .iter()
+            .filter(|rule| rule.severity != Severity::Off)
+            .collect()
     }
 
     /// Extracts `revision`'s tree into `home` (or finds it there) and analyzes it as the
@@ -262,7 +298,19 @@ impl Project {
         let started = Instant::now();
         let base = anvil_cache::checkout(home, &self.root, revision)?;
         let checkout = started.elapsed();
-        let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new())?;
+        // Type facts of the base are read as `base:` relations, and by every rule that runs
+        // against the base alone.
+        let running = self.running();
+        let alone: Vec<&Rule> = running
+            .iter()
+            .copied()
+            .filter(|rule| !rule.needs_base())
+            .collect();
+        let types = reads(
+            &running,
+            &format!("{}{}", crate::store::BASE, types::RELATION),
+        ) || reads(&alone, types::RELATION);
+        let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), types)?;
         let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
         analysis.stages = Stages(
             stages
@@ -278,18 +326,20 @@ impl Project {
         tree: &Path,
         cache: &CacheMode,
         inputs: &Inputs,
+        types: bool,
     ) -> Result<Analysis, Error> {
         let mut stages = Stages::default();
         let key = anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
-        let files = match cache {
+        let (files, project) = match cache {
             CacheMode::Home(home) => {
                 let configured = self.config.project_id.as_deref();
                 let id = stages.time("cache.project_id", || {
                     home.project_id(&self.root, configured)
                 });
-                stages.time("cache.open", || FileCache::open(home, &id, tree, &key))
+                let files = stages.time("cache.open", || FileCache::open(home, &id, tree, &key));
+                (files, Some((home, id)))
             }
-            CacheMode::Disabled => FileCache::disabled(),
+            CacheMode::Disabled => (FileCache::disabled(), None),
         };
         let excluded = |path: &str| self.config.excludes(path);
         let rust = anvil_rust::analyze(tree, &files, &excluded, inputs)?;
@@ -298,11 +348,25 @@ impl Project {
         stages.push("rust.resolve", rust.stages.resolve);
         stages.time("cache.save", || files.save());
 
-        let facts = stages.time("derive", || {
+        let mut facts = stages.time("derive", || {
             let mut facts = core_facts(&rust.graph).facts;
             facts.extend(rust.facts);
             facts
         });
+        if types {
+            let keep = project
+                .as_ref()
+                .map(|(home, project)| types::Keep { home, project });
+            let started = Instant::now();
+            let target_dir = self.root.join("target");
+            let tree = types::Tree {
+                root: tree,
+                target_dir: (tree != self.root).then_some(target_dir.as_path()),
+            };
+            let targets = types::method_targets(&tree, &facts, keep, inputs)?;
+            types::insert(&mut facts, targets);
+            stages.push("types", started.elapsed());
+        }
         Ok(Analysis {
             graph: rust.graph,
             facts,
@@ -397,4 +461,12 @@ impl Project {
         std::thread::spawn(move || drop(analysis));
         report
     }
+}
+
+/// Whether one of `rules` reads `relation`.
+fn reads(rules: &[&Rule], relation: &str) -> bool {
+    rules
+        .iter()
+        .flat_map(|rule| &rule.relations)
+        .any(|read| read == relation)
 }

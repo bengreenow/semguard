@@ -219,6 +219,7 @@ child's item) lifts to nothing: it never joins two siblings.
 | `rust:test_only(S)` | `S` is under `#[cfg(test)]` or is a `#[test]` |
 | `rust:unsafe(S)` | `S` is an `unsafe fn` or contains an `unsafe` block |
 | `rust:method_call(From, Name, File, Line)` | `From` calls a method `.Name(...)` |
+| `rust:method_target(From, Target, File, Line)` | that call calls `Target`, by rust-analyzer (RFD0003) |
 | `rust:unresolved(From, Path, File, Line)` | a path in `From` anvil couldn't resolve |
 
 ### Extracting Rust
