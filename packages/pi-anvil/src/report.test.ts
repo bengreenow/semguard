@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { findRoot } from "./index.ts";
+import { introduced, messageForAgent, parseReport, ReportError, type Violation } from "./report.ts";
+
+function violation(rule: string, from: string, line: number, severity: "error" | "warning" = "error"): Violation {
+  return {
+    rule,
+    severity,
+    summary: `${rule} summary`,
+    file: "src/lib.rs",
+    line,
+    bindings: [
+      ["From", from],
+      ["To", "std::env::var"],
+      ["File", "src/lib.rs"],
+      ["Line", line],
+    ],
+  };
+}
+
+const json = JSON.stringify({
+  passed: false,
+  violations: [
+    {
+      rule: "env-chokepoint",
+      severity: "error",
+      summary: "Only config reads the environment.",
+      file: "src/lib.rs",
+      line: 6,
+      bindings: { From: "demo::port", To: "std::env::var", File: "src/lib.rs", Line: 6 },
+    },
+  ],
+  counts: { errors: 1, warnings: 0 },
+  rules: [
+    {
+      name: "env-chokepoint",
+      severity: "error",
+      summary: "Only config reads the environment.",
+      help: "Ask config.",
+      path: ".anvil/rules/env-chokepoint.dl",
+    },
+  ],
+  timings_ms: { extract: 1, derive: 1, evaluate: 1, total: 3 },
+});
+
+test("a report parses, keeping the bindings in order", () => {
+  const report = parseReport(json);
+  assert.equal(report.passed, false);
+  assert.equal(report.totalMs, 3);
+  assert.deepEqual(report.violations.map((v) => v.bindings.map(([name]) => name)), [["From", "To", "File", "Line"]]);
+  assert.deepEqual(report.rules.map((rule) => rule.path), [".anvil/rules/env-chokepoint.dl"]);
+});
+
+test("a report that isn't one is an error that says what's wrong", () => {
+  assert.throws(() => parseReport("not json"), ReportError);
+  assert.throws(() => parseReport(JSON.stringify({ passed: true, violations: [{}], rules: [] })), /violations\[0\]/);
+});
+
+test("a violation that only moved is not introduced", () => {
+  assert.deepEqual(introduced([violation("env", "a::f", 3)], [violation("env", "a::f", 9)]), []);
+});
+
+test("a violation about something else is introduced", () => {
+  const added = violation("env", "a::g", 4);
+  assert.deepEqual(introduced([violation("env", "a::f", 3)], [violation("env", "a::f", 3), added]), [added]);
+});
+
+test("a second violation about the same things is introduced, at its new site", () => {
+  const added = violation("env", "a::f", 12);
+  assert.deepEqual(introduced([violation("env", "a::f", 3)], [violation("env", "a::f", 3), added]), [added]);
+});
+
+test("a fixed violation introduces nothing", () => {
+  assert.deepEqual(introduced([violation("env", "a::f", 3)], []), []);
+});
+
+test("the agent is told what it broke and why the rule exists", () => {
+  const report = parseReport(json);
+  const message = messageForAgent(report.violations, report.rules);
+  assert.match(message, /introduced 1 violation of the project's rules/);
+  assert.match(message, /error\[env-chokepoint\]: Only config reads the environment\.\n  --> src\/lib\.rs:6\n   = From: demo::port, To: std::env::var/);
+  assert.match(message, /env-chokepoint \(\.anvil\/rules\/env-chokepoint\.dl\): Only config reads the environment\.\nAsk config\./);
+});
+
+test("the root is the nearest directory with anvil.toml or .anvil", () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-anvil-"));
+  mkdirSync(join(root, ".anvil"));
+  mkdirSync(join(root, "crates", "a", "src"), { recursive: true });
+  assert.equal(findRoot(join(root, "crates", "a", "src")), root);
+});
