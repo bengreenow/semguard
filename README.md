@@ -27,4 +27,14 @@ It is fast enough to run after every agent turn, and `pi-anvil` does: it
 hands the agent the violations its turn introduced, and the agent fixes
 them before it stops.
 
-See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design.
+`anvil check` asks `anvil server`, starting it if none runs: one daemon
+per anvil home that keeps each project's last report and everything it
+was computed from. A check of a project that hasn't changed is answered
+by looking at its files again, and the server checks a project again as
+soon as a change to it settles, so the check after an agent's edits
+usually finds its answer ready. `--no-server`, `ANVIL_SERVER=off` and
+`CI` check in the process instead; `anvil server status` says what the
+server keeps.
+
+See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design, and
+[RFD0002](docs/rfds/RFD0002-anvil-server.md) for the server.

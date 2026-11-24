@@ -20,6 +20,10 @@ checked; if it could then and can't at the end, the agent is told what broke.
 
 `/anvil` runs the check and shows the result.
 
+With `anvil server` (RFD0002), the check when a run starts also has the
+server watch the project, so the check when it settles is usually answered
+with a report the server computed while the agent worked.
+
 ## Install
 
 ```sh

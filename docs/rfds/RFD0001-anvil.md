@@ -322,6 +322,15 @@ user's home and are shared only when the user shares them (a CI cache).
 - `anvil check` on anvil itself, with its own rules, in `cargo test`.
 - Timings on anvil and on a large workspace, cold and cached.
 
+Measured (`bench/`, p50 of 5 runs of the `anvil check` process, Apple M4
+Pro): a cached check of rust-analyzer (953 files, 882 thousand facts)
+went from 1,381 ms to 494 ms by converting only the relations rules read
+and indexing their columns lazily, then to 244 ms after profiling
+(`bench/results/2026-11-24T16-*`, at a load of 15 to 21 from another
+benchmark); 206 ms on a quieter machine (`2026-11-24T17-34-08-680Z`).
+That is close to the 200 ms target; `anvil server` (RFD0002) takes an
+unchanged project to 16 ms.
+
 ## Drawbacks
 
 - A syntactic frontend reports what it can resolve, not what rustc
@@ -392,9 +401,10 @@ and reviewers keep catching some of them.
 ## Future possibilities
 
 - **`anvil server`**: a daemon, found or started by `anvil check` as
-  `xvp` finds `xvpd`, holding each project's graph warm and re-extracting
-  only the files that change, if measurements show a cached check is too
-  slow on large workspaces.
+  `xvp` finds `xvpd`. Done as [RFD0002](RFD0002-anvil-server.md), keeping
+  reports warm rather than graphs: an unchanged project is answered by
+  looking at its inputs again, a changed one is checked as soon as the
+  change settles.
 - Recursive rules in datafox, so a project can define its own derived
   relations.
 - A precise Rust frontend, and frontends for other languages.

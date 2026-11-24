@@ -165,6 +165,43 @@ progress; `anvil server status` lists what it keeps.
   sees it; a server of another build replaced; the server stopped.
 - bench: the cached and edit scenarios through the server.
 
+#### Measured
+
+`bench/run.ts`, 5 runs per point, wall time of the `anvil check` process
+(p50), on rust-analyzer (953 files, 882 thousand facts). The laptop is an
+M4 Pro (12 cores, load 4 to 7, under `~/.bench/bench-lock`); the studio an
+M1 Ultra (20 cores, load 16 to 26: another session was compiling).
+
+| rust-analyzer | laptop | studio |
+|---|---:|---:|
+| in the process, cached, before the server (5e56d77) | 206 ms | 209 ms |
+| in the process, cached (9ff47df) | 230 ms | 305 ms |
+| through the server, unchanged | **16 ms** | **14 ms** |
+| through the server, asked at once after an edit | 221 ms | 205 ms |
+| through the server, asked once the edit settled | **17 ms** | **18 ms** |
+| the edit settled (from the edit to the server's own check ending) | 260 ms | 254 ms |
+| the server's resident memory | 277–353 MiB | 286–385 MiB |
+
+Raw data: `bench/results/2026-11-24T17-34-*` (laptop) and
+`2026-11-24T17-41-*-studio` (studio).
+
+- **An unchanged project: 16 ms, under the 20 ms goal.** Of it, 7 ms is
+  starting the binary (`anvil --version` alone), 5 ms the server looking
+  at 2,285 inputs again, and 2 ms the socket, a 60 KB report and
+  rendering it (`2026-11-24T17-40Z-reused-breakdown.txt`). Starting the
+  process is the floor now.
+- **After an edit, the check usually finds its answer ready**: 17 ms once
+  the change has settled, which takes about 260 ms: FSEvents' latency, the
+  50 ms the watcher waits for changes to stop, and a 200 ms check. An
+  agent's turn is seconds long. Asked sooner, a check costs what it costs
+  in the process.
+- **Recording inputs costs nothing measurable**: the in-process gap above
+  is the two runs' load and order. Alternating the two builds on cached
+  rust-analyzer gives 197, 196 and 206 ms for 5e56d77 and 203, 198 and
+  203 ms for 9ff47df (`2026-11-24T17-38Z-inputs-overhead.txt`).
+- **The server keeps 280 to 385 MiB** for rust-analyzer: what its largest
+  check needed, kept by the allocator.
+
 ## Drawbacks
 
 - A daemon is another process to reason about when something goes wrong.
@@ -229,6 +266,8 @@ Every check costs a whole check: 244 ms on rust-analyzer, twice per run.
 
 - Whether to keep per-file summaries in the server's memory, so a changed
   project skips the cache's reads (about 30 ms of rust-analyzer's check).
+  Not now: a check asked before an edit settles is the only one that
+  pays for a check, and the cache's reads are a seventh of it.
 
 ### Out of scope
 
