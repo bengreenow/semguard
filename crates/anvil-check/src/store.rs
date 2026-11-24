@@ -82,10 +82,37 @@ pub struct FactIndex {
     relations: FxHashMap<String, Relation>,
 }
 
+/// The facts rules see: a project's, and a base revision's as `base:` relations.
+#[derive(Clone, Copy)]
+pub struct Facts<'a> {
+    pub now: &'a FactSet,
+    pub base: Option<&'a FactSet>,
+}
+
+/// What a base revision's relations are named in rules: `base:ref`, `base:rust:visibility`.
+pub const BASE: &str = "base:";
+
+impl<'a> Facts<'a> {
+    /// A project's facts, without a base.
+    #[must_use]
+    pub const fn of(now: &'a FactSet) -> Self {
+        Self { now, base: None }
+    }
+
+    /// The tuples of `relation`: a `base:` one is the base's, empty without a base.
+    #[must_use]
+    pub fn get(&self, relation: &str) -> &'a [Vec<FactValue>] {
+        match relation.strip_prefix(BASE) {
+            Some(relation) => self.base.map_or(&[], |base| base.get(relation)),
+            None => self.now.get(relation),
+        }
+    }
+}
+
 impl FactIndex {
     /// The `wanted` relations of `facts`. A relation no query names is never converted.
     #[must_use]
-    pub fn new<'a>(facts: &FactSet, wanted: impl IntoIterator<Item = &'a str>) -> Self {
+    pub fn new<'a>(facts: Facts<'_>, wanted: impl IntoIterator<Item = &'a str>) -> Self {
         let mut relations = FxHashMap::default();
         for name in wanted {
             if relations.contains_key(name) {
@@ -201,7 +228,7 @@ mod tests {
 
     #[test]
     fn a_scan_matches_the_whole_pattern() {
-        let index = FactIndex::new(&facts(), ["edge"]);
+        let index = FactIndex::new(Facts::of(&facts()), ["edge"]);
         assert_eq!(scan(&index, &[None, None]).len(), 3);
         assert_eq!(
             scan(&index, &[Some("a"), None]),
@@ -216,7 +243,7 @@ mod tests {
 
     #[test]
     fn estimates_use_the_rarest_bound_value() {
-        let index = FactIndex::new(&facts(), ["edge"]);
+        let index = FactIndex::new(Facts::of(&facts()), ["edge"]);
         let pattern = [
             Some(Value::String("a".into())),
             Some(Value::String("b".into())),
@@ -227,7 +254,7 @@ mod tests {
 
     #[test]
     fn relations_no_query_names_are_left_out() {
-        let index = FactIndex::new(&facts(), ["edge"]);
+        let index = FactIndex::new(Facts::of(&facts()), ["edge"]);
         assert_eq!(index.scan("unread", &[None]).count(), 0);
     }
 }

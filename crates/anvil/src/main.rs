@@ -10,6 +10,7 @@ use std::process::ExitCode;
 use anvil_cache::{Home, Inputs, ServerMode};
 use anvil_check::evaluate::Store;
 use anvil_check::rules::{Relations, parse};
+use anvil_check::store::Facts;
 use anvil_check::{CacheMode, Project, Severity, find_root};
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -42,7 +43,14 @@ enum Command {
         /// Check in this process.
         #[arg(long)]
         no_server: bool,
+        /// Compare against this revision: rules see its facts as `base:` relations, and a
+        /// violation it has too doesn't fail the check. Checks in this process.
+        #[arg(long, value_name = "REVISION")]
+        base: Option<String>,
     },
+    /// Accept every violation a check finds now: write them to the baseline file
+    /// (`.anvil/baseline.json`), so only new ones fail a check.
+    Baseline,
     /// Answer a Datalog query over the project's facts.
     Query {
         /// One or more datafox queries, separated by `;`.
@@ -108,15 +116,23 @@ fn run(cli: Cli) -> Result<ExitCode> {
         _ => CacheMode::Disabled,
     };
     match cli.command {
-        Command::Check { format, no_server } => {
-            let place = match &cache {
-                CacheMode::Home(home) if !no_server && ServerMode::from_env() == ServerMode::On => {
+        Command::Check {
+            format,
+            no_server,
+            base,
+        } => {
+            let place = match (&cache, base) {
+                (_, Some(revision)) => Place::Against(revision),
+                (CacheMode::Home(home), None)
+                    if !no_server && ServerMode::from_env() == ServerMode::On =>
+                {
                     Place::Server(home)
                 }
                 _ => Place::Here,
             };
             check(&root, &cache, &place, format)
         }
+        Command::Baseline => baseline(&root, &cache),
         Command::Query { query, format } => query_command(&root, &cache, &query, format),
         Command::Facts { relations } => facts(&root, &cache, &relations),
         Command::Rules => rules(&root),
@@ -134,6 +150,8 @@ enum Place<'a> {
     Server(&'a Home),
     /// In this process.
     Here,
+    /// In this process, against a base revision.
+    Against(String),
 }
 
 fn check(root: &Path, cache: &CacheMode, place: &Place<'_>, format: Format) -> Result<ExitCode> {
@@ -154,6 +172,7 @@ fn check(root: &Path, cache: &CacheMode, place: &Place<'_>, format: Format) -> R
             }
         },
         Place::Here => (check_here(root, cache)?, None),
+        Place::Against(revision) => (check_against(root, cache, revision)?, None),
     };
     match format {
         Format::Human => print!("{}", render::human(&report, served.as_ref())),
@@ -170,11 +189,52 @@ fn check_here(root: &Path, cache: &CacheMode) -> Result<anvil_check::Report> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let analysis = project.analyze(cache, &inputs)?;
-    let report = project.evaluate(&analysis)?;
+    let report = project.evaluate(&analysis, None)?;
     // The process is about to exit, and freeing the graph and its facts one allocation at a
     // time costs more than the rest of a cached check (140 ms of rust-analyzer's 500).
     std::mem::forget(analysis);
     Ok(report)
+}
+
+fn check_against(root: &Path, cache: &CacheMode, revision: &str) -> Result<anvil_check::Report> {
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
+    // Without a cache, the base's tree is kept only as long as the check.
+    let scratch = match cache {
+        CacheMode::Home(_) => None,
+        CacheMode::Disabled => Some(tempfile::tempdir()?),
+    };
+    let home = match (cache, &scratch) {
+        (CacheMode::Home(home), _) => home.clone(),
+        (CacheMode::Disabled, scratch) => {
+            Home::at(scratch.as_ref().expect("made above").path().to_path_buf())
+        }
+    };
+    let analysis = project.analyze(cache, &inputs)?;
+    let (base, base_analysis) = project.analyze_base(cache, &home, revision)?;
+    let report = project.evaluate(&analysis, Some((&base, &base_analysis)))?;
+    std::mem::forget((analysis, base_analysis));
+    Ok(report)
+}
+
+fn baseline(root: &Path, cache: &CacheMode) -> Result<ExitCode> {
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
+    let analysis = project.analyze(cache, &inputs)?;
+    let report = project.evaluate(&analysis, None)?;
+    let baseline = anvil_check::Baseline::of(&report.violations);
+    let path = root.join(&project.config.baseline);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(&path, baseline.to_json())?;
+    let relative = path.strip_prefix(root).unwrap_or(&path);
+    println!(
+        "{} accepted in {}.",
+        render::plural(baseline.len(), "violation", "violations"),
+        relative.display()
+    );
+    Ok(ExitCode::SUCCESS)
 }
 
 fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) -> Result<ExitCode> {
@@ -189,7 +249,7 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &project.library,
     )?;
     let analysis = project.analyze(cache, &inputs)?;
-    let mut store = Store::new(&analysis.facts, &[&rule]);
+    let mut store = Store::new(Facts::of(&analysis.facts), &[&rule]);
     store.evaluate_library(&project.library, &[&rule])?;
     let answers = store.answers(&rule)?;
     match format {

@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use anvil_check::{Binding, Report, Severity, Violation};
+use anvil_check::{Binding, Report, Severity, Status, Violation};
 use anvil_graph::FactValue;
 use anvil_server::Answer;
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ fn millis(duration: Duration) -> f64 {
     (duration.as_secs_f64() * 10_000.0).round() / 10.0
 }
 
-fn plural(count: usize, one: &str, many: &str) -> String {
+pub fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
@@ -27,7 +27,12 @@ pub struct Served {
 /// if it answered.
 pub fn human(report: &Report, served: Option<&Served>) -> String {
     let mut out = String::new();
-    for violation in &report.violations {
+    let new: Vec<&Violation> = report
+        .violations
+        .iter()
+        .filter(|violation| violation.status == Status::New)
+        .collect();
+    for violation in &new {
         human_violation(&mut out, violation);
     }
     let errors = report.count(Severity::Deny);
@@ -35,22 +40,67 @@ pub fn human(report: &Report, served: Option<&Served>) -> String {
     let rules = plural(report.rules.len(), "rule", "rules");
     let took = served.map_or_else(|| report.total(), |served| served.took);
     let took = format!("{:.0}ms", millis(took));
-    if report.violations.is_empty() {
+    // Against a base or a baseline, what's shown is what's new.
+    let (one, many) = if report.base.is_some() || report.count_status(Status::Baselined) > 0 {
+        ("new violation", "new violations")
+    } else {
+        ("violation", "violations")
+    };
+    if new.is_empty() {
         let _ = writeln!(
             out,
-            "No violations from {rules}, in {took} ({}).",
+            "No {many} from {rules}, in {took} ({}).",
             plural(report.files.total(), "file", "files")
         );
     } else {
         let _ = writeln!(
             out,
             "{} ({}, {}) from {rules}, in {took}.",
-            plural(report.violations.len(), "violation", "violations"),
+            plural(new.len(), one, many),
             plural(errors, "error", "errors"),
             plural(warnings, "warning", "warnings"),
         );
     }
+    human_accepted(&mut out, report);
     out
+}
+
+/// What a check didn't hold against the change: violations the base or the baseline has,
+/// rules it couldn't run, and baselined violations that are gone.
+fn human_accepted(out: &mut String, report: &Report) {
+    let existing = report.count_status(Status::Existing);
+    let baselined = report.count_status(Status::Baselined);
+    let mut accepted = Vec::new();
+    if let Some(base) = &report.base {
+        accepted.push(format!(
+            "{} in {} ({})",
+            plural(existing, "violation", "violations"),
+            base.revision,
+            &base.commit[..base.commit.len().min(12)]
+        ));
+    }
+    if baselined > 0 {
+        accepted.push(format!("{baselined} baselined"));
+    }
+    if !accepted.is_empty() {
+        let _ = writeln!(out, "Not shown: {}.", accepted.join(", "));
+    }
+    if !report.skipped.is_empty() {
+        let _ = writeln!(
+            out,
+            "Not run without --base: {}.",
+            report.skipped.join(", ")
+        );
+    }
+    let gone: usize = report.gone.iter().map(|gone| gone.count).sum();
+    if gone > 0 {
+        let _ = writeln!(
+            out,
+            "{} the baseline accepts {} gone: `anvil baseline` drops them.",
+            plural(gone, "violation", "violations"),
+            if gone == 1 { "is" } else { "are" }
+        );
+    }
 }
 
 fn human_violation(out: &mut String, violation: &Violation) {
@@ -106,6 +156,7 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
                 "file": violation.site.as_ref().map(|site| &site.file),
                 "line": violation.site.as_ref().map(|site| site.line),
                 "bindings": bindings_json(&violation.bindings),
+                "status": violation.status.as_str(),
             })
         })
         .collect();
@@ -115,7 +166,23 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
         "counts": {
             "errors": report.count(Severity::Deny),
             "warnings": report.count(Severity::Warn),
+            "existing": report.count_status(Status::Existing),
+            "baselined": report.count_status(Status::Baselined),
         },
+        "skipped": report.skipped,
+        "base": report.base.as_ref().map(|base| json!({
+            "revision": base.revision,
+            "commit": base.commit,
+        })),
+        "gone": report
+            .gone
+            .iter()
+            .map(|gone| json!({
+                "rule": gone.identity.rule,
+                "bindings": gone.identity.bindings,
+                "count": gone.count,
+            }))
+            .collect::<Vec<_>>(),
         "rules": report
             .rules
             .iter()
@@ -139,6 +206,7 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
             "extract": millis(report.extract()),
             "derive": millis(report.derive()),
             "evaluate": millis(report.evaluate()),
+            "base": millis(report.base()),
             "total": millis(report.total()),
         },
         "stages_ms": Value::Object(

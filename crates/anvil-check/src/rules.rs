@@ -14,6 +14,7 @@ use datafox::{Clause, Program, Query, Term};
 use rustc_hash::FxHashMap;
 
 use crate::config::{Config, Severity};
+use crate::store::BASE;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RuleError {
@@ -134,19 +135,33 @@ pub struct Rule {
     pub reads: Vec<String>,
 }
 
+impl Rule {
+    /// Whether the rule reads a base revision's relations, so it runs only against one.
+    #[must_use]
+    pub fn needs_base(&self) -> bool {
+        self.relations
+            .iter()
+            .any(|relation| relation.starts_with(BASE))
+    }
+}
+
 /// The relations rules may name, with their arities.
 #[derive(Debug, Clone)]
-pub struct Relations(FxHashMap<&'static str, usize>);
+pub struct Relations(FxHashMap<String, usize>);
 
 impl Relations {
-    /// The core relations and every frontend's.
+    /// The core relations and every frontend's, and each as a base revision's (`base:ref`).
     #[must_use]
     pub fn known() -> Self {
+        let now = anvil_graph::CORE_RELATIONS
+            .iter()
+            .chain(anvil_rust::RELATIONS);
+        let base = now
+            .clone()
+            .map(|&(relation, arity)| (format!("{BASE}{relation}"), arity));
         Self(
-            anvil_graph::CORE_RELATIONS
-                .iter()
-                .chain(anvil_rust::RELATIONS)
-                .copied()
+            now.map(|&(relation, arity)| (relation.to_owned(), arity))
+                .chain(base)
                 .collect(),
         )
     }
@@ -189,7 +204,7 @@ impl Relations {
             }
             let expected = self
                 .0
-                .get(relation.as_str())
+                .get(relation)
                 .copied()
                 .or_else(|| library.arity(relation));
             match expected {
@@ -204,7 +219,7 @@ impl Relations {
                     let candidates = self
                         .0
                         .keys()
-                        .copied()
+                        .map(String::as_str)
                         .chain(library.arities.keys().map(String::as_str))
                         .chain(defined.iter().copied());
                     if let Some(close) = closest(relation, candidates) {
@@ -594,6 +609,7 @@ mod tests {
     fn every_relation_of_anvils_is_read_as_a_relation_not_a_builtin() {
         // datafox reads some names (`contains`, `before`) as builtins wherever they appear.
         for (relation, arity) in &Relations::known().0 {
+            let relation = relation.as_str();
             let args = vec!["_"; *arity].join(", ");
             let query = datafox::parse_query(&format!("{relation}({args})")).unwrap();
             assert!(

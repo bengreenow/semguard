@@ -254,6 +254,20 @@ cache 9.4 → 12.3 MB, a cold check 596 → 652 ms and a cached one 266 →
   with counts. `anvil baseline` writes it from a check. Baselined and
   existing violations don't fail a check; both are in the report.
 
+As built:
+
+- The base's tree is extracted with `git archive` (which writes nothing
+  to the repository) into `~/.anvil/bases/<commit>`, once, and analyzed
+  as a worktree of the same project, so the project's cache serves its
+  unchanged files. On rust-analyzer the first `--base` extracts 28 MB in
+  0.6 s; after that a check with `--base` costs two cached checks
+  (0.63 s against 0.27 s).
+- `--base` checks in the process: `anvil server` keeps one report per
+  project, of its working tree. The baseline is read through `Inputs`, so
+  the server sees it change.
+- A violation's status (`new`, `existing`, `baselined`) is in the JSON
+  report; people see the new ones, and a line counting the rest.
+
 ### Types
 
 - `anvil-scip` runs `rust-analyzer scip <root>` to a temporary file and

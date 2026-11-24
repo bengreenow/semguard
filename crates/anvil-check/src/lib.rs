@@ -1,13 +1,17 @@
 //! Checking a project: `anvil.toml` ([`config`]), rules in `.anvil/rules` ([`rules`]), and
 //! their evaluation against the project's facts ([`evaluate`], [`project`]).
 
+pub mod compare;
 pub mod config;
 pub mod evaluate;
 pub mod project;
 pub mod rules;
 pub mod store;
 
+pub use compare::{Baseline, Gone, Identity};
 pub use config::{Config, Severity};
-pub use evaluate::{Binding, Site, Violation};
-pub use project::{Analysis, CacheMode, Error, Project, Report, RuleInfo, Stages, find_root};
+pub use evaluate::{Binding, Site, Status, Violation};
+pub use project::{
+    Analysis, BaseInfo, CacheMode, Error, Project, Report, RuleInfo, Stages, find_root,
+};
 pub use rules::Rule;

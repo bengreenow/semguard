@@ -3,14 +3,14 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anvil_graph::{FactSet, FactValue};
+use anvil_graph::FactValue;
 use datafox::{DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, Value};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::config::Severity;
 use crate::rules::{Library, Rule};
-use crate::store::FactIndex;
+use crate::store::{FactIndex, Facts};
 
 #[derive(Debug, thiserror::Error)]
 #[error("rule `{rule}`: {source}")]
@@ -43,6 +43,32 @@ pub struct Site {
     pub line: u32,
 }
 
+/// Whether a violation fails a check.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Neither the base nor the baseline has it: it fails the check if its rule denies.
+    #[default]
+    New,
+    /// The base revision has it too.
+    Existing,
+    /// The baseline accepts it.
+    Baselined,
+}
+
+impl Status {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Existing => "existing",
+            Self::Baselined => "baselined",
+        }
+    }
+}
+
 /// One answer to a rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Violation {
@@ -54,6 +80,9 @@ pub struct Violation {
     pub site: Option<Site>,
     /// The answer's variables, in the order the rule names them.
     pub bindings: Vec<(String, Binding)>,
+    /// Whether it fails the check: new, or already in the base or the baseline.
+    #[serde(default)]
+    pub status: Status,
 }
 
 /// The facts some rules read, as a datafox store, the library's relations over them, and
@@ -69,13 +98,15 @@ impl Store {
     /// The store for `rules`: [`Store::answers`] finds nothing in any relation of anvil's
     /// they don't read, nor in the library's until [`Store::evaluate_library`].
     #[must_use]
-    pub fn new(facts: &FactSet, rules: &[&Rule]) -> Self {
+    pub fn new(facts: Facts<'_>, rules: &[&Rule]) -> Self {
         let relations = rules
             .iter()
             .flat_map(|rule| rule.relations.iter().map(String::as_str));
         let storage = FactIndex::new(facts, relations);
         let mut definitions = FxHashMap::default();
-        for row in facts.get("defined_at") {
+        let base = facts.base.map_or_default(|base| base.get("defined_at"));
+        // The project's own definitions win: a symbol defined in both is where it is now.
+        for row in base.iter().chain(facts.now.get("defined_at")) {
             if let [
                 FactValue::Str(symbol),
                 FactValue::Str(file),
@@ -213,7 +244,7 @@ pub struct Evaluated {
 ///
 /// # Errors
 /// If a rule can't be evaluated.
-pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Evaluated, EvalError> {
+pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> {
     let mut violations = Vec::new();
     let mut took = Vec::new();
     for rule in rules.iter().filter(|rule| rule.severity != Severity::Off) {
@@ -227,6 +258,7 @@ pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Evaluated, EvalError> {
                 summary: rule.summary.clone(),
                 site: store.site(&bindings),
                 bindings,
+                status: Status::New,
             });
         }
     }
@@ -244,6 +276,8 @@ pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Evaluated, EvalError> {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    use anvil_graph::FactSet;
 
     use super::*;
     use crate::rules::{Library, Relations, parse};
@@ -281,7 +315,7 @@ mod tests {
     }
 
     fn store(rule: &Rule) -> Store {
-        Store::new(&facts(), &[rule])
+        Store::new(Facts::of(&facts()), &[rule])
     }
 
     fn rule(source: &str, severity: Severity) -> Rule {
@@ -303,7 +337,7 @@ mod tests {
             Severity::Deny,
         );
         let store = store(&rule);
-        let violations = evaluate(&[rule], &store).unwrap().violations;
+        let violations = evaluate(&[&rule], &store).unwrap().violations;
         assert_eq!(violations.len(), 1);
         let violation = &violations[0];
         assert_eq!(violation.summary, "Only `config` reads the environment.");
@@ -327,7 +361,7 @@ mod tests {
             Severity::Warn,
         );
         let store = store(&rule);
-        let violations = evaluate(&[rule], &store).unwrap().violations;
+        let violations = evaluate(&[&rule], &store).unwrap().violations;
         assert_eq!(
             violations[0].site,
             Some(Site {
@@ -341,13 +375,15 @@ mod tests {
     fn rules_that_are_off_are_not_run() {
         let rule = rule("ref(From, _, _, _, _)", Severity::Off);
         let store = store(&rule);
-        assert_eq!(evaluate(&[rule], &store).unwrap().violations, []);
+        assert_eq!(evaluate(&[&rule], &store).unwrap().violations, []);
     }
 }
 
 #[cfg(test)]
 mod program_tests {
     use std::path::Path;
+
+    use anvil_graph::FactSet;
 
     use super::*;
     use crate::rules::{Library, Relations, parse};
@@ -388,9 +424,9 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(&facts(), &[&rule]);
+        let mut store = Store::new(Facts::of(&facts()), &[&rule]);
         store.evaluate_library(&lib, &[&rule]).unwrap();
-        evaluate(&[rule], &store).unwrap().violations
+        evaluate(&[&rule], &store).unwrap().violations
     }
 
     fn bound(violation: &Violation, name: &str) -> String {
@@ -460,8 +496,8 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(&facts, &[&rule]);
+        let mut store = Store::new(Facts::of(&facts), &[&rule]);
         store.evaluate_library(&lib, &[&rule]).unwrap();
-        evaluate(&[rule], &store).unwrap().violations
+        evaluate(&[&rule], &store).unwrap().violations
     }
 }

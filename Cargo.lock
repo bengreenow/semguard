@@ -83,6 +83,7 @@ dependencies = [
  "rustc-hash",
  "serde",
  "tempfile",
+ "thiserror",
 ]
 
 [[package]]
@@ -96,6 +97,7 @@ dependencies = [
  "globset",
  "rustc-hash",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "toml",

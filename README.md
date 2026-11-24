@@ -38,6 +38,12 @@ in_layer(S, L) :- layer(M, L), within(S, M).
 ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 ```
 
+A project adopts a rule without fixing everything it finds first:
+`anvil baseline` accepts what a check finds now (in
+`.anvil/baseline.json`), and `anvil check --base main` holds a change
+only to what `main` didn't have. Rules can ask about the base too
+(`!base:ref(From, To, _, _, _)`: no new callers of `legacy`).
+
 It is fast enough to run after every agent turn, and `pi-anvil` does: it
 hands the agent the violations its turn introduced, and the agent fixes
 them before it stops.

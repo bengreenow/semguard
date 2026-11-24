@@ -3,14 +3,16 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use anvil_cache::{FileCache, Home, Inputs};
+use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
 use serde::{Deserialize, Serialize};
 
+use crate::compare::{Baseline, BaselineError, Gone, classify};
 use crate::config::{Config, ConfigError, Severity};
-use crate::evaluate::{EvalError, Store, Violation, evaluate};
+use crate::evaluate::{EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
+use crate::store::Facts;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -22,6 +24,10 @@ pub enum Error {
     Workspace(#[from] anvil_rust::workspace::WorkspaceError),
     #[error(transparent)]
     Eval(#[from] EvalError),
+    #[error(transparent)]
+    Baseline(#[from] BaselineError),
+    #[error(transparent)]
+    Base(#[from] anvil_cache::BaseError),
 }
 
 /// The directory `start` is in that has an `anvil.toml`, or else an `.anvil` directory; else
@@ -56,6 +62,8 @@ pub struct Project {
     /// The facts and rules every rule may use.
     pub library: Library,
     pub rules: Vec<Rule>,
+    /// The violations it accepts for now.
+    pub baseline: Baseline,
 }
 
 /// How long each stage of a check took, in the order they ran.
@@ -65,6 +73,10 @@ pub struct Stages(Vec<(String, Duration)>);
 impl Stages {
     fn push(&mut self, stage: impl Into<String>, took: Duration) {
         self.0.push((stage.into(), took));
+    }
+
+    fn extend(&mut self, other: Self) {
+        self.0.extend(other.0);
     }
 
     /// Runs `f` as the stage `stage`.
@@ -120,12 +132,28 @@ impl RuleInfo {
     }
 }
 
+/// The base revision a check compared against.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BaseInfo {
+    pub revision: String,
+    pub commit: String,
+}
+
 /// What checking found.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Report {
     pub violations: Vec<Violation>,
     /// The rules that ran.
     pub rules: Vec<RuleInfo>,
+    /// Rules that read a base revision's relations, not run without one.
+    #[serde(default)]
+    pub skipped: Vec<String>,
+    /// The base revision the check compared against, if any.
+    #[serde(default)]
+    pub base: Option<BaseInfo>,
+    /// What the baseline accepts that the check no longer found.
+    #[serde(default)]
+    pub gone: Vec<Gone>,
     pub files: FileStats,
     pub symbols: usize,
     pub facts: usize,
@@ -135,15 +163,25 @@ pub struct Report {
 }
 
 impl Report {
+    /// How many new violations rules of `severity` have.
     #[must_use]
     pub fn count(&self, severity: Severity) -> usize {
         self.violations
             .iter()
-            .filter(|violation| violation.severity == severity)
+            .filter(|violation| violation.severity == severity && violation.status == Status::New)
             .count()
     }
 
-    /// Whether the check passed: no rule that denies has a violation.
+    /// How many violations have `status`.
+    #[must_use]
+    pub fn count_status(&self, status: Status) -> usize {
+        self.violations
+            .iter()
+            .filter(|violation| violation.status == status)
+            .count()
+    }
+
+    /// Whether the check passed: no rule that denies has a new violation.
     #[must_use]
     pub fn passed(&self) -> bool {
         self.count(Severity::Deny) == 0
@@ -171,6 +209,12 @@ impl Report {
     pub fn evaluate(&self) -> Duration {
         self.stages.sum("store") + self.stages.sum("library") + self.stages.sum("evaluate")
     }
+
+    /// Analyzing the base revision and running the rules against it alone.
+    #[must_use]
+    pub fn base(&self) -> Duration {
+        self.stages.sum("base.")
+    }
 }
 
 impl Project {
@@ -183,11 +227,13 @@ impl Project {
         let config = Config::load(root, inputs)?;
         let library = Library::load(root, &config, inputs)?;
         let rules = crate::rules::load(root, &config, &library, inputs)?;
+        let baseline = Baseline::load(root, &config, inputs)?;
         Ok(Self {
             root: root.to_path_buf(),
             config,
             library,
             rules,
+            baseline,
         })
     }
 
@@ -197,6 +243,42 @@ impl Project {
     /// # Errors
     /// If a manifest can't be read.
     pub fn analyze(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Analysis, Error> {
+        self.analyze_tree(&self.root, cache, inputs)
+    }
+
+    /// Extracts `revision`'s tree into `home` (or finds it there) and analyzes it as the
+    /// project is configured now, sharing the project's cache, so its unchanged files
+    /// aren't parsed again. Its reads aren't the project's: a commit's tree never changes.
+    ///
+    /// # Errors
+    /// If `revision` isn't a commit, its tree can't be extracted, or a manifest can't be
+    /// read.
+    pub fn analyze_base(
+        &self,
+        cache: &CacheMode,
+        home: &Home,
+        revision: &str,
+    ) -> Result<(Base, Analysis), Error> {
+        let started = Instant::now();
+        let base = anvil_cache::checkout(home, &self.root, revision)?;
+        let checkout = started.elapsed();
+        let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new())?;
+        let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
+        analysis.stages = Stages(
+            stages
+                .map(|(stage, took)| (format!("base.{stage}"), took))
+                .collect(),
+        );
+        Ok((base, analysis))
+    }
+
+    /// Analyzes the tree at `tree`: the project's own, or a base revision's.
+    fn analyze_tree(
+        &self,
+        tree: &Path,
+        cache: &CacheMode,
+        inputs: &Inputs,
+    ) -> Result<Analysis, Error> {
         let mut stages = Stages::default();
         let key = anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
         let files = match cache {
@@ -205,14 +287,12 @@ impl Project {
                 let id = stages.time("cache.project_id", || {
                     home.project_id(&self.root, configured)
                 });
-                stages.time("cache.open", || {
-                    FileCache::open(home, &id, &self.root, &key)
-                })
+                stages.time("cache.open", || FileCache::open(home, &id, tree, &key))
             }
             CacheMode::Disabled => FileCache::disabled(),
         };
         let excluded = |path: &str| self.config.excludes(path);
-        let rust = anvil_rust::analyze(&self.root, &files, &excluded, inputs)?;
+        let rust = anvil_rust::analyze(tree, &files, &excluded, inputs)?;
         stages.push("rust.workspace", rust.stages.workspace);
         stages.push("rust.load", rust.stages.load);
         stages.push("rust.resolve", rust.stages.resolve);
@@ -231,41 +311,79 @@ impl Project {
         })
     }
 
-    /// Runs the rules against an analysis.
+    /// Runs the rules against an analysis, and against a base revision's if given: a
+    /// violation the base has too is existing, one the baseline accepts is baselined.
     ///
     /// # Errors
     /// If a rule can't be evaluated.
-    pub fn evaluate(&self, analysis: &Analysis) -> Result<Report, Error> {
+    pub fn evaluate(
+        &self,
+        analysis: &Analysis,
+        base: Option<(&Base, &Analysis)>,
+    ) -> Result<Report, Error> {
         let mut stages = analysis.stages.clone();
-        let running: Vec<&Rule> = self
+        let on = self
             .rules
             .iter()
-            .filter(|rule| rule.severity != Severity::Off)
-            .collect();
-        let mut store = stages.time("store", || Store::new(&analysis.facts, &running));
-        stages.time("library", || {
-            store.evaluate_library(&self.library, &running)
-        })?;
-        let evaluated = evaluate(&self.rules, &store)?;
-        for (rule, took) in evaluated.took {
-            stages.push(format!("evaluate.{rule}"), took);
-        }
-        let violations = evaluated.violations;
-        // Nothing waits for the store to be freed.
-        std::thread::spawn(move || drop(store));
+            .filter(|rule| rule.severity != Severity::Off);
+        let (running, skipped): (Vec<&Rule>, Vec<&Rule>) =
+            on.partition(|rule| base.is_some() || !rule.needs_base());
+        let facts = Facts {
+            now: &analysis.facts,
+            base: base.map(|(_, analysis)| &analysis.facts),
+        };
+        let mut violations = self.violations(facts, &running, "", &mut stages)?;
+        let in_base = match base {
+            Some((_, base_analysis)) => {
+                stages.extend(base_analysis.stages.clone());
+                let comparable: Vec<&Rule> = running
+                    .iter()
+                    .copied()
+                    .filter(|rule| !rule.needs_base())
+                    .collect();
+                let facts = Facts::of(&base_analysis.facts);
+                Some(self.violations(facts, &comparable, "base.", &mut stages)?)
+            }
+            None => None,
+        };
+        let gone = classify(&mut violations, in_base.as_deref(), &self.baseline);
         Ok(Report {
             violations,
-            rules: self
-                .rules
-                .iter()
-                .filter(|rule| rule.severity != Severity::Off)
-                .map(RuleInfo::of)
-                .collect(),
+            rules: running.iter().map(|rule| RuleInfo::of(rule)).collect(),
+            skipped: skipped.iter().map(|rule| rule.name.clone()).collect(),
+            base: base.map(|(base, _)| BaseInfo {
+                revision: base.revision.clone(),
+                commit: base.commit.clone(),
+            }),
+            gone,
             files: analysis.files,
             symbols: analysis.graph.len(),
             facts: analysis.facts.len(),
             stages,
         })
+    }
+
+    /// The violations of `rules` over `facts`, timed as stages named after `prefix`.
+    fn violations(
+        &self,
+        facts: Facts<'_>,
+        rules: &[&Rule],
+        prefix: &str,
+        stages: &mut Stages,
+    ) -> Result<Vec<Violation>, Error> {
+        let started = Instant::now();
+        let mut store = Store::new(facts, rules);
+        stages.push(format!("{prefix}store"), started.elapsed());
+        let started = Instant::now();
+        store.evaluate_library(&self.library, rules)?;
+        stages.push(format!("{prefix}library"), started.elapsed());
+        let evaluated = evaluate(rules, &store)?;
+        for (rule, took) in evaluated.took {
+            stages.push(format!("{prefix}evaluate.{rule}"), took);
+        }
+        // Nothing waits for the store to be freed.
+        std::thread::spawn(move || drop(store));
+        Ok(evaluated.violations)
     }
 
     /// Analyzes the project and runs its rules.
@@ -274,7 +392,7 @@ impl Project {
     /// As [`Self::analyze`] and [`Self::evaluate`].
     pub fn check(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Report, Error> {
         let analysis = self.analyze(cache, inputs)?;
-        let report = self.evaluate(&analysis);
+        let report = self.evaluate(&analysis, None);
         // Nothing waits for the graph and its facts to be freed, one allocation at a time.
         std::thread::spawn(move || drop(analysis));
         report

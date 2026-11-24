@@ -16,6 +16,9 @@ pub const DEFAULT_RULES_DIR: &str = ".anvil/rules";
 /// The library's directory when `anvil.toml` doesn't say.
 pub const DEFAULT_LIB_DIR: &str = ".anvil/lib";
 
+/// The baseline file when `anvil.toml` doesn't say.
+pub const DEFAULT_BASELINE: &str = ".anvil/baseline.json";
+
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("reading {path}")]
@@ -92,6 +95,7 @@ struct RawFiles {
 struct RawRules {
     dir: Option<String>,
     lib: Option<String>,
+    baseline: Option<String>,
     #[serde(default)]
     warn: Vec<String>,
     #[serde(default)]
@@ -107,6 +111,8 @@ pub struct Config {
     pub rules_dir: PathBuf,
     /// The library's directory, relative to the project root.
     pub lib_dir: PathBuf,
+    /// The baseline file, relative to the project root.
+    pub baseline: PathBuf,
     /// Severities other than [`Severity::Deny`], by rule name.
     pub severities: FxHashMap<String, Severity>,
     exclude: GlobSet,
@@ -167,6 +173,7 @@ impl Config {
             project_id: raw.project.id,
             rules_dir: PathBuf::from(raw.rules.dir.as_deref().unwrap_or(DEFAULT_RULES_DIR)),
             lib_dir: PathBuf::from(raw.rules.lib.as_deref().unwrap_or(DEFAULT_LIB_DIR)),
+            baseline: PathBuf::from(raw.rules.baseline.as_deref().unwrap_or(DEFAULT_BASELINE)),
             severities,
             exclude,
             exclude_globs: raw.files.exclude,
