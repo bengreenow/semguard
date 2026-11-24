@@ -233,3 +233,45 @@ fn rust_facts_describe_impls_tests_and_visibility() {
     assert!(rows(&facts, "rust:crate").contains(&"bin:app app bin".to_owned()));
     assert_eq!(rows(&facts, "rust:unresolved"), Vec::<String>::new());
 }
+
+#[test]
+fn an_item_a_derive_gives_a_type_resolves_to_the_type() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(
+        root,
+        "src/lib.rs",
+        "mod config;\n\npub fn start() {\n    config::Config::default();\n}\n",
+    );
+    write(
+        root,
+        "src/config.rs",
+        "#[derive(Default)]\npub struct Config;\n",
+    );
+    let analysis = analyze(root);
+    assert!(
+        refs(&analysis.graph, RefKind::Call).contains(&pair("app::start", "app::config::Config")),
+        "{:#?}",
+        refs(&analysis.graph, RefKind::Call)
+    );
+    assert_eq!(
+        rows(&analysis.facts, "rust:unresolved"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_module_in_a_file_of_its_own_is_defined_there() {
+    let tmp = fixture();
+    let core = core_facts(&analyze(tmp.path()).graph);
+    let defined = rows(&core.facts, "defined_at");
+    assert!(
+        defined.contains(&"app::config src/config.rs 1".to_owned()),
+        "{defined:#?}"
+    );
+    assert!(
+        defined.contains(&"app::graph src/graph/mod.rs 1".to_owned()),
+        "{defined:#?}"
+    );
+}

@@ -81,8 +81,9 @@ pub struct Dependency {
 
 impl Workspace {
     /// The workspace at `root`: its `Cargo.toml`'s members (globs expanded) and its own
-    /// package, if any. Members whose directory `excluded` (given the path relative to `root`)
-    /// are left out. A directory without a `Cargo.toml` is an empty workspace.
+    /// package, if any. Members whose manifest is `excluded` (given its path relative to
+    /// `root`, `crates/fixture/Cargo.toml`) are left out. A directory without a `Cargo.toml`
+    /// is an empty workspace.
     ///
     /// # Errors
     /// If a manifest can't be read or parsed.

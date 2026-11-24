@@ -405,16 +405,24 @@ impl<'a> Builder<'a> {
     ) -> SymbolIx {
         let item = self.item(instance, ix);
         let krate = self.tree.instances[instance].krate;
+        // A module in a file of its own is defined there, not where `mod` declares it.
+        let location = match self.tree.children.get(&(instance, ix)) {
+            Some(&child) => Location {
+                file: self.file(child),
+                line: 1,
+            },
+            None => Location {
+                file: self.file(instance),
+                line: item.line,
+            },
+        };
         let symbol = self.add(
             NewSymbol {
                 id,
                 kind: symbol_kind(&item.kind),
                 name: item.name.clone(),
                 parent: Some(parent),
-                location: Some(Location {
-                    file: self.file(instance),
-                    line: item.line,
-                }),
+                location: Some(location),
             },
             Origin {
                 krate,
@@ -573,15 +581,33 @@ impl<'a> Builder<'a> {
             }
         };
         for (i, segment) in rest.iter().enumerate() {
-            let segment_ns = if i + 1 == rest.len() { ns } else { Ns::Type };
+            let last = i + 1 == rest.len();
+            let segment_ns = if last { ns } else { Ns::Type };
             target = match (target, segment.as_str()) {
                 (Target::Symbol(module), "super") if self.graph.symbol(module).kind.is_module() => {
                     Target::Symbol(self.graph.module_of(module)?)
+                }
+                (Target::Symbol(ty), segment) if last && self.is_type(ty) => {
+                    // An item a derive or a blanket impl gives the type is not seen; the
+                    // dependency on the type is real, so the path names the type.
+                    self.step(Target::Symbol(ty), segment, segment_ns)
+                        .unwrap_or(Target::Symbol(ty))
                 }
                 (target, segment) => self.step(target, segment, segment_ns)?,
             };
         }
         Some(target)
+    }
+
+    fn is_type(&self, symbol: SymbolIx) -> bool {
+        matches!(
+            self.graph.symbol(symbol).kind,
+            SymbolKind::Struct
+                | SymbolKind::Enum
+                | SymbolKind::Union
+                | SymbolKind::Type
+                | SymbolKind::Trait
+        )
     }
 
     fn module_at(&self, site: SymbolIx) -> SymbolIx {
