@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-import { introduced, messageForAgent, parseReport, type Report, ReportError } from "./report.ts";
+import { introduced, live, messageForAgent, parseReport, type Report, ReportError } from "./report.ts";
 
 const MAX_ATTEMPTS = 3;
 const TIMEOUT_MS = 120_000;
@@ -60,7 +60,7 @@ export default function (pi: ExtensionAPI) {
       ctx.ui.setStatus(STATUS, "anvil: can't check");
       return;
     }
-    const errors = checked.report.violations.filter((v) => v.severity === "error").length;
+    const errors = live(checked.report.violations).filter((v) => v.severity === "error").length;
     ctx.ui.setStatus(STATUS, errors === 0 ? undefined : `anvil: ${errors} error${errors === 1 ? "" : "s"}`);
   }
 
@@ -128,7 +128,8 @@ export default function (pi: ExtensionAPI) {
         ctx.ui.notify(checked.message, "error");
         return;
       }
-      const { violations, rules, totalMs } = checked.report;
+      const { rules, totalMs } = checked.report;
+      const violations = live(checked.report.violations);
       const errors = violations.filter((v) => v.severity === "error").length;
       ctx.ui.notify(
         `anvil: ${violations.length} violations (${errors} errors) from ${rules.length} rules, in ${Math.round(totalMs)}ms` +

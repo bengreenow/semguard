@@ -5,12 +5,19 @@ export type Severity = "error" | "warning";
 
 export type Binding = string | number;
 
+/**
+ * Whether a violation fails a check: `new` ones do (if errors); the base revision has the
+ * `existing` ones, and the project's baseline accepts the `baselined` ones.
+ */
+export type Status = "new" | "existing" | "baselined";
+
 export interface Violation {
   rule: string;
   severity: Severity;
   summary: string;
   file: string | null;
   line: number | null;
+  status: Status;
   /** In the order the rule names them. */
   bindings: [string, Binding][];
 }
@@ -71,6 +78,15 @@ function severity(value: unknown, what: string): Severity {
   return value;
 }
 
+function status(value: unknown, what: string): Status {
+  // Builds before baselines have no status: every violation was new.
+  if (value === undefined) return "new";
+  if (value !== "new" && value !== "existing" && value !== "baselined") {
+    fail(`${what} is not "new", "existing" or "baselined"`);
+  }
+  return value;
+}
+
 function binding(value: unknown, what: string): Binding {
   if (typeof value !== "string" && typeof value !== "number") fail(`${what} is not a string or number`);
   return value;
@@ -94,6 +110,7 @@ export function parseReport(text: string): Report {
       summary: string(v.summary, `violations[${i}].summary`),
       file: nullable(v.file, (file) => string(file, `violations[${i}].file`)),
       line: nullable(v.line, (line) => number(line, `violations[${i}].line`)),
+      status: status(v.status, `violations[${i}].status`),
       bindings: Object.entries(bindings).map(
         ([name, value]): [string, Binding] => [name, binding(value, `violations[${i}].bindings.${name}`)],
       ),
@@ -120,6 +137,11 @@ export function parseReport(text: string): Report {
   const answer = server.answer;
   if (answer !== "reused" && answer !== "checked") fail(`server.answer is not "reused" or "checked"`);
   return { passed: report.passed, violations, rules, totalMs: number(server.took_ms, "server.took_ms"), answer };
+}
+
+/** The violations that count: those the project's baseline doesn't accept. */
+export function live(violations: Violation[]): Violation[] {
+  return violations.filter((v) => v.status === "new");
 }
 
 /** What a violation is about, apart from where it is: lines move when code above them changes. */

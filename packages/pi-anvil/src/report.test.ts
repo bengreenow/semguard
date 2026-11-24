@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { findRoot } from "./index.ts";
-import { introduced, messageForAgent, parseReport, ReportError, type Violation } from "./report.ts";
+import { introduced, live, messageForAgent, parseReport, ReportError, type Violation } from "./report.ts";
 
 function violation(rule: string, from: string, line: number, severity: "error" | "warning" = "error"): Violation {
   return {
@@ -14,6 +14,7 @@ function violation(rule: string, from: string, line: number, severity: "error" |
     summary: `${rule} summary`,
     file: "src/lib.rs",
     line,
+    status: "new",
     bindings: [
       ["From", from],
       ["To", "std::env::var"],
@@ -64,6 +65,16 @@ test("a report the server reused took as long as the server's answer", () => {
   assert.equal(report.totalMs, 0.5);
   assert.equal(parseReport(JSON.stringify({ ...served, server: null })).totalMs, 3);
   assert.throws(() => parseReport(JSON.stringify({ ...served, server: { answer: "maybe" } })), /server\.answer/);
+});
+
+test("a baselined violation parses, and doesn't count", () => {
+  const report = JSON.parse(json);
+  report.violations.push({ ...report.violations[0], line: 9, status: "baselined" });
+  const violations = parseReport(JSON.stringify(report)).violations;
+  assert.deepEqual(violations.map((v) => v.status), ["new", "baselined"], "a build before baselines: new");
+  assert.deepEqual(live(violations).map((v) => v.line), [6]);
+  report.violations[1].status = "accepted";
+  assert.throws(() => parseReport(JSON.stringify(report)), /violations\[1\]\.status/);
 });
 
 test("a report that isn't one is an error that says what's wrong", () => {
