@@ -67,12 +67,35 @@ pub struct Analysis {
     pub derive: Duration,
 }
 
+/// What a report says about a rule that ran.
+#[derive(Debug, Clone)]
+pub struct RuleInfo {
+    pub name: String,
+    pub severity: Severity,
+    pub summary: String,
+    pub help: String,
+    /// The rule's file, relative to the project root.
+    pub path: PathBuf,
+}
+
+impl RuleInfo {
+    fn of(rule: &Rule) -> Self {
+        Self {
+            name: rule.name.clone(),
+            severity: rule.severity,
+            summary: rule.summary.clone(),
+            help: rule.help.clone(),
+            path: rule.path.clone(),
+        }
+    }
+}
+
 /// What checking found.
 #[derive(Debug)]
 pub struct Report {
     pub violations: Vec<Violation>,
-    /// How many rules ran.
-    pub rules: usize,
+    /// The rules that ran.
+    pub rules: Vec<RuleInfo>,
     pub files: FileStats,
     pub symbols: usize,
     pub facts: usize,
@@ -167,7 +190,8 @@ impl Project {
                 .rules
                 .iter()
                 .filter(|rule| rule.severity != Severity::Off)
-                .count(),
+                .map(RuleInfo::of)
+                .collect(),
             files: analysis.files,
             symbols: analysis.graph.len(),
             facts: analysis.facts.len(),

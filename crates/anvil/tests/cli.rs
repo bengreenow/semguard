@@ -86,6 +86,21 @@ fn a_cycle_fails_the_check_and_a_warning_does_not() {
     assert_eq!(env["file"], "src/lib.rs");
     assert_eq!(env["line"], 6);
     assert_eq!(env["bindings"]["From"], "demo::port");
+    let names: Vec<&String> = env["bindings"].as_object().unwrap().keys().collect();
+    assert_eq!(names, ["From", "To", "File", "Line"], "in the rule's order");
+    let rules: Vec<&str> = report["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            ".anvil/rules/env-chokepoint.dl",
+            ".anvil/rules/no-module-cycles.dl"
+        ]
+    );
 }
 
 #[test]

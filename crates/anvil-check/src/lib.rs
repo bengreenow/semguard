@@ -8,5 +8,5 @@ pub mod rules;
 
 pub use config::{Config, Severity};
 pub use evaluate::{Binding, Site, Violation};
-pub use project::{Analysis, CacheMode, Error, Project, Report, find_root};
+pub use project::{Analysis, CacheMode, Error, Project, Report, RuleInfo, find_root};
 pub use rules::Rule;

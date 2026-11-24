@@ -23,7 +23,7 @@ pub fn human(report: &Report) -> String {
     }
     let errors = report.count(Severity::Deny);
     let warnings = report.count(Severity::Warn);
-    let rules = plural(report.rules, "rule", "rules");
+    let rules = plural(report.rules.len(), "rule", "rules");
     let took = format!("{:.0}ms", millis(report.total()));
     if report.violations.is_empty() {
         let _ = writeln!(
@@ -105,7 +105,17 @@ pub fn json(report: &Report) -> Value {
             "errors": report.count(Severity::Deny),
             "warnings": report.count(Severity::Warn),
         },
-        "rules": report.rules,
+        "rules": report
+            .rules
+            .iter()
+            .map(|rule| json!({
+                "name": rule.name,
+                "severity": rule.severity.as_str(),
+                "summary": rule.summary,
+                "help": rule.help,
+                "path": rule.path.to_string_lossy(),
+            }))
+            .collect::<Vec<_>>(),
         "files": {
             "total": report.files.total(),
             "by_stat": report.files.by_stat,
