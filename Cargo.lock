@@ -320,11 +320,12 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 [[package]]
 name = "datafox"
 version = "0.1.0"
-source = "git+https://github.com/leostera/datafox?rev=b8e59ce#b8e59ce31fa9e167242f7652d0c368658eeb5f8c"
+source = "git+https://github.com/leostera/datafox?rev=b8f9ab6#b8f9ab639843a2dbdaf50b4d60ac3278c38604c6"
 dependencies = [
  "async-trait",
  "rayon",
  "regex",
+ "rustc-hash",
  "serde",
  "thiserror",
  "tokio",

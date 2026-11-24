@@ -63,8 +63,8 @@ pub struct Project {
 pub struct Stages(Vec<(String, Duration)>);
 
 impl Stages {
-    fn push(&mut self, stage: &'static str, took: Duration) {
-        self.0.push((stage.to_owned(), took));
+    fn push(&mut self, stage: impl Into<String>, took: Duration) {
+        self.0.push((stage.into(), took));
     }
 
     /// Runs `f` as the stage `stage`.
@@ -129,7 +129,8 @@ pub struct Report {
     pub files: FileStats,
     pub symbols: usize,
     pub facts: usize,
-    /// The analysis's stages, then `store` and `evaluate`.
+    /// The analysis's stages, then `store` (the facts rules read), `library` (its relations
+    /// they read), and `evaluate.<rule>` for each rule.
     pub stages: Stages,
 }
 
@@ -165,10 +166,10 @@ impl Report {
         self.stages.sum("derive")
     }
 
-    /// Loading the facts rules read, and running the rules.
+    /// Loading the facts rules read, evaluating the library, and running the rules.
     #[must_use]
     pub fn evaluate(&self) -> Duration {
-        self.stages.sum("store") + self.stages.sum("evaluate")
+        self.stages.sum("store") + self.stages.sum("library") + self.stages.sum("evaluate")
     }
 }
 
@@ -241,10 +242,15 @@ impl Project {
             .iter()
             .filter(|rule| rule.severity != Severity::Off)
             .collect();
-        let store = stages.time("store", || {
-            Store::new(&analysis.facts, &self.library, &running)
+        let mut store = stages.time("store", || Store::new(&analysis.facts, &running));
+        stages.time("library", || {
+            store.evaluate_library(&self.library, &running)
         })?;
-        let violations = stages.time("evaluate", || evaluate(&self.rules, &store))?;
+        let evaluated = evaluate(&self.rules, &store)?;
+        for (rule, took) in evaluated.took {
+            stages.push(format!("evaluate.{rule}"), took);
+        }
+        let violations = evaluated.violations;
         // Nothing waits for the store to be freed.
         std::thread::spawn(move || drop(store));
         Ok(Report {

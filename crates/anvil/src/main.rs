@@ -189,7 +189,8 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &project.library,
     )?;
     let analysis = project.analyze(cache, &inputs)?;
-    let store = Store::new(&analysis.facts, &project.library, &[&rule])?;
+    let mut store = Store::new(&analysis.facts, &[&rule]);
+    store.evaluate_library(&project.library, &[&rule])?;
     let answers = store.answers(&rule)?;
     match format {
         Format::Human => print!("{}", render::answers(&answers)),

@@ -1,6 +1,7 @@
 //! Running rules against a project's facts: every answer is a violation.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anvil_graph::{FactSet, FactValue};
 use datafox::{DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, Value};
@@ -59,45 +60,20 @@ pub struct Violation {
 /// where each symbol is defined.
 pub struct Store {
     storage: FactIndex,
+    /// The library's relations the rules read.
     derived: Derived,
     definitions: FxHashMap<Arc<str>, Site>,
 }
 
 impl Store {
     /// The store for `rules`: [`Store::answers`] finds nothing in any relation of anvil's
-    /// they don't read.
-    ///
-    /// # Errors
-    /// If the library's relations the rules read can't be evaluated.
-    pub fn new(facts: &FactSet, library: &Library, rules: &[&Rule]) -> Result<Self, EvalError> {
+    /// they don't read, nor in the library's until [`Store::evaluate_library`].
+    #[must_use]
+    pub fn new(facts: &FactSet, rules: &[&Rule]) -> Self {
         let relations = rules
             .iter()
             .flat_map(|rule| rule.relations.iter().map(String::as_str));
         let storage = FactIndex::new(facts, relations);
-        let wanted: Vec<&str> = rules
-            .iter()
-            .flat_map(|rule| {
-                let own = rule.program.rules.iter().flat_map(|r| r.body.iter());
-                let read = own.filter_map(|clause| match clause {
-                    datafox::Clause::Atom(atom) | datafox::Clause::Negated(atom) => {
-                        Some(atom.predicate.as_str())
-                    }
-                    datafox::Clause::Builtin { .. } => None,
-                });
-                read.chain(rule.reads.iter().map(String::as_str))
-            })
-            .filter(|relation| library.arity(relation).is_some())
-            .collect();
-        let derived = if wanted.is_empty() {
-            Derived::default()
-        } else {
-            datafox::evaluate(&library.program, &storage, Some(&wanted)).map_err(|source| {
-                EvalError {
-                    rule: "the library".to_owned(),
-                    source,
-                }
-            })?
-        };
         let mut definitions = FxHashMap::default();
         for row in facts.get("defined_at") {
             if let [
@@ -116,11 +92,44 @@ impl Store {
                 );
             }
         }
-        Ok(Self {
+        Self {
             storage,
-            derived,
+            derived: Derived::default(),
             definitions,
-        })
+        }
+    }
+
+    /// Evaluates the library's relations `rules` read, so their answers see them.
+    ///
+    /// # Errors
+    /// If one can't be evaluated.
+    pub fn evaluate_library(
+        &mut self,
+        library: &Library,
+        rules: &[&Rule],
+    ) -> Result<(), EvalError> {
+        let wanted: Vec<&str> = rules
+            .iter()
+            .flat_map(|rule| {
+                let own = rule.program.rules.iter().flat_map(|r| r.body.iter());
+                let read = own.filter_map(|clause| match clause {
+                    datafox::Clause::Atom(atom) | datafox::Clause::Negated(atom) => {
+                        Some(atom.predicate.as_str())
+                    }
+                    datafox::Clause::Builtin { .. } => None,
+                });
+                read.chain(rule.reads.iter().map(String::as_str))
+            })
+            .filter(|relation| library.arity(relation).is_some())
+            .collect();
+        if !wanted.is_empty() {
+            self.derived = datafox::evaluate(&library.program, &self.storage, Some(&wanted))
+                .map_err(|source| EvalError {
+                    rule: "the library".to_owned(),
+                    source,
+                })?;
+        }
+        Ok(())
     }
 
     /// Every answer to `rule`'s queries, as variable bindings, each once.
@@ -185,20 +194,33 @@ fn answers<S: FactStore + Sync>(
 
 fn binding(value: &Value) -> Binding {
     match value {
-        Value::String(text) => Binding::Str(text.clone()),
+        Value::String(text) => Binding::Str(text.to_string()),
         Value::Integer(number) => Binding::Int(*number),
     }
 }
 
-/// Runs every rule that isn't off, and returns its violations: errors first, then by rule,
-/// file and line. An answer a rule gives twice (from two of its queries) is one violation.
+/// What running the rules found, and how long each took.
+#[derive(Debug)]
+pub struct Evaluated {
+    /// Errors first, then by rule, file and line.
+    pub violations: Vec<Violation>,
+    /// Each rule that ran, in order, and how long it took.
+    pub took: Vec<(String, Duration)>,
+}
+
+/// Runs every rule that isn't off, and returns its violations. An answer a rule gives
+/// twice (from two of its queries) is one violation.
 ///
 /// # Errors
 /// If a rule can't be evaluated.
-pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Vec<Violation>, EvalError> {
+pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Evaluated, EvalError> {
     let mut violations = Vec::new();
+    let mut took = Vec::new();
     for rule in rules.iter().filter(|rule| rule.severity != Severity::Off) {
-        for bindings in store.answers(rule)? {
+        let started = Instant::now();
+        let answers = store.answers(rule)?;
+        took.push((rule.name.clone(), started.elapsed()));
+        for bindings in answers {
             violations.push(Violation {
                 rule: rule.name.clone(),
                 severity: rule.severity,
@@ -216,7 +238,7 @@ pub fn evaluate(rules: &[Rule], store: &Store) -> Result<Vec<Violation>, EvalErr
             &b.bindings,
         ))
     });
-    Ok(violations)
+    Ok(Evaluated { violations, took })
 }
 
 #[cfg(test)]
@@ -259,7 +281,7 @@ mod tests {
     }
 
     fn store(rule: &Rule) -> Store {
-        Store::new(&facts(), &Library::default(), &[rule]).unwrap()
+        Store::new(&facts(), &[rule])
     }
 
     fn rule(source: &str, severity: Severity) -> Rule {
@@ -281,7 +303,7 @@ mod tests {
             Severity::Deny,
         );
         let store = store(&rule);
-        let violations = evaluate(&[rule], &store).unwrap();
+        let violations = evaluate(&[rule], &store).unwrap().violations;
         assert_eq!(violations.len(), 1);
         let violation = &violations[0];
         assert_eq!(violation.summary, "Only `config` reads the environment.");
@@ -305,7 +327,7 @@ mod tests {
             Severity::Warn,
         );
         let store = store(&rule);
-        let violations = evaluate(&[rule], &store).unwrap();
+        let violations = evaluate(&[rule], &store).unwrap().violations;
         assert_eq!(
             violations[0].site,
             Some(Site {
@@ -319,7 +341,7 @@ mod tests {
     fn rules_that_are_off_are_not_run() {
         let rule = rule("ref(From, _, _, _, _)", Severity::Off);
         let store = store(&rule);
-        assert_eq!(evaluate(&[rule], &store).unwrap(), []);
+        assert_eq!(evaluate(&[rule], &store).unwrap().violations, []);
     }
 }
 
@@ -366,8 +388,9 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let store = Store::new(&facts(), &lib, &[&rule]).unwrap();
-        evaluate(&[rule], &store).unwrap()
+        let mut store = Store::new(&facts(), &[&rule]);
+        store.evaluate_library(&lib, &[&rule]).unwrap();
+        evaluate(&[rule], &store).unwrap().violations
     }
 
     fn bound(violation: &Violation, name: &str) -> String {
@@ -437,7 +460,8 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let store = Store::new(&facts, &lib, &[&rule]).unwrap();
-        evaluate(&[rule], &store).unwrap()
+        let mut store = Store::new(&facts, &[&rule]);
+        store.evaluate_library(&lib, &[&rule]).unwrap();
+        evaluate(&[rule], &store).unwrap().violations
     }
 }

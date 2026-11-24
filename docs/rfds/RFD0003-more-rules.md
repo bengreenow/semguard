@@ -281,7 +281,8 @@ summary's version changes, so every cache entry is computed once more.
 
 rust-analyzer runs build scripts and proc macros, as `cargo check`
 does; a rule naming a precise relation opts a project into that. The
-report's stages include `programs`, `base` and `scip` when they ran.
+report's stages time the library (`library`) and each rule (`evaluate.<rule>`),
+and include `base` and `scip` when they ran.
 
 ### Rollout and validation
 

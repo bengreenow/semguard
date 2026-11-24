@@ -7,6 +7,7 @@
 
 use std::hash::BuildHasher;
 use std::slice;
+use std::sync::Arc;
 use std::sync::OnceLock;
 
 use anvil_graph::{FactSet, FactValue};
@@ -71,7 +72,7 @@ fn hash(value: &Value) -> u64 {
 
 fn value(value: &FactValue) -> Value {
     match value {
-        FactValue::Str(text) => Value::String(text.to_string()),
+        FactValue::Str(text) => Value::String(Arc::clone(text)),
         FactValue::Int(number) => Value::Integer(*number),
     }
 }
@@ -189,16 +190,13 @@ mod tests {
     fn scan(index: &FactIndex, pattern: &[Option<&str>]) -> Vec<Vec<Value>> {
         let pattern: Vec<Option<Value>> = pattern
             .iter()
-            .map(|value| value.map(|text| Value::String(text.to_owned())))
+            .map(|value| value.map(Value::string))
             .collect();
         index.scan("edge", &pattern).cloned().collect()
     }
 
     fn strings(values: &[&str]) -> Vec<Value> {
-        values
-            .iter()
-            .map(|text| Value::String((*text).to_owned()))
-            .collect()
+        values.iter().map(|text| Value::string(*text)).collect()
     }
 
     #[test]
