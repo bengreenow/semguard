@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use anvil_cache::Inputs;
 use anvil_cache::{FileCache, Found};
 use anvil_graph::{FactSet, Graph};
 use rayon::prelude::*;
@@ -89,15 +90,17 @@ pub fn analyze(
     root: &Path,
     cache: &FileCache,
     excluded: &(dyn Fn(&str) -> bool + Sync),
+    inputs: &Inputs,
 ) -> Result<Analysis, WorkspaceError> {
     let started = Instant::now();
-    let workspace = Workspace::discover(root, excluded)?;
+    let workspace = Workspace::discover(root, excluded, inputs)?;
     let workspace_took = started.elapsed();
     let started = Instant::now();
     let mut loader = Loader {
         root,
         cache,
         excluded,
+        inputs,
         files: Vec::new(),
         by_path: FxHashMap::default(),
         stats: FileStats::default(),
@@ -125,6 +128,7 @@ struct Loader<'a> {
     root: &'a Path,
     cache: &'a FileCache,
     excluded: &'a (dyn Fn(&str) -> bool + Sync),
+    inputs: &'a Inputs,
     files: Vec<LoadedFile>,
     by_path: FxHashMap<PathBuf, Option<usize>>,
     stats: FileStats,
@@ -224,10 +228,9 @@ impl Loader<'_> {
 
     /// Whether `path` is a file of the project that isn't excluded.
     fn includes(&self, path: &Path) -> bool {
-        path.is_file()
-            && self
-                .relative(path)
-                .is_some_and(|rel| !(self.excluded)(&rel))
+        self.relative(path)
+            .is_some_and(|rel| !(self.excluded)(&rel))
+            && self.inputs.is_file(path)
     }
 
     /// Loads the files not loaded yet, in parallel.
@@ -242,7 +245,10 @@ impl Loader<'_> {
             .into_par_iter()
             .map(|path| {
                 let found = self.relative(&path).and_then(|rel| {
-                    let loaded = self.cache.load(&rel, &path, extract::summarize).ok()?;
+                    let loaded = self
+                        .cache
+                        .load(&rel, &path, self.inputs, extract::summarize)
+                        .ok()?;
                     Some(Summarized {
                         rel,
                         summary: loaded.value,

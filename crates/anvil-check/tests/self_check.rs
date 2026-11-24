@@ -2,14 +2,22 @@
 
 use std::path::Path;
 
+use anvil_cache::Inputs;
 use anvil_check::{CacheMode, Project};
 
 #[test]
 fn anvil_passes_its_own_check() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let project = Project::open(&root).expect("anvil's rules load");
+    let inputs = Inputs::new();
+    let project = Project::open(&root, &inputs).expect("anvil's rules load");
     assert!(!project.rules.is_empty());
-    let report = project.check(&CacheMode::Disabled).expect("anvil checks");
+    let report = project
+        .check(&CacheMode::Disabled, &inputs)
+        .expect("anvil checks");
+    assert!(
+        inputs.len() > report.files.total(),
+        "every file, and more, is an input"
+    );
     let errors: Vec<String> = report
         .violations
         .iter()

@@ -6,7 +6,7 @@ mod render;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anvil_cache::Home;
+use anvil_cache::{Home, Inputs};
 use anvil_check::evaluate::Store;
 use anvil_check::rules::{Relations, parse};
 use anvil_check::{CacheMode, Project, Severity, find_root};
@@ -94,8 +94,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
 }
 
 fn check(root: &Path, cache: &CacheMode, format: Format) -> Result<ExitCode> {
-    let project = Project::open(root)?;
-    let analysis = project.analyze(cache)?;
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
+    let analysis = project.analyze(cache, &inputs)?;
     let report = project.evaluate(&analysis)?;
     // The process is about to exit, and freeing the graph and its facts one allocation at a
     // time costs more than the rest of a cached check (140 ms of rust-analyzer's 500).
@@ -112,7 +113,8 @@ fn check(root: &Path, cache: &CacheMode, format: Format) -> Result<ExitCode> {
 }
 
 fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) -> Result<ExitCode> {
-    let project = Project::open(root)?;
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
     let rule = parse(
         "query",
         Path::new("<query>"),
@@ -120,7 +122,7 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         Severity::Deny,
         &Relations::known(),
     )?;
-    let analysis = project.analyze(cache)?;
+    let analysis = project.analyze(cache, &inputs)?;
     let store = Store::new(&analysis.facts, rule.relations.iter().map(String::as_str));
     let mut answers = Vec::new();
     for query in &rule.queries {
@@ -134,8 +136,9 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
 }
 
 fn facts(root: &Path, cache: &CacheMode, relations: &[String]) -> Result<ExitCode> {
-    let project = Project::open(root)?;
-    let analysis = project.analyze(cache)?;
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
+    let analysis = project.analyze(cache, &inputs)?;
     let mut out = String::new();
     for (relation, tuples) in analysis.facts.relations() {
         if relations.is_empty() || relations.iter().any(|wanted| wanted == relation) {
@@ -150,7 +153,8 @@ fn facts(root: &Path, cache: &CacheMode, relations: &[String]) -> Result<ExitCod
 }
 
 fn rules(root: &Path) -> Result<ExitCode> {
-    let project = Project::open(root)?;
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
     for rule in &project.rules {
         println!(
             "{:<8} {:<24} {}",

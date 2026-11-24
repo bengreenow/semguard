@@ -1,0 +1,10 @@
+% The project is read only through `anvil_cache::Inputs`.
+%
+% `anvil server` reuses a report while everything it was computed from looks
+% the same (RFD0002). A read of the project that goes around `Inputs` is one
+% the server can't see change, so a report it reuses could be stale. Read
+% with `Inputs::read`, `read_dir` or `kind` instead of `std::fs`.
+ref(From, To, _, File, Line), startsWith(To, "std::fs::"),
+within(From, "anvil_rust"), !rust:test_only(From);
+ref(From, To, _, File, Line), startsWith(To, "std::fs::"),
+within(From, "anvil_check"), !rust:test_only(From)

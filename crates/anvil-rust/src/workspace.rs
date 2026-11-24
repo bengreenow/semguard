@@ -1,7 +1,9 @@
 //! A Cargo workspace: its packages, their targets (each a crate) and their dependencies,
 //! read from the manifests and Cargo's conventions, without running Cargo.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+
+use anvil_cache::Inputs;
 
 use toml::Table;
 
@@ -87,51 +89,53 @@ impl Workspace {
     ///
     /// # Errors
     /// If a manifest can't be read or parsed.
-    pub fn discover(root: &Path, excluded: &dyn Fn(&str) -> bool) -> Result<Self, WorkspaceError> {
+    pub fn discover(
+        root: &Path,
+        excluded: &dyn Fn(&str) -> bool,
+        inputs: &Inputs,
+    ) -> Result<Self, WorkspaceError> {
         let manifest_path = root.join("Cargo.toml");
-        if !manifest_path.is_file() {
+        if !inputs.is_file(&manifest_path) {
             return Ok(Self {
                 packages: Vec::new(),
             });
         }
-        let manifest = read_manifest(&manifest_path)?;
+        let manifest = read_manifest(&manifest_path, inputs)?;
         let mut dirs = Vec::new();
         if manifest.contains_key("package") {
             dirs.push(root.to_path_buf());
         }
         if let Some(workspace) = manifest.get("workspace").and_then(toml::Value::as_table) {
-            dirs.extend(members(root, workspace));
+            dirs.extend(members(root, workspace, inputs));
         }
         dirs.sort();
         dirs.dedup();
 
         let mut packages = Vec::new();
         for dir in dirs {
-            let relative = dir
-                .strip_prefix(root)
-                .unwrap_or(&dir)
-                .to_string_lossy()
-                .into_owned();
-            if !relative.is_empty() && excluded(&relative) {
+            let path = dir.join("Cargo.toml");
+            let relative = path.strip_prefix(root).unwrap_or(&path).to_string_lossy();
+            if dir != root && excluded(&relative) {
                 continue;
             }
-            let path = dir.join("Cargo.toml");
             let manifest = if dir == root {
                 manifest.clone()
             } else {
-                read_manifest(&path)?
+                read_manifest(&path, inputs)?
             };
-            packages.push(Package::from_manifest(&dir, &path, &manifest)?);
+            packages.push(Package::from_manifest(&dir, &path, &manifest, inputs)?);
         }
         Ok(Self { packages })
     }
 }
 
-fn read_manifest(path: &Path) -> Result<Table, WorkspaceError> {
-    let text = std::fs::read_to_string(path).map_err(|source| WorkspaceError::Read {
-        path: path.to_path_buf(),
-        source,
-    })?;
+fn read_manifest(path: &Path, inputs: &Inputs) -> Result<Table, WorkspaceError> {
+    let text = inputs
+        .read_to_string(path)
+        .map_err(|source| WorkspaceError::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
     text.parse::<Table>()
         .map_err(|source| WorkspaceError::Parse {
             path: path.to_path_buf(),
@@ -140,7 +144,7 @@ fn read_manifest(path: &Path) -> Result<Table, WorkspaceError> {
 }
 
 /// The member directories of a `[workspace]`: its `members` globs, minus its `exclude`.
-fn members(root: &Path, workspace: &Table) -> Vec<PathBuf> {
+fn members(root: &Path, workspace: &Table, inputs: &Inputs) -> Vec<PathBuf> {
     let strings = |key: &str| -> Vec<String> {
         workspace
             .get(key)
@@ -158,12 +162,10 @@ fn members(root: &Path, workspace: &Table) -> Vec<PathBuf> {
         .collect();
     let mut dirs = Vec::new();
     for pattern in strings("members") {
-        let full = root.join(&pattern);
-        let Ok(paths) = glob::glob(&full.to_string_lossy()) else {
-            continue;
-        };
-        for dir in paths.flatten() {
-            if dir.join("Cargo.toml").is_file() && !exclude.iter().any(|ex| dir.starts_with(ex)) {
+        for dir in expand(inputs, &root.join(&pattern)) {
+            if !exclude.iter().any(|ex| dir.starts_with(ex))
+                && inputs.is_file(&dir.join("Cargo.toml"))
+            {
                 dirs.push(dir);
             }
         }
@@ -171,8 +173,71 @@ fn members(root: &Path, workspace: &Table) -> Vec<PathBuf> {
     dirs
 }
 
+/// The directories a `members` pattern matches: a path whose components may be globs, and
+/// `**` for any depth. Read through `inputs`, so a directory added that it matches is a
+/// change.
+fn expand(inputs: &Inputs, pattern: &Path) -> Vec<PathBuf> {
+    let mut dirs = vec![PathBuf::new()];
+    for component in pattern.components() {
+        let Component::Normal(part) = component else {
+            for dir in &mut dirs {
+                dir.push(component);
+            }
+            continue;
+        };
+        let part = part.to_string_lossy();
+        if part == "**" {
+            dirs = dirs
+                .into_iter()
+                .flat_map(|dir| descendants(inputs, dir))
+                .collect();
+        } else if part.contains(['*', '?', '[']) {
+            let Ok(glob) = glob::Pattern::new(&part) else {
+                return Vec::new();
+            };
+            dirs = dirs
+                .iter()
+                .flat_map(|dir| inputs.read_dir(dir).unwrap_or_default())
+                .filter(|entry| {
+                    entry
+                        .file_name()
+                        .is_some_and(|name| glob.matches(&name.to_string_lossy()))
+                        && inputs.is_dir(entry)
+                })
+                .collect();
+        } else {
+            for dir in &mut dirs {
+                dir.push(&*part);
+            }
+        }
+    }
+    dirs
+}
+
+/// `dir` and every directory under it.
+fn descendants(inputs: &Inputs, dir: PathBuf) -> Vec<PathBuf> {
+    let mut found = vec![dir];
+    let mut next = 0;
+    while next < found.len() {
+        let children: Vec<PathBuf> = inputs
+            .read_dir(&found[next])
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|entry| inputs.is_dir(entry))
+            .collect();
+        found.extend(children);
+        next += 1;
+    }
+    found
+}
+
 impl Package {
-    fn from_manifest(dir: &Path, path: &Path, manifest: &Table) -> Result<Self, WorkspaceError> {
+    fn from_manifest(
+        dir: &Path,
+        path: &Path,
+        manifest: &Table,
+        inputs: &Inputs,
+    ) -> Result<Self, WorkspaceError> {
         let package = manifest.get("package").and_then(toml::Value::as_table);
         let name = package
             .and_then(|package| package.get("name"))
@@ -182,7 +247,7 @@ impl Package {
             })?
             .to_owned();
         Ok(Self {
-            targets: targets(dir, &name, manifest),
+            targets: targets(dir, &name, manifest, inputs),
             dependencies: dependencies(manifest),
             dir: dir.to_path_buf(),
             name,
@@ -196,10 +261,10 @@ fn crate_name(name: &str) -> String {
 
 /// A package's targets: those its manifest lists, then those Cargo finds by convention.
 /// A root file listed twice is one target, the first.
-fn targets(dir: &Path, package: &str, manifest: &Table) -> Vec<Target> {
+fn targets(dir: &Path, package: &str, manifest: &Table, inputs: &Inputs) -> Vec<Target> {
     let mut targets: Vec<Target> = Vec::new();
     let mut add = |kind, name: &str, root: PathBuf| {
-        if root.is_file() && !targets.iter().any(|target| target.root == root) {
+        if !targets.iter().any(|target| target.root == root) && inputs.is_file(&root) {
             targets.push(Target {
                 kind,
                 name: crate_name(name),
@@ -246,7 +311,7 @@ fn targets(dir: &Path, package: &str, manifest: &Table) -> Vec<Target> {
         if kind == TargetKind::Bin {
             add(kind, package, dir.join("src/main.rs"));
         }
-        for (name, root) in conventional(&dir.join(dir_name)) {
+        for (name, root) in conventional(&dir.join(dir_name), inputs) {
             add(kind, &name, root);
         }
     }
@@ -254,17 +319,16 @@ fn targets(dir: &Path, package: &str, manifest: &Table) -> Vec<Target> {
 }
 
 /// Cargo's conventional targets in `dir`: `<name>.rs`, and `<name>/main.rs`, sorted.
-fn conventional(dir: &Path) -> Vec<(String, PathBuf)> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
+fn conventional(dir: &Path, inputs: &Inputs) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = inputs.read_dir(dir) else {
         return Vec::new();
     };
     let mut found: Vec<(String, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
+        .into_iter()
+        .filter_map(|path| {
             if path.extension().is_some_and(|ext| ext == "rs") {
                 Some((path.file_stem()?.to_string_lossy().into_owned(), path))
-            } else if path.join("main.rs").is_file() {
+            } else if inputs.is_file(&path.join("main.rs")) {
                 Some((
                     path.file_name()?.to_string_lossy().into_owned(),
                     path.join("main.rs"),
@@ -353,7 +417,17 @@ mod tests {
             "[package]\nname = \"fixture\"\n",
         );
 
-        let workspace = Workspace::discover(root, &|path| path.contains("fixture")).unwrap();
+        // Excluded by its manifest's path, so `crates/fixture/**` would exclude it too.
+        let excluded = |path: &str| path == "crates/fixture/Cargo.toml";
+        let inputs = Inputs::new();
+        let workspace = Workspace::discover(root, &excluded, &inputs).unwrap();
+        assert_eq!(inputs.changed(), None);
+        write(root, "crates/new/Cargo.toml", "[package]\nname = \"new\"\n");
+        assert_eq!(
+            inputs.changed(),
+            Some(root.join("crates")),
+            "a member added is a change"
+        );
         assert_eq!(workspace.packages.len(), 1);
         let package = &workspace.packages[0];
         assert_eq!(package.name, "app-core");
@@ -390,7 +464,7 @@ mod tests {
     fn a_directory_without_a_manifest_is_empty() {
         let tmp = tempfile::tempdir().unwrap();
         assert_eq!(
-            Workspace::discover(tmp.path(), &|_| false)
+            Workspace::discover(tmp.path(), &|_| false, &Inputs::new())
                 .unwrap()
                 .packages,
             []

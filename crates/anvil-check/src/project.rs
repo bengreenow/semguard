@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use anvil_cache::{FileCache, Home};
+use anvil_cache::{FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
 
@@ -171,13 +171,13 @@ impl Report {
 
 impl Project {
     /// Loads the project at `root`: its configuration, then its rules, so a broken rule
-    /// fails before any work.
+    /// fails before any work. What it reads, it reads through `inputs`.
     ///
     /// # Errors
     /// If the configuration or a rule is invalid.
-    pub fn open(root: &Path) -> Result<Self, Error> {
-        let config = Config::load(root)?;
-        let rules = crate::rules::load(root, &config)?;
+    pub fn open(root: &Path, inputs: &Inputs) -> Result<Self, Error> {
+        let config = Config::load(root, inputs)?;
+        let rules = crate::rules::load(root, &config, inputs)?;
         Ok(Self {
             root: root.to_path_buf(),
             config,
@@ -185,11 +185,12 @@ impl Project {
         })
     }
 
-    /// Extracts the project's graph and every fact rules see.
+    /// Extracts the project's graph and every fact rules see, reading the project through
+    /// `inputs`.
     ///
     /// # Errors
     /// If a manifest can't be read.
-    pub fn analyze(&self, cache: &CacheMode) -> Result<Analysis, Error> {
+    pub fn analyze(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Analysis, Error> {
         let mut stages = Stages::default();
         let key = anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
         let files = match cache {
@@ -205,7 +206,7 @@ impl Project {
             CacheMode::Disabled => FileCache::disabled(),
         };
         let excluded = |path: &str| self.config.excludes(path);
-        let rust = anvil_rust::analyze(&self.root, &files, &excluded)?;
+        let rust = anvil_rust::analyze(&self.root, &files, &excluded, inputs)?;
         stages.push("rust.workspace", rust.stages.workspace);
         stages.push("rust.load", rust.stages.load);
         stages.push("rust.resolve", rust.stages.resolve);
@@ -258,8 +259,11 @@ impl Project {
     ///
     /// # Errors
     /// As [`Self::analyze`] and [`Self::evaluate`].
-    pub fn check(&self, cache: &CacheMode) -> Result<Report, Error> {
-        let analysis = self.analyze(cache)?;
-        self.evaluate(&analysis)
+    pub fn check(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Report, Error> {
+        let analysis = self.analyze(cache, inputs)?;
+        let report = self.evaluate(&analysis);
+        // Nothing waits for the graph and its facts to be freed, one allocation at a time.
+        std::thread::spawn(move || drop(analysis));
+        report
     }
 }

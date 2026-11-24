@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use anvil_cache::FileCache;
+use anvil_cache::{FileCache, Inputs};
 use anvil_graph::{FactSet, FactValue, Graph, RefKind, core_facts};
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -107,7 +107,7 @@ impl Visit for Node {
 }
 
 fn analyze(root: &Path) -> anvil_rust::Analysis {
-    anvil_rust::analyze(root, &FileCache::disabled(), &|_| false).unwrap()
+    anvil_rust::analyze(root, &FileCache::disabled(), &|_| false, &Inputs::new()).unwrap()
 }
 
 fn has_symbol(graph: &Graph, id: &str) -> bool {
@@ -273,5 +273,24 @@ fn a_module_in_a_file_of_its_own_is_defined_there() {
     assert!(
         defined.contains(&"app::graph src/graph/mod.rs 1".to_owned()),
         "{defined:#?}"
+    );
+}
+
+#[test]
+fn every_input_of_an_analysis_is_recorded() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(root, "src/lib.rs", "mod missing;\npub fn f() {}\n");
+    let inputs = Inputs::new();
+    anvil_rust::analyze(root, &FileCache::disabled(), &|_| false, &inputs).unwrap();
+    assert_eq!(inputs.changed(), None);
+
+    // The module's file didn't exist; now it does, and the analysis would differ.
+    write(root, "src/missing.rs", "pub fn g() {}\n");
+    assert!(
+        inputs
+            .changed()
+            .is_some_and(|path| path.ends_with("missing.rs"))
     );
 }

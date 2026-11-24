@@ -12,6 +12,7 @@ use serde::de::DeserializeOwned;
 use crate::digest::Digest;
 use crate::dir::CacheDir;
 use crate::home::Home;
+use crate::inputs::Inputs;
 use crate::project::ProjectId;
 use crate::stat::{Observation, Stat, Timestamp};
 
@@ -126,15 +127,23 @@ impl FileCache {
         &self,
         name: &str,
         path: &Path,
+        inputs: &Inputs,
         compute: impl FnOnce(&[u8]) -> T,
     ) -> io::Result<Loaded<T>> {
-        let stat = Stat::of(&std::fs::metadata(path)?);
+        let stat = match std::fs::metadata(path) {
+            Ok(meta) => Stat::of(&meta),
+            Err(err) => {
+                inputs.kind(path);
+                return Err(err);
+            }
+        };
         if let Some(dir) = &self.dir
             && let Some(seen) = self.before.get(name)
             && seen.observation.holds_for(&stat)
             && let Some(value) = dir.read(&self.blob(seen.digest))
         {
             self.remember(name, seen.clone());
+            inputs.saw_read(path, stat, seen.digest);
             return Ok(Loaded {
                 value,
                 found: Found::ByStat,
@@ -142,8 +151,15 @@ impl FileCache {
         }
 
         // The stat is taken before the read: a change after it shows next run.
-        let bytes = std::fs::read(path)?;
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                inputs.kind(path);
+                return Err(err);
+            }
+        };
         let digest = Digest::of_bytes(&bytes);
+        inputs.saw_read(path, stat, digest);
         self.remember(
             name,
             Seen {
@@ -210,7 +226,9 @@ mod tests {
     }
 
     fn len(cache: &FileCache, root: &Path, name: &str) -> (usize, Found) {
-        let loaded = cache.load(name, &root.join(name), <[u8]>::len).unwrap();
+        let loaded = cache
+            .load(name, &root.join(name), &Inputs::new(), <[u8]>::len)
+            .unwrap();
         (loaded.value, loaded.found)
     }
 

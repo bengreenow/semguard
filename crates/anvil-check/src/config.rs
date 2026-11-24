@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use anvil_cache::Inputs;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
@@ -110,9 +111,9 @@ impl Config {
     /// # Errors
     /// If `anvil.toml` can't be read, isn't valid, has an invalid glob, or puts a rule both
     /// in `warn` and `off`.
-    pub fn load(root: &Path) -> Result<Self, ConfigError> {
+    pub fn load(root: &Path, inputs: &Inputs) -> Result<Self, ConfigError> {
         let path = root.join(FILE);
-        let raw = match std::fs::read_to_string(&path) {
+        let raw = match inputs.read_to_string(&path) {
             Ok(text) => {
                 toml::from_str::<RawConfig>(&text).map_err(|source| ConfigError::Parse {
                     path: path.clone(),

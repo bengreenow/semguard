@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use anvil_cache::Inputs;
 use datafox::{Clause, Query, Term};
 use rustc_hash::FxHashMap;
 
@@ -124,33 +125,32 @@ fn edit_distance(a: &str, b: &str) -> usize {
 /// # Errors
 /// If a rule can't be read or parsed, names a relation anvil doesn't produce, or
 /// `anvil.toml` names a rule that doesn't exist.
-pub fn load(root: &Path, config: &Config) -> Result<Vec<Rule>, RuleError> {
+pub fn load(root: &Path, config: &Config, inputs: &Inputs) -> Result<Vec<Rule>, RuleError> {
     let dir = root.join(&config.rules_dir);
     let relations = Relations::known();
     let mut rules = Vec::new();
-    let entries = match std::fs::read_dir(&dir) {
+    let entries = match inputs.read_dir(&dir) {
         Ok(entries) => entries,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return unknown_names(config, &rules).map(|()| rules);
         }
         Err(source) => return Err(RuleError::Read { path: dir, source }),
     };
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "dl"))
-        .collect();
-    paths.sort();
+    let paths = entries
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "dl"));
     for path in paths {
         let name = path
             .file_stem()
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let source = std::fs::read_to_string(&path).map_err(|source| RuleError::Read {
-            path: path.clone(),
-            source,
-        })?;
+        let source = inputs
+            .read_to_string(&path)
+            .map_err(|source| RuleError::Read {
+                path: path.clone(),
+                source,
+            })?;
         let relative = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
         rules.push(parse(
             &name,
