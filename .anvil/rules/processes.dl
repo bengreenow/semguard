@@ -1,0 +1,7 @@
+% Only `anvil_server::client` and `anvil_cache::project` start processes.
+%
+% A process is a dependency on what's installed and a place to hang: each
+% place that starts one says why, and handles its failing.
+ref(From, To, _, File, Line), startsWith(To, "std::process::Command"),
+!within(From, "anvil_server::client"), !within(From, "anvil_cache::project"),
+!test_code(From)

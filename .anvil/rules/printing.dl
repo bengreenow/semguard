@@ -1,0 +1,10 @@
+% Only the CLI prints.
+%
+% A library returns what it found and the binary renders it; the server's
+% stdout goes nowhere. `anvil_server::log` writes the server's log.
+prints("std::print").
+prints("std::println").
+prints("std::eprint").
+prints("std::eprintln").
+ref(From, To, macro, File, Line), prints(To), notStartsWith(From, "bin:"),
+!within(From, "anvil_server::log"), !test_code(From)

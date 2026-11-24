@@ -1,0 +1,5 @@
+% A module holds at most 30 items.
+%
+% Past that it's several modules: find the seams.
+items(M, count(S)) :- parent(S, M), symbol(M, module, _), !rust:test_only(S).
+items(M, N), N > 30, defined_at(M, File, Line)

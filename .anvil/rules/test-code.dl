@@ -1,0 +1,5 @@
+% Code outside tests doesn't use test code.
+%
+% What `cfg(test)` compiles exists only in tests: code that reaches for it
+% is test code in the wrong place, or a helper that should be real code.
+ref(From, To, _, File, Line), rust:test_only(To), !test_code(From)
