@@ -1,0 +1,20 @@
+[package]
+name = "anvil"
+description = "Keep your program's shape: rules over its graph, checked on every change."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anvil-cache.workspace = true
+anvil-check.workspace = true
+anvil-graph.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
