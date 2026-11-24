@@ -15,6 +15,7 @@ pub mod workspace;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anvil_cache::{FileCache, Found};
 use anvil_graph::{FactSet, Graph};
@@ -50,6 +51,18 @@ pub struct Analysis {
     pub graph: Graph,
     pub facts: FactSet,
     pub files: FileStats,
+    pub stages: Stages,
+}
+
+/// How long each stage of [`analyze`] took.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Stages {
+    /// Reading the workspace's manifests.
+    pub workspace: Duration,
+    /// Finding every module's file and its summary, from the cache or by parsing it.
+    pub load: Duration,
+    /// Resolving names into a graph and the `rust:*` facts.
+    pub resolve: Duration,
 }
 
 /// How each file's summary was found.
@@ -77,7 +90,10 @@ pub fn analyze(
     cache: &FileCache,
     excluded: &(dyn Fn(&str) -> bool + Sync),
 ) -> Result<Analysis, WorkspaceError> {
+    let started = Instant::now();
     let workspace = Workspace::discover(root, excluded)?;
+    let workspace_took = started.elapsed();
+    let started = Instant::now();
     let mut loader = Loader {
         root,
         cache,
@@ -87,11 +103,21 @@ pub fn analyze(
         stats: FileStats::default(),
     };
     let tree = loader.tree(&workspace);
+    let load = started.elapsed();
+    let started = Instant::now();
     let resolved = resolve::resolve(&tree);
+    // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
+    // nothing waits for it.
+    std::thread::spawn(move || drop(tree));
     Ok(Analysis {
         graph: resolved.graph,
         facts: resolved.facts,
         files: loader.stats,
+        stages: Stages {
+            workspace: workspace_took,
+            load,
+            resolve: started.elapsed(),
+        },
     })
 }
 

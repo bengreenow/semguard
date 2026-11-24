@@ -82,8 +82,9 @@ pub struct Location {
 /// A node of the program's graph.
 #[derive(Debug, Clone)]
 pub struct Symbol {
-    /// Its path, unique in the graph: `anvil_graph::Graph::lift`.
-    pub id: String,
+    /// Its path, unique in the graph: `anvil_graph::Graph::lift`. Shared with every fact
+    /// about the symbol.
+    pub id: Arc<str>,
     pub kind: SymbolKind,
     /// The name it's declared with; empty for an impl.
     pub name: String,
@@ -144,7 +145,7 @@ pub struct Reference {
 #[derive(Debug, Default)]
 pub struct Graph {
     symbols: Vec<Symbol>,
-    by_id: FxHashMap<String, SymbolIx>,
+    by_id: FxHashMap<Arc<str>, SymbolIx>,
     refs: Vec<Reference>,
 }
 
@@ -167,9 +168,9 @@ impl Graph {
     /// Adds a symbol. An id already taken gets ` #2`, ` #3`... appended, so two items
     /// the frontend can't tell apart (`cfg` variants of one function) both stay.
     pub fn add(&mut self, symbol: NewSymbol) -> SymbolIx {
-        let id = self.unique_id(symbol.id);
+        let id: Arc<str> = self.unique_id(symbol.id).into();
         let ix = SymbolIx(u32::try_from(self.symbols.len()).expect("fewer than 2^32 symbols"));
-        self.by_id.insert(id.clone(), ix);
+        self.by_id.insert(Arc::clone(&id), ix);
         self.symbols.push(Symbol {
             id,
             kind: symbol.kind,
@@ -181,13 +182,13 @@ impl Graph {
     }
 
     fn unique_id(&self, id: String) -> String {
-        if !self.by_id.contains_key(&id) {
+        if !self.by_id.contains_key(id.as_str()) {
             return id;
         }
         // At most `len` ids are taken, so one of the first `len + 1` suffixes is free.
         (2..=self.symbols.len() + 2)
             .map(|n| format!("{id} #{n}"))
-            .find(|candidate| !self.by_id.contains_key(candidate))
+            .find(|candidate| !self.by_id.contains_key(candidate.as_str()))
             .expect("some suffix is free")
     }
 
@@ -206,7 +207,7 @@ impl Graph {
                 id.push_str("::");
             }
             id.push_str(segment);
-            parent = Some(match self.by_id.get(&id) {
+            parent = Some(match self.by_id.get(id.as_str()) {
                 Some(&ix) => ix,
                 None => self.add(NewSymbol {
                     id: id.clone(),
@@ -226,8 +227,24 @@ impl Graph {
 
     /// Removes duplicate references, keeping the first of each.
     pub fn dedup_refs(&mut self) {
-        let mut seen = rustc_hash::FxHashSet::default();
-        self.refs.retain(|reference| seen.insert(reference.clone()));
+        // A file is one `Arc` shared by every reference in it, so its address stands for its
+        // name: hashing and cloning each reference, name and all, was 8% of a cached check.
+        // Were one file ever two `Arc`s, its duplicates would be kept; a distinct reference
+        // is never dropped.
+        let mut seen = rustc_hash::FxHashSet::with_capacity_and_hasher(
+            self.refs.len(),
+            rustc_hash::FxBuildHasher,
+        );
+        self.refs.retain(|reference| {
+            let file = Arc::as_ptr(&reference.site.file).cast::<u8>().addr();
+            seen.insert((
+                reference.from,
+                reference.to,
+                reference.kind,
+                reference.site.line,
+                file,
+            ))
+        });
     }
 
     #[must_use]
@@ -315,8 +332,8 @@ mod tests {
         let mut graph = Graph::new();
         let a = module(&mut graph, "a", None);
         let again = module(&mut graph, "a", None);
-        assert_eq!(graph.symbol(a).id, "a");
-        assert_eq!(graph.symbol(again).id, "a #2");
+        assert_eq!(&*graph.symbol(a).id, "a");
+        assert_eq!(&*graph.symbol(again).id, "a #2");
     }
 
     #[test]

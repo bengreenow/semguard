@@ -128,7 +128,7 @@ mod tests {
             lift(&self.graph)
                 .into_iter()
                 .map(|dep| {
-                    let id = |ix| self.graph.symbol(ix).id.clone();
+                    let id = |ix| self.graph.symbol(ix).id.to_string();
                     (id(dep.parent), id(dep.from), id(dep.to))
                 })
                 .collect()

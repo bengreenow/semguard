@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use anvil_cache::{FileCache, Home, ProjectId};
+use anvil_cache::{FileCache, Home};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
 
@@ -55,16 +55,43 @@ pub struct Project {
     pub rules: Vec<Rule>,
 }
 
+/// How long each stage of a check took, in the order they ran.
+#[derive(Debug, Clone, Default)]
+pub struct Stages(Vec<(&'static str, Duration)>);
+
+impl Stages {
+    fn push(&mut self, stage: &'static str, took: Duration) {
+        self.0.push((stage, took));
+    }
+
+    /// Runs `f` as the stage `stage`.
+    fn time<T>(&mut self, stage: &'static str, f: impl FnOnce() -> T) -> T {
+        let started = Instant::now();
+        let value = f();
+        self.push(stage, started.elapsed());
+        value
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, Duration)> + '_ {
+        self.0.iter().copied()
+    }
+
+    fn sum(&self, prefix: &str) -> Duration {
+        self.iter()
+            .filter(|(stage, _)| stage.starts_with(prefix))
+            .map(|(_, took)| took)
+            .sum()
+    }
+}
+
 /// A project's graph, and every fact rules see.
 #[derive(Debug)]
 pub struct Analysis {
     pub graph: Graph,
     pub facts: FactSet,
     pub files: FileStats,
-    /// Reading, extracting and resolving.
-    pub extract: Duration,
-    /// Lifting, cycles and the core relations.
-    pub derive: Duration,
+    /// `cache.*` and `rust.*` (extracting), then `derive`.
+    pub stages: Stages,
 }
 
 /// What a report says about a rule that ran.
@@ -99,9 +126,8 @@ pub struct Report {
     pub files: FileStats,
     pub symbols: usize,
     pub facts: usize,
-    pub extract: Duration,
-    pub derive: Duration,
-    pub evaluate: Duration,
+    /// The analysis's stages, then `store` and `evaluate`.
+    pub stages: Stages,
 }
 
 impl Report {
@@ -121,7 +147,25 @@ impl Report {
 
     #[must_use]
     pub fn total(&self) -> Duration {
-        self.extract + self.derive + self.evaluate
+        self.stages.sum("")
+    }
+
+    /// Opening the cache, reading and resolving the project, and saving the cache.
+    #[must_use]
+    pub fn extract(&self) -> Duration {
+        self.stages.sum("cache.") + self.stages.sum("rust.")
+    }
+
+    /// Lifting, cycles and the core relations.
+    #[must_use]
+    pub fn derive(&self) -> Duration {
+        self.stages.sum("derive")
+    }
+
+    /// Loading the facts rules read, and running the rules.
+    #[must_use]
+    pub fn evaluate(&self) -> Duration {
+        self.stages.sum("store") + self.stages.sum("evaluate")
     }
 }
 
@@ -141,38 +185,42 @@ impl Project {
         })
     }
 
-    /// The project's cache id.
-    #[must_use]
-    pub fn id(&self) -> ProjectId {
-        ProjectId::discover(&self.root, self.config.project_id.as_deref())
-    }
-
     /// Extracts the project's graph and every fact rules see.
     ///
     /// # Errors
     /// If a manifest can't be read.
     pub fn analyze(&self, cache: &CacheMode) -> Result<Analysis, Error> {
-        let started = Instant::now();
+        let mut stages = Stages::default();
         let key = anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
         let files = match cache {
-            CacheMode::Home(home) => FileCache::open(home, &self.id(), &self.root, &key),
+            CacheMode::Home(home) => {
+                let configured = self.config.project_id.as_deref();
+                let id = stages.time("cache.project_id", || {
+                    home.project_id(&self.root, configured)
+                });
+                stages.time("cache.open", || {
+                    FileCache::open(home, &id, &self.root, &key)
+                })
+            }
             CacheMode::Disabled => FileCache::disabled(),
         };
         let excluded = |path: &str| self.config.excludes(path);
         let rust = anvil_rust::analyze(&self.root, &files, &excluded)?;
-        files.save();
-        let extract = started.elapsed();
+        stages.push("rust.workspace", rust.stages.workspace);
+        stages.push("rust.load", rust.stages.load);
+        stages.push("rust.resolve", rust.stages.resolve);
+        stages.time("cache.save", || files.save());
 
-        let started = Instant::now();
-        let core = core_facts(&rust.graph);
-        let mut facts = core.facts;
-        facts.extend(rust.facts);
+        let facts = stages.time("derive", || {
+            let mut facts = core_facts(&rust.graph).facts;
+            facts.extend(rust.facts);
+            facts
+        });
         Ok(Analysis {
             graph: rust.graph,
             facts,
             files: rust.files,
-            extract,
-            derive: started.elapsed(),
+            stages,
         })
     }
 
@@ -181,14 +229,16 @@ impl Project {
     /// # Errors
     /// If a rule can't be evaluated.
     pub fn evaluate(&self, analysis: &Analysis) -> Result<Report, Error> {
-        let started = Instant::now();
+        let mut stages = analysis.stages.clone();
         let relations = self
             .rules
             .iter()
             .filter(|rule| rule.severity != Severity::Off)
             .flat_map(|rule| rule.relations.iter().map(String::as_str));
-        let store = Store::new(&analysis.facts, relations);
-        let violations = evaluate(&self.rules, &store)?;
+        let store = stages.time("store", || Store::new(&analysis.facts, relations));
+        let violations = stages.time("evaluate", || evaluate(&self.rules, &store))?;
+        // Nothing waits for the store to be freed.
+        std::thread::spawn(move || drop(store));
         Ok(Report {
             violations,
             rules: self
@@ -200,9 +250,7 @@ impl Project {
             files: analysis.files,
             symbols: analysis.graph.len(),
             facts: analysis.facts.len(),
-            extract: analysis.extract,
-            derive: analysis.derive,
-            evaluate: started.elapsed(),
+            stages,
         })
     }
 

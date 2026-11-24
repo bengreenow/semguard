@@ -95,7 +95,11 @@ fn run(cli: Cli) -> Result<ExitCode> {
 
 fn check(root: &Path, cache: &CacheMode, format: Format) -> Result<ExitCode> {
     let project = Project::open(root)?;
-    let report = project.check(cache)?;
+    let analysis = project.analyze(cache)?;
+    let report = project.evaluate(&analysis)?;
+    // The process is about to exit, and freeing the graph and its facts one allocation at a
+    // time costs more than the rest of a cached check (140 ms of rust-analyzer's 500).
+    std::mem::forget(analysis);
     match format {
         Format::Human => print!("{}", render::human(&report)),
         Format::Json => println!("{}", render::json(&report)),

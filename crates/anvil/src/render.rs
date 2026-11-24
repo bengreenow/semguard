@@ -125,11 +125,18 @@ pub fn json(report: &Report) -> Value {
         "symbols": report.symbols,
         "facts": report.facts,
         "timings_ms": {
-            "extract": millis(report.extract),
-            "derive": millis(report.derive),
-            "evaluate": millis(report.evaluate),
+            "extract": millis(report.extract()),
+            "derive": millis(report.derive()),
+            "evaluate": millis(report.evaluate()),
             "total": millis(report.total()),
         },
+        "stages_ms": Value::Object(
+            report
+                .stages
+                .iter()
+                .map(|(stage, took)| (stage.to_owned(), json!(millis(took))))
+                .collect()
+        ),
     })
 }
 

@@ -46,6 +46,18 @@ impl From<usize> for FactValue {
     }
 }
 
+/// Strings that recur in many facts (a kind, a name), each allocated once.
+#[derive(Debug, Default)]
+pub struct Atoms<'a>(FxHashMap<&'a str, Arc<str>>);
+
+impl<'a> Atoms<'a> {
+    pub fn get(&mut self, text: &'a str) -> FactValue {
+        FactValue::Str(Arc::clone(
+            self.0.entry(text).or_insert_with(|| Arc::from(text)),
+        ))
+    }
+}
+
 /// Facts by relation name. A relation's tuples all have the same arity.
 #[derive(Debug, Clone, Default)]
 pub struct FactSet {
@@ -60,6 +72,16 @@ impl FactSet {
 
     pub fn insert(&mut self, relation: &'static str, tuple: Vec<FactValue>) {
         self.relations.entry(relation).or_default().push(tuple);
+    }
+
+    /// Adds `tuples` to `relation`, at once.
+    pub fn extend_relation(&mut self, relation: &'static str, tuples: Vec<Vec<FactValue>>) {
+        let existing = self.relations.entry(relation).or_default();
+        if existing.is_empty() {
+            *existing = tuples;
+        } else {
+            existing.extend(tuples);
+        }
     }
 
     /// Adds every fact of `other`.
@@ -125,55 +147,58 @@ pub struct CoreFacts {
 pub fn core_facts(graph: &Graph) -> CoreFacts {
     let ids: Vec<Arc<str>> = graph
         .symbols()
-        .map(|(_, symbol)| Arc::from(symbol.id.as_str()))
+        .map(|(_, symbol)| Arc::clone(&symbol.id))
         .collect();
     let id = |ix: SymbolIx| FactValue::Str(Arc::clone(&ids[ix.index()]));
+    let mut atoms = Atoms::default();
     let mut facts = FactSet::new();
 
+    let mut symbols = Vec::with_capacity(graph.len());
+    let mut contains = Vec::with_capacity(graph.len());
+    let mut within = Vec::with_capacity(graph.len() * 4);
+    let mut module_of = Vec::with_capacity(graph.len());
+    let mut defined_at = Vec::with_capacity(graph.len());
     for (ix, symbol) in graph.symbols() {
-        facts.insert(
-            "symbol",
-            vec![
-                id(ix),
-                symbol.kind.as_str().into(),
-                symbol.name.as_str().into(),
-            ],
-        );
+        symbols.push(vec![
+            id(ix),
+            atoms.get(symbol.kind.as_str()),
+            atoms.get(&symbol.name),
+        ]);
         if let Some(parent) = symbol.parent {
-            facts.insert("contains", vec![id(parent), id(ix)]);
+            contains.push(vec![id(parent), id(ix)]);
         }
         for ancestor in graph.ancestors(ix) {
-            facts.insert("within", vec![id(ix), id(ancestor)]);
+            within.push(vec![id(ix), id(ancestor)]);
         }
         if !graph.is_external(ix)
             && let Some(module) = graph.module_of(ix)
         {
-            facts.insert("module_of", vec![id(ix), id(module)]);
+            module_of.push(vec![id(ix), id(module)]);
         }
         if let Some(location) = &symbol.location {
-            facts.insert(
-                "defined_at",
-                vec![
-                    id(ix),
-                    Arc::clone(&location.file).into(),
-                    location.line.into(),
-                ],
-            );
+            defined_at.push(vec![
+                id(ix),
+                Arc::clone(&location.file).into(),
+                location.line.into(),
+            ]);
         }
     }
+    facts.extend_relation("symbol", symbols);
+    facts.extend_relation("contains", contains);
+    facts.extend_relation("within", within);
+    facts.extend_relation("module_of", module_of);
+    facts.extend_relation("defined_at", defined_at);
 
+    let mut refs = Vec::with_capacity(graph.refs().len());
     let mut referrers: FxHashMap<SymbolIx, FxHashSet<SymbolIx>> = FxHashMap::default();
     for reference in graph.refs() {
-        facts.insert(
-            "ref",
-            vec![
-                id(reference.from),
-                id(reference.to),
-                reference.kind.as_str().into(),
-                Arc::clone(&reference.site.file).into(),
-                reference.site.line.into(),
-            ],
-        );
+        refs.push(vec![
+            id(reference.from),
+            id(reference.to),
+            atoms.get(reference.kind.as_str()),
+            Arc::clone(&reference.site.file).into(),
+            reference.site.line.into(),
+        ]);
         if reference.from != reference.to {
             referrers
                 .entry(reference.to)
@@ -181,6 +206,7 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
                 .insert(reference.from);
         }
     }
+    facts.extend_relation("ref", refs);
     let mut fan_in: Vec<(SymbolIx, usize)> = referrers
         .into_iter()
         .map(|(to, from)| (to, from.len()))

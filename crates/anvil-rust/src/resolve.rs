@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use anvil_graph::{
-    FactSet, FactValue, Graph, Location, NewSymbol, RefKind, Reference, SymbolIx, SymbolKind,
+    Atoms, FactSet, FactValue, Graph, Location, NewSymbol, RefKind, Reference, SymbolIx, SymbolKind,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -559,7 +559,7 @@ impl<'a> Builder<'a> {
 
     fn target_id(&self, target: &Target) -> String {
         match target {
-            Target::Symbol(symbol) => self.graph.symbol(*symbol).id.clone(),
+            Target::Symbol(symbol) => self.graph.symbol(*symbol).id.to_string(),
             Target::External(path) => path.join("::"),
         }
     }
@@ -639,7 +639,7 @@ impl<'a> Builder<'a> {
             let kind = self.graph.symbol(scope).kind;
             if kind.is_module() {
                 return self
-                    .lookup_in(scope, name, ns, &mut FxHashSet::default())
+                    .lookup_in(scope, name, ns, &mut Vec::new())
                     .or_else(|| self.extern_crate(site, name))
                     .or_else(|| self.crate_macro(site, name, ns))
                     .or_else(|| prelude(name, ns));
@@ -647,7 +647,7 @@ impl<'a> Builder<'a> {
             if matches!(
                 kind,
                 SymbolKind::Function | SymbolKind::Const | SymbolKind::Static
-            ) && let Some(found) = self.lookup_in(scope, name, ns, &mut FxHashSet::default())
+            ) && let Some(found) = self.lookup_in(scope, name, ns, &mut Vec::new())
             {
                 return Some(found);
             }
@@ -656,16 +656,15 @@ impl<'a> Builder<'a> {
     }
 
     /// `name` in `scope`'s namespace: its items, then its named imports, then its globs.
+    /// `visited` holds the scopes globs have led here through, so a cycle of globs ends; it
+    /// stays empty, and unallocated, for a lookup no glob answers.
     fn lookup_in(
         &self,
         scope: SymbolIx,
         name: &str,
         ns: Ns,
-        visited: &mut FxHashSet<(SymbolIx, Ns)>,
+        visited: &mut Vec<(SymbolIx, Ns)>,
     ) -> Option<Target> {
-        if !visited.insert((scope, ns)) {
-            return None;
-        }
         if let Some(found) = self.member(scope, name, ns) {
             return Some(Target::Symbol(found));
         }
@@ -682,6 +681,13 @@ impl<'a> Builder<'a> {
                     let found = if kind == SymbolKind::Enum {
                         self.member(holder, name, ns).map(Target::Symbol)
                     } else if kind.is_module() {
+                        if visited.is_empty() {
+                            visited.push((scope, ns));
+                        }
+                        if visited.contains(&(holder, ns)) {
+                            continue;
+                        }
+                        visited.push((holder, ns));
                         self.lookup_in(holder, name, ns, visited)
                     } else {
                         None
@@ -759,9 +765,7 @@ impl<'a> Builder<'a> {
             Target::Symbol(holder) => holder,
         };
         match self.graph.symbol(holder).kind {
-            kind if kind.is_module() => {
-                self.lookup_in(holder, segment, ns, &mut FxHashSet::default())
-            }
+            kind if kind.is_module() => self.lookup_in(holder, segment, ns, &mut Vec::new()),
             SymbolKind::Trait => self.member(holder, segment, Ns::Any).map(Target::Symbol),
             SymbolKind::Enum => self
                 .member(holder, segment, Ns::Any)
@@ -787,6 +791,7 @@ impl<'a> Builder<'a> {
 
     fn resolve_references(&mut self) {
         let methods = self.methods_by_name();
+        let mut names = Atoms::default();
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
             let file = self.file(instance);
@@ -811,8 +816,8 @@ impl<'a> Builder<'a> {
                 self.facts.insert(
                     "rust:method_call",
                     vec![
-                        self.graph.symbol(site).id.as_str().into(),
-                        call.name.as_str().into(),
+                        Arc::clone(&self.graph.symbol(site).id).into(),
+                        names.get(&call.name),
                         Arc::clone(&file).into(),
                         call.line.into(),
                     ],
@@ -859,7 +864,7 @@ impl<'a> Builder<'a> {
             self.facts.insert(
                 "rust:unresolved",
                 vec![
-                    self.graph.symbol(module).id.as_str().into(),
+                    Arc::clone(&self.graph.symbol(module).id).into(),
                     format!("mod {}", item.name).as_str().into(),
                     self.file(*instance).into(),
                     item.line.into(),
@@ -901,7 +906,7 @@ impl<'a> Builder<'a> {
                 self.facts.insert(
                     "rust:unresolved",
                     vec![
-                        self.graph.symbol(site).id.as_str().into(),
+                        Arc::clone(&self.graph.symbol(site).id).into(),
                         path.display().as_str().into(),
                         Arc::clone(file).into(),
                         line.into(),
@@ -951,7 +956,7 @@ impl<'a> Builder<'a> {
             }
         }
         for (ix, origin) in symbols {
-            let id: FactValue = self.graph.symbol(ix).id.as_str().into();
+            let id: FactValue = Arc::clone(&self.graph.symbol(ix).id).into();
             let parent_test = self
                 .graph
                 .symbol(ix)
@@ -1012,7 +1017,7 @@ impl<'a> Builder<'a> {
                 *counts.entry(*trait_symbol).or_default() += 1;
             }
             let row = vec![
-                self.graph.symbol(*impl_).id.as_str().into(),
+                Arc::clone(&self.graph.symbol(*impl_).id).into(),
                 self.target_id(ty).as_str().into(),
                 self.target_id(trait_).as_str().into(),
             ];
@@ -1021,7 +1026,7 @@ impl<'a> Builder<'a> {
         let inherent = std::mem::take(&mut self.inherent_impls);
         for (impl_, ty) in &inherent {
             let row = vec![
-                self.graph.symbol(*impl_).id.as_str().into(),
+                Arc::clone(&self.graph.symbol(*impl_).id).into(),
                 self.target_id(ty).as_str().into(),
             ];
             self.facts.insert("rust:inherent_impl", row);
@@ -1031,7 +1036,10 @@ impl<'a> Builder<'a> {
         for (trait_, count) in counts {
             self.facts.insert(
                 "rust:impl_count",
-                vec![self.graph.symbol(trait_).id.as_str().into(), count.into()],
+                vec![
+                    Arc::clone(&self.graph.symbol(trait_).id).into(),
+                    count.into(),
+                ],
             );
         }
     }

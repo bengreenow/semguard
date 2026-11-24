@@ -121,8 +121,8 @@ fn refs(graph: &Graph, kind: RefKind) -> Vec<(String, String)> {
         .filter(|reference| reference.kind == kind)
         .map(|reference| {
             (
-                graph.symbol(reference.from).id.clone(),
-                graph.symbol(reference.to).id.clone(),
+                graph.symbol(reference.from).id.to_string(),
+                graph.symbol(reference.to).id.to_string(),
             )
         })
         .collect();
