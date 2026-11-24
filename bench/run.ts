@@ -1,0 +1,227 @@
+// Times `anvil check --format json`, the operation pi-anvil runs twice per agent run, on real
+// workspaces, in the states a check meets: a cold cache, a warm one, a new worktree of a
+// cached project, and one edited file. Writes bench/results/<run>.json after every point.
+//
+//   node bench/run.ts [--anvil target/release/anvil] [--target NAME]... [--runs N] [--label L]
+
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpus, platform, arch, totalmem, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+const SCHEMA_VERSION = 1;
+const BENCH = dirname(new URL(import.meta.url).pathname);
+const REPO = resolve(BENCH, "..");
+
+/** A workspace to check: anvil itself, or a repository pinned to a revision. */
+interface Target {
+  name: string;
+  url?: string;
+  rev?: string;
+  /** The file the `edit` scenario changes, relative to the target's root. */
+  edit: string;
+}
+
+const TARGETS: Target[] = [
+  { name: "anvil", edit: "crates/anvil-rust/src/resolve.rs" },
+  {
+    name: "ripgrep",
+    url: "https://github.com/BurntSushi/ripgrep.git",
+    rev: "4a51093f78bfbef86d89275f4916fd6b6039fe9e",
+    edit: "crates/core/flags/defs.rs",
+  },
+  {
+    name: "rust-analyzer",
+    url: "https://github.com/rust-lang/rust-analyzer.git",
+    rev: "9c74e78e01d7cd31663f4ecf71e65b1cc4b9ccb8",
+    edit: "crates/hir-def/src/lib.rs",
+  },
+];
+
+type Scenario = "cold" | "cached" | "worktree" | "edit";
+const SCENARIOS: Scenario[] = ["cold", "cached", "worktree", "edit"];
+
+interface Run {
+  wallMs: number;
+  exit: number;
+  maxRssBytes: number | null;
+  timingsMs: { extract: number; derive: number; evaluate: number; total: number };
+  files: { total: number; by_stat: number; by_content: number; computed: number };
+  symbols: number;
+  facts: number;
+  errors: number;
+  warnings: number;
+  /** The violations, hashed: the same tree must give the same ones in every scenario. */
+  violationsDigest: string;
+}
+
+interface Point {
+  target: string;
+  scenario: Scenario;
+  runs: Run[];
+}
+
+function git(args: string[], cwd: string): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+}
+
+/** The target's checkout: anvil's own tree, or a clone at the pinned revision. */
+function checkout(target: Target): string {
+  if (target.url === undefined || target.rev === undefined) return REPO;
+  const dir = join(BENCH, ".targets", target.name);
+  if (!existsSync(join(dir, ".git"))) {
+    mkdirSync(dir, { recursive: true });
+    git(["init", "-q"], dir);
+    git(["fetch", "-q", "--depth", "1", target.url, target.rev], dir);
+    git(["checkout", "-q", "FETCH_HEAD"], dir);
+  }
+  if (git(["rev-parse", "HEAD"], dir) !== target.rev) throw new Error(`${dir} is not at ${target.rev}`);
+  // A project without rules of its own is checked with bench/rules.
+  const config = join(dir, "anvil.toml");
+  if (!existsSync(config)) {
+    writeFileSync(config, `[rules]\ndir = ${JSON.stringify(join(BENCH, "rules"))}\nwarn = ["single-impl-trait"]\n`);
+  }
+  return dir;
+}
+
+function check(anvil: string, root: string, home: string): Run {
+  const timeArgs = platform() === "darwin" ? ["-l"] : ["-v"];
+  const started = process.hrtime.bigint();
+  const child = spawnSync("/usr/bin/time", [...timeArgs, anvil, "--root", root, "check", "--format", "json"], {
+    env: { ...process.env, ANVIL_HOME: home },
+    encoding: "utf8",
+    maxBuffer: 1 << 30,
+  });
+  const wallMs = Number(process.hrtime.bigint() - started) / 1e6;
+  const exit = child.status ?? -1;
+  if (exit !== 0 && exit !== 1) throw new Error(`anvil check exited with ${exit}: ${child.stderr}`);
+  const report = JSON.parse(child.stdout);
+  const rss = /(\d+)\s+maximum resident set size/.exec(child.stderr) ?? /Maximum resident set size \(kbytes\): (\d+)/.exec(child.stderr);
+  const maxRssBytes = rss === null ? null : Number(rss[1]) * (platform() === "darwin" ? 1 : 1024);
+  return {
+    wallMs,
+    exit,
+    maxRssBytes,
+    timingsMs: report.timings_ms,
+    files: report.files,
+    symbols: report.symbols,
+    facts: report.facts,
+    errors: report.counts.errors,
+    warnings: report.counts.warnings,
+    violationsDigest: createHash("sha256").update(JSON.stringify(report.violations)).digest("hex").slice(0, 16),
+  };
+}
+
+/** Build outputs a worktree doesn't have: a `target` or `node_modules` path segment. */
+const SKIPPED = /\/(target|node_modules)(\/|$)/;
+
+/** Runs one scenario `runs` times, each from the state the scenario names. */
+function measure(anvil: string, target: Target, root: string, scenario: Scenario, runs: number): Run[] {
+  const scratch = mkdtempSync(join(tmpdir(), `anvil-bench-${target.name}-`));
+  const warmHome = join(scratch, "warm-home");
+  check(anvil, root, warmHome); // unmeasured: fills the cache and the stat index
+  const results: Run[] = [];
+  try {
+    for (let i = 0; i < runs; i++) {
+      switch (scenario) {
+        case "cold":
+          results.push(check(anvil, root, join(scratch, `cold-home-${i}`)));
+          break;
+        case "cached":
+          results.push(check(anvil, root, warmHome));
+          break;
+        case "worktree": {
+          // A copy at a new path has no stat index yet, but every file's content is cached.
+          const copy = join(scratch, `worktree-${i}`);
+          cpSync(root, copy, { recursive: true, filter: (src) => !SKIPPED.test(src.slice(root.length)) });
+          results.push(check(anvil, copy, warmHome));
+          rmSync(copy, { recursive: true, force: true });
+          break;
+        }
+        case "edit": {
+          const file = join(root, target.edit);
+          const original = readFileSync(file);
+          try {
+            appendFileSync(file, `\n// anvil bench edit ${Date.now()}-${i}\n`);
+            results.push(check(anvil, root, warmHome));
+          } finally {
+            writeFileSync(file, original);
+          }
+          break;
+        }
+      }
+      const last = results[results.length - 1]!;
+      console.log(
+        `  ${target.name} ${scenario} #${i + 1}: ${last.wallMs.toFixed(0)}ms wall, ` +
+          `computed ${last.files.computed}/${last.files.total}, ${last.errors} errors`,
+      );
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  return results;
+}
+
+function save(path: string, data: unknown) {
+  writeFileSync(`${path}.tmp`, `${JSON.stringify(data, null, 2)}\n`);
+  renameSync(`${path}.tmp`, path);
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: {
+      anvil: { type: "string", default: join(REPO, "target/release/anvil") },
+      target: { type: "string", multiple: true },
+      scenario: { type: "string", multiple: true },
+      runs: { type: "string", default: "5" },
+      label: { type: "string", default: "run" },
+    },
+  });
+  const anvil = resolve(values.anvil);
+  const runs = Number(values.runs);
+  const targets = TARGETS.filter((t) => values.target === undefined || values.target.includes(t.name));
+  const scenarios = SCENARIOS.filter((s) => values.scenario === undefined || values.scenario.includes(s));
+  if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs must be a positive integer");
+
+  const generatedAt = new Date().toISOString();
+  const resultsDir = join(BENCH, "results");
+  mkdirSync(resultsDir, { recursive: true });
+  const path = join(resultsDir, `${generatedAt.replace(/[:.]/g, "-")}-${values.label}.json`);
+  const anvilVersion = execFileSync(anvil, ["--version"], { encoding: "utf8" }).trim();
+  const results = {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt,
+    label: values.label,
+    anvil: {
+      version: anvilVersion,
+      commit: git(["rev-parse", "HEAD"], REPO),
+      dirty: git(["status", "--porcelain", "--untracked-files=no"], REPO) !== "",
+      binary: anvil,
+      binaryModified: statSync(anvil).mtime.toISOString(),
+      rustc: execFileSync("rustc", ["--version"], { encoding: "utf8" }).trim(),
+    },
+    machine: { platform: platform(), arch: arch(), cpu: cpus()[0]?.model ?? "unknown", cores: cpus().length, memoryBytes: totalmem() },
+    config: { runs, targets: targets.map(({ name, rev, edit }) => ({ name, rev: rev ?? "self", edit })), scenarios },
+    notes:
+      "Each run is one `anvil check --format json` process, timed wall-clock by the harness (process.hrtime) " +
+      "around /usr/bin/time, whose max RSS is recorded. Stage timings are anvil's own. Before each point, one " +
+      "unmeasured check fills a fresh cache. cold: an empty ANVIL_HOME per run. cached: the warm cache, tree " +
+      "unchanged. worktree: a copy of the tree at a new path (no stat index; every file's content cached). edit: " +
+      "one line appended to `edit`, restored after. External targets without an anvil.toml use bench/rules.",
+    targets: targets.map((t) => ({ name: t.name, rev: t.rev ?? "self", url: t.url ?? null })),
+    points: [] as Point[],
+  };
+  for (const target of targets) {
+    const root = checkout(target);
+    for (const scenario of scenarios) {
+      console.log(`${target.name} ${scenario}`);
+      results.points.push({ target: target.name, scenario, runs: measure(anvil, target, root, scenario, runs) });
+      save(path, results);
+    }
+  }
+  console.log(`wrote ${path}`);
+}
+
+main();

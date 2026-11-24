@@ -1,0 +1,3 @@
+% Modules must not depend on each other in a cycle.
+scc(Parent, Scc, _), scc_member(Scc, Module), symbol(Module, module, _),
+defined_at(Module, File, Line)
