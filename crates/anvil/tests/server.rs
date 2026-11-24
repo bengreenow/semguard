@@ -204,6 +204,29 @@ fn a_check_that_fails_fails_as_it_would_without_the_server_and_is_not_kept() {
 }
 
 #[test]
+fn a_relative_root_fails_as_it_would_without_the_server() {
+    let tmp = project();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package\n");
+    let home = Home::new();
+    let check = |server: &str| {
+        Command::new(env!("CARGO_BIN_EXE_anvil"))
+            .args(["--root", ".", "check"])
+            .current_dir(root)
+            .env("ANVIL_HOME", home.path())
+            .env("ANVIL_SERVER", server)
+            .output()
+            .unwrap()
+    };
+    let here = check("off");
+    let served = check("on");
+    assert_eq!(served.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&served.stderr);
+    assert!(stderr.contains("Cargo.toml"), "{stderr}");
+    assert_eq!(stderr, String::from_utf8_lossy(&here.stderr));
+}
+
+#[test]
 fn a_server_of_another_build_is_replaced() {
     let tmp = project();
     let home = Home::new();

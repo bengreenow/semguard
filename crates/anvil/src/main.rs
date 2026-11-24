@@ -100,6 +100,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Some(root) => root,
         None => find_root(&std::env::current_dir()?),
     };
+    // The server needs an absolute root, and the paths in errors are the same whether the
+    // server or this process checked.
+    let root = std::path::absolute(root)?;
     let cache = match (cli.no_cache, Home::from_env()) {
         (false, Some(home)) => CacheMode::Home(home),
         _ => CacheMode::Disabled,
