@@ -131,7 +131,8 @@ export default function (pi: ExtensionAPI) {
       const { violations, rules, totalMs } = checked.report;
       const errors = violations.filter((v) => v.severity === "error").length;
       ctx.ui.notify(
-        `anvil: ${violations.length} violations (${errors} errors) from ${rules.length} rules, in ${Math.round(totalMs)}ms.`,
+        `anvil: ${violations.length} violations (${errors} errors) from ${rules.length} rules, in ${Math.round(totalMs)}ms` +
+          (checked.report.answer === "reused" ? " (unchanged since the last check)." : "."),
         errors === 0 ? "info" : "warning",
       );
     },

@@ -52,8 +52,18 @@ test("a report parses, keeping the bindings in order", () => {
   const report = parseReport(json);
   assert.equal(report.passed, false);
   assert.equal(report.totalMs, 3);
+  assert.equal(report.answer, null);
   assert.deepEqual(report.violations.map((v) => v.bindings.map(([name]) => name)), [["From", "To", "File", "Line"]]);
   assert.deepEqual(report.rules.map((rule) => rule.path), [".anvil/rules/env-chokepoint.dl"]);
+});
+
+test("a report the server reused took as long as the server's answer", () => {
+  const served = { ...JSON.parse(json), server: { answer: "reused", waited_ms: 0, took_ms: 0.5 } };
+  const report = parseReport(JSON.stringify(served));
+  assert.equal(report.answer, "reused");
+  assert.equal(report.totalMs, 0.5);
+  assert.equal(parseReport(JSON.stringify({ ...served, server: null })).totalMs, 3);
+  assert.throws(() => parseReport(JSON.stringify({ ...served, server: { answer: "maybe" } })), /server\.answer/);
 });
 
 test("a report that isn't one is an error that says what's wrong", () => {

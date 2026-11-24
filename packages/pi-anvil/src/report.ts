@@ -23,11 +23,17 @@ export interface RuleInfo {
   path: string;
 }
 
+/** How `anvil server` answered: with a report it kept, or by checking. */
+export type Answer = "reused" | "checked";
+
 export interface Report {
   passed: boolean;
   violations: Violation[];
   rules: RuleInfo[];
+  /** How long this check took: the server's answer, or the check in anvil's process. */
   totalMs: number;
+  /** How the server answered, or null if anvil checked in its own process. */
+  answer: Answer | null;
 }
 
 export class ReportError extends Error {}
@@ -105,7 +111,15 @@ export function parseReport(text: string): Report {
   });
   if (typeof report.passed !== "boolean") fail("passed is not a boolean");
   const timings = object(report.timings_ms, "timings_ms");
-  return { passed: report.passed, violations, rules, totalMs: number(timings.total, "timings_ms.total") };
+  // A report the server reused took as long as the server took to answer, not as long as
+  // the check that computed it. Builds before the server have no `server`.
+  const server = nullable(report.server, (value) => object(value, "server"));
+  if (server === null) {
+    return { passed: report.passed, violations, rules, totalMs: number(timings.total, "timings_ms.total"), answer: null };
+  }
+  const answer = server.answer;
+  if (answer !== "reused" && answer !== "checked") fail(`server.answer is not "reused" or "checked"`);
+  return { passed: report.passed, violations, rules, totalMs: number(server.took_ms, "server.took_ms"), answer };
 }
 
 /** What a violation is about, apart from where it is: lines move when code above them changes. */
