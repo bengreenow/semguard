@@ -1,8 +1,8 @@
 # bench
 
-The question: is `anvil check`, the operation pi-anvil runs twice per agent
-run, fast enough on a large workspace for every run, or does anvil need
-`anvil server` (RFD0001, "Future possibilities") to keep the graph warm?
+The question: how long does `anvil check`, the operation pi-anvil runs twice
+per agent run, take on a large workspace, in its own process and through
+`anvil server` (RFD0002)?
 
 The target: a cached check of a large workspace in about 200 ms of wall time,
 so checking a run costs less than the model's first token.
@@ -18,6 +18,13 @@ does, on each target and in each scenario, several times:
 | `cached` | the warm cache and an unchanged tree: every file is a stat hit |
 | `worktree` | a copy of the tree at a new path: no stat index, every file's content cached |
 | `edit` | one line appended to one file: one file parsed |
+| `server-cached` | through a warm server, the tree unchanged: a reused report |
+| `server-edit` | through a warm server, asked at once after an edit: the request checks |
+| `server-settled` | through a warm server, asked once the server has checked the edit itself |
+
+Server scenarios start a server in a fresh home before the point and stop it
+after, recording its RSS; the others run with `ANVIL_SERVER=off`. For a
+reused report, the stage timings are those of the check that computed it.
 
 Before each point it runs one unmeasured check into a fresh cache. It
 records the wall time (`process.hrtime` around the process), max RSS (from

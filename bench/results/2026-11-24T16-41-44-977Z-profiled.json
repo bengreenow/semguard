@@ -1,0 +1,1523 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-24T16:41:44.977Z",
+  "label": "profiled",
+  "anvil": {
+    "version": "anvil 0.1.0",
+    "commit": "5e56d77",
+    "dirty": false,
+    "binary": "/tmp/anvil-bench/anvil-5e56d77",
+    "binaryModified": "2026-11-24T16:39:42.589Z",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cores": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      19.552734375,
+      18.32421875,
+      17.12451171875
+    ]
+  },
+  "config": {
+    "runs": 5,
+    "targets": [
+      {
+        "name": "anvil",
+        "rev": "self",
+        "edit": "crates/anvil-rust/src/resolve.rs"
+      },
+      {
+        "name": "ripgrep",
+        "rev": "4a51093f78bfbef86d89275f4916fd6b6039fe9e",
+        "edit": "crates/core/flags/defs.rs"
+      },
+      {
+        "name": "rust-analyzer",
+        "rev": "9c74e78e01d7cd31663f4ecf71e65b1cc4b9ccb8",
+        "edit": "crates/hir-def/src/lib.rs"
+      }
+    ],
+    "scenarios": [
+      "cold",
+      "cached",
+      "worktree",
+      "edit"
+    ]
+  },
+  "notes": "Each run is one `anvil check --format json` process, timed wall-clock by the harness (process.hrtime) around /usr/bin/time, whose max RSS is recorded. Stage timings are anvil's own. Before each point, one unmeasured check fills a fresh cache. cold: an empty ANVIL_HOME per run. cached: the warm cache, tree unchanged. worktree: a copy of the tree at a new path (no stat index; every file's content cached). edit: one line appended to `edit`, restored after. External targets without an anvil.toml use bench/rules.",
+  "targets": [
+    {
+      "name": "anvil",
+      "rev": "self",
+      "url": null
+    },
+    {
+      "name": "ripgrep",
+      "rev": "4a51093f78bfbef86d89275f4916fd6b6039fe9e",
+      "url": "https://github.com/BurntSushi/ripgrep.git"
+    },
+    {
+      "name": "rust-analyzer",
+      "rev": "9c74e78e01d7cd31663f4ecf71e65b1cc4b9ccb8",
+      "url": "https://github.com/rust-lang/rust-analyzer.git"
+    }
+  ],
+  "points": [
+    {
+      "target": "anvil",
+      "scenario": "cold",
+      "loadAvg": [
+        19.552734375,
+        18.32421875,
+        17.12451171875
+      ],
+      "runs": [
+        {
+          "wallMs": 49.067458,
+          "exit": 0,
+          "maxRssBytes": 21200896,
+          "timingsMs": {
+            "extract": 35.6,
+            "derive": 0.8,
+            "evaluate": 3.3,
+            "total": 39.7
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 29
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 48.609125,
+          "exit": 0,
+          "maxRssBytes": 20611072,
+          "timingsMs": {
+            "extract": 35.5,
+            "derive": 0.9,
+            "evaluate": 3.4,
+            "total": 39.7
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 29
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 49.462041,
+          "exit": 0,
+          "maxRssBytes": 21037056,
+          "timingsMs": {
+            "extract": 35.6,
+            "derive": 0.8,
+            "evaluate": 3.4,
+            "total": 39.8
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 29
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 99.972167,
+          "exit": 0,
+          "maxRssBytes": 18939904,
+          "timingsMs": {
+            "extract": 86.4,
+            "derive": 0.8,
+            "evaluate": 3.4,
+            "total": 90.7
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 29
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 66.2145,
+          "exit": 0,
+          "maxRssBytes": 22511616,
+          "timingsMs": {
+            "extract": 33.6,
+            "derive": 0.9,
+            "evaluate": 3.7,
+            "total": 38.2
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 29
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        }
+      ]
+    },
+    {
+      "target": "anvil",
+      "scenario": "cached",
+      "loadAvg": [
+        19.552734375,
+        18.32421875,
+        17.12451171875
+      ],
+      "runs": [
+        {
+          "wallMs": 19.816666,
+          "exit": 0,
+          "maxRssBytes": 12681216,
+          "timingsMs": {
+            "extract": 5,
+            "derive": 0.9,
+            "evaluate": 3.6,
+            "total": 9.6
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 29,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 19.718417,
+          "exit": 0,
+          "maxRssBytes": 12926976,
+          "timingsMs": {
+            "extract": 5.1,
+            "derive": 1,
+            "evaluate": 3.7,
+            "total": 9.9
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 29,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 19.28375,
+          "exit": 0,
+          "maxRssBytes": 12369920,
+          "timingsMs": {
+            "extract": 4.5,
+            "derive": 1,
+            "evaluate": 3.7,
+            "total": 9.1
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 29,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 21.190458,
+          "exit": 0,
+          "maxRssBytes": 12632064,
+          "timingsMs": {
+            "extract": 5.2,
+            "derive": 1.2,
+            "evaluate": 4.4,
+            "total": 10.8
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 29,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 20.522291,
+          "exit": 0,
+          "maxRssBytes": 12812288,
+          "timingsMs": {
+            "extract": 5.2,
+            "derive": 1.1,
+            "evaluate": 4.1,
+            "total": 10.5
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 29,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        }
+      ]
+    },
+    {
+      "target": "anvil",
+      "scenario": "worktree",
+      "loadAvg": [
+        19.552734375,
+        18.32421875,
+        17.12451171875
+      ],
+      "runs": [
+        {
+          "wallMs": 78.09025,
+          "exit": 0,
+          "maxRssBytes": 12959744,
+          "timingsMs": {
+            "extract": 38.5,
+            "derive": 1,
+            "evaluate": 4.3,
+            "total": 43.8
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 29,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 42.314208,
+          "exit": 0,
+          "maxRssBytes": 13090816,
+          "timingsMs": {
+            "extract": 24,
+            "derive": 0.9,
+            "evaluate": 3.4,
+            "total": 28.3
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 29,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 54.3085,
+          "exit": 0,
+          "maxRssBytes": 12615680,
+          "timingsMs": {
+            "extract": 29.4,
+            "derive": 2.2,
+            "evaluate": 4.1,
+            "total": 35.7
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 29,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 44.836875,
+          "exit": 0,
+          "maxRssBytes": 13123584,
+          "timingsMs": {
+            "extract": 23.7,
+            "derive": 0.9,
+            "evaluate": 4,
+            "total": 28.6
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 29,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 50.611917,
+          "exit": 0,
+          "maxRssBytes": 12615680,
+          "timingsMs": {
+            "extract": 27.4,
+            "derive": 1.1,
+            "evaluate": 4.3,
+            "total": 32.7
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 0,
+            "by_content": 29,
+            "computed": 0
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        }
+      ]
+    },
+    {
+      "target": "anvil",
+      "scenario": "edit",
+      "loadAvg": [
+        19.4609375,
+        18.345703125,
+        17.14599609375
+      ],
+      "runs": [
+        {
+          "wallMs": 28.103333,
+          "exit": 0,
+          "maxRssBytes": 16252928,
+          "timingsMs": {
+            "extract": 12.8,
+            "derive": 1.1,
+            "evaluate": 4.1,
+            "total": 17.9
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 28,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 26.157542,
+          "exit": 0,
+          "maxRssBytes": 16416768,
+          "timingsMs": {
+            "extract": 12.6,
+            "derive": 1.3,
+            "evaluate": 3.6,
+            "total": 17.5
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 28,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 23.931208,
+          "exit": 0,
+          "maxRssBytes": 15826944,
+          "timingsMs": {
+            "extract": 10.9,
+            "derive": 0.9,
+            "evaluate": 3.7,
+            "total": 15.5
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 28,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 24.76475,
+          "exit": 0,
+          "maxRssBytes": 16072704,
+          "timingsMs": {
+            "extract": 11.3,
+            "derive": 0.9,
+            "evaluate": 3.7,
+            "total": 15.9
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 28,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        },
+        {
+          "wallMs": 23.752542,
+          "exit": 0,
+          "maxRssBytes": 16023552,
+          "timingsMs": {
+            "extract": 11.1,
+            "derive": 0.9,
+            "evaluate": 3.7,
+            "total": 15.7
+          },
+          "files": {
+            "total": 29,
+            "by_stat": 28,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 969,
+          "facts": 16330,
+          "errors": 0,
+          "warnings": 0,
+          "violationsDigest": "4f53cda18c2baa0c"
+        }
+      ]
+    },
+    {
+      "target": "ripgrep",
+      "scenario": "cold",
+      "loadAvg": [
+        19.4609375,
+        18.345703125,
+        17.14599609375
+      ],
+      "runs": [
+        {
+          "wallMs": 144.764417,
+          "exit": 1,
+          "maxRssBytes": 59244544,
+          "timingsMs": {
+            "extract": 125.7,
+            "derive": 6.2,
+            "evaluate": 2.6,
+            "total": 134.5
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 103
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 143.689084,
+          "exit": 1,
+          "maxRssBytes": 62210048,
+          "timingsMs": {
+            "extract": 122.7,
+            "derive": 7.5,
+            "evaluate": 2.6,
+            "total": 132.9
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 103
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 146.374208,
+          "exit": 1,
+          "maxRssBytes": 61947904,
+          "timingsMs": {
+            "extract": 126.7,
+            "derive": 6.5,
+            "evaluate": 2.5,
+            "total": 135.7
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 103
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 146.014167,
+          "exit": 1,
+          "maxRssBytes": 60801024,
+          "timingsMs": {
+            "extract": 126.6,
+            "derive": 6.1,
+            "evaluate": 2.7,
+            "total": 135.4
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 103
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 158.927666,
+          "exit": 1,
+          "maxRssBytes": 58327040,
+          "timingsMs": {
+            "extract": 138.1,
+            "derive": 7,
+            "evaluate": 2.6,
+            "total": 147.6
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 103
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        }
+      ]
+    },
+    {
+      "target": "ripgrep",
+      "scenario": "cached",
+      "loadAvg": [
+        19.4609375,
+        18.345703125,
+        17.14599609375
+      ],
+      "runs": [
+        {
+          "wallMs": 43.769,
+          "exit": 1,
+          "maxRssBytes": 34062336,
+          "timingsMs": {
+            "extract": 23.8,
+            "derive": 6.1,
+            "evaluate": 2.7,
+            "total": 32.6
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 103,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 42.378417,
+          "exit": 1,
+          "maxRssBytes": 31653888,
+          "timingsMs": {
+            "extract": 23.5,
+            "derive": 6.2,
+            "evaluate": 2.4,
+            "total": 32.1
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 103,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 43.654958,
+          "exit": 1,
+          "maxRssBytes": 33947648,
+          "timingsMs": {
+            "extract": 23.9,
+            "derive": 6.2,
+            "evaluate": 2.6,
+            "total": 32.7
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 103,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 44.467542,
+          "exit": 1,
+          "maxRssBytes": 31424512,
+          "timingsMs": {
+            "extract": 23.4,
+            "derive": 6.9,
+            "evaluate": 2.9,
+            "total": 33.3
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 103,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 43.238416,
+          "exit": 1,
+          "maxRssBytes": 31375360,
+          "timingsMs": {
+            "extract": 23.2,
+            "derive": 6.1,
+            "evaluate": 2.5,
+            "total": 31.8
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 103,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        }
+      ]
+    },
+    {
+      "target": "ripgrep",
+      "scenario": "worktree",
+      "loadAvg": [
+        19.4609375,
+        18.345703125,
+        17.14599609375
+      ],
+      "runs": [
+        {
+          "wallMs": 72.60375,
+          "exit": 1,
+          "maxRssBytes": 30720000,
+          "timingsMs": {
+            "extract": 45.3,
+            "derive": 6.2,
+            "evaluate": 2.5,
+            "total": 54.1
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 103,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 75.197833,
+          "exit": 1,
+          "maxRssBytes": 31686656,
+          "timingsMs": {
+            "extract": 48.1,
+            "derive": 6,
+            "evaluate": 2.5,
+            "total": 56.6
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 103,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 74.349042,
+          "exit": 1,
+          "maxRssBytes": 33144832,
+          "timingsMs": {
+            "extract": 47.9,
+            "derive": 6.7,
+            "evaluate": 2.6,
+            "total": 57.3
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 103,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 72.523417,
+          "exit": 1,
+          "maxRssBytes": 32718848,
+          "timingsMs": {
+            "extract": 46.6,
+            "derive": 6.3,
+            "evaluate": 2.5,
+            "total": 55.4
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 103,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 96.985625,
+          "exit": 1,
+          "maxRssBytes": 33341440,
+          "timingsMs": {
+            "extract": 69.3,
+            "derive": 6.6,
+            "evaluate": 2.6,
+            "total": 78.4
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 0,
+            "by_content": 103,
+            "computed": 0
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        }
+      ]
+    },
+    {
+      "target": "ripgrep",
+      "scenario": "edit",
+      "loadAvg": [
+        19.4609375,
+        18.345703125,
+        17.14599609375
+      ],
+      "runs": [
+        {
+          "wallMs": 79.131291,
+          "exit": 1,
+          "maxRssBytes": 43827200,
+          "timingsMs": {
+            "extract": 56.8,
+            "derive": 6.1,
+            "evaluate": 2.9,
+            "total": 65.8
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 102,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 78.817042,
+          "exit": 1,
+          "maxRssBytes": 45056000,
+          "timingsMs": {
+            "extract": 57.7,
+            "derive": 6.1,
+            "evaluate": 2.5,
+            "total": 66.4
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 102,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 83.2005,
+          "exit": 1,
+          "maxRssBytes": 45973504,
+          "timingsMs": {
+            "extract": 59.3,
+            "derive": 7,
+            "evaluate": 2.6,
+            "total": 68.8
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 102,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 96.813,
+          "exit": 1,
+          "maxRssBytes": 46170112,
+          "timingsMs": {
+            "extract": 74.3,
+            "derive": 7.4,
+            "evaluate": 3.2,
+            "total": 84.9
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 102,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        },
+        {
+          "wallMs": 75.489,
+          "exit": 1,
+          "maxRssBytes": 44941312,
+          "timingsMs": {
+            "extract": 53.8,
+            "derive": 5.2,
+            "evaluate": 2.3,
+            "total": 61.3
+          },
+          "files": {
+            "total": 103,
+            "by_stat": 102,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 5211,
+          "facts": 126365,
+          "errors": 21,
+          "warnings": 0,
+          "violationsDigest": "0c5b8ef8328c6ce4"
+        }
+      ]
+    },
+    {
+      "target": "rust-analyzer",
+      "scenario": "cold",
+      "loadAvg": [
+        19.4609375,
+        18.345703125,
+        17.14599609375
+      ],
+      "runs": [
+        {
+          "wallMs": 804.9205,
+          "exit": 1,
+          "maxRssBytes": 320815104,
+          "timingsMs": {
+            "extract": 699.3,
+            "derive": 52.1,
+            "evaluate": 20.6,
+            "total": 772
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 953
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 757.196666,
+          "exit": 1,
+          "maxRssBytes": 318603264,
+          "timingsMs": {
+            "extract": 662.7,
+            "derive": 55.1,
+            "evaluate": 21.1,
+            "total": 738.9
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 953
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 870.462917,
+          "exit": 1,
+          "maxRssBytes": 316538880,
+          "timingsMs": {
+            "extract": 772.1,
+            "derive": 58,
+            "evaluate": 21.4,
+            "total": 851.6
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 953
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 883.794,
+          "exit": 1,
+          "maxRssBytes": 318128128,
+          "timingsMs": {
+            "extract": 784.2,
+            "derive": 54.7,
+            "evaluate": 24.4,
+            "total": 863.3
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 953
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 898.592542,
+          "exit": 1,
+          "maxRssBytes": 318668800,
+          "timingsMs": {
+            "extract": 801.1,
+            "derive": 55.4,
+            "evaluate": 21.3,
+            "total": 877.8
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 953
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        }
+      ]
+    },
+    {
+      "target": "rust-analyzer",
+      "scenario": "cached",
+      "loadAvg": [
+        20.994140625,
+        18.71240234375,
+        17.2900390625
+      ],
+      "runs": [
+        {
+          "wallMs": 311.757166,
+          "exit": 1,
+          "maxRssBytes": 188170240,
+          "timingsMs": {
+            "extract": 208.5,
+            "derive": 60.6,
+            "evaluate": 23.9,
+            "total": 292.9
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 953,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 261.89675,
+          "exit": 1,
+          "maxRssBytes": 189480960,
+          "timingsMs": {
+            "extract": 185,
+            "derive": 44.4,
+            "evaluate": 17.1,
+            "total": 246.5
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 953,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 214.78625,
+          "exit": 1,
+          "maxRssBytes": 193380352,
+          "timingsMs": {
+            "extract": 141.3,
+            "derive": 43.6,
+            "evaluate": 16.8,
+            "total": 201.7
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 953,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 218.2045,
+          "exit": 1,
+          "maxRssBytes": 189005824,
+          "timingsMs": {
+            "extract": 145.5,
+            "derive": 43.6,
+            "evaluate": 16.8,
+            "total": 205.9
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 953,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 243.706458,
+          "exit": 1,
+          "maxRssBytes": 198049792,
+          "timingsMs": {
+            "extract": 156.1,
+            "derive": 53,
+            "evaluate": 21.2,
+            "total": 230.3
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 953,
+            "by_content": 0,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        }
+      ]
+    },
+    {
+      "target": "rust-analyzer",
+      "scenario": "worktree",
+      "loadAvg": [
+        20.994140625,
+        18.71240234375,
+        17.2900390625
+      ],
+      "runs": [
+        {
+          "wallMs": 545.197333,
+          "exit": 1,
+          "maxRssBytes": 188383232,
+          "timingsMs": {
+            "extract": 417.4,
+            "derive": 64.9,
+            "evaluate": 27.2,
+            "total": 509.6
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 953,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 483.228541,
+          "exit": 1,
+          "maxRssBytes": 199852032,
+          "timingsMs": {
+            "extract": 375.4,
+            "derive": 57,
+            "evaluate": 22.4,
+            "total": 454.9
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 953,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 512.498,
+          "exit": 1,
+          "maxRssBytes": 199524352,
+          "timingsMs": {
+            "extract": 396.1,
+            "derive": 63.8,
+            "evaluate": 27.8,
+            "total": 487.7
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 953,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 430.522667,
+          "exit": 1,
+          "maxRssBytes": 197312512,
+          "timingsMs": {
+            "extract": 341.7,
+            "derive": 45.9,
+            "evaluate": 19.6,
+            "total": 407.3
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 953,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 535.41725,
+          "exit": 1,
+          "maxRssBytes": 199229440,
+          "timingsMs": {
+            "extract": 427.7,
+            "derive": 60.8,
+            "evaluate": 23.9,
+            "total": 512.4
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 0,
+            "by_content": 953,
+            "computed": 0
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        }
+      ]
+    },
+    {
+      "target": "rust-analyzer",
+      "scenario": "edit",
+      "loadAvg": [
+        21.4501953125,
+        18.93505859375,
+        17.39453125
+      ],
+      "runs": [
+        {
+          "wallMs": 330.374458,
+          "exit": 1,
+          "maxRssBytes": 201195520,
+          "timingsMs": {
+            "extract": 227.1,
+            "derive": 60.9,
+            "evaluate": 23.9,
+            "total": 311.9
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 952,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 250.576584,
+          "exit": 1,
+          "maxRssBytes": 201342976,
+          "timingsMs": {
+            "extract": 177.8,
+            "derive": 41.1,
+            "evaluate": 17.3,
+            "total": 236.2
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 952,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 224.160084,
+          "exit": 1,
+          "maxRssBytes": 192151552,
+          "timingsMs": {
+            "extract": 151.9,
+            "derive": 43.7,
+            "evaluate": 16.8,
+            "total": 212.4
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 952,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 246.814333,
+          "exit": 1,
+          "maxRssBytes": 200425472,
+          "timingsMs": {
+            "extract": 151.6,
+            "derive": 57.4,
+            "evaluate": 24.3,
+            "total": 233.3
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 952,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        },
+        {
+          "wallMs": 305.5585,
+          "exit": 1,
+          "maxRssBytes": 200523776,
+          "timingsMs": {
+            "extract": 206.8,
+            "derive": 57.1,
+            "evaluate": 21.6,
+            "total": 285.4
+          },
+          "files": {
+            "total": 953,
+            "by_stat": 952,
+            "by_content": 0,
+            "computed": 1
+          },
+          "symbols": 40276,
+          "facts": 881982,
+          "errors": 183,
+          "warnings": 28,
+          "violationsDigest": "5b4d3c64554a83c8"
+        }
+      ]
+    }
+  ]
+}

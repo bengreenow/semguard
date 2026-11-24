@@ -1,0 +1,40 @@
+# Inputs overhead: cached rust-analyzer checks in the process, 5e56d77 and 9ff47df alternating.
+# Apple M4 Pro (12 cores), under ~/.bench/bench-lock. Binaries: release builds of each commit.
+# Each line: the median of 9 checks per stage (stages_ms), after one unmeasured check.
+#
+# interleave.sh:
+#   #!/bin/sh
+#   # Cached rust-analyzer checks in the process, the two builds alternating, a scratch home.
+#   export ANVIL_HOME=/tmp/anvil-bench/interleave-home ANVIL_SERVER=off
+#   rm -rf $ANVIL_HOME
+#   for round in 1 2 3; do
+#     for b in 5e56d77 9ff47df; do echo "$b round $round: $(/tmp/anvil-bench/stages.sh /tmp/anvil-bench/anvil-$b 9)"; done
+#   done
+# stages.sh:
+#   #!/bin/sh
+#   # stages.sh BINARY [RUNS]: median of each stage over cached rust-analyzer checks.
+#   B=$1; N=${2:-9}; T=$HOME/Developer/github.com/leostera/anvil/feat-vertical-slice/bench/.targets/rust-analyzer
+#   $B --root $T check --format json > /dev/null
+#   for i in $(seq $N); do $B --root $T check --format json; done | python3 -c '
+#   import json, sys, statistics
+#   runs = [json.loads(l) for l in sys.stdin if l.strip()]
+#   stages = {}
+#   for r in runs:
+#       for k, v in r.get("stages_ms", {}).items(): stages.setdefault(k, []).append(v)
+#   digests = {json.dumps(r["violations"]) for r in runs}
+#   print(" ".join(f"{k}={statistics.median(v):.0f}" for k, v in stages.items()), "total=%.0f" % statistics.median(r["timings_ms"]["total"] for r in runs), "same-violations" if len(digests) == 1 else "VIOLATIONS-DIFFER", "errors=%d" % runs[0]["counts"]["errors"])
+#   '
+#   uptime | sed 's/.*load/load/'
+
+5e56d77 round 1: cache.project_id=0 cache.open=0 rust.workspace=4 rust.load=28 rust.resolve=107 cache.save=0 derive=42 store=11 evaluate=5 total=197 same-violations errors=183
+load averages: 4.79 5.14 7.06
+9ff47df round 1: cache.project_id=0 cache.open=0 rust.workspace=4 rust.load=30 rust.resolve=108 cache.save=0 derive=42 store=11 evaluate=5 total=203 same-violations errors=183
+load averages: 4.79 5.14 7.06
+5e56d77 round 2: cache.project_id=0 cache.open=0 rust.workspace=4 rust.load=28 rust.resolve=107 cache.save=0 derive=42 store=12 evaluate=5 total=196 same-violations errors=183
+load averages: 4.73 5.12 7.04
+9ff47df round 2: cache.project_id=0 cache.open=0 rust.workspace=4 rust.load=29 rust.resolve=107 cache.save=0 derive=43 store=11 evaluate=5 total=198 same-violations errors=183
+load averages: 4.73 5.12 7.04
+5e56d77 round 3: cache.project_id=0 cache.open=0 rust.workspace=4 rust.load=30 rust.resolve=112 cache.save=0 derive=43 store=12 evaluate=5 total=206 same-violations errors=183
+load averages: 4.73 5.12 7.04
+9ff47df round 3: cache.project_id=0 cache.open=0 rust.workspace=4 rust.load=29 rust.resolve=111 cache.save=0 derive=42 store=11 evaluate=5 total=203 same-violations errors=183
+load averages: 5.23 5.22 7.06

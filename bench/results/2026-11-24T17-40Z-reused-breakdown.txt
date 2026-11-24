@@ -1,0 +1,28 @@
+# A reused answer on rust-analyzer, through anvil server 9ff47df: the client's wall time, the
+# server's own (server.took_ms), and starting the binary alone. Apple M4 Pro, under bench-lock.
+#
+# reused.sh:
+#   #!/bin/sh
+#   # Reused answers on rust-analyzer: the server's own time, the client's wall, the report's size.
+#   export ANVIL_HOME=/tmp/anvil-bench/reused-home ANVIL_SERVER=on
+#   rm -rf $ANVIL_HOME
+#   B=/tmp/anvil-bench/anvil-9ff47df; T=$HOME/Developer/github.com/leostera/anvil/feat-vertical-slice/bench/.targets/rust-analyzer
+#   $B --root $T check --format json > /dev/null
+#   python3 - "$B" "$T" <<'PY'
+#   import json, subprocess, sys, time, statistics
+#   b, t = sys.argv[1], sys.argv[2]
+#   walls, took = [], []
+#   for _ in range(15):
+#       s = time.perf_counter(); out = subprocess.run([b, "--root", t, "check", "--format", "json"], capture_output=True).stdout; walls.append((time.perf_counter() - s) * 1000)
+#       r = json.loads(out); assert r["server"]["answer"] == "reused"; took.append(r["server"]["took_ms"])
+#   s = time.perf_counter(); subprocess.run([b, "--version"], capture_output=True); start = (time.perf_counter() - s) * 1000
+#   print(f"wall p50 {statistics.median(walls):.1f} ms, server took p50 {statistics.median(took):.1f} ms, `anvil --version` {start:.1f} ms, report {len(out)} bytes")
+#   PY
+#   $B server status
+#   $B server stop
+
+wall p50 14.3 ms, server took p50 5.0 ms, `anvil --version` 7.3 ms, report 61678 bytes
+anvil server 0.1.0, pid 45678, up 1s.
+/Users/leostera/Developer/github.com/leostera/anvil/feat-vertical-slice/bench/.targets/rust-analyzer
+  2285 inputs, checked 0s ago; 1 checks, 15 reused; watching
+Stopped the server (pid 45678).
