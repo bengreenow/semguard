@@ -26,8 +26,10 @@ pub fn extractor_key(name: &str, version: u32) -> String {
         let build = std::env::current_exe()
             .and_then(std::fs::metadata)
             .map(|meta| Stat::of(&meta))
-            .map(|stat| Digest::of_bytes(&postcard::to_stdvec(&stat).unwrap_or_default()).short(12))
-            .unwrap_or_else(|_| "unknown".to_owned());
+            .map_or_else(
+                |_| "unknown".to_owned(),
+                |stat| Digest::of_bytes(&postcard::to_stdvec(&stat).unwrap_or_default()).short(12),
+            );
         format!("{key}-dev{build}")
     } else {
         key

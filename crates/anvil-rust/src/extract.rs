@@ -308,7 +308,7 @@ impl Extractor {
                 }
             }
             syn::UseTree::Glob(glob) => {
-                push(self, prefix.clone(), UseKind::Glob, glob.star_token.span)
+                push(self, prefix.clone(), UseKind::Glob, glob.star_token.span);
             }
             syn::UseTree::Group(group) => {
                 for tree in &group.items {
@@ -622,7 +622,7 @@ impl<'ast> Visit<'ast> for Extractor {
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
         match &*call.func {
             syn::Expr::Path(path) => {
-                self.qualified(path.qself.as_ref(), &path.path, PathKind::Call)
+                self.qualified(path.qself.as_ref(), &path.path, PathKind::Call);
             }
             func => self.visit_expr(func),
         }
@@ -911,6 +911,6 @@ mod tests {
     fn a_file_that_does_not_parse_is_an_error() {
         let s = summarize(b"fn (");
         assert!(s.error.is_some());
-        assert!(s.items.is_empty());
+        assert_eq!(s.items.len(), 0);
     }
 }

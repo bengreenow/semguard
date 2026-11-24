@@ -184,7 +184,8 @@ impl Graph {
         if !self.by_id.contains_key(&id) {
             return id;
         }
-        (2..)
+        // At most `len` ids are taken, so one of the first `len + 1` suffixes is free.
+        (2..=self.symbols.len() + 2)
             .map(|n| format!("{id} #{n}"))
             .find(|candidate| !self.by_id.contains_key(candidate))
             .expect("some suffix is free")

@@ -58,7 +58,7 @@ mod tests {
     write(
         root,
         "src/graph/mod.rs",
-        r#"
+        r"
 mod node;
 pub use self::node::Node;
 
@@ -81,12 +81,12 @@ impl std::fmt::Display for Graph {
         Ok(())
     }
 }
-"#,
+",
     );
     write(
         root,
         "src/graph/node.rs",
-        r#"
+        r"
 use crate::graph::Graph;
 
 pub struct Node;
@@ -100,7 +100,7 @@ impl Visit for Node {
         crate::start();
     }
 }
-"#,
+",
     );
     write(root, "src/main.rs", "fn main() {\n    app::start();\n}\n");
     tmp

@@ -144,13 +144,12 @@ fn members(root: &Path, workspace: &Table) -> Vec<PathBuf> {
         workspace
             .get(key)
             .and_then(toml::Value::as_array)
-            .map(|items| {
+            .map_or_default(|items| {
                 items
                     .iter()
                     .filter_map(|item| item.as_str().map(str::to_owned))
                     .collect()
             })
-            .unwrap_or_default()
     };
     let exclude: Vec<PathBuf> = strings("exclude")
         .iter()

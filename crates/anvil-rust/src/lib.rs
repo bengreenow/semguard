@@ -88,6 +88,14 @@ struct Loader<'a> {
     stats: FileStats,
 }
 
+/// A file's summary, and whether the cache had it.
+struct Summarized {
+    /// The file's path relative to the project root.
+    rel: String,
+    summary: FileSummary,
+    how: Found,
+}
+
 /// A module file to instantiate: who declares it, in which crate, and where it is.
 struct Pending {
     declared_by: Option<(usize, ItemIx)>,
@@ -188,18 +196,22 @@ impl Loader<'_> {
             .collect();
         new.sort();
         new.dedup();
-        let loaded: Vec<(PathBuf, Option<(String, FileSummary, Found)>)> = new
+        let loaded: Vec<(PathBuf, Option<Summarized>)> = new
             .into_par_iter()
             .map(|path| {
                 let found = self.relative(&path).and_then(|rel| {
                     let loaded = self.cache.load(&rel, &path, extract::summarize).ok()?;
-                    Some((rel, loaded.value, loaded.found))
+                    Some(Summarized {
+                        rel,
+                        summary: loaded.value,
+                        how: loaded.found,
+                    })
                 });
                 (path, found)
             })
             .collect();
         for (path, found) in loaded {
-            let Some((rel, summary, how)) = found else {
+            let Some(Summarized { rel, summary, how }) = found else {
                 self.by_path.insert(path, None);
                 continue;
             };
