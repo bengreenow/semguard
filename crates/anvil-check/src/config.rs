@@ -1,0 +1,234 @@
+//! `anvil.toml`: parsed once, at the boundary, into a [`Config`] the rest can trust.
+
+use std::path::{Path, PathBuf};
+
+use globset::{Glob, GlobSet, GlobSetBuilder};
+use rustc_hash::FxHashMap;
+use serde::Deserialize;
+
+/// The configuration file's name, at the project root.
+pub const FILE: &str = "anvil.toml";
+
+/// The rules' directory when `anvil.toml` doesn't say.
+pub const DEFAULT_RULES_DIR: &str = ".anvil/rules";
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("reading {path}")]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("{path}: {source}")]
+    Parse {
+        path: PathBuf,
+        source: Box<toml::de::Error>,
+    },
+    #[error("{path}: `files.exclude` has an invalid glob `{glob}`: {source}")]
+    Glob {
+        path: PathBuf,
+        glob: String,
+        source: globset::Error,
+    },
+    #[error("{path}: rule `{rule}` is both in `rules.warn` and `rules.off`")]
+    Conflict { path: PathBuf, rule: String },
+}
+
+/// What a rule's violations do to a check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Severity {
+    /// Fail the check.
+    Deny,
+    /// Are reported, but don't fail the check.
+    Warn,
+    /// Aren't looked for.
+    Off,
+}
+
+impl Severity {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Deny => "error",
+            Self::Warn => "warning",
+            Self::Off => "off",
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawConfig {
+    #[serde(default)]
+    project: RawProject,
+    #[serde(default)]
+    files: RawFiles,
+    #[serde(default)]
+    rules: RawRules,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawProject {
+    id: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFiles {
+    #[serde(default)]
+    exclude: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRules {
+    dir: Option<String>,
+    #[serde(default)]
+    warn: Vec<String>,
+    #[serde(default)]
+    off: Vec<String>,
+}
+
+/// A project's configuration.
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// The cache's project id, if the project names one.
+    pub project_id: Option<String>,
+    /// The rules' directory, relative to the project root.
+    pub rules_dir: PathBuf,
+    /// Severities other than [`Severity::Deny`], by rule name.
+    pub severities: FxHashMap<String, Severity>,
+    exclude: GlobSet,
+    exclude_globs: Vec<String>,
+}
+
+impl Config {
+    /// The configuration of the project at `root`: its `anvil.toml`, or the defaults if it
+    /// has none.
+    ///
+    /// # Errors
+    /// If `anvil.toml` can't be read, isn't valid, has an invalid glob, or puts a rule both
+    /// in `warn` and `off`.
+    pub fn load(root: &Path) -> Result<Self, ConfigError> {
+        let path = root.join(FILE);
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                toml::from_str::<RawConfig>(&text).map_err(|source| ConfigError::Parse {
+                    path: path.clone(),
+                    source: Box::new(source),
+                })?
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => RawConfig::default(),
+            Err(source) => return Err(ConfigError::Read { path, source }),
+        };
+        Self::from_raw(raw, &path)
+    }
+
+    fn from_raw(raw: RawConfig, path: &Path) -> Result<Self, ConfigError> {
+        let mut builder = GlobSetBuilder::new();
+        for glob in &raw.files.exclude {
+            let parsed = Glob::new(glob).map_err(|source| ConfigError::Glob {
+                path: path.to_path_buf(),
+                glob: glob.clone(),
+                source,
+            })?;
+            builder.add(parsed);
+        }
+        let exclude = builder.build().map_err(|source| ConfigError::Glob {
+            path: path.to_path_buf(),
+            glob: raw.files.exclude.join(", "),
+            source,
+        })?;
+
+        let mut severities = FxHashMap::default();
+        for rule in raw.rules.warn {
+            severities.insert(rule, Severity::Warn);
+        }
+        for rule in raw.rules.off {
+            if severities.insert(rule.clone(), Severity::Off).is_some() {
+                return Err(ConfigError::Conflict {
+                    path: path.to_path_buf(),
+                    rule,
+                });
+            }
+        }
+        Ok(Self {
+            project_id: raw.project.id,
+            rules_dir: PathBuf::from(raw.rules.dir.as_deref().unwrap_or(DEFAULT_RULES_DIR)),
+            severities,
+            exclude,
+            exclude_globs: raw.files.exclude,
+        })
+    }
+
+    /// Whether the file or manifest at `path`, relative to the project root, is excluded.
+    #[must_use]
+    pub fn excludes(&self, path: &str) -> bool {
+        self.exclude.is_match(path)
+    }
+
+    /// The `files.exclude` globs, as written.
+    #[must_use]
+    pub fn exclude_globs(&self) -> &[String] {
+        &self.exclude_globs
+    }
+
+    /// A rule's severity.
+    #[must_use]
+    pub fn severity(&self, rule: &str) -> Severity {
+        self.severities.get(rule).copied().unwrap_or(Severity::Deny)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> Result<Config, ConfigError> {
+        let raw: RawConfig = toml::from_str(text).map_err(|source| ConfigError::Parse {
+            path: FILE.into(),
+            source: Box::new(source),
+        })?;
+        Config::from_raw(raw, Path::new(FILE))
+    }
+
+    #[test]
+    fn everything_has_a_default() {
+        let config = parse("").unwrap();
+        assert_eq!(config.rules_dir, PathBuf::from(".anvil/rules"));
+        assert_eq!(config.project_id, None);
+        assert_eq!(config.severity("anything"), Severity::Deny);
+        assert!(!config.excludes("src/lib.rs"));
+    }
+
+    #[test]
+    fn excludes_and_severities_are_read() {
+        let config = parse(
+            "[project]\nid = \"anvil\"\n[files]\nexclude = [\"**/fixtures/**\"]\n[rules]\ndir = \"rules\"\nwarn = [\"smell\"]\noff = [\"noise\"]\n",
+        )
+        .unwrap();
+        assert_eq!(config.project_id.as_deref(), Some("anvil"));
+        assert!(config.excludes("crates/x/tests/fixtures/a/Cargo.toml"));
+        assert!(!config.excludes("crates/x/src/lib.rs"));
+        assert_eq!(config.severity("smell"), Severity::Warn);
+        assert_eq!(config.severity("noise"), Severity::Off);
+        assert_eq!(config.rules_dir, PathBuf::from("rules"));
+    }
+
+    #[test]
+    fn unknown_keys_and_conflicts_are_errors() {
+        assert!(matches!(
+            parse("[rules]\nwarning = []\n"),
+            Err(ConfigError::Parse { .. })
+        ));
+        assert!(matches!(
+            parse("[rules]\nwarn = [\"a\"]\noff = [\"a\"]\n"),
+            Err(ConfigError::Conflict { .. })
+        ));
+        assert!(matches!(
+            parse("[files]\nexclude = [\"a[\"]\n"),
+            Err(ConfigError::Glob { .. })
+        ));
+    }
+}

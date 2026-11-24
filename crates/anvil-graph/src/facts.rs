@@ -97,6 +97,20 @@ impl FactSet {
     }
 }
 
+/// The core relations and their arities: what [`core_facts`] produces.
+pub const CORE_RELATIONS: &[(&str, usize)] = &[
+    ("symbol", 3),
+    ("contains", 2),
+    ("within", 2),
+    ("module_of", 2),
+    ("defined_at", 3),
+    ("ref", 5),
+    ("fan_in", 2),
+    ("dep", 3),
+    ("scc", 3),
+    ("scc_member", 2),
+];
+
 /// The language-agnostic relations of `graph` (RFD0001, "The core relations"), with
 /// what they were computed from.
 #[derive(Debug)]

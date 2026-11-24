@@ -1,0 +1,24 @@
+[package]
+name = "anvil-check"
+description = "anvil.toml, rules in .anvil/rules, and checking a project against them."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anvil-cache.workspace = true
+anvil-graph.workspace = true
+anvil-rust.workspace = true
+datafox.workspace = true
+globset.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

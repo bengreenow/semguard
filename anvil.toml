@@ -1,0 +1,7 @@
+# anvil checks itself with the rules in .anvil/rules.
+
+[files]
+exclude = []
+
+[rules]
+warn = ["single-impl-trait"]

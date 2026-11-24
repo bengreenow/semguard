@@ -100,8 +100,8 @@ A rule is a file in `.anvil/rules/`, named for the rule:
 %
 % None of a cycle's modules can be understood, tested or moved without
 % the others. Move what they share into a module they both depend on.
-scc(Parent, Scc, Size), Size > 1,
-scc_member(Scc, Module), symbol(Module, module, _)
+scc(Parent, Scc, _), scc_member(Scc, Module), symbol(Module, module, _),
+defined_at(Module, File, Line)
 ```
 
 The leading comment's first paragraph is the rule's summary; the rest is
@@ -194,7 +194,7 @@ facts, rules) is shared.
 | `ref(From, To, Kind, File, Line)` | a name in `From` resolves to `To`. Kinds: `use`, `call`, `type`, `value`, `macro`, `impl`, `method` |
 | `fan_in(S, N)` | `N` distinct symbols refer to `S` |
 | `dep(Parent, From, To)` | children `From` and `To` of `Parent` are joined by a lifted edge |
-| `scc(Parent, Scc, Size)` | a strongly connected component of `Parent`'s `dep` graph, of `Size` children |
+| `scc(Parent, Scc, Size)` | a cycle: a strongly connected component of `Parent`'s `dep` graph, of `Size` (more than one) children |
 | `scc_member(Scc, S)` | `S` is in component `Scc` |
 
 Symbols outside the project are `external`, with their path as written

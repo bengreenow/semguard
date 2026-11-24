@@ -1,0 +1,4 @@
+% A trait with a single implementation is indirection without a choice.
+%
+% Use the type directly until a second implementation exists.
+symbol(Trait, trait, _), rust:impl_count(Trait, 1), !rust:test_only(Trait)

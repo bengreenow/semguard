@@ -13,7 +13,7 @@ mod graph;
 mod lift;
 mod scc;
 
-pub use facts::{CoreFacts, FactSet, FactValue, core_facts};
+pub use facts::{CORE_RELATIONS, CoreFacts, FactSet, FactValue, core_facts};
 pub use graph::{Graph, Location, NewSymbol, RefKind, Reference, Symbol, SymbolIx, SymbolKind};
 pub use lift::{Dep, lift};
 pub use scc::{Cycle, cycles};

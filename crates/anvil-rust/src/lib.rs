@@ -28,6 +28,22 @@ use crate::workspace::{TargetKind, Workspace, WorkspaceError};
 /// The extractor's name and version, for [`anvil_cache::extractor_key`].
 pub const EXTRACTOR: (&str, u32) = ("rust-syn", summary::VERSION);
 
+/// The relations only Rust has, and their arities (RFD0001, "The Rust relations").
+pub const RELATIONS: &[(&str, usize)] = &[
+    ("rust:crate", 3),
+    ("rust:visibility", 2),
+    ("rust:trait_impl", 3),
+    ("rust:inherent_impl", 2),
+    ("rust:impl_count", 2),
+    ("rust:attribute", 2),
+    ("rust:derive", 2),
+    ("rust:test_only", 1),
+    ("rust:unsafe", 1),
+    ("rust:method_call", 4),
+    ("rust:unresolved", 4),
+    ("rust:parse_error", 2),
+];
+
 /// A project's graph and its Rust facts.
 #[derive(Debug)]
 pub struct Analysis {

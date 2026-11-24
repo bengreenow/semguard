@@ -1,0 +1,6 @@
+% Modules must not depend on each other in a cycle.
+%
+% None of a cycle's modules can be understood, tested or moved without the
+% others. Move what they share into a module they all depend on.
+scc(Parent, Scc, _), scc_member(Scc, Module), symbol(Module, module, _),
+defined_at(Module, File, Line)
