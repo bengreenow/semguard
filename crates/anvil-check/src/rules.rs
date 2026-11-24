@@ -46,6 +46,8 @@ pub struct Rule {
     pub queries: Vec<Query>,
     /// Every variable the queries name, in the order they first appear.
     pub variables: Vec<String>,
+    /// Every relation the queries read.
+    pub relations: Vec<String>,
 }
 
 /// The relations rules may name, with their arities.
@@ -207,6 +209,7 @@ pub fn parse(
             })?;
     }
     let variables = variables(&queries);
+    let read = read_relations(&queries);
     Ok(Rule {
         name: name.to_owned(),
         summary,
@@ -215,6 +218,7 @@ pub fn parse(
         path: path.to_path_buf(),
         queries,
         variables,
+        relations: read,
     })
 }
 
@@ -272,6 +276,21 @@ fn header(source: &str) -> (String, String) {
     let summary = paragraphs.next().unwrap_or_default();
     let help = paragraphs.collect::<Vec<_>>().join("\n\n");
     (summary, help)
+}
+
+/// The relations `queries` read, each once.
+fn read_relations(queries: &[Query]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for query in queries {
+        for clause in query.clauses() {
+            if let Clause::Atom(atom) | Clause::Negated(atom) = &clause
+                && !found.contains(&atom.predicate)
+            {
+                found.push(atom.predicate.clone());
+            }
+        }
+    }
+    found
 }
 
 fn variables(queries: &[Query]) -> Vec<String> {

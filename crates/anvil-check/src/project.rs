@@ -182,7 +182,12 @@ impl Project {
     /// If a rule can't be evaluated.
     pub fn evaluate(&self, analysis: &Analysis) -> Result<Report, Error> {
         let started = Instant::now();
-        let store = Store::new(&analysis.facts);
+        let relations = self
+            .rules
+            .iter()
+            .filter(|rule| rule.severity != Severity::Off)
+            .flat_map(|rule| rule.relations.iter().map(String::as_str));
+        let store = Store::new(&analysis.facts, relations);
         let violations = evaluate(&self.rules, &store)?;
         Ok(Report {
             violations,

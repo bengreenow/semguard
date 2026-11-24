@@ -7,7 +7,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { cpus, platform, arch, totalmem, tmpdir } from "node:os";
+import { arch, cpus, loadavg, platform, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -60,6 +60,8 @@ interface Run {
 interface Point {
   target: string;
   scenario: Scenario;
+  /** The machine's 1, 5 and 15 minute load averages when the point started. */
+  loadAvg: number[];
   runs: Run[];
 }
 
@@ -177,6 +179,8 @@ function main() {
       scenario: { type: "string", multiple: true },
       runs: { type: "string", default: "5" },
       label: { type: "string", default: "run" },
+      // The commit `--anvil` was built from, when it isn't this checkout's HEAD.
+      commit: { type: "string" },
     },
   });
   const anvil = resolve(values.anvil);
@@ -196,13 +200,20 @@ function main() {
     label: values.label,
     anvil: {
       version: anvilVersion,
-      commit: git(["rev-parse", "HEAD"], REPO),
-      dirty: git(["status", "--porcelain", "--untracked-files=no"], REPO) !== "",
+      commit: values.commit ?? git(["rev-parse", "HEAD"], REPO),
+      dirty: values.commit === undefined && git(["status", "--porcelain", "--untracked-files=no"], REPO) !== "",
       binary: anvil,
       binaryModified: statSync(anvil).mtime.toISOString(),
       rustc: execFileSync("rustc", ["--version"], { encoding: "utf8" }).trim(),
     },
-    machine: { platform: platform(), arch: arch(), cpu: cpus()[0]?.model ?? "unknown", cores: cpus().length, memoryBytes: totalmem() },
+    machine: {
+      platform: platform(),
+      arch: arch(),
+      cpu: cpus()[0]?.model ?? "unknown",
+      cores: cpus().length,
+      memoryBytes: totalmem(),
+      loadAvg: loadavg(),
+    },
     config: { runs, targets: targets.map(({ name, rev, edit }) => ({ name, rev: rev ?? "self", edit })), scenarios },
     notes:
       "Each run is one `anvil check --format json` process, timed wall-clock by the harness (process.hrtime) " +
@@ -217,7 +228,8 @@ function main() {
     const root = checkout(target);
     for (const scenario of scenarios) {
       console.log(`${target.name} ${scenario}`);
-      results.points.push({ target: target.name, scenario, runs: measure(anvil, target, root, scenario, runs) });
+      const loadAvg = loadavg();
+      results.points.push({ target: target.name, scenario, loadAvg, runs: measure(anvil, target, root, scenario, runs) });
       save(path, results);
     }
   }

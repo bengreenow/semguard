@@ -117,7 +117,7 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &Relations::known(),
     )?;
     let analysis = project.analyze(cache)?;
-    let store = Store::new(&analysis.facts);
+    let store = Store::new(&analysis.facts, rule.relations.iter().map(String::as_str));
     let mut answers = Vec::new();
     for query in &rule.queries {
         answers.extend(store.answers(query, &rule.variables)?);

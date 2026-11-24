@@ -22,7 +22,7 @@ interface Results {
   label: string;
   anvil: { commit: string; dirty: boolean };
   machine: { cpu: string; cores: number };
-  points: { target: string; scenario: string; runs: Run[] }[];
+  points: { target: string; scenario: string; loadAvg?: number[]; runs: Run[] }[];
 }
 
 function median(values: number[]): number {
@@ -35,13 +35,13 @@ const ms = (value: number) => `${Math.round(value)}`;
 
 function table(results: Results): string {
   const rows = [
-    "| target | scenario | files (computed) | facts | wall p50 | wall min–max | extract p50 | derive p50 | evaluate p50 | max RSS p50 | violations |",
-    "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+    "| target | scenario | files (computed) | facts | wall p50 | wall min–max | extract p50 | derive p50 | evaluate p50 | max RSS p50 | load (1 min) | violations |",
+    "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
   ];
   const coldDigest = new Map(
     results.points.filter((p) => p.scenario === "cold").map((p) => [p.target, p.runs[0]?.violationsDigest]),
   );
-  for (const { target, scenario, runs } of results.points) {
+  for (const { target, scenario, loadAvg, runs } of results.points) {
     const p50 = (pick: (run: Run) => number) => median(runs.map(pick));
     const walls = runs.map((run) => run.wallMs);
     const rss = runs.every((run) => run.maxRssBytes !== null) ? `${Math.round(p50((run) => run.maxRssBytes!) / 2 ** 20)} MiB` : "–";
@@ -53,7 +53,7 @@ function table(results: Results): string {
       `| ${target} | ${scenario} | ${first.files.total} (${p50((r) => r.files.computed)}) | ${first.facts} | ` +
         `${ms(p50((r) => r.wallMs))} ms | ${ms(Math.min(...walls))}–${ms(Math.max(...walls))} ms | ` +
         `${ms(p50((r) => r.timingsMs.extract))} ms | ${ms(p50((r) => r.timingsMs.derive))} ms | ` +
-        `${ms(p50((r) => r.timingsMs.evaluate))} ms | ${rss} | ${first.errors} errors${digests.size > 1 ? " (differ from cold)" : ""} |`,
+        `${ms(p50((r) => r.timingsMs.evaluate))} ms | ${rss} | ${loadAvg?.[0]?.toFixed(1) ?? "–"} | ${first.errors} errors${digests.size > 1 ? " (differ from cold)" : ""} |`,
     );
   }
   return rows.join("\n");

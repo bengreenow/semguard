@@ -5,6 +5,7 @@ pub mod config;
 pub mod evaluate;
 pub mod project;
 pub mod rules;
+pub mod store;
 
 pub use config::{Config, Severity};
 pub use evaluate::{Binding, Site, Violation};

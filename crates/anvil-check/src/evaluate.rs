@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 use anvil_graph::{FactSet, FactValue};
-use datafox::{DatafoxClient, DatafoxConfig, InMemoryStorage, Value};
+use datafox::{DatafoxClient, DatafoxConfig, Value};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::config::Severity;
 use crate::rules::Rule;
+use crate::store::FactIndex;
 
 #[derive(Debug, thiserror::Error)]
 #[error("rule `{rule}`: {source}")]
@@ -52,21 +53,18 @@ pub struct Violation {
     pub bindings: Vec<(String, Binding)>,
 }
 
-/// The facts as a datafox store, and where each symbol is defined.
+/// The facts some queries read, as a datafox store, and where each symbol is defined.
 pub struct Store {
-    storage: InMemoryStorage,
+    storage: FactIndex,
     definitions: FxHashMap<Arc<str>, Site>,
 }
 
 impl Store {
+    /// The store for queries that read `relations`; [`Store::answers`] finds nothing in any
+    /// other relation.
     #[must_use]
-    pub fn new(facts: &FactSet) -> Self {
-        let mut storage = InMemoryStorage::new();
-        for (relation, tuples) in facts.relations() {
-            for tuple in tuples {
-                storage.insert(relation, tuple.iter().map(value).collect());
-            }
-        }
+    pub fn new<'a>(facts: &FactSet, relations: impl IntoIterator<Item = &'a str>) -> Self {
+        let storage = FactIndex::new(facts, relations);
         let mut definitions = FxHashMap::default();
         for row in facts.get("defined_at") {
             if let [
@@ -132,13 +130,6 @@ impl Store {
             Binding::Str(symbol) => self.definitions.get(symbol.as_str()).cloned(),
             Binding::Int(_) => None,
         })
-    }
-}
-
-fn value(value: &FactValue) -> Value {
-    match value {
-        FactValue::Str(text) => Value::String(text.to_string()),
-        FactValue::Int(number) => Value::Integer(*number),
     }
 }
 
@@ -229,6 +220,10 @@ mod tests {
         facts
     }
 
+    fn store(rule: &Rule) -> Store {
+        Store::new(&facts(), rule.relations.iter().map(String::as_str))
+    }
+
     fn rule(source: &str, severity: Severity) -> Rule {
         parse(
             "env-chokepoint",
@@ -246,7 +241,8 @@ mod tests {
             "% Only `config` reads the environment.\nref(From, To, _, File, Line), startsWith(To, \"std::env::\"), !within(From, \"app::config\")",
             Severity::Deny,
         );
-        let violations = evaluate(&[rule], &Store::new(&facts())).unwrap();
+        let store = store(&rule);
+        let violations = evaluate(&[rule], &store).unwrap();
         assert_eq!(violations.len(), 1);
         let violation = &violations[0];
         assert_eq!(violation.summary, "Only `config` reads the environment.");
@@ -269,7 +265,8 @@ mod tests {
             "ref(From, \"std::env::var\", _, _, _), !within(From, \"app::config\")",
             Severity::Warn,
         );
-        let violations = evaluate(&[rule], &Store::new(&facts())).unwrap();
+        let store = store(&rule);
+        let violations = evaluate(&[rule], &store).unwrap();
         assert_eq!(
             violations[0].site,
             Some(Site {
@@ -282,6 +279,7 @@ mod tests {
     #[test]
     fn rules_that_are_off_are_not_run() {
         let rule = rule("ref(From, _, _, _, _)", Severity::Off);
-        assert_eq!(evaluate(&[rule], &Store::new(&facts())).unwrap(), []);
+        let store = store(&rule);
+        assert_eq!(evaluate(&[rule], &store).unwrap(), []);
     }
 }
