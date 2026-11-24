@@ -110,6 +110,12 @@ impl Stat {
             .map(|meta| Self::of(&meta))
     }
 
+    /// The size in bytes.
+    #[must_use]
+    pub const fn size(&self) -> u64 {
+        self.size
+    }
+
     /// Returns whether the entry changed at or after `time`.
     pub fn changed_since(&self, time: Timestamp) -> bool {
         self.mtime >= time || self.ctime >= time
@@ -130,6 +136,12 @@ impl Observation {
     /// Returns `stat`, as taken at `at`.
     pub fn new(stat: Stat, at: Timestamp) -> Self {
         Self { stat, at }
+    }
+
+    /// The `stat` taken.
+    #[must_use]
+    pub const fn stat(&self) -> &Stat {
+        &self.stat
     }
 
     /// Returns whether an entry that now has `current` is the one observed: the same `stat`, observed

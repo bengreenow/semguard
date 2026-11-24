@@ -1,0 +1,300 @@
+//! What a check read of a project, and whether any of it changed since (RFD0002, "Inputs").
+//!
+//! A check reads the project only through an [`Inputs`], which records every file it read,
+//! every path whose kind it asked (a module file looked for, a `src/main.rs` that isn't
+//! there), and every directory it listed. [`Inputs::changed`] looks at each again: a report
+//! is still the project's report exactly when nothing it was computed from changed.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use rustc_hash::FxHashMap;
+
+use crate::digest::Digest;
+use crate::stat::{Observation, Stat, Timestamp};
+
+/// What is at a path, following symlinks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Missing,
+    File,
+    Dir,
+    /// Something else, or something that couldn't be looked at.
+    Other,
+}
+
+impl Kind {
+    fn of(path: &Path) -> Self {
+        match fs::metadata(path) {
+            Ok(meta) if meta.is_file() => Self::File,
+            Ok(meta) if meta.is_dir() => Self::Dir,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Self::Missing,
+            Ok(_) | Err(_) => Self::Other,
+        }
+    }
+}
+
+/// How a path was looked at. A path looked at in two ways is two inputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Look {
+    Kind,
+    Read,
+    List,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Seen {
+    Kind(Kind),
+    /// A file's bytes: its `stat` when read, and the digest of what was read, for when the
+    /// `stat` can't vouch for it.
+    Read {
+        observation: Observation,
+        digest: Digest,
+    },
+    /// A directory's entries: the digest of their sorted names.
+    Listed(Digest),
+}
+
+/// What one check read of a project.
+#[derive(Debug)]
+pub struct Inputs {
+    /// When the check started: a `stat` vouches for a file only once it's older than this
+    /// by the racy window.
+    started: Timestamp,
+    seen: Mutex<FxHashMap<(PathBuf, Look), Seen>>,
+}
+
+impl Default for Inputs {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Inputs {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            started: Timestamp::now(),
+            seen: Mutex::default(),
+        }
+    }
+
+    fn record(&self, path: &Path, look: Look, seen: Seen) {
+        self.seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert((path.to_path_buf(), look), seen);
+    }
+
+    /// What is at `path`.
+    pub fn kind(&self, path: &Path) -> Kind {
+        let kind = Kind::of(path);
+        self.record(path, Look::Kind, Seen::Kind(kind));
+        kind
+    }
+
+    pub fn is_file(&self, path: &Path) -> bool {
+        self.kind(path) == Kind::File
+    }
+
+    pub fn is_dir(&self, path: &Path) -> bool {
+        self.kind(path) == Kind::Dir
+    }
+
+    /// The bytes of the file at `path`.
+    ///
+    /// # Errors
+    /// If it can't be read; what is at `path` is recorded instead.
+    pub fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        // The stat is taken before the read: a change between them shows as changed.
+        let read = fs::metadata(path).and_then(|meta| Ok((Stat::of(&meta), fs::read(path)?)));
+        match read {
+            Ok((stat, bytes)) => {
+                self.saw_read(path, stat, Digest::of_bytes(&bytes));
+                Ok(bytes)
+            }
+            Err(err) => {
+                self.kind(path);
+                Err(err)
+            }
+        }
+    }
+
+    /// The file at `path`, as UTF-8.
+    ///
+    /// # Errors
+    /// If it can't be read, or isn't UTF-8.
+    pub fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        String::from_utf8(self.read(path)?)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+    }
+
+    /// That the file at `path` had `stat`, and bytes whose digest is `digest`: for a reader
+    /// (the file cache) that knows its digest without reading it again.
+    pub fn saw_read(&self, path: &Path, stat: Stat, digest: Digest) {
+        let observation = Observation::new(stat, self.started);
+        self.record(
+            path,
+            Look::Read,
+            Seen::Read {
+                observation,
+                digest,
+            },
+        );
+    }
+
+    /// The entries of the directory at `path`, sorted.
+    ///
+    /// # Errors
+    /// If it can't be listed; what is at `path` is recorded instead.
+    pub fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
+        match list(path) {
+            Ok((entries, digest)) => {
+                self.record(path, Look::List, Seen::Listed(digest));
+                Ok(entries)
+            }
+            Err(err) => {
+                self.kind(path);
+                Err(err)
+            }
+        }
+    }
+
+    /// How many inputs there are.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The first input that changed since it was recorded, or `None` if none did.
+    ///
+    /// A file whose `stat` is the same, and old enough that a change within its timestamp
+    /// would show, is the same file. One that can't be vouched for by its `stat` is read
+    /// again: if its digest is the same, it is the same file, and is observed again, now.
+    #[must_use]
+    pub fn changed(&self) -> Option<PathBuf> {
+        let now = Timestamp::now();
+        let mut seen = self
+            .seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for ((path, _), seen) in seen.iter_mut() {
+            let same = match seen {
+                Seen::Kind(kind) => Kind::of(path) == *kind,
+                Seen::Listed(digest) => list(path).is_ok_and(|(_, now)| now == *digest),
+                Seen::Read {
+                    observation,
+                    digest,
+                } => match fs::metadata(path) {
+                    Err(_) => false,
+                    Ok(meta) => {
+                        let stat = Stat::of(&meta);
+                        if observation.holds_for(&stat) {
+                            true
+                        } else if stat.size() != observation.stat().size() {
+                            false
+                        } else if fs::read(path)
+                            .is_ok_and(|bytes| Digest::of_bytes(&bytes) == *digest)
+                        {
+                            *observation = Observation::new(stat, now);
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                },
+            };
+            if !same {
+                return Some(path.clone());
+            }
+        }
+        None
+    }
+}
+
+/// A directory's entries, sorted, and the digest of their names.
+fn list(path: &Path) -> io::Result<(Vec<PathBuf>, Digest)> {
+    let mut entries: Vec<PathBuf> = fs::read_dir(path)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<io::Result<_>>()?;
+    entries.sort();
+    let digest = Digest::of_parts(
+        entries
+            .iter()
+            .filter_map(|entry| entry.file_name())
+            .map(std::ffi::OsStr::as_encoded_bytes),
+    );
+    Ok((entries, digest))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_changed_is_nothing_changed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("a.rs");
+        fs::write(&file, "fn a() {}").unwrap();
+        let inputs = Inputs::new();
+        assert_eq!(inputs.read(&file).unwrap(), b"fn a() {}");
+        assert!(!inputs.is_file(&tmp.path().join("b.rs")));
+        inputs.read_dir(tmp.path()).unwrap();
+        assert_eq!(inputs.len(), 3);
+        assert_eq!(inputs.changed(), None);
+    }
+
+    #[test]
+    fn a_file_changed_is_seen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("a.rs");
+        fs::write(&file, "fn a() {}").unwrap();
+        let inputs = Inputs::new();
+        inputs.read(&file).unwrap();
+        // The same size: only the content says it changed.
+        fs::write(&file, "fn b() {}").unwrap();
+        assert_eq!(inputs.changed(), Some(file));
+    }
+
+    #[test]
+    fn a_file_touched_but_not_changed_is_the_same_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("a.rs");
+        fs::write(&file, "fn a() {}").unwrap();
+        let inputs = Inputs::new();
+        inputs.read(&file).unwrap();
+        fs::write(&file, "fn a() {}").unwrap();
+        assert_eq!(inputs.changed(), None);
+    }
+
+    #[test]
+    fn a_file_where_one_was_looked_for_is_seen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let probed = tmp.path().join("b.rs");
+        let inputs = Inputs::new();
+        assert!(!inputs.is_file(&probed));
+        assert!(inputs.read(&tmp.path().join("c.rs")).is_err());
+        assert_eq!(inputs.changed(), None);
+        fs::write(&probed, "").unwrap();
+        assert_eq!(inputs.changed(), Some(probed));
+    }
+
+    #[test]
+    fn an_entry_added_to_a_listed_directory_is_seen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let inputs = Inputs::new();
+        assert_eq!(inputs.read_dir(tmp.path()).unwrap(), Vec::<PathBuf>::new());
+        fs::create_dir(tmp.path().join("crate")).unwrap();
+        assert_eq!(inputs.changed(), Some(tmp.path().to_path_buf()));
+    }
+}

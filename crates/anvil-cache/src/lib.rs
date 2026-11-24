@@ -4,6 +4,7 @@
 //! - [`Home`]: where anvil keeps its files, and the only place anvil reads its environment.
 //! - [`ProjectId`]: which project a checkout is.
 //! - [`FileCache`]: per-file results by content, and a worktree's stat index.
+//! - [`Inputs`]: what a check read of a project, and whether any of it changed.
 //!
 //! The mechanisms ([`CacheDir`], [`Digest`], [`Stat`], [`Observation`]) follow `oxc_cache`.
 //! A cache never changes an answer by failing: anything unreadable is a miss, anything
@@ -13,6 +14,7 @@ mod digest;
 mod dir;
 mod files;
 mod home;
+mod inputs;
 mod project;
 mod stat;
 
@@ -20,5 +22,6 @@ pub use digest::Digest;
 pub use dir::CacheDir;
 pub use files::{FileCache, Found, Loaded, extractor_key};
 pub use home::Home;
+pub use inputs::{Inputs, Kind};
 pub use project::ProjectId;
 pub use stat::{Observation, Stat, Timestamp};
