@@ -4,7 +4,7 @@
 - Status: Accepted (by `leostera`, 2026-11-24, "go ahead and implement all of these")
 - Author: `leostera`
 - Start Date: `2026-11-24`
-- Updated: `2026-11-24`
+- Updated: `2026-11-24` (as built)
 - Discussion PR: `TBD`
 - Tracking Issue: `TBD`
 
@@ -242,10 +242,14 @@ cache 9.4 → 12.3 MB, a cold check 596 → 652 ms and a cached one 266 →
 
 ### Revisions
 
-- A `Source` is what a check reads: the worktree, or a git tree
-  (`git ls-tree -r` once, `git cat-file --batch` for blobs). `Inputs`
-  reads through one; the file cache keys by content, so a base whose
-  files the cache has seen costs their reads, not their parses.
+- The base's tree is extracted with `git archive` (which writes nothing
+  to the repository) into `~/.anvil/bases/<commit>`, once, and analyzed
+  as a worktree of the same project. The file cache keys by content, so
+  a base whose files the cache has seen costs their reads, not their
+  parses. (Planned as a `Source` that `Inputs` reads through, the
+  worktree or blobs from `git cat-file --batch`; a commit's tree never
+  changes, so extracting it once keeps every read path as it is and
+  costs a later check nothing.)
 - With `--base REV`, the base is analyzed, its facts are renamed
   `base:<relation>`, and the rules run over both. Every rule also runs
   over the base alone; a violation of the working tree that the base has
@@ -256,12 +260,9 @@ cache 9.4 → 12.3 MB, a cold check 596 → 652 ms and a cached one 266 →
 
 As built:
 
-- The base's tree is extracted with `git archive` (which writes nothing
-  to the repository) into `~/.anvil/bases/<commit>`, once, and analyzed
-  as a worktree of the same project, so the project's cache serves its
-  unchanged files. On rust-analyzer the first `--base` extracts 28 MB in
-  0.6 s; after that a check with `--base` costs two cached checks
-  (0.63 s against 0.27 s).
+- On rust-analyzer the first `--base` extracts 28 MB in 0.6 s; after
+  that a check with `--base` costs two cached checks (0.63 s against
+  0.27 s).
 - `--base` checks in the process: `anvil server` keeps one report per
   project, of its working tree. The baseline is read through `Inputs`, so
   the server sees it change.
@@ -353,6 +354,14 @@ and include `base.*` and `types` when they ran.
   existing and baselined violations.
 - anvil keeps its new rules on itself; bench shows the cost of a check
   is unchanged when rules don't use the new relations.
+
+Validated: 107 tests, one of them against the real rust-analyzer
+(`--ignored`); each of anvil's phase-two rules fired on a violation
+planted in a copy of anvil. With no rule reading `base:` or type
+relations, a check of rust-analyzer costs what it did before them (5
+interleaved runs: cold 650–685 ms before, 648–694 after; cached 277–285
+and 276–283; `bench/results/*-plain-cost.txt`); the new facts' cost is
+under "Facts".
 
 ## Drawbacks
 

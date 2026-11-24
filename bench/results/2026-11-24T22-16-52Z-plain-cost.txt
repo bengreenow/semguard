@@ -1,0 +1,13 @@
+# /tmp/anvil-bench/plain-cost.sh under bench-lock: cold and cached checks of rust-analyzer (9c74e78e), interleaved,
+# 4525c29 (facts) against f91d7ec (base relations and types), with bench/rules (no rule reads base: or type relations).
+# Apple M4 Pro, 48 GB
+facts run=1 cold_ms_facts=837.7 1100798 cached_ms=283.4 home_kb=12260
+f91d7ec run=1 cold_ms_facts=693.9 1100798 cached_ms=276.4 home_kb=12260
+facts run=2 cold_ms_facts=649.7 1100798 cached_ms=277.0 home_kb=12260
+f91d7ec run=2 cold_ms_facts=668.8 1100798 cached_ms=282.0 home_kb=12260
+facts run=3 cold_ms_facts=684.6 1100798 cached_ms=279.7 home_kb=12260
+f91d7ec run=3 cold_ms_facts=647.8 1100798 cached_ms=282.2 home_kb=12260
+facts run=4 cold_ms_facts=680.7 1100798 cached_ms=281.8 home_kb=12260
+f91d7ec run=4 cold_ms_facts=678.3 1100798 cached_ms=282.1 home_kb=12260
+facts run=5 cold_ms_facts=661.1 1100798 cached_ms=284.9 home_kb=12260
+f91d7ec run=5 cold_ms_facts=672.3 1100798 cached_ms=283.4 home_kb=12260
