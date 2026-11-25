@@ -15,6 +15,12 @@ impl Digest {
         Self(*blake3::hash(bytes).as_bytes())
     }
 
+    /// The digest whose bytes are `bytes`: one kept elsewhere, read back.
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
     /// Hashes `parts` in order, each length-prefixed, so `["ab", "c"]` and `["a", "bc"]`
     /// differ.
     #[must_use]

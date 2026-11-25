@@ -81,6 +81,41 @@ struct RawConfig {
 #[serde(deny_unknown_fields)]
 struct RawProject {
     id: Option<String>,
+    languages: Option<Vec<Language>>,
+}
+
+/// A language anvil reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Rust,
+    TypeScript,
+}
+
+/// The languages anvil reads in a project: those `project.languages` names, else those
+/// the root's manifests say it has (`Cargo.toml` for Rust, `package.json` or
+/// `tsconfig.json` for TypeScript and JavaScript).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Languages {
+    pub rust: bool,
+    pub typescript: bool,
+}
+
+impl Languages {
+    fn of(languages: &[Language]) -> Self {
+        Self {
+            rust: languages.contains(&Language::Rust),
+            typescript: languages.contains(&Language::TypeScript),
+        }
+    }
+
+    fn detect(root: &Path, inputs: &Inputs) -> Self {
+        Self {
+            rust: inputs.is_file(&root.join("Cargo.toml")),
+            typescript: inputs.is_file(&root.join("package.json"))
+                || inputs.is_file(&root.join("tsconfig.json")),
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -107,6 +142,7 @@ struct RawRules {
 pub struct Config {
     /// The cache's project id, if the project names one.
     pub project_id: Option<String>,
+    pub languages: Languages,
     /// The rules' directory, relative to the project root.
     pub rules_dir: PathBuf,
     /// The library's directory, relative to the project root.
@@ -138,10 +174,19 @@ impl Config {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => RawConfig::default(),
             Err(source) => return Err(ConfigError::Read { path, source }),
         };
-        Self::from_raw(raw, &path)
+        Self::from_raw(raw, &path, || Languages::detect(root, inputs))
     }
 
-    fn from_raw(raw: RawConfig, path: &Path) -> Result<Self, ConfigError> {
+    fn from_raw(
+        raw: RawConfig,
+        path: &Path,
+        detect: impl FnOnce() -> Languages,
+    ) -> Result<Self, ConfigError> {
+        let languages = raw
+            .project
+            .languages
+            .as_deref()
+            .map_or_else(detect, Languages::of);
         let mut builder = GlobSetBuilder::new();
         for glob in &raw.files.exclude {
             let parsed = Glob::new(glob).map_err(|source| ConfigError::Glob {
@@ -171,6 +216,7 @@ impl Config {
         }
         Ok(Self {
             project_id: raw.project.id,
+            languages,
             rules_dir: PathBuf::from(raw.rules.dir.as_deref().unwrap_or(DEFAULT_RULES_DIR)),
             lib_dir: PathBuf::from(raw.rules.lib.as_deref().unwrap_or(DEFAULT_LIB_DIR)),
             baseline: PathBuf::from(raw.rules.baseline.as_deref().unwrap_or(DEFAULT_BASELINE)),
@@ -208,7 +254,24 @@ mod tests {
             path: FILE.into(),
             source: Box::new(source),
         })?;
-        Config::from_raw(raw, Path::new(FILE))
+        Config::from_raw(raw, Path::new(FILE), Languages::default)
+    }
+
+    #[test]
+    fn languages_are_named_or_detected() {
+        let config = parse("[project]\nlanguages = [\"typescript\"]\n").unwrap();
+        assert_eq!(
+            config.languages,
+            Languages {
+                rust: false,
+                typescript: true
+            }
+        );
+        assert_eq!(parse("").unwrap().languages, Languages::default());
+        assert!(matches!(
+            parse("[project]\nlanguages = [\"cobol\"]\n"),
+            Err(ConfigError::Parse { .. })
+        ));
     }
 
     #[test]

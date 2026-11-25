@@ -264,3 +264,41 @@ fn status_lists_the_projects_kept_and_stop_stops() {
     );
     assert_eq!(home.status(), "No server is running.\n");
 }
+
+#[test]
+fn a_typescript_file_changed_added_or_removed_is_seen() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "package.json", "{ \"name\": \"demo\" }\n");
+    write(root, "src/a.ts", "export function a() { return 1; }\n");
+    write(
+        root,
+        ".anvil/rules/no-console.dl",
+        "% No console.\nref(From, \"console\", _, File, Line)\n",
+    );
+    let home = Home::new();
+    assert_eq!(violations(&home.check(root)).len(), 0);
+    let reused = home.check(root);
+    assert_eq!(reused["server"]["answer"], "reused");
+
+    write(
+        root,
+        "src/a.ts",
+        "export function a() { console.log(1); }\n",
+    );
+    let changed = home.check(root);
+    assert_eq!(changed["server"]["answer"], "checked");
+    assert_eq!(violations(&changed).len(), 1, "a file changed");
+
+    write(
+        root,
+        "src/lib/b.ts",
+        "export function b() { console.log(2); }\n",
+    );
+    assert_eq!(violations(&home.check(root)).len(), 2, "a file added");
+
+    std::fs::remove_file(root.join("src/a.ts")).unwrap();
+    let after = violations(&home.check(root));
+    assert_eq!(after.len(), 1, "a file removed: {after:#?}");
+    assert!(after[0].contains("src/lib/b.ts#b"), "{after:#?}");
+}

@@ -250,7 +250,11 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &project.library,
     )?;
     let analysis = project.analyze_for(cache, &inputs, &[&rule])?;
-    let mut store = Store::new(Facts::of(&analysis.facts), &[&rule]);
+    let mut store = Store::new(
+        Facts::of(&analysis.facts),
+        &[&rule],
+        analysis.databases(None),
+    );
     store.evaluate_library(&project.library, &[&rule])?;
     let answers = store.answers(&rule)?;
     match format {
@@ -264,11 +268,25 @@ fn facts(root: &Path, cache: &CacheMode, relations: &[String]) -> Result<ExitCod
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let analysis = project.analyze(cache, &inputs)?;
+    let wanted = |relation: &str| relations.is_empty() || relations.iter().any(|w| w == relation);
     let mut out = String::new();
     for (relation, tuples) in analysis.facts.relations() {
-        if relations.is_empty() || relations.iter().any(|wanted| wanted == relation) {
+        if wanted(relation) {
             for tuple in tuples {
                 out.push_str(&render::fact(relation, tuple));
+                out.push('\n');
+            }
+        }
+    }
+    if let Some(db) = &analysis.db {
+        let reader = db.reader();
+        for relation in db.relations() {
+            if !wanted(&relation) {
+                continue;
+            }
+            let arity = reader.arity(&relation).unwrap_or(0);
+            for tuple in reader.rows(&relation, &vec![None; arity])? {
+                out.push_str(&render::fact_values(&relation, &tuple));
                 out.push('\n');
             }
         }

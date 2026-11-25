@@ -85,6 +85,14 @@ impl FactSet {
     }
 
     /// Adds every fact of `other`.
+    /// Makes each relation a set: sorted, each tuple once.
+    pub fn dedup(&mut self) {
+        for tuples in self.relations.values_mut() {
+            tuples.sort_unstable();
+            tuples.dedup();
+        }
+    }
+
     pub fn extend(&mut self, other: Self) {
         for (relation, tuples) in other.relations {
             self.relations.entry(relation).or_default().extend(tuples);

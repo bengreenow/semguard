@@ -1,19 +1,21 @@
 //! A project: its root, configuration and rules, and checking it.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
+use anvil_store::{FactDb, StoreError};
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
 use crate::config::{Config, ConfigError, Severity};
-use crate::evaluate::{EvalError, Status, Store, Violation, evaluate};
+use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::store::Facts;
-use crate::types;
+use crate::{types, typescript};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -31,6 +33,8 @@ pub enum Error {
     Base(#[from] anvil_cache::BaseError),
     #[error("type facts: {0}")]
     Types(#[from] anvil_scip::ScipError),
+    #[error("the fact database: {0}")]
+    Store(#[from] StoreError),
 }
 
 /// The directory `start` is in that has an `anvil.toml`, or else an `.anvil` directory; else
@@ -106,10 +110,37 @@ impl Stages {
 #[derive(Debug)]
 pub struct Analysis {
     pub graph: Graph,
+    /// The facts in memory: Rust's, and TypeScript's without a cache.
     pub facts: FactSet,
+    /// TypeScript's facts, with a cache.
+    pub db: Option<Arc<FactDb>>,
     pub files: FileStats,
-    /// `cache.*` and `rust.*` (extracting), then `derive`.
+    /// `cache.*`, `rust.*` and `ts.*` (extracting), then `derive`.
     pub stages: Stages,
+}
+
+impl Analysis {
+    /// The databases rules read besides the facts in memory, with `base`'s as its.
+    #[must_use]
+    pub fn databases(&self, base: Option<&Self>) -> Databases {
+        Databases {
+            now: self.db.as_ref().map(|db| db.reader()),
+            base: base.and_then(|base| base.db.as_ref()).map(|db| db.reader()),
+        }
+    }
+
+    /// How many symbols and facts the analysis has, in memory and in its database.
+    ///
+    /// # Errors
+    /// If the database can't be read.
+    pub fn counts(&self) -> Result<(usize, usize), StoreError> {
+        let (mut symbols, mut facts) = (self.facts.get("symbol").len(), self.facts.len());
+        if let Some(db) = &self.db {
+            symbols += db.count_rows("symbol")?;
+            facts += db.count()?;
+        }
+        Ok((symbols, facts))
+    }
 }
 
 /// What a report says about a rule that ran.
@@ -342,17 +373,36 @@ impl Project {
             CacheMode::Disabled => (FileCache::disabled(), None),
         };
         let excluded = |path: &str| self.config.excludes(path);
-        let rust = anvil_rust::analyze(tree, &files, &excluded, inputs)?;
-        stages.push("rust.workspace", rust.stages.workspace);
-        stages.push("rust.load", rust.stages.load);
-        stages.push("rust.resolve", rust.stages.resolve);
-        stages.time("cache.save", || files.save());
-
-        let mut facts = stages.time("derive", || {
-            let mut facts = core_facts(&rust.graph).facts;
-            facts.extend(rust.facts);
-            facts
-        });
+        let languages = self.config.languages;
+        let (graph, mut facts, mut file_stats) = if languages.rust {
+            let rust = anvil_rust::analyze(tree, &files, &excluded, inputs)?;
+            stages.push("rust.workspace", rust.stages.workspace);
+            stages.push("rust.load", rust.stages.load);
+            stages.push("rust.resolve", rust.stages.resolve);
+            stages.time("cache.save", || files.save());
+            let facts = stages.time("derive", || {
+                let mut facts = core_facts(&rust.graph).facts;
+                facts.extend(rust.facts);
+                facts
+            });
+            (rust.graph, facts, rust.files)
+        } else {
+            let none = FileStats {
+                by_stat: 0,
+                by_content: 0,
+                computed: 0,
+            };
+            (Graph::new(), FactSet::new(), none)
+        };
+        let mut db = None;
+        if languages.typescript {
+            let home = project.as_ref().map(|(home, id)| (*home, id));
+            let (ts, opened) = self.typescript(tree, home, inputs, &mut stages, &mut facts)?;
+            file_stats.by_stat += ts.by_stat;
+            file_stats.by_content += ts.by_content;
+            file_stats.computed += ts.computed;
+            db = opened;
+        }
         if types {
             let keep = project
                 .as_ref()
@@ -368,11 +418,36 @@ impl Project {
             stages.push("types", started.elapsed());
         }
         Ok(Analysis {
-            graph: rust.graph,
+            graph,
             facts,
-            files: rust.files,
+            db,
+            files: file_stats,
             stages,
         })
+    }
+
+    /// The TypeScript facts of the tree at `tree`: into its database with a cache (and
+    /// the database), else into `facts`.
+    fn typescript(
+        &self,
+        tree: &Path,
+        home: Option<(&Home, &anvil_cache::ProjectId)>,
+        inputs: &Inputs,
+        stages: &mut Stages,
+        facts: &mut FactSet,
+    ) -> Result<(FileStats, Option<Arc<FactDb>>), Error> {
+        let excluded = |path: &str| self.config.excludes(path);
+        let Some((home, id)) = home else {
+            let extracted = stages.time("ts.extract", || {
+                typescript::in_memory(tree, &excluded, inputs)
+            });
+            facts.extend(extracted.facts);
+            return Ok((extracted.files, None));
+        };
+        let path = home.project_cache(id).join(database_name(tree, &self.root));
+        let db = stages.time("ts.open", || FactDb::open(&path))?;
+        let synced = stages.time("ts.sync", || typescript::sync(&db, tree, &excluded, inputs))?;
+        Ok((synced.files, Some(Arc::new(db))))
     }
 
     /// Runs the rules against an analysis, and against a base revision's if given: a
@@ -396,7 +471,8 @@ impl Project {
             now: &analysis.facts,
             base: base.map(|(_, analysis)| &analysis.facts),
         };
-        let mut violations = self.violations(facts, &running, "", &mut stages)?;
+        let databases = analysis.databases(base.map(|(_, analysis)| analysis));
+        let mut violations = self.violations(facts, databases, &running, "", &mut stages)?;
         let in_base = match base {
             Some((_, base_analysis)) => {
                 stages.extend(base_analysis.stages.clone());
@@ -406,11 +482,13 @@ impl Project {
                     .filter(|rule| !rule.needs_base())
                     .collect();
                 let facts = Facts::of(&base_analysis.facts);
-                Some(self.violations(facts, &comparable, "base.", &mut stages)?)
+                let databases = base_analysis.databases(None);
+                Some(self.violations(facts, databases, &comparable, "base.", &mut stages)?)
             }
             None => None,
         };
         let gone = classify(&mut violations, in_base.as_deref(), &self.baseline);
+        let (symbols, facts) = analysis.counts()?;
         Ok(Report {
             violations,
             rules: running.iter().map(|rule| RuleInfo::of(rule)).collect(),
@@ -421,8 +499,8 @@ impl Project {
             }),
             gone,
             files: analysis.files,
-            symbols: analysis.graph.len(),
-            facts: analysis.facts.len(),
+            symbols,
+            facts,
             stages,
         })
     }
@@ -431,12 +509,13 @@ impl Project {
     fn violations(
         &self,
         facts: Facts<'_>,
+        databases: Databases,
         rules: &[&Rule],
         prefix: &str,
         stages: &mut Stages,
     ) -> Result<Vec<Violation>, Error> {
         let started = Instant::now();
-        let mut store = Store::new(facts, rules);
+        let mut store = Store::new(facts, rules, databases);
         stages.push(format!("{prefix}store"), started.elapsed());
         let started = Instant::now();
         store.evaluate_library(&self.library, rules)?;
@@ -461,6 +540,16 @@ impl Project {
         std::thread::spawn(move || drop(analysis));
         report
     }
+}
+
+/// The database of the tree at `tree`: the project's own, or a base revision's (whose
+/// tree is extracted under anvil's home, by commit).
+fn database_name(tree: &Path, root: &Path) -> String {
+    if tree == root {
+        return "facts.db".to_owned();
+    }
+    let digest = anvil_cache::Digest::of_bytes(tree.as_os_str().as_encoded_bytes());
+    format!("base-{}.db", digest.short(16))
 }
 
 /// Whether one of `rules` reads `relation`.

@@ -42,6 +42,7 @@ enum Look {
     Kind,
     Read,
     List,
+    Entries,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +80,12 @@ impl Inputs {
             started: Timestamp::now(),
             seen: Mutex::default(),
         }
+    }
+
+    /// When the check started: what a `stat` taken during it is observed as of.
+    #[must_use]
+    pub const fn started(&self) -> Timestamp {
+        self.started
     }
 
     fn record(&self, path: &Path, look: Look, seen: Seen) {
@@ -197,6 +204,25 @@ impl Inputs {
         }
     }
 
+    /// The entries of the directory at `path`, sorted, each with its kind (not following
+    /// symlinks: a symlink is [`Kind::Other`]). One input: the names and kinds together,
+    /// as the directory gives them, without a `stat` per entry.
+    ///
+    /// # Errors
+    /// If it can't be listed; what is at `path` is recorded instead.
+    pub fn entries(&self, path: &Path) -> io::Result<Vec<(PathBuf, Kind)>> {
+        match typed_list(path) {
+            Ok((entries, digest)) => {
+                self.record(path, Look::Entries, Seen::Listed(digest));
+                Ok(entries)
+            }
+            Err(err) => {
+                self.kind(path);
+                Err(err)
+            }
+        }
+    }
+
     /// How many inputs there are.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -223,9 +249,12 @@ impl Inputs {
             .seen
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for ((path, _), seen) in seen.iter_mut() {
+        for ((path, look), seen) in seen.iter_mut() {
             let same = match seen {
                 Seen::Kind(kind) => Kind::of(path) == *kind,
+                Seen::Listed(digest) if *look == Look::Entries => {
+                    typed_list(path).is_ok_and(|(_, now)| now == *digest)
+                }
                 Seen::Listed(digest) => list(path).is_ok_and(|(_, now)| now == *digest),
                 Seen::Read {
                     observation,
@@ -272,9 +301,52 @@ fn list(path: &Path) -> io::Result<(Vec<PathBuf>, Digest)> {
     Ok((entries, digest))
 }
 
+/// A directory's entries with their kinds, sorted, and the digest of both.
+fn typed_list(path: &Path) -> io::Result<(Vec<(PathBuf, Kind)>, Digest)> {
+    let mut entries: Vec<(PathBuf, Kind)> = fs::read_dir(path)?
+        .map(|entry| {
+            let entry = entry?;
+            let kind = match entry.file_type() {
+                Ok(kind) if kind.is_file() => Kind::File,
+                Ok(kind) if kind.is_dir() => Kind::Dir,
+                Ok(_) | Err(_) => Kind::Other,
+            };
+            Ok((entry.path(), kind))
+        })
+        .collect::<io::Result<_>>()?;
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let kinds: Vec<[u8; 1]> = entries.iter().map(|(_, kind)| [*kind as u8]).collect();
+    let digest = Digest::of_parts(entries.iter().zip(&kinds).flat_map(|((entry, _), kind)| {
+        [
+            entry
+                .file_name()
+                .map_or(&[][..], std::ffi::OsStr::as_encoded_bytes),
+            kind.as_slice(),
+        ]
+    }));
+    Ok((entries, digest))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_listing_changes_with_a_name_or_a_kind() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("a"), "").unwrap();
+        let inputs = Inputs::new();
+        let entries = inputs.entries(tmp.path()).unwrap();
+        assert_eq!(entries, [(tmp.path().join("a"), Kind::File)]);
+        assert_eq!(inputs.changed(), None);
+        fs::remove_file(tmp.path().join("a")).unwrap();
+        fs::create_dir(tmp.path().join("a")).unwrap();
+        assert_eq!(
+            inputs.changed(),
+            Some(tmp.path().to_path_buf()),
+            "a file became a directory"
+        );
+    }
 
     #[test]
     fn the_same_reads_have_the_same_fingerprint() {

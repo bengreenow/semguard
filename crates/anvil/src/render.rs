@@ -254,3 +254,15 @@ pub fn fact(relation: &str, tuple: &[FactValue]) -> String {
         .collect();
     format!("{relation}({}).", args.join(", "))
 }
+
+/// A fact read from the database, as Datalog.
+pub fn fact_values(relation: &str, tuple: &[datafox::Value]) -> String {
+    let args: Vec<String> = tuple
+        .iter()
+        .map(|value| match value {
+            datafox::Value::String(text) => format!("{:?}", text.as_ref()),
+            datafox::Value::Integer(number) => number.to_string(),
+        })
+        .collect();
+    format!("{relation}({}).", args.join(", "))
+}

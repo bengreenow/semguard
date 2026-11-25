@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 anvil-cache.workspace = true
 anvil-check.workspace = true
+anvil-store.workspace = true
+datafox.workspace = true
 anvil-graph.workspace = true
 anvil-server.workspace = true
 clap.workspace = true

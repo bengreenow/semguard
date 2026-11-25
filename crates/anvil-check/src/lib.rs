@@ -3,11 +3,13 @@
 
 pub mod compare;
 pub mod config;
+mod database;
 pub mod evaluate;
 pub mod project;
 pub mod rules;
 pub mod store;
 pub mod types;
+pub mod typescript;
 
 pub use compare::{Baseline, Gone, Identity};
 pub use config::{Config, Severity};

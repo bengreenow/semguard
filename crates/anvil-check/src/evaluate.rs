@@ -4,11 +4,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anvil_graph::FactValue;
-use datafox::{DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, Value};
+use anvil_store::Reader;
+use datafox::{
+    DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, LayeredStorage, Storage, Value,
+};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::config::Severity;
+use crate::database::Combined;
 use crate::rules::{Library, Rule};
 use crate::store::{FactIndex, Facts};
 
@@ -85,10 +89,21 @@ pub struct Violation {
     pub status: Status,
 }
 
+/// The fact databases a check reads besides the facts in memory: the project's, and a
+/// base revision's.
+#[derive(Clone, Default)]
+pub struct Databases {
+    pub now: Option<Reader>,
+    pub base: Option<Reader>,
+}
+
 /// The facts some rules read, as a datafox store, the library's relations over them, and
 /// where each symbol is defined.
 pub struct Store {
     storage: FactIndex,
+    databases: Databases,
+    /// Runs datafox over the databases; none without one.
+    runtime: Option<tokio::runtime::Runtime>,
     /// The library's relations the rules read.
     derived: Derived,
     definitions: FxHashMap<Arc<str>, Site>,
@@ -98,7 +113,7 @@ impl Store {
     /// The store for `rules`: [`Store::answers`] finds nothing in any relation of anvil's
     /// they don't read, nor in the library's until [`Store::evaluate_library`].
     #[must_use]
-    pub fn new(facts: Facts<'_>, rules: &[&Rule]) -> Self {
+    pub fn new(facts: Facts<'_>, rules: &[&Rule], databases: Databases) -> Self {
         let relations = rules
             .iter()
             .flat_map(|rule| rule.relations.iter().map(String::as_str));
@@ -123,10 +138,27 @@ impl Store {
                 );
             }
         }
+        let runtime = (databases.now.is_some() || databases.base.is_some()).then(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("a runtime for reading the fact database")
+        });
         Self {
             storage,
+            databases,
+            runtime,
             derived: Derived::default(),
             definitions,
+        }
+    }
+
+    /// The facts in memory and in the databases, as one storage.
+    fn combined(&self) -> Combined<'_> {
+        Combined {
+            memory: &self.storage,
+            now: self.databases.now.as_ref(),
+            base: self.databases.base.as_ref(),
         }
     }
 
@@ -153,13 +185,21 @@ impl Store {
             })
             .filter(|relation| library.arity(relation).is_some())
             .collect();
-        if !wanted.is_empty() {
-            self.derived = datafox::evaluate(&library.program, &self.storage, Some(&wanted))
-                .map_err(|source| EvalError {
-                    rule: "the library".to_owned(),
-                    source,
-                })?;
+        if wanted.is_empty() {
+            return Ok(());
         }
+        let derived = match &self.runtime {
+            Some(runtime) => runtime.block_on(datafox::evaluate_streaming(
+                &library.program,
+                &self.combined(),
+                Some(&wanted),
+            )),
+            None => datafox::evaluate(&library.program, &self.storage, Some(&wanted)),
+        };
+        self.derived = derived.map_err(|source| EvalError {
+            rule: "the library".to_owned(),
+            source,
+        })?;
         Ok(())
     }
 
@@ -172,12 +212,46 @@ impl Store {
             rule: rule.name.clone(),
             source,
         };
+        if let Some(runtime) = &self.runtime {
+            return runtime
+                .block_on(self.answers_streamed(rule))
+                .map_err(failed);
+        }
         let below = Layered::new(&self.storage, &self.derived);
         if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
             return answers(&below, rule).map_err(failed);
         }
         let own = datafox::evaluate(&rule.program, &below, None).map_err(failed)?;
         answers(&Layered::new(&below, &own), rule).map_err(failed)
+    }
+
+    /// [`Self::answers`], over the databases too.
+    async fn answers_streamed(
+        &self,
+        rule: &Rule,
+    ) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
+        let combined = self.combined();
+        let below = LayeredStorage::new(&combined, &self.derived);
+        if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
+            return answers_streamed(&below, rule).await;
+        }
+        let own = datafox::evaluate_streaming(&rule.program, &below, None).await?;
+        answers_streamed(&LayeredStorage::new(&below, &own), rule).await
+    }
+
+    /// Where `symbol` is defined, if it's in a database.
+    fn stored_definition(&self, symbol: &str) -> Option<Site> {
+        let db = self.databases.now.as_ref()?;
+        let rows = db
+            .rows("defined_at", &[Some(Value::string(symbol)), None, None])
+            .ok()?;
+        match rows.first()?.as_slice() {
+            [_, Value::String(file), Value::Integer(line)] => Some(Site {
+                file: file.to_string(),
+                line: u32::try_from(*line).unwrap_or(0),
+            }),
+            _ => None,
+        }
     }
 
     fn site(&self, bindings: &[(String, Binding)]) -> Option<Site> {
@@ -195,7 +269,11 @@ impl Store {
             });
         }
         bindings.iter().find_map(|(_, value)| match value {
-            Binding::Str(symbol) => self.definitions.get(symbol.as_str()).cloned(),
+            Binding::Str(symbol) => self
+                .definitions
+                .get(symbol.as_str())
+                .cloned()
+                .or_else(|| self.stored_definition(symbol)),
             Binding::Int(_) => None,
         })
     }
@@ -219,6 +297,33 @@ fn answers<S: FactStore + Sync>(
                 found.push(bindings);
             }
         }
+    }
+    Ok(found)
+}
+
+async fn answers_streamed<S: Storage>(
+    store: &S,
+    rule: &Rule,
+) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
+    let client = DatafoxClient::new(DatafoxConfig::new(store))?;
+    let mut seen = FxHashSet::default();
+    let mut found = Vec::new();
+    for query in &rule.queries {
+        client
+            .stream(query, &mut |answer| {
+                let bindings: Vec<(String, Binding)> = rule
+                    .variables
+                    .iter()
+                    .filter_map(|variable| {
+                        Some((variable.clone(), binding(answer.lookup(variable)?)))
+                    })
+                    .collect();
+                if seen.insert(bindings.clone()) {
+                    found.push(bindings);
+                }
+                Ok(())
+            })
+            .await?;
     }
     Ok(found)
 }
@@ -315,7 +420,7 @@ mod tests {
     }
 
     fn store(rule: &Rule) -> Store {
-        Store::new(Facts::of(&facts()), &[rule])
+        Store::new(Facts::of(&facts()), &[rule], Databases::default())
     }
 
     fn rule(source: &str, severity: Severity) -> Rule {
@@ -424,7 +529,7 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(Facts::of(&facts()), &[&rule]);
+        let mut store = Store::new(Facts::of(&facts()), &[&rule], Databases::default());
         store.evaluate_library(&lib, &[&rule]).unwrap();
         evaluate(&[&rule], &store).unwrap().violations
     }
@@ -496,7 +601,7 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(Facts::of(&facts), &[&rule]);
+        let mut store = Store::new(Facts::of(&facts), &[&rule], Databases::default());
         store.evaluate_library(&lib, &[&rule]).unwrap();
         evaluate(&[&rule], &store).unwrap().violations
     }

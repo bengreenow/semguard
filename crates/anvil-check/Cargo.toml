@@ -11,12 +11,18 @@ anvil-cache.workspace = true
 anvil-graph.workspace = true
 anvil-rust.workspace = true
 anvil-scip.workspace = true
+anvil-store.workspace = true
+anvil-ts.workspace = true
+async-trait.workspace = true
 datafox.workspace = true
 globset.workspace = true
+postcard.workspace = true
+rayon.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 toml.workspace = true
 
 [dev-dependencies]

@@ -1,0 +1,22 @@
+[package]
+name = "anvil-store"
+description = "anvil's fact database: each file's facts, kept warm, read as a stream."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anvil-graph.workspace = true
+async-trait.workspace = true
+datafox.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true
