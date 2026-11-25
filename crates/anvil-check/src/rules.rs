@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use anvil_cache::Inputs;
+use anvil_cache::{Digest, Inputs};
 use datafox::{Clause, Program, Query, Term};
 use rustc_hash::FxHashMap;
 
@@ -37,13 +37,26 @@ pub enum RuleError {
 }
 
 /// The facts and rules of `.anvil/lib/*.dl`, which every rule may use.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Library {
     pub program: Program,
+    /// The digest of its files' names and sources, in the order they're added.
+    digest: Digest,
     /// The arity of each relation the library defines.
     arities: FxHashMap<String, usize>,
     /// Where each relation the library defines is defined, relative to the project root.
     origins: FxHashMap<String, PathBuf>,
+}
+
+impl Default for Library {
+    fn default() -> Self {
+        Self {
+            program: Program::default(),
+            digest: Digest::of_bytes(b""),
+            arities: FxHashMap::default(),
+            origins: FxHashMap::default(),
+        }
+    }
 }
 
 impl Library {
@@ -96,6 +109,8 @@ impl Library {
         self.program
             .strata()
             .map_err(|err| invalid(err.to_string()))?;
+        let name = path.as_os_str().as_encoded_bytes();
+        self.digest = Digest::of_parts([self.digest.as_ref(), name, source.as_bytes()]);
         Ok(())
     }
 
@@ -133,6 +148,20 @@ pub struct Rule {
     pub relations: Vec<String>,
     /// Every relation the queries read, anvil's or not.
     pub reads: Vec<String>,
+    pub scope: Scope,
+    /// The digest of its name, its source and the library's: what it finds in a file is
+    /// kept under it.
+    pub digest: Digest,
+}
+
+/// What a rule reads at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// The project's facts.
+    Project,
+    /// One file's, as extracting it finds them: a rule that reads TypeScript's syntax,
+    /// which means nothing outside its file (RFD0005).
+    File,
 }
 
 impl Rule {
@@ -392,10 +421,12 @@ pub fn parse(
     let mut whole = library.program.clone();
     whole.extend(program.clone());
     let needed: BTreeSet<String> = whole.needed(reads.iter().map(String::as_str));
-    let anvils = needed
+    let anvils: Vec<String> = needed
         .into_iter()
         .filter(|relation| relations.contains(relation))
         .collect();
+    let scope = scope(&anvils).map_err(invalid)?;
+    let digest = Digest::of_parts([name.as_bytes(), source.as_bytes(), library.digest.as_ref()]);
     Ok(Rule {
         name: name.to_owned(),
         summary,
@@ -407,7 +438,24 @@ pub fn parse(
         variables,
         relations: anvils,
         reads,
+        scope,
+        digest,
     })
+}
+
+/// The scope of a rule that reads `relations` of anvil's: one file's if it reads a file's
+/// syntax, which it can't read with the project's relations.
+fn scope(relations: &[String]) -> Result<Scope, String> {
+    let Some(syntax) = relations.iter().find(|r| anvil_ts::is_syntax(r)) else {
+        return Ok(Scope::Project);
+    };
+    match relations.iter().find(|r| !anvil_ts::of_a_file(r)) {
+        None => Ok(Scope::File),
+        Some(project) => Err(format!(
+            "reads a file's syntax (`{syntax}`), so it's checked one file at a time, and \
+             `{project}`, which is the project's: a rule reads one file, or the project"
+        )),
+    }
 }
 
 fn parse_error(path: &Path, source: &str, err: &datafox::Error) -> RuleError {

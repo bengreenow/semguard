@@ -1,0 +1,271 @@
+//! Rules that read TypeScript's syntax (RFD0005), checked one file at a time as it's
+//! extracted: such a rule sees that file's facts alone, its syntax with the rest, and what
+//! it finds is kept, never the syntax. A file's syntax means nothing outside it; what
+//! files share is the project's other facts, which rules of the project join.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use anvil_cache::Digest;
+use anvil_graph::FactSet;
+use anvil_ts::Syntax;
+use datafox::{DatafoxEnvironment, PlanningCache};
+use serde::{Deserialize, Serialize};
+
+use crate::evaluate::{Binding, Databases, EvalError, Site, Status, Store, Violation};
+use crate::rules::{Library, Rule, Scope};
+use crate::store::Facts;
+
+/// One answer to a rule, and where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    /// The answer's variables, in the order the rule names them.
+    pub bindings: Vec<(String, Binding)>,
+    pub site: Option<Site>,
+}
+
+/// The rules of a check that read one file at a time, and the library they read.
+pub struct FileChecks<'a> {
+    library: &'a Library,
+    rules: Vec<&'a Rule>,
+    /// What every file is evaluated in: its planning cache plans each body once.
+    environment: DatafoxEnvironment,
+    /// Each rule's key: what it finds in a file is kept under it.
+    keys: Vec<String>,
+    /// How long the library took, then each rule, over every file, in nanoseconds.
+    took: Vec<AtomicU64>,
+}
+
+impl<'a> FileChecks<'a> {
+    /// The checks of those of `rules` that read one file at a time, in files extracted as
+    /// `extraction` (an [`anvil_ts::Extraction`]'s key) says.
+    #[must_use]
+    pub fn new(library: &'a Library, rules: &[&'a Rule], extraction: &str) -> Self {
+        let rules: Vec<&Rule> = rules
+            .iter()
+            .copied()
+            .filter(|rule| rule.scope == Scope::File)
+            .collect();
+        let keys = rules
+            .iter()
+            .map(|rule| Digest::of_parts([rule.digest.as_ref(), extraction.as_bytes()]).to_string())
+            .collect();
+        let took = (0..=rules.len()).map(|_| AtomicU64::new(0)).collect();
+        let environment = DatafoxEnvironment::builder()
+            .with_planning_cache(PlanningCache::unbounded())
+            .build();
+        Self {
+            library,
+            rules,
+            environment,
+            keys,
+            took,
+        }
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.rules.is_empty()
+    }
+
+    /// Whether files are extracted with their syntax: if a rule checks them.
+    #[must_use]
+    pub fn syntax(&self) -> Syntax {
+        if self.is_empty() {
+            Syntax::Unwanted
+        } else {
+            Syntax::Wanted
+        }
+    }
+
+    /// Each rule's key, in the order [`Self::check`] answers them.
+    #[must_use]
+    pub fn keys(&self) -> &[String] {
+        &self.keys
+    }
+
+    /// The rule whose key `key` is.
+    #[must_use]
+    pub fn rule_of(&self, key: &str) -> Option<&'a Rule> {
+        let at = self.keys.iter().position(|known| known == key)?;
+        Some(self.rules[at])
+    }
+
+    /// What each rule finds in `facts`, one file's, in the order of [`Self::keys`].
+    ///
+    /// # Errors
+    /// If the library or a rule can't be evaluated.
+    pub fn check(&self, facts: &FactSet) -> Result<Vec<Vec<Answer>>, EvalError> {
+        let started = Instant::now();
+        let mut store = Store::new(Facts::of(facts), &self.rules, Databases::default())
+            .with_environment(self.environment.clone());
+        store.evaluate_library(self.library, &self.rules)?;
+        self.add(0, started);
+        let mut found = Vec::with_capacity(self.rules.len());
+        for (at, rule) in self.rules.iter().enumerate() {
+            let started = Instant::now();
+            let answers = store.answers(rule)?;
+            let answers = answers
+                .into_iter()
+                .map(|bindings| Answer {
+                    site: store.site(&bindings),
+                    bindings,
+                })
+                .collect();
+            found.push(answers);
+            self.add(at + 1, started);
+        }
+        Ok(found)
+    }
+
+    fn add(&self, at: usize, started: Instant) {
+        let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        self.took[at].fetch_add(nanos, Ordering::Relaxed);
+    }
+
+    /// How long the library and each rule took, over every file checked: `files.library`,
+    /// then `files.<rule>`. Files are checked at once, so these are the time of all of
+    /// them, not how long a check waited.
+    #[must_use]
+    pub fn took(&self) -> Vec<(String, Duration)> {
+        let names = std::iter::once("library").chain(self.rules.iter().map(|r| r.name.as_str()));
+        names
+            .zip(&self.took)
+            .map(|(name, took)| {
+                let nanos = took.load(Ordering::Relaxed);
+                (format!("files.{name}"), Duration::from_nanos(nanos))
+            })
+            .collect()
+    }
+}
+
+/// What the rules that read one file at a time found, by rule's name.
+#[derive(Debug, Clone, Default)]
+pub struct Checked {
+    pub found: Vec<(String, Answer)>,
+    /// As [`FileChecks::took`].
+    pub took: Vec<(String, Duration)>,
+}
+
+impl Checked {
+    /// What those of `rules` found, as violations.
+    #[must_use]
+    pub fn violations(&self, rules: &[&Rule]) -> Vec<Violation> {
+        let by_name: rustc_hash::FxHashMap<&str, &Rule> = rules
+            .iter()
+            .map(|rule| (rule.name.as_str(), *rule))
+            .collect();
+        self.found
+            .iter()
+            .filter_map(|(name, answer)| {
+                let rule = by_name.get(name.as_str())?;
+                Some(Violation {
+                    rule: name.clone(),
+                    severity: rule.severity,
+                    summary: rule.summary.clone(),
+                    site: answer.site.clone(),
+                    bindings: answer.bindings.clone(),
+                    status: Status::New,
+                })
+            })
+            .collect()
+    }
+
+    /// Adds what each of `checks`' rules found in one file, in the order of its keys.
+    pub fn add(&mut self, checks: &FileChecks<'_>, found: Vec<Vec<Answer>>) {
+        for (rule, answers) in checks.rules.iter().zip(found) {
+            for answer in answers {
+                self.found.push((rule.name.clone(), answer));
+            }
+        }
+    }
+}
+
+/// An answer as it's kept: postcard can't read [`Binding`]'s untagged form back.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    bindings: Vec<(String, KeptBinding)>,
+    site: Option<(String, u32)>,
+}
+
+#[derive(Serialize, Deserialize)]
+enum KeptBinding {
+    Str(String),
+    Int(i64),
+}
+
+/// `answers` as they're kept: nothing for none.
+#[must_use]
+pub fn encode(answers: &[Answer]) -> Vec<u8> {
+    if answers.is_empty() {
+        return Vec::new();
+    }
+    let kept: Vec<Kept> = answers
+        .iter()
+        .map(|answer| Kept {
+            bindings: answer
+                .bindings
+                .iter()
+                .map(|(name, value)| {
+                    let value = match value {
+                        Binding::Str(text) => KeptBinding::Str(text.clone()),
+                        Binding::Int(number) => KeptBinding::Int(*number),
+                    };
+                    (name.clone(), value)
+                })
+                .collect(),
+            site: answer.site.as_ref().map(|s| (s.file.clone(), s.line)),
+        })
+        .collect();
+    postcard::to_stdvec(&kept).unwrap_or_default()
+}
+
+/// The answers [`encode`] kept as `bytes`; none if they can't be read.
+#[must_use]
+pub fn decode(bytes: &[u8]) -> Option<Vec<Answer>> {
+    if bytes.is_empty() {
+        return Some(Vec::new());
+    }
+    let kept: Vec<Kept> = postcard::from_bytes(bytes).ok()?;
+    let answers = kept
+        .into_iter()
+        .map(|kept| Answer {
+            bindings: kept
+                .bindings
+                .into_iter()
+                .map(|(name, value)| {
+                    let value = match value {
+                        KeptBinding::Str(text) => Binding::Str(text),
+                        KeptBinding::Int(number) => Binding::Int(number),
+                    };
+                    (name, value)
+                })
+                .collect(),
+            site: kept.site.map(|(file, line)| Site { file, line }),
+        })
+        .collect();
+    Some(answers)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn answers_are_kept_and_read_back() {
+        let answers = vec![Answer {
+            bindings: vec![
+                ("File".to_owned(), Binding::Str("src/a.ts".to_owned())),
+                ("Line".to_owned(), Binding::Int(3)),
+            ],
+            site: Some(Site {
+                file: "src/a.ts".to_owned(),
+                line: 3,
+            }),
+        }];
+        assert_eq!(decode(&encode(&answers)), Some(answers));
+        assert_eq!(encode(&[]).len(), 0, "nothing found is kept as nothing");
+        assert_eq!(decode(&[]), Some(Vec::new()));
+        assert_eq!(decode(b"\xff\xff"), None);
+    }
+}

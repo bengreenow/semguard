@@ -186,18 +186,11 @@ fn query_and_facts_read_the_database() {
 }
 
 #[test]
-fn syntax_facts_are_extracted_when_a_rule_reads_one() {
+fn a_rule_that_reads_syntax_checks_each_file_and_keeps_what_it_finds() {
     let tmp = project();
     let root = tmp.path();
     let home = tempfile::tempdir().unwrap();
     let (_, report) = checked(root, home.path());
-    let facts = anvil(root, home.path(), &["facts"]);
-    let facts = String::from_utf8_lossy(&facts.stdout);
-    assert!(facts.contains("ts:import("), "{facts}");
-    assert!(
-        !facts.contains("ts:expr("),
-        "none of a file's syntax: no rule reads it"
-    );
     let files = report["files"]["computed"].as_u64().unwrap();
 
     write(
@@ -206,28 +199,109 @@ fn syntax_facts_are_extracted_when_a_rule_reads_one() {
         "% No calls.\nts:expr(_, _, call, Text, File, Line)\n",
     );
     let (found, report) = checked(root, home.path());
-    let calls: Vec<&String> = found
-        .iter()
-        .filter(|v| v.starts_with("no-calls "))
-        .collect();
-    assert_eq!(calls.len(), 3, "Button(), load(), missing(): {found:?}");
+    let calls = |found: &[String]| found.iter().filter(|v| v.starts_with("no-calls ")).count();
+    assert_eq!(calls(&found), 3, "Button(), load(), missing(): {found:?}");
     assert_eq!(
-        report["files"]["computed"], files,
-        "every file extracted again"
+        report["files"]["computed"], 0,
+        "checked, not extracted again: {report}"
     );
 
-    // A query that reads none of them is checked with what the rules want, kept.
-    let query = anvil(root, home.path(), &["query", "ts:export(File, Name, _)"]);
-    assert!(query.status.success());
-    let report = json(&anvil(root, home.path(), &["check", "--format", "json"]));
-    assert_eq!(report["files"]["computed"], 0, "and then not: {report}");
+    // What the rule found is kept: from the database, a check finds it again, and
+    // nothing's checked again.
+    let (again, report) = checked(root, home.path());
+    assert_eq!(again, found);
+    assert_eq!(report["files"]["computed"], 0);
+    assert!(
+        report["rules_ms"]["files.no-calls"].as_f64().unwrap() < 1.0,
+        "{report}"
+    );
 
+    // A changed file is checked again, alone.
+    write(
+        root,
+        "src/main.ts",
+        "import { Button } from './ui/button';\nButton();\n",
+    );
+    let (found, report) = checked(root, home.path());
+    assert_eq!(calls(&found), 2, "missing() is gone: {found:?}");
+    assert_eq!(report["files"]["computed"], 1, "{report}");
+
+    // Without the rule, what it found is forgotten.
     std::fs::remove_file(root.join(".anvil/rules/no-calls.dl")).unwrap();
-    let report = json(&anvil(root, home.path(), &["check", "--format", "json"]));
-    assert_eq!(
-        report["files"]["computed"], files,
-        "nor kept when no rule reads them"
+    let (found, report) = checked(root, home.path());
+    assert_eq!(calls(&found), 0, "{found:?}");
+    assert_eq!(report["files"]["computed"], 0, "{report}");
+    assert!(files > 0);
+}
+
+#[test]
+fn a_file_s_syntax_is_never_kept_but_can_be_asked_for() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        ".anvil/rules/no-calls.dl",
+        "% No calls.\nts:expr(_, _, call, Text, File, Line)\n",
     );
+    checked(root, home.path());
+
     let facts = anvil(root, home.path(), &["facts"]);
-    assert!(!String::from_utf8_lossy(&facts.stdout).contains("ts:expr("));
+    let facts = String::from_utf8_lossy(&facts.stdout);
+    assert!(facts.contains("ts:import("), "{facts}");
+    assert!(
+        !facts.contains("ts:expr("),
+        "a file's syntax isn't kept: {facts}"
+    );
+    let asked = anvil(root, home.path(), &["facts", "ts:expr"]);
+    assert!(!asked.status.success());
+    assert!(
+        String::from_utf8_lossy(&asked.stderr).contains("--file"),
+        "{asked:?}"
+    );
+
+    let one = anvil(
+        root,
+        home.path(),
+        &["facts", "--file", "src/main.ts", "ts:expr"],
+    );
+    assert!(one.status.success(), "{one:?}");
+    let one = String::from_utf8_lossy(&one.stdout);
+    assert_eq!(
+        one.lines().filter(|l| l.contains("call")).count(),
+        2,
+        "{one}"
+    );
+    assert!(one.lines().all(|l| l.starts_with("ts:expr(")), "{one}");
+
+    // A query that reads syntax is answered file by file.
+    let query = anvil(
+        root,
+        home.path(),
+        &[
+            "query",
+            "--format",
+            "json",
+            "ts:expr(_, _, call, Text, File, _)",
+        ],
+    );
+    assert!(query.status.success(), "{query:?}");
+    let answers = json(&query);
+    assert_eq!(answers.as_array().unwrap().len(), 3, "{answers}");
+}
+
+#[test]
+fn a_rule_reads_one_file_or_the_project_not_both() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        ".anvil/rules/called-often.dl",
+        "% Calls to what's used a lot.\nts:expr(_, _, call, Text, File, _), fan_in(File, N), N > 10\n",
+    );
+    let output = anvil(root, home.path(), &["check"]);
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("fan_in"), "{stderr}");
 }

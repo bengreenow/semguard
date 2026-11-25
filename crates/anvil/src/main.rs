@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use anvil_cache::{Home, Inputs, ServerMode};
 use anvil_check::evaluate::Store;
-use anvil_check::rules::{Relations, parse};
+use anvil_check::rules::{Relations, Scope, parse};
 use anvil_check::store::Facts;
 use anvil_check::{CacheMode, Project, Severity, find_root};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -59,8 +59,14 @@ enum Command {
         #[arg(long, value_enum, default_value_t = Format::Human)]
         format: Format,
     },
-    /// Print the facts rules see: every relation, or the ones named.
-    Facts { relations: Vec<String> },
+    /// Print the facts rules see: every relation, or the ones named. A file's syntax
+    /// (`ts:expr`, ...) is never kept: name the files to print theirs.
+    Facts {
+        relations: Vec<String>,
+        /// Print this TypeScript file's facts, its syntax too, extracted now.
+        #[arg(long, value_name = "PATH")]
+        file: Vec<String>,
+    },
     /// List the project's rules.
     Rules,
     /// Write an anvil.toml and a first rule, if the project has neither.
@@ -141,7 +147,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Command::Baseline => baseline(&root, &cache),
         Command::Query { query, format } => query_command(&root, &cache, &query, format),
-        Command::Facts { relations } => facts(&root, &cache, &relations),
+        Command::Facts { relations, file } => facts(&root, &cache, &relations, &file),
         Command::Rules => rules(&root),
         Command::Init => init::run(&root).map(|()| ExitCode::SUCCESS),
         Command::Hook { agent } => Ok(hook_command(agent, &cache)),
@@ -299,6 +305,10 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &Relations::known(),
         &project.library,
     )?;
+    if rule.scope == Scope::File {
+        let answers = project.query_files(&rule, &inputs)?;
+        return Ok(print_answers(&answers, format));
+    }
     let analysis = project.analyze_for(cache, &inputs, &[&rule])?;
     let mut store = Store::new(
         Facts::of(&analysis.facts),
@@ -307,27 +317,55 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
     );
     store.evaluate_library(&project.library, &[&rule])?;
     let answers = store.answers(&rule)?;
-    match format {
-        Format::Human => print!("{}", render::answers(&answers)),
-        Format::Json => println!("{}", render::answers_json(&answers)),
-    }
-    Ok(ExitCode::SUCCESS)
+    Ok(print_answers(&answers, format))
 }
 
-fn facts(root: &Path, cache: &CacheMode, relations: &[String]) -> Result<ExitCode> {
-    let inputs = Inputs::new();
-    let project = Project::open(root, &inputs)?;
-    let analysis = project.analyze(cache, &inputs)?;
-    let wanted = |relation: &str| relations.is_empty() || relations.iter().any(|w| w == relation);
-    let mut out = String::new();
-    for (relation, tuples) in analysis.facts.relations() {
-        if wanted(relation) {
-            for tuple in tuples {
-                out.push_str(&render::fact(relation, tuple));
-                out.push('\n');
-            }
+/// Adds to `out` each of `facts` whose relation is `wanted`, a line each.
+fn render_facts(facts: &anvil_graph::FactSet, wanted: &dyn Fn(&str) -> bool, out: &mut String) {
+    for (relation, tuples) in facts.relations() {
+        if !wanted(relation) {
+            continue;
+        }
+        for tuple in tuples {
+            out.push_str(&render::fact(relation, tuple));
+            out.push('\n');
         }
     }
+}
+
+fn print_answers(answers: &[Vec<(String, anvil_check::Binding)>], format: Format) -> ExitCode {
+    match format {
+        Format::Human => print!("{}", render::answers(answers)),
+        Format::Json => println!("{}", render::answers_json(answers)),
+    }
+    ExitCode::SUCCESS
+}
+
+fn facts(
+    root: &Path,
+    cache: &CacheMode,
+    relations: &[String],
+    files: &[String],
+) -> Result<ExitCode> {
+    let inputs = Inputs::new();
+    let project = Project::open(root, &inputs)?;
+    let wanted = |relation: &str| relations.is_empty() || relations.iter().any(|w| w == relation);
+    let mut out = String::new();
+    if !files.is_empty() {
+        for file in files {
+            render_facts(&project.file_facts(file, &inputs)?, &wanted, &mut out);
+        }
+        print!("{out}");
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Some(syntax) = relations.iter().find(|r| anvil_ts::is_syntax(r)) {
+        return Err(format!(
+            "`{syntax}` is a file's syntax, which isn't kept: name the files with --file"
+        )
+        .into());
+    }
+    let analysis = project.analyze(cache, &inputs)?;
+    render_facts(&analysis.facts, &wanted, &mut out);
     if let Some(db) = &analysis.db {
         let reader = db.reader();
         for relation in db.relations() {

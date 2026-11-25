@@ -28,7 +28,9 @@ pub use resolve::{Imports, Target};
 pub use walk::{Walk, is_config, is_source, relative, walk};
 
 /// The syntax facts (`syntax`): a file's expressions, bindings, functions, types and
-/// statements. They're many, so they're extracted only when a rule reads one.
+/// statements. They're many, and mean nothing outside their file, so they're extracted
+/// only for a rule that reads one, which checks one file at a time, and never kept
+/// (RFD0005).
 pub const SYNTAX: &[&str] = &[
     "ts:expr",
     "ts:operand",
@@ -78,6 +80,26 @@ pub fn is_syntax(relation: &str) -> bool {
     SYNTAX.contains(&relation)
 }
 
+/// The core relations each file's extraction has of it: its declarations, references and
+/// the edges they lift to. With every `ts:` relation, what a rule checked one file at a
+/// time may read (RFD0005); the rest (cycles, fan-in, directories) are the project's.
+const OF_A_FILE: &[&str] = &[
+    "symbol",
+    "parent",
+    "within",
+    "module_of",
+    "defined_at",
+    "ref",
+    "dep",
+];
+
+/// Whether extracting a file finds `relation` of it: a rule that reads one file at a time
+/// may read it.
+#[must_use]
+pub fn of_a_file(relation: &str) -> bool {
+    relation.starts_with("ts:") || OF_A_FILE.contains(&relation)
+}
+
 /// Whether a file's syntax facts are extracted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Syntax {
@@ -95,13 +117,14 @@ pub struct Extraction<'l> {
 }
 
 impl Extraction<'_> {
-    /// What files extracted so have, as text: what a database's files were extracted
-    /// with, so a change to it extracts them again.
+    /// What files extracted so have but their syntax, as text: what a database's files
+    /// were extracted with, so a change to it extracts them again. Syntax facts aren't
+    /// kept, so whether they're extracted isn't part of it.
     #[must_use]
     pub fn key(&self) -> String {
         let (extractor, version) = EXTRACTOR;
         let lint = self.lint.map_or("", Lint::key);
-        format!("{extractor}/{version};syntax={:?};lint={lint}", self.syntax)
+        format!("{extractor}/{version};lint={lint}")
     }
 }
 

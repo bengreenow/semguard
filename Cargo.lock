@@ -82,6 +82,7 @@ dependencies = [
  "anvil-graph",
  "anvil-server",
  "anvil-store",
+ "anvil-ts",
  "clap",
  "datafox",
  "protobuf",
@@ -475,7 +476,7 @@ dependencies = [
 [[package]]
 name = "datafox"
 version = "0.1.0"
-source = "git+https://github.com/leostera/datafox?rev=4dca0f7#4dca0f71d472941bd5c73a67e6b6706e223035c2"
+source = "git+https://github.com/leostera/datafox?rev=4faac68#4faac68af62510bc51dbd40b6e98be16e12a1290"
 dependencies = [
  "async-trait",
  "rayon",

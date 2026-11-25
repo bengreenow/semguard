@@ -121,6 +121,11 @@ impl FactSet {
         self.len() == 0
     }
 
+    /// Keeps only the relations `keep` says to.
+    pub fn retain(&mut self, keep: impl Fn(&str) -> bool) {
+        self.relations.retain(|relation, _| keep(relation));
+    }
+
     /// Consumes the set, relation by relation.
     pub fn into_relations(self) -> impl Iterator<Item = (&'static str, Vec<Vec<FactValue>>)> {
         self.relations.into_iter()

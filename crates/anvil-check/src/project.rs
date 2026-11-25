@@ -6,9 +6,12 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
-use anvil_rust::FileStats;
+use anvil_rust::{FileStats, MethodCallSite};
 use anvil_store::{FactDb, StoreError};
 use anvil_ts::{Extraction, Lint, Syntax};
+
+use crate::files::{Checked, FileChecks};
+use crate::rules::Scope;
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
@@ -38,6 +41,13 @@ pub enum Error {
     Lint(#[from] anvil_ts::LintError),
     #[error("the fact database: {0}")]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Sync(#[from] typescript::SyncError),
+    #[error("reading {path}")]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
 }
 
 /// The directory `start` is in that has an `anvil.toml`, or else an `.anvil` directory; else
@@ -125,6 +135,8 @@ pub struct Analysis {
     pub facts: FactSet,
     /// TypeScript's facts, with a cache.
     pub db: Option<Arc<FactDb>>,
+    /// What the rules that read one file at a time found in the project's files.
+    pub checked: Checked,
     pub files: FileStats,
     /// `cache.*`, `rust.*` and `ts.*` (extracting), then `derive`.
     pub stages: Stages,
@@ -329,16 +341,18 @@ impl Project {
     }
 
     /// What analyzing the project for `rules` computes. Type facts are for `rules` alone;
-    /// what's kept in the fact database (oxlint's findings, the syntax facts) is for every
-    /// running rule too, so a check of some rules doesn't extract every file again, nor
-    /// does the next check of all of them.
-    fn wanted_for(&self, rules: &[&Rule]) -> Wanted {
-        let mut kept = self.running();
+    /// what's kept in the fact database (oxlint's findings, what the rules that read one
+    /// file at a time find in each) is for every running rule too, so a check of some rules
+    /// doesn't extract every file again, nor does the next check of all of them. Only the
+    /// project's rules check its files: `rules` may be a query, whose answers aren't kept.
+    fn wanted_for(&self, rules: &[&Rule]) -> Wanted<'_> {
+        let running = self.running();
+        let mut kept = running.clone();
         kept.extend(rules.iter().copied());
         Wanted {
             types: reads(rules, types::RELATION),
             lints: reads(&kept, lint::RELATION).then(|| named_lints(&self.library, &kept)),
-            syntax: syntax(reads_any(&kept, anvil_ts::is_syntax)),
+            files: of_files(&running),
         }
     }
 
@@ -378,15 +392,11 @@ impl Project {
         let wants = |relation: &str| {
             reads(&running, &format!("{}{relation}", crate::store::BASE)) || reads(&alone, relation)
         };
-        let based = |relation: &str| {
-            relation
-                .strip_prefix(crate::store::BASE)
-                .is_some_and(anvil_ts::is_syntax)
-        };
+        // A rule that reads one file at a time never reads the base: it checks its files.
         let wanted = Wanted {
             types: wants(types::RELATION),
             lints: wants(lint::RELATION).then(|| named_lints(&self.library, &running)),
-            syntax: syntax(reads_any(&running, based) || reads_any(&alone, anvil_ts::is_syntax)),
+            files: of_files(&alone),
         };
         let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
         let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
@@ -444,58 +454,76 @@ impl Project {
             (Graph::new(), FactSet::new(), none)
         };
         let mut db = None;
+        let mut checked = Checked::default();
         if languages.typescript {
             let home = project.as_ref().map(|(home, id)| (*home, id));
             let place = Place {
                 tree,
                 home,
                 lints: wanted.lints.as_deref(),
-                syntax: wanted.syntax,
+                files: &wanted.files,
             };
-            let (ts, opened) = self.typescript(&place, inputs, &mut stages, &mut facts)?;
-            file_stats.by_stat += ts.by_stat;
-            file_stats.by_content += ts.by_content;
-            file_stats.computed += ts.computed;
-            db = opened;
+            let ts = self.typescript(&place, inputs, &mut stages, &mut facts)?;
+            file_stats.by_stat += ts.files.by_stat;
+            file_stats.by_content += ts.files.by_content;
+            file_stats.computed += ts.files.computed;
+            db = ts.db;
+            checked = ts.checked;
         }
         if wanted.types {
             let keep = project
                 .as_ref()
                 .map(|(home, project)| types::Keep { home, project });
             let started = Instant::now();
-            let target_dir = self.root.join("target");
-            let tree = types::Tree {
-                root: tree,
-                target_dir: (tree != self.root).then_some(target_dir.as_path()),
-                rust_analyzer: self.rust_analyzer.clone(),
-            };
-            let targets = types::method_targets(&tree, &facts, &method_calls, keep, inputs)?;
-            types::insert(&mut facts, targets);
+            self.type_facts(tree, keep, &method_calls, &mut facts, inputs)?;
             stages.push("types", started.elapsed());
         }
         Ok(Analysis {
             graph,
             facts,
             db,
+            checked,
             files: file_stats,
             stages,
         })
     }
 
+    /// Adds to `facts` the type facts of the Rust tree at `tree`: what its method calls
+    /// call.
+    fn type_facts(
+        &self,
+        tree: &Path,
+        keep: Option<types::Keep<'_>>,
+        method_calls: &[MethodCallSite],
+        facts: &mut FactSet,
+        inputs: &Inputs,
+    ) -> Result<(), Error> {
+        let target_dir = self.root.join("target");
+        let tree = types::Tree {
+            root: tree,
+            target_dir: (tree != self.root).then_some(target_dir.as_path()),
+            rust_analyzer: self.rust_analyzer.clone(),
+        };
+        let targets = types::method_targets(&tree, facts, method_calls, keep, inputs)?;
+        types::insert(facts, targets);
+        Ok(())
+    }
+
     /// The TypeScript facts of the tree at `tree`: into its database with a cache (and
-    /// the database), else into `facts`.
+    /// the database), else into `facts`; and what the rules that read one file at a time
+    /// found in its files.
     fn typescript(
         &self,
         place: &Place<'_>,
         inputs: &Inputs,
         stages: &mut Stages,
         facts: &mut FactSet,
-    ) -> Result<(FileStats, Option<Arc<FactDb>>), Error> {
+    ) -> Result<TypeScript, Error> {
         let Place {
             tree,
             home,
             lints,
-            syntax,
+            files,
         } = *place;
         let lint = match lints {
             Some(named) => Some(stages.time("ts.lint", || lint_for(tree, named, inputs))?),
@@ -503,22 +531,31 @@ impl Project {
         };
         let extraction = Extraction {
             lint: lint.as_ref(),
-            syntax,
+            syntax: Syntax::Unwanted,
         };
+        let checks = FileChecks::new(&self.library, files, &extraction.key());
         let excluded = |path: &str| self.config.excludes(path);
         let Some((home, id)) = home else {
             let extracted = stages.time("ts.extract", || {
-                typescript::in_memory(tree, &excluded, extraction, inputs)
-            });
+                typescript::in_memory(tree, &excluded, extraction, &checks, inputs)
+            })?;
             facts.extend(extracted.facts);
-            return Ok((extracted.files, None));
+            return Ok(TypeScript {
+                files: extracted.files,
+                db: None,
+                checked: extracted.checked,
+            });
         };
         let path = home.project_cache(id).join(database_name(tree, &self.root));
         let db = stages.time("ts.open", || FactDb::open(&path))?;
         let synced = stages.time("ts.sync", || {
-            typescript::sync(&db, tree, &excluded, extraction, inputs)
+            typescript::sync(&db, tree, &excluded, extraction, &checks, inputs)
         })?;
-        Ok((synced.files, Some(Arc::new(db))))
+        Ok(TypeScript {
+            files: synced.files,
+            db: Some(Arc::new(db)),
+            checked: synced.checked,
+        })
     }
 
     /// Runs the rules against an analysis, and against a base revision's if given: a
@@ -547,6 +584,12 @@ impl Project {
         };
         let databases = analysis.databases(base.map(|(_, analysis)| analysis));
         let mut violations = self.violations(facts, databases, &running, "", &mut timed)?;
+        violations.extend(analysis.checked.violations(&running));
+        timed
+            .by_rule
+            .0
+            .extend(analysis.checked.took.iter().cloned());
+        crate::evaluate::sort(&mut violations);
         let in_base = match base {
             Some((_, base_analysis)) => {
                 timed.stages.extend(base_analysis.stages.clone());
@@ -557,7 +600,10 @@ impl Project {
                     .collect();
                 let facts = Facts::of(&base_analysis.facts);
                 let databases = base_analysis.databases(None);
-                Some(self.violations(facts, databases, &comparable, "base.", &mut timed)?)
+                let mut found =
+                    self.violations(facts, databases, &comparable, "base.", &mut timed)?;
+                found.extend(base_analysis.checked.violations(&comparable));
+                Some(found)
             }
             None => None,
         };
@@ -580,7 +626,8 @@ impl Project {
         })
     }
 
-    /// The violations of `rules` over `facts`, timed as stages named after `prefix`.
+    /// The violations of those of `rules` that read the project over `facts`, timed as
+    /// stages named after `prefix`. The rest checked each file as it was extracted.
     fn violations(
         &self,
         facts: Facts<'_>,
@@ -589,6 +636,12 @@ impl Project {
         prefix: &str,
         timed: &mut Timed,
     ) -> Result<Vec<Violation>, Error> {
+        let rules: Vec<&Rule> = rules
+            .iter()
+            .copied()
+            .filter(|rule| rule.scope == Scope::Project)
+            .collect();
+        let rules = rules.as_slice();
         let started = Instant::now();
         let mut store = Store::new(facts, rules, databases);
         timed
@@ -610,6 +663,67 @@ impl Project {
         // Nothing waits for the store to be freed.
         std::thread::spawn(move || drop(store));
         Ok(evaluated.violations)
+    }
+
+    /// The answers to `rule`, which reads one file at a time, in each of the project's
+    /// TypeScript files: extracted now, and neither they nor the answers kept.
+    ///
+    /// # Errors
+    /// If oxlint can't be configured, or `rule` can't be evaluated.
+    pub fn query_files(
+        &self,
+        rule: &Rule,
+        inputs: &Inputs,
+    ) -> Result<Vec<Vec<(String, crate::Binding)>>, Error> {
+        if !self.config.languages.typescript {
+            return Ok(Vec::new());
+        }
+        let lint = if reads(&[rule], lint::RELATION) {
+            let named = named_lints(&self.library, &[rule]);
+            Some(lint_for(&self.root, &named, inputs)?)
+        } else {
+            None
+        };
+        let extraction = Extraction {
+            lint: lint.as_ref(),
+            syntax: Syntax::Wanted,
+        };
+        let checks = FileChecks::new(&self.library, &[rule], &extraction.key());
+        let excluded = |path: &str| self.config.excludes(path);
+        let checked = typescript::check_files(&self.root, &excluded, extraction, &checks, inputs)?;
+        let mut answers: Vec<_> = checked
+            .found
+            .into_iter()
+            .map(|(_, answer)| answer.bindings)
+            .collect();
+        answers.sort();
+        Ok(answers)
+    }
+
+    /// Every fact of the TypeScript file at `path` (relative to the root), its syntax too,
+    /// as the project's rules see it: extracted now.
+    ///
+    /// # Errors
+    /// If it can't be read, or oxlint can't be configured.
+    pub fn file_facts(&self, path: &str, inputs: &Inputs) -> Result<FactSet, Error> {
+        let running = self.running();
+        let lint = if reads(&running, lint::RELATION) {
+            let named = named_lints(&self.library, &running);
+            Some(lint_for(&self.root, &named, inputs)?)
+        } else {
+            None
+        };
+        let extraction = Extraction {
+            lint: lint.as_ref(),
+            syntax: Syntax::Wanted,
+        };
+        let full = self.root.join(path);
+        let text = inputs.read_to_string(&full).map_err(|source| Error::Read {
+            path: full.clone(),
+            source,
+        })?;
+        let imports = anvil_ts::Imports::new(&self.root);
+        Ok(anvil_ts::extract(&imports, extraction, path, &text))
     }
 
     /// Analyzes the project and runs its rules.
@@ -636,24 +750,32 @@ fn database_name(tree: &Path, root: &Path) -> String {
 }
 
 /// What a check computes beyond each file's facts, because a rule reads it.
-struct Wanted {
+struct Wanted<'r> {
     /// Type facts, from rust-analyzer.
     types: bool,
     /// oxlint's findings, with the oxlint rules the project's rules name.
     lints: Option<Vec<String>>,
-    /// TypeScript's syntax facts.
-    syntax: Syntax,
+    /// The rules that check each TypeScript file, with its syntax.
+    files: Vec<&'r Rule>,
 }
 
 /// Where a tree's TypeScript facts go: its fact database in `home`, if a cache is kept;
-/// linted with the oxlint rules `lints` name on too, if a rule reads `ts:lint`; with
-/// their syntax, if a rule reads that.
+/// linted with the oxlint rules `lints` name on too, if a rule reads `ts:lint`; each
+/// file checked by `files`.
 #[derive(Clone, Copy)]
 struct Place<'a> {
     tree: &'a Path,
     home: Option<(&'a Home, &'a anvil_cache::ProjectId)>,
     lints: Option<&'a [String]>,
-    syntax: Syntax,
+    files: &'a [&'a Rule],
+}
+
+/// A tree's TypeScript: how its files were looked at, its database if it has one, and
+/// what its files' checks found.
+struct TypeScript {
+    files: FileStats,
+    db: Option<Arc<FactDb>>,
+    checked: Checked,
 }
 
 /// The oxlint rules `library` and `rules` name in `ts:lint` atoms: sorted, once each.
@@ -680,22 +802,17 @@ fn lint_for(tree: &Path, named: &[String], inputs: &Inputs) -> Result<Lint, Erro
 
 /// Whether one of `rules` reads `relation`.
 fn reads(rules: &[&Rule], relation: &str) -> bool {
-    reads_any(rules, |read| read == relation)
-}
-
-/// Whether one of `rules` reads a relation that `is`.
-fn reads_any(rules: &[&Rule], is: impl Fn(&str) -> bool) -> bool {
     rules
         .iter()
         .flat_map(|rule| &rule.relations)
-        .any(|read| is(read))
+        .any(|read| read == relation)
 }
 
-/// Syntax facts, wanted or not.
-fn syntax(wanted: bool) -> Syntax {
-    if wanted {
-        Syntax::Wanted
-    } else {
-        Syntax::Unwanted
-    }
+/// Those of `rules` that read one file at a time.
+fn of_files<'r>(rules: &[&'r Rule]) -> Vec<&'r Rule> {
+    rules
+        .iter()
+        .copied()
+        .filter(|rule| rule.scope == Scope::File)
+        .collect()
 }

@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use anvil_graph::FactValue;
 use anvil_store::Reader;
 use datafox::{
-    DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, LayeredStorage, Storage, Value,
+    DatafoxClient, DatafoxConfig, DatafoxEnvironment, Derived, FactStore, Layered, LayeredStorage,
+    Storage, Value,
 };
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -108,6 +109,8 @@ pub struct Store {
     /// The library's relations the rules read.
     derived: Derived,
     definitions: FxHashMap<Arc<str>, Site>,
+    /// datafox's builtins, and the plans it may reuse.
+    environment: DatafoxEnvironment,
 }
 
 impl Store {
@@ -151,7 +154,16 @@ impl Store {
             runtime,
             derived: Derived::default(),
             definitions,
+            environment: DatafoxEnvironment::new(),
         }
+    }
+
+    /// The store, evaluating in `environment`: one whose planning cache many stores share
+    /// plans each rule's body once for them all.
+    #[must_use]
+    pub fn with_environment(mut self, environment: DatafoxEnvironment) -> Self {
+        self.environment = environment;
+        self
     }
 
     /// The facts in memory and in the databases, as one storage.
@@ -195,7 +207,12 @@ impl Store {
                 &self.combined(),
                 Some(&wanted),
             )),
-            None => datafox::evaluate(&library.program, &self.storage, Some(&wanted)),
+            None => datafox::evaluate_in(
+                &self.environment,
+                &library.program,
+                &self.storage,
+                Some(&wanted),
+            ),
         };
         self.derived = derived.map_err(|source| EvalError {
             rule: "the library".to_owned(),
@@ -219,11 +236,12 @@ impl Store {
                 .map_err(failed);
         }
         let below = Layered::new(&self.storage, &self.derived);
+        let environment = &self.environment;
         if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
-            return answers(&below, rule).map_err(failed);
+            return answers(environment, &below, rule).map_err(failed);
         }
-        let own = datafox::evaluate(&rule.program, &below, None).map_err(failed)?;
-        answers(&Layered::new(&below, &own), rule).map_err(failed)
+        let own = datafox::evaluate_in(environment, &rule.program, &below, None).map_err(failed)?;
+        answers(environment, &Layered::new(&below, &own), rule).map_err(failed)
     }
 
     /// [`Self::answers`], over the databases too.
@@ -255,7 +273,7 @@ impl Store {
         }
     }
 
-    fn site(&self, bindings: &[(String, Binding)]) -> Option<Site> {
+    pub(crate) fn site(&self, bindings: &[(String, Binding)]) -> Option<Site> {
         let named = |name: &str| {
             bindings
                 .iter()
@@ -281,10 +299,12 @@ impl Store {
 }
 
 fn answers<S: FactStore + Sync>(
+    environment: &DatafoxEnvironment,
     store: &S,
     rule: &Rule,
 ) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
-    let client = DatafoxClient::new(DatafoxConfig::new(store))?;
+    let config = DatafoxConfig::new(store).with_environment(environment.clone());
+    let client = DatafoxClient::new(config)?;
     let mut seen = FxHashSet::default();
     let mut found = Vec::new();
     for query in &rule.queries {
@@ -385,6 +405,12 @@ pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> 
             });
         }
     }
+    sort(&mut violations);
+    Ok(Evaluated { violations, took })
+}
+
+/// Sorts violations as a report has them: errors first, then by rule, file and line.
+pub fn sort(violations: &mut [Violation]) {
     violations.sort_by(|a, b| {
         (a.severity, &a.rule, &a.site, &a.bindings).cmp(&(
             b.severity,
@@ -393,7 +419,6 @@ pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> 
             &b.bindings,
         ))
     });
-    Ok(Evaluated { violations, took })
 }
 
 #[cfg(test)]
