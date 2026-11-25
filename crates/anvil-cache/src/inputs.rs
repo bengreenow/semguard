@@ -6,11 +6,13 @@
 //! is still the project's report exactly when nothing it was computed from changed.
 
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use rustc_hash::FxHashMap;
+use rayon::prelude::*;
+use rustc_hash::{FxHashMap, FxHasher};
 
 use crate::digest::Digest;
 use crate::stat::{Observation, Stat, Timestamp};
@@ -64,7 +66,48 @@ pub struct Inputs {
     /// When the check started: a `stat` vouches for a file only once it's older than this
     /// by the racy window.
     started: Timestamp,
-    seen: Mutex<FxHashMap<(PathBuf, Look), Seen>>,
+    seen: Looks,
+}
+
+/// How many locks what was seen is spread over: a parallel walk records from every thread
+/// at once, and one lock had them waiting on each other.
+const SHARDS: usize = 64;
+
+type Shard = FxHashMap<(PathBuf, Look), Seen>;
+
+/// What was seen of each path, in shards by path.
+#[derive(Debug)]
+struct Looks {
+    shards: [Mutex<Shard>; SHARDS],
+}
+
+impl Default for Looks {
+    fn default() -> Self {
+        Self {
+            shards: std::array::from_fn(|_| Mutex::default()),
+        }
+    }
+}
+
+impl Looks {
+    /// The shard of `path`.
+    fn of(&self, path: &Path) -> MutexGuard<'_, Shard> {
+        let mut hasher = FxHasher::default();
+        path.hash(&mut hasher);
+        // The remainder is below `SHARDS`, so it fits.
+        #[allow(clippy::cast_possible_truncation)]
+        let shard = (hasher.finish() % SHARDS as u64) as usize;
+        lock(&self.shards[shard])
+    }
+
+    /// Every shard, locked.
+    fn all(&self) -> Vec<MutexGuard<'_, Shard>> {
+        self.shards.iter().map(lock).collect()
+    }
+}
+
+fn lock(shard: &Mutex<Shard>) -> MutexGuard<'_, Shard> {
+    shard.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Default for Inputs {
@@ -78,7 +121,7 @@ impl Inputs {
     pub fn new() -> Self {
         Self {
             started: Timestamp::now(),
-            seen: Mutex::default(),
+            seen: Looks::default(),
         }
     }
 
@@ -89,10 +132,7 @@ impl Inputs {
     }
 
     fn record(&self, path: &Path, look: Look, seen: Seen) {
-        self.seen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert((path.to_path_buf(), look), seen);
+        self.seen.of(path).insert((path.to_path_buf(), look), seen);
     }
 
     /// The digest of what was read: every file's contents, every path's kind and every
@@ -100,12 +140,10 @@ impl Inputs {
     /// the same fingerprint, whatever its files' times.
     #[must_use]
     pub fn fingerprint(&self) -> Digest {
-        let seen = self
-            .seen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries: Vec<(&PathBuf, Look, Vec<u8>)> = seen
+        let shards = self.seen.all();
+        let mut entries: Vec<(&PathBuf, Look, Vec<u8>)> = shards
             .iter()
+            .flat_map(|shard| shard.iter())
             .map(|((path, look), seen)| {
                 let what = match seen {
                     Seen::Kind(kind) => vec![*kind as u8],
@@ -226,10 +264,7 @@ impl Inputs {
     /// How many inputs there are.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.seen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .len()
+        self.seen.all().iter().map(|shard| shard.len()).sum()
     }
 
     #[must_use]
@@ -237,7 +272,8 @@ impl Inputs {
         self.len() == 0
     }
 
-    /// The first input that changed since it was recorded, or `None` if none did.
+    /// An input that changed since it was recorded, or `None` if none did. Inputs are
+    /// looked at in parallel: a large project has tens of thousands.
     ///
     /// A file whose `stat` is the same, and old enough that a change within its timestamp
     /// would show, is the same file. One that can't be vouched for by its `stat` is read
@@ -245,44 +281,42 @@ impl Inputs {
     #[must_use]
     pub fn changed(&self) -> Option<PathBuf> {
         let now = Timestamp::now();
-        let mut seen = self
-            .seen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for ((path, look), seen) in seen.iter_mut() {
-            let same = match seen {
-                Seen::Kind(kind) => Kind::of(path) == *kind,
-                Seen::Listed(digest) if *look == Look::Entries => {
-                    typed_list(path).is_ok_and(|(_, now)| now == *digest)
-                }
-                Seen::Listed(digest) => list(path).is_ok_and(|(_, now)| now == *digest),
-                Seen::Read {
-                    observation,
-                    digest,
-                } => match fs::metadata(path) {
-                    Err(_) => false,
-                    Ok(meta) => {
-                        let stat = Stat::of(&meta);
-                        if observation.holds_for(&stat) {
-                            true
-                        } else if stat.size() != observation.stat().size() {
-                            false
-                        } else if fs::read(path)
-                            .is_ok_and(|bytes| Digest::of_bytes(&bytes) == *digest)
-                        {
-                            *observation = Observation::new(stat, now);
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                },
-            };
-            if !same {
-                return Some(path.clone());
-            }
+        self.seen.shards.par_iter().find_map_any(|shard| {
+            lock(shard).iter_mut().find_map(|((path, look), seen)| {
+                (!still(path, *look, seen, now)).then(|| path.clone())
+            })
+        })
+    }
+}
+
+/// Whether what was seen of `path` is still what's there; a file vouched for by its digest,
+/// not its `stat`, is observed again, now.
+fn still(path: &Path, look: Look, seen: &mut Seen, now: Timestamp) -> bool {
+    match seen {
+        Seen::Kind(kind) => Kind::of(path) == *kind,
+        Seen::Listed(digest) if look == Look::Entries => {
+            typed_list(path).is_ok_and(|(_, now)| now == *digest)
         }
-        None
+        Seen::Listed(digest) => list(path).is_ok_and(|(_, now)| now == *digest),
+        Seen::Read {
+            observation,
+            digest,
+        } => match fs::metadata(path) {
+            Err(_) => false,
+            Ok(meta) => {
+                let stat = Stat::of(&meta);
+                if observation.holds_for(&stat) {
+                    true
+                } else if stat.size() != observation.stat().size() {
+                    false
+                } else if fs::read(path).is_ok_and(|bytes| Digest::of_bytes(&bytes) == *digest) {
+                    *observation = Observation::new(stat, now);
+                    true
+                } else {
+                    false
+                }
+            }
+        },
     }
 }
 
