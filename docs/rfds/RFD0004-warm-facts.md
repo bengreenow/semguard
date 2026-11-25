@@ -230,7 +230,10 @@ Built as above, except where this says otherwise.
   a clause's matches go on in batches of 256, and a batch's lookups are
   one `get_facts_many`. A `Storage` can estimate how many rows a pattern
   matches (`estimate_matches`), and a streamed query is planned with
-  it. Every program test runs streamed too and must answer the same.
+  it. A lookup asked again in one evaluation is answered from what it
+  kept (small answers, 2^16 tuples in all): a body probes once per
+  binding before it, and most probes repeat. Every program test runs
+  streamed too and must answer the same.
 - **The database.** Strings are kept once, in `strings(id, text)`, and a
   relation's string columns hold their ids: `within`'s first column
   averaged 97 bytes, repeated in every row and index. `relations` keeps
@@ -240,8 +243,10 @@ Built as above, except where this says otherwise.
   sampled for the tables written (`sqlite_stat1` only: with
   `sqlite_stat4`, SQLite planned every statement again on each bind, 60%
   of a lookup), and the log is checkpointed and truncated. Row counts for
-  planning come from `max(rowid)`. `sources` has no `extractor` column:
-  the schema's version rebuilds the database instead.
+  planning come from `max(rowid)`. A batch of lookups is one read
+  transaction: SQLite looks at the file as each read starts. `sources`
+  has no `extractor` column: the schema's version rebuilds the database
+  instead.
 - **TypeScript.** Symbols are named with `#` (above). Directories and
   cycles are derived sources (`:directories`, `:cycles`): directories
   again only when files come or go, cycles only when a file's `dep` rows
@@ -270,30 +275,43 @@ Built as above, except where this says otherwise.
   cycles: asked for a change that makes one, each agent was sent back
   once, broke the cycle, and stopped.
 
-Measured on this Mac (M-series, SentinelOne inspecting every `open`),
-`anvil check --no-server`, release build:
+Measured on this Mac (M4 Pro, SentinelOne inspecting every `open`),
+`anvil check`, release build. "First build" and the hand-run rows are
+single runs; the rest are medians of five from `bench/run.ts`
+(`bench/results/2026-11-25T09-51-48-875Z-ts.json`, with
+`2026-11-25T09-39-43-764Z-ts-artifacts.json` before lookups were
+kept), with the rules in `bench/rules-ts`:
 
-| Project | Check | Before (first build) | As built |
+| Project | Check | First build | As built |
 | --- | --- | --- | --- |
-| artifacts (558 files) | cold | 1.56 s | 0.85 s |
-| artifacts | warm | 0.51 s | 0.44 s |
-| stratus (30,293 files, 6.0M facts) | cold | 87.2 s, 1.17 GB RSS | 17.0 s, 1.2 GB RSS |
-| stratus | warm | | 0.38 s, 135 MB RSS |
-| stratus | one file edited, same imports | 1.18 s | 0.47 s |
-| stratus | one file edited, a new import | | 0.86 s |
-| stratus | a file added | | 1.00 s |
+| artifacts (558 files, 236k facts) | cold | 1.56 s | 0.56 s |
+| artifacts | warm | 0.51 s | 0.16 s |
+| artifacts | one file edited | | 0.17 s |
+| artifacts | without a cache (`--no-cache`) | | 0.17 s |
+| stratus (30,064 files, 6.0M facts) | cold | 87.2 s, 1.17 GB RSS | 16.9 s, 1.19 GB RSS |
+| stratus | warm | | 0.41 s, 129 MB RSS |
+| stratus | one file edited, same imports | 1.18 s | 0.49 s |
+| stratus | one file edited, a new import (by hand) | | 0.86 s |
+| stratus | a file added (by hand) | | 1.00 s |
+| stratus | a new worktree (no stat index) | | 5.8 s |
+| stratus | without a cache (`--no-cache`) | | 5.8 s, 1.73 GB RSS |
 | stratus | database on disk | 3.04 GB + 3.06 GB log | 0.51 GB |
 
-Through `anvil server`, stratus unchanged is answered in 110 ms. Of a
-cold check, reading the files is 4.5 s (the walk and `open`s), writing
-4.6 s, and building the indexes 4.9 s. Without a database, artifacts
-checks in 0.15 s: its one rule over three relations reads 4.5 times
-slower from SQLite than from memory.
+Through `anvil server`, stratus unchanged is answered in 141 ms (it
+looks at its 36k inputs again), and asked once the server has checked
+an edit itself, 188 ms; the server holds 620 MB. Of a cold check,
+reading the files is 4.5 s (the walk and `open`s), writing 4.6 s, and
+building the indexes 4.9 s. A new worktree reads every file to digest
+it, as there's no stat index for its path. Before lookups were kept,
+artifacts' `apps-stay-apart` asked SQLite 290k lookups (184k of them
+`parent(Dir, "apps")` for a few thousand directories) and a warm check
+took 0.57 s, slower than one without a cache; it now asks 32k.
 
 ## Drawbacks
 
-- SQLite reads cost more than memory: 5.3 µs a lookup against well under
-  one. Batching and the server's warm cache are what make it pay.
+- SQLite reads cost more than memory: 2 to 5 µs a lookup against well
+  under one. Batching, keeping what an evaluation asked, and the
+  server's warm cache are what make it pay.
 - A second evaluation path in datafox until the in-memory one is
   expressed over `Storage`.
 
