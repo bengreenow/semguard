@@ -15,6 +15,7 @@ does, on each target and in each scenario, several times:
 | scenario | the state of the check |
 |---|---|
 | `cold` | an empty `ANVIL_HOME`: every file is parsed |
+| `no-cache` | `--no-cache`: every file is parsed, nothing kept (TypeScript facts in memory, not the fact database) |
 | `cached` | the warm cache and an unchanged tree: every file is a stat hit |
 | `worktree` | a copy of the tree at a new path: no stat index, every file's content cached |
 | `edit` | one line appended to one file: one file parsed |
@@ -33,7 +34,11 @@ of the violations, which must not change between scenarios of one tree.
 
 The targets are anvil itself, ripgrep and rust-analyzer, each pinned to a
 revision in `run.ts`. Targets without an `anvil.toml` get one that points at
-`bench/rules`.
+`bench/rules`. For TypeScript (RFD0004) there are two of Cloudflare's
+repositories, which aren't public: `artifacts` (2,300 files) and `stratus`
+(36,000). They're measured from APFS copies at `/tmp/ts-targets/<name>`, at
+the revision `run.ts` pins, with an `anvil.toml` naming `bench/rules-ts`;
+where there's no copy they're skipped.
 
 ## Run it
 

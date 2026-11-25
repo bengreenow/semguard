@@ -16,11 +16,18 @@ const SCHEMA_VERSION = 2;
 const BENCH = dirname(new URL(import.meta.url).pathname);
 const REPO = resolve(BENCH, "..");
 
-/** A workspace to check: anvil itself, or a repository pinned to a revision. */
+/**
+ * A workspace to check: anvil itself, a repository pinned to a revision, or a local checkout
+ * at a revision (a private repository, copied where the harness can change it).
+ */
 interface Target {
   name: string;
   url?: string;
   rev?: string;
+  /** A local checkout at `rev`: measured where it is, skipped where it isn't. */
+  path?: string;
+  /** The rules it's checked with, under bench/, if it has none of its own. */
+  rules?: string;
   /** The file the `edit` scenario changes, relative to the target's root. */
   edit: string;
 }
@@ -39,10 +46,25 @@ const TARGETS: Target[] = [
     rev: "9c74e78e01d7cd31663f4ecf71e65b1cc4b9ccb8",
     edit: "crates/hir-def/src/lib.rs",
   },
+  // TypeScript (RFD0004): APFS copies of Cloudflare's repositories, which aren't public.
+  {
+    name: "artifacts",
+    path: "/tmp/ts-targets/artifacts",
+    rev: "965b284582e6fe2e690e5e9b11d6e3c22d432994",
+    rules: "rules-ts",
+    edit: "apps/worker/src/index.ts",
+  },
+  {
+    name: "stratus",
+    path: "/tmp/ts-targets/stratus",
+    rev: "1e3987c68da6dae340af71be9d7ac9e26572570e",
+    rules: "rules-ts",
+    edit: "src/apps/a11y-oxlint-dashboard/src/lib/formatters.ts",
+  },
 ];
 
-type Scenario = "cold" | "cached" | "worktree" | "edit" | "server-cached" | "server-edit" | "server-settled";
-const SCENARIOS: Scenario[] = ["cold", "cached", "worktree", "edit", "server-cached", "server-edit", "server-settled"];
+type Scenario = "cold" | "no-cache" | "cached" | "worktree" | "edit" | "server-cached" | "server-edit" | "server-settled";
+const SCENARIOS: Scenario[] = ["cold", "no-cache", "cached", "worktree", "edit", "server-cached", "server-edit", "server-settled"];
 
 /** How long the server may take to check an edit by itself. */
 const SETTLE_TIMEOUT_MS = 30_000;
@@ -81,6 +103,15 @@ function git(args: string[], cwd: string): string {
 
 /** The target's checkout: anvil's own tree, or a clone at the pinned revision. */
 function checkout(target: Target): string {
+  if (target.path !== undefined) {
+    if (git(["rev-parse", "HEAD"], target.path) !== target.rev) throw new Error(`${target.path} is not at ${target.rev}`);
+    // Its anvil.toml is the harness's: the same rules wherever it's measured.
+    writeFileSync(
+      join(target.path, "anvil.toml"),
+      `[project]\nid = "bench-${target.name}"\n\n[rules]\ndir = ${JSON.stringify(join(BENCH, target.rules ?? "rules"))}\n`,
+    );
+    return target.path;
+  }
   if (target.url === undefined || target.rev === undefined) return REPO;
   const dir = join(BENCH, ".targets", target.name);
   if (!existsSync(join(dir, ".git"))) {
@@ -98,10 +129,10 @@ function checkout(target: Target): string {
   return dir;
 }
 
-function check(anvil: string, root: string, home: string, server: boolean): Run {
+function check(anvil: string, root: string, home: string, server: boolean, flags: string[] = []): Run {
   const timeArgs = platform() === "darwin" ? ["-l"] : ["-v"];
   const started = process.hrtime.bigint();
-  const child = spawnSync("/usr/bin/time", [...timeArgs, anvil, "--root", root, "check", "--format", "json"], {
+  const child = spawnSync("/usr/bin/time", [...timeArgs, anvil, ...flags, "--root", root, "check", "--format", "json"], {
     env: { ...process.env, ANVIL_HOME: home, ANVIL_SERVER: server ? "on" : "off" },
     encoding: "utf8",
     maxBuffer: 1 << 30,
@@ -190,6 +221,11 @@ function measure(anvil: string, target: Target, root: string, scenario: Scenario
       switch (scenario) {
         case "cold":
           results.push(check(anvil, root, join(scratch, `cold-home-${i}`), false));
+          rmSync(join(scratch, `cold-home-${i}`), { recursive: true, force: true });
+          break;
+        case "no-cache":
+          // Nothing read or written: TypeScript's facts kept in memory instead of the fact database.
+          results.push(check(anvil, root, join(scratch, `cold-home-${i}`), false, ["--no-cache"]));
           break;
         case "cached":
         case "server-cached":
@@ -257,7 +293,11 @@ function main() {
   });
   const anvil = resolve(values.anvil);
   const runs = Number(values.runs);
-  const targets = TARGETS.filter((t) => values.target === undefined || values.target.includes(t.name));
+  const targets = TARGETS.filter((t) => values.target === undefined || values.target.includes(t.name)).filter((t) => {
+    const here = t.path === undefined || existsSync(t.path);
+    if (!here) console.log(`skipping ${t.name}: no checkout at ${t.path}`);
+    return here;
+  });
   const scenarios = SCENARIOS.filter((s) => values.scenario === undefined || values.scenario.includes(s));
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs must be a positive integer");
 
@@ -286,18 +326,24 @@ function main() {
       memoryBytes: totalmem(),
       loadAvg: loadavg(),
     },
-    config: { runs, targets: targets.map(({ name, rev, edit }) => ({ name, rev: rev ?? "self", edit })), scenarios },
+    config: {
+      runs,
+      targets: targets.map(({ name, rev, edit, rules }) => ({ name, rev: rev ?? "self", edit, rules: rules ?? "rules" })),
+      scenarios,
+    },
     notes:
       "Each run is one `anvil check --format json` process, timed wall-clock by the harness (process.hrtime) " +
       "around /usr/bin/time, whose max RSS is recorded. Stage timings are anvil's own. Before each point, one " +
-      "unmeasured check fills a fresh cache. cold: an empty ANVIL_HOME per run. cached: the warm cache, tree " +
+      "unmeasured check fills a fresh cache. cold: an empty ANVIL_HOME per run. no-cache: `--no-cache`, " +
+      "nothing read from or written to a cache (TypeScript facts in memory, not the fact database). cached: the warm cache, tree " +
       "unchanged. worktree: a copy of the tree at a new path (no stat index; every file's content cached). edit: " +
       "one line appended to `edit`, restored after. server-*: through `anvil server` (ANVIL_SERVER=on, off " +
       "otherwise), started by the unmeasured check and stopped after the point; max RSS is the client's, " +
       "serverRssBytes the server's after the runs. server-cached: tree unchanged. server-edit: checked at once " +
       "after the edit. server-settled: checked once the server's log says it checked the edit itself " +
-      "(settledMs: from the edit). External targets without an anvil.toml use bench/rules.",
-    targets: targets.map((t) => ({ name: t.name, rev: t.rev ?? "self", url: t.url ?? null })),
+      "(settledMs: from the edit). External targets without an anvil.toml use bench/rules; local ones " +
+      "(TypeScript copies of private repositories) get an anvil.toml naming their `rules` directory.",
+    targets: targets.map((t) => ({ name: t.name, rev: t.rev ?? "self", url: t.url ?? null, path: t.path ?? null })),
     points: [] as Point[],
   };
   for (const target of targets) {

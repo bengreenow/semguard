@@ -1,0 +1,5 @@
+% An app must not import another app's code.
+%
+% Apps deploy apart; share code through a package instead.
+ref(From, To, _, File, Line), within(From, "apps"), within(To, "apps"),
+parent(AppA, "apps"), within(From, AppA), parent(AppB, "apps"), within(To, AppB), AppA != AppB

@@ -1,0 +1,4 @@
+% Every file parses.
+%
+% A file that doesn't parse has no facts, so no rule sees it.
+ts:parse_error(File, Line, Message)

@@ -1,0 +1,4 @@
+% Files must not import each other in a cycle.
+%
+% Modules in a cycle load in an order that depends on who imports first.
+scc(Parent, Scc, Size), scc_member(Scc, File), symbol(File, module, _)

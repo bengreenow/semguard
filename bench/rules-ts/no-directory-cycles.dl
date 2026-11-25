@@ -1,0 +1,5 @@
+% Directories must not depend on each other in a cycle.
+%
+% A cycle's directories can't be understood, tested or moved apart. Move what
+% they share into a directory they all depend on.
+scc(Parent, Scc, Size), scc_member(Scc, Dir), symbol(Dir, directory, _)
