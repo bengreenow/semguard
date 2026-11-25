@@ -9,7 +9,7 @@ use anvil_cache::{Digest, Inputs, Observation, Stat};
 use anvil_graph::{FactSet, FactValue};
 use anvil_rust::FileStats;
 use anvil_store::{FactDb, SourceRecord, StoreError, Writer};
-use anvil_ts::{Dep, Imports, Lint, Walk};
+use anvil_ts::{Dep, Extraction, Imports, Walk};
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -27,12 +27,12 @@ pub struct Extracted {
     pub files: FileStats,
 }
 
-/// Every TypeScript fact of the tree at `root`, extracted in parallel; with `lint`, what
-/// oxlint finds too.
+/// Every TypeScript fact of the tree at `root`, extracted in parallel as `extraction`
+/// asks.
 pub fn in_memory(
     root: &Path,
     excluded: Excluded<'_>,
-    lint: Option<&Lint>,
+    extraction: Extraction<'_>,
     inputs: &Inputs,
 ) -> Extracted {
     let walk = anvil_ts::walk(root, excluded, inputs);
@@ -42,7 +42,7 @@ pub fn in_memory(
         .par_iter()
         .filter_map(|path| {
             let text = inputs.read_to_string(&root.join(path)).ok()?;
-            Some(anvil_ts::extract(&imports, lint, path, &text))
+            Some(anvil_ts::extract(&imports, extraction, path, &text))
         })
         .collect();
     let computed = extracted.len();
@@ -133,15 +133,16 @@ impl Plan {
     }
 }
 
-/// The `meta` key of what the database's files were linted with: `lint`'s key's digest,
-/// or nothing when they weren't.
-const LINTED: &str = "linted";
+/// The `meta` key of what the database's files were extracted with: the digest of
+/// their extraction's key.
+const EXTRACTED: &str = "extracted";
 
 /// Brings the database up to date with the tree at `root`: extracts the sources that
 /// changed, forgets the ones that went away, extracts again those whose imports now
-/// resolve elsewhere, then derives directories and cycles. With `lint`, files are linted
-/// as they're extracted; all are extracted again when what they were linted with isn't
-/// `lint`. One transaction: a check sees the facts before it or after it.
+/// resolve elsewhere, then derives directories and cycles. Files are extracted as
+/// `extraction` asks: when they were extracted otherwise (or by another version of the
+/// extractor), into an empty database, as the relations' columns may be others. One
+/// transaction: a check sees the facts before it or after it.
 ///
 /// # Errors
 /// If the database can't be read or written.
@@ -149,22 +150,24 @@ pub fn sync(
     db: &FactDb,
     root: &Path,
     excluded: Excluded<'_>,
-    lint: Option<&Lint>,
+    extraction: Extraction<'_>,
     inputs: &Inputs,
 ) -> Result<Synced, StoreError> {
     let walk = anvil_ts::walk(root, excluded, inputs);
-    let known: FxHashMap<String, SourceRecord> = db
-        .sources()?
-        .into_iter()
-        .map(|record| (record.path.clone(), record))
-        .collect();
-    let linted = lint.map_or_else(String::new, |lint| {
-        Digest::of_bytes(lint.key().as_bytes()).to_string()
-    });
-    let relint = db.meta(LINTED)?.unwrap_or_default() != linted;
-    let mut plan = look_all(root, &walk, &known, relint, inputs);
+    let extracted = Digest::of_bytes(extraction.key().as_bytes()).to_string();
+    let again = db.meta(EXTRACTED)?.unwrap_or_default() != extracted;
+    let known: FxHashMap<String, SourceRecord> = if again {
+        FxHashMap::default()
+    } else {
+        db.sources()?
+            .into_iter()
+            .map(|record| (record.path.clone(), record))
+            .collect()
+    };
+    let mut plan = look_all(root, &walk, &known, inputs);
     let imports = Imports::new(root);
-    if plan.moves_imports(&known) {
+    // Extracted again, every file's imports are resolved as they are now.
+    if !again && plan.moves_imports(&known) {
         let moved = moved_imports(db, &imports, &plan)?;
         plan.extract_again(
             moved
@@ -180,7 +183,10 @@ pub fn sync(
         || plan.changed.iter().any(|c| !known.contains_key(&c.path))
         || !known.contains_key(DIRECTORIES);
     db.write(|w| {
-        let edges_moved = write_extracted(w, &imports, lint, &plan.changed)?;
+        if again {
+            w.clear()?;
+        }
+        let edges_moved = write_extracted(w, &imports, extraction, &plan.changed)?;
         for (path, stamp) in &plan.touched {
             w.restamp(path, stamp)?;
         }
@@ -195,8 +201,8 @@ pub fn sync(
             let deps = deps(&w.rows("dep")?);
             w.replace(CYCLES, b"", b"", &anvil_ts::cycles(deps))?;
         }
-        if relint {
-            w.set_meta(LINTED, &linted)?;
+        if again {
+            w.set_meta(EXTRACTED, &extracted)?;
         }
         Ok(())
     })?;
@@ -212,7 +218,7 @@ const WAITING: usize = 256;
 fn write_extracted(
     w: &mut Writer<'_>,
     imports: &Imports,
-    lint: Option<&Lint>,
+    extraction: Extraction<'_>,
     changed: &[Changed],
 ) -> Result<bool, StoreError> {
     let (tx, rx) = std::sync::mpsc::sync_channel::<(&Changed, FactSet)>(WAITING);
@@ -220,7 +226,7 @@ fn write_extracted(
         scope.spawn(move || {
             changed.par_iter().for_each_with(tx, |tx, changed| {
                 let facts = if anvil_ts::is_source(Path::new(&changed.path)) {
-                    anvil_ts::extract(imports, lint, &changed.path, &changed.text)
+                    anvil_ts::extract(imports, extraction, &changed.path, &changed.text)
                 } else {
                     FactSet::new()
                 };
@@ -249,22 +255,17 @@ fn write_extracted(
     })
 }
 
-/// Looks at every file of the walk next to what the database has of it; with `again`,
-/// as if it had none, so every file is extracted again.
+/// Looks at every file of the walk next to what the database has of it.
 fn look_all(
     root: &Path,
     walk: &Walk,
     known: &FxHashMap<String, SourceRecord>,
-    again: bool,
     inputs: &Inputs,
 ) -> Plan {
     let paths: Vec<&String> = walk.sources.iter().chain(&walk.configs).collect();
     let seen: Vec<Seen> = paths
         .par_iter()
-        .map(|path| {
-            let known = known.get(path.as_str()).filter(|_| !again);
-            look(root, path, known, inputs)
-        })
+        .map(|path| look(root, path, known.get(path.as_str()), inputs))
         .collect();
     let mut plan = Plan::default();
     for (at, (path, seen)) in paths.iter().zip(seen).enumerate() {

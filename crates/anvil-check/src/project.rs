@@ -8,7 +8,7 @@ use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
 use anvil_store::{FactDb, StoreError};
-use anvil_ts::Lint;
+use anvil_ts::{Extraction, Lint, Syntax};
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
@@ -314,11 +314,22 @@ impl Project {
         inputs: &Inputs,
         rules: &[&Rule],
     ) -> Result<Analysis, Error> {
-        let wanted = Wanted {
-            types: reads(rules, types::RELATION),
-            lints: reads(rules, lint::RELATION).then(|| named_lints(&self.library, rules)),
-        };
+        let wanted = self.wanted_for(rules);
         self.analyze_tree(&self.root, cache, inputs, &wanted)
+    }
+
+    /// What analyzing the project for `rules` computes. Type facts are for `rules` alone;
+    /// what's kept in the fact database (oxlint's findings, the syntax facts) is for every
+    /// running rule too, so a check of some rules doesn't extract every file again, nor
+    /// does the next check of all of them.
+    fn wanted_for(&self, rules: &[&Rule]) -> Wanted {
+        let mut kept = self.running();
+        kept.extend(rules.iter().copied());
+        Wanted {
+            types: reads(rules, types::RELATION),
+            lints: reads(&kept, lint::RELATION).then(|| named_lints(&self.library, &kept)),
+            syntax: syntax(reads_any(&kept, anvil_ts::is_syntax)),
+        }
     }
 
     /// The rules that aren't off.
@@ -357,9 +368,15 @@ impl Project {
         let wants = |relation: &str| {
             reads(&running, &format!("{}{relation}", crate::store::BASE)) || reads(&alone, relation)
         };
+        let based = |relation: &str| {
+            relation
+                .strip_prefix(crate::store::BASE)
+                .is_some_and(anvil_ts::is_syntax)
+        };
         let wanted = Wanted {
             types: wants(types::RELATION),
             lints: wants(lint::RELATION).then(|| named_lints(&self.library, &running)),
+            syntax: syntax(reads_any(&running, based) || reads_any(&alone, anvil_ts::is_syntax)),
         };
         let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
         let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
@@ -423,6 +440,7 @@ impl Project {
                 tree,
                 home,
                 lints: wanted.lints.as_deref(),
+                syntax: wanted.syntax,
             };
             let (ts, opened) = self.typescript(&place, inputs, &mut stages, &mut facts)?;
             file_stats.by_stat += ts.by_stat;
@@ -463,16 +481,24 @@ impl Project {
         stages: &mut Stages,
         facts: &mut FactSet,
     ) -> Result<(FileStats, Option<Arc<FactDb>>), Error> {
-        let Place { tree, home, lints } = *place;
+        let Place {
+            tree,
+            home,
+            lints,
+            syntax,
+        } = *place;
         let lint = match lints {
             Some(named) => Some(stages.time("ts.lint", || lint_for(tree, named, inputs))?),
             None => None,
         };
-        let lint = lint.as_ref();
+        let extraction = Extraction {
+            lint: lint.as_ref(),
+            syntax,
+        };
         let excluded = |path: &str| self.config.excludes(path);
         let Some((home, id)) = home else {
             let extracted = stages.time("ts.extract", || {
-                typescript::in_memory(tree, &excluded, lint, inputs)
+                typescript::in_memory(tree, &excluded, extraction, inputs)
             });
             facts.extend(extracted.facts);
             return Ok((extracted.files, None));
@@ -480,7 +506,7 @@ impl Project {
         let path = home.project_cache(id).join(database_name(tree, &self.root));
         let db = stages.time("ts.open", || FactDb::open(&path))?;
         let synced = stages.time("ts.sync", || {
-            typescript::sync(&db, tree, &excluded, lint, inputs)
+            typescript::sync(&db, tree, &excluded, extraction, inputs)
         })?;
         Ok((synced.files, Some(Arc::new(db))))
     }
@@ -593,15 +619,19 @@ struct Wanted {
     types: bool,
     /// oxlint's findings, with the oxlint rules the project's rules name.
     lints: Option<Vec<String>>,
+    /// TypeScript's syntax facts.
+    syntax: Syntax,
 }
 
 /// Where a tree's TypeScript facts go: its fact database in `home`, if a cache is kept;
-/// linted with the oxlint rules `lints` name on too, if a rule reads `ts:lint`.
+/// linted with the oxlint rules `lints` name on too, if a rule reads `ts:lint`; with
+/// their syntax, if a rule reads that.
 #[derive(Clone, Copy)]
 struct Place<'a> {
     tree: &'a Path,
     home: Option<(&'a Home, &'a anvil_cache::ProjectId)>,
     lints: Option<&'a [String]>,
+    syntax: Syntax,
 }
 
 /// The oxlint rules `library` and `rules` name in `ts:lint` atoms: sorted, once each.
@@ -628,8 +658,22 @@ fn lint_for(tree: &Path, named: &[String], inputs: &Inputs) -> Result<Lint, Erro
 
 /// Whether one of `rules` reads `relation`.
 fn reads(rules: &[&Rule], relation: &str) -> bool {
+    reads_any(rules, |read| read == relation)
+}
+
+/// Whether one of `rules` reads a relation that `is`.
+fn reads_any(rules: &[&Rule], is: impl Fn(&str) -> bool) -> bool {
     rules
         .iter()
         .flat_map(|rule| &rule.relations)
-        .any(|read| read == relation)
+        .any(|read| is(read))
+}
+
+/// Syntax facts, wanted or not.
+fn syntax(wanted: bool) -> Syntax {
+    if wanted {
+        Syntax::Wanted
+    } else {
+        Syntax::Unwanted
+    }
 }

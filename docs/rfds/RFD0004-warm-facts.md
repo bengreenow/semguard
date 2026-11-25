@@ -171,7 +171,7 @@ complete without any other file's:
   (functions, classes and their members, interfaces, type aliases, enums,
   top-level variables);
 - `ref` for references resolved in the file, to packages or globals;
-- `ts:import(File, Local, Target, Name)`, `ts:export(File, Name, S)` and
+- `ts:import(File, Local, Target, Name, Line)`, `ts:export(File, Name, S)` and
   `ts:reexport(File, Name, Target, Imported)`, and `ts:import_ref(From,
   File, Local, Kind, Line)` for a reference to an imported name;
 - `ts:method_call(From, Name, File, Line)`, `ts:lint(File, Line, Rule)`.

@@ -1,8 +1,6 @@
 //! One file's facts, from its text alone (and where its imports resolve): its
 //! declarations, what they refer to, what it imports and exports.
 
-use std::sync::Arc;
-
 use anvil_graph::{FactSet, FactValue};
 use oxc_allocator::Allocator;
 use oxc_ast::AstKind;
@@ -19,23 +17,16 @@ use oxc_syntax::symbol::{SymbolFlags, SymbolId};
 use rustc_hash::FxHashMap;
 
 use crate::id;
-use crate::lint::{Lint, parse_options};
+use crate::lint::parse_options;
+use crate::out::{Out, To};
 use crate::resolve::{Imports, Target};
+use crate::{Extraction, Syntax};
 
 /// One declaration of the file.
 struct Declaration {
     id: String,
     /// The declaration it's written in, if not the file.
     parent: Option<usize>,
-}
-
-/// What a reference names.
-#[derive(Clone)]
-enum To {
-    /// A symbol of the project: a declaration, a file, or an export of a file.
-    Project(String),
-    /// Something outside it: an export of a package, or a global.
-    Outside(String),
 }
 
 /// What a local name was imported as.
@@ -64,9 +55,10 @@ impl ImportName {
 /// The facts of the project file at `path` (from the root, with `/`), whose text is
 /// `text`.
 ///
-/// With `lint`, what oxlint finds in it too (`ts:lint`), if it parses without an error, as
-/// oxlint lints only such files.
-pub fn extract(imports: &Imports, linter: Option<&Lint>, path: &str, text: &str) -> FactSet {
+/// With a linter, what oxlint finds in it too (`ts:lint`), if it parses without an error,
+/// as oxlint lints only such files; with its syntax wanted, its syntax facts.
+pub fn extract(imports: &Imports, extraction: Extraction<'_>, path: &str, text: &str) -> FactSet {
+    let linter = extraction.lint;
     let mut out = Out::new(path, text);
     out.file();
     let source_type = SourceType::from_path(path).unwrap_or_default();
@@ -118,7 +110,18 @@ pub fn extract(imports: &Imports, linter: Option<&Lint>, path: &str, text: &str)
     file.exports(&parsed.module_record);
     file.references();
     file.method_calls();
+    let known = (extraction.syntax == Syntax::Wanted).then(|| file.known());
     let File { mut out, .. } = file;
+    if let Some(known) = known {
+        let program = &parsed.program;
+        crate::syntax::extract(
+            &mut out,
+            known,
+            semantic.scoping(),
+            semantic.nodes(),
+            program,
+        );
+    }
     if let Some(lint) = linted {
         semantic.set_irregular_whitespaces(parsed.irregular_whitespaces);
         for (at, rule) in lint.run(path, semantic, &parsed.module_record, &allocator) {
@@ -128,126 +131,6 @@ pub fn extract(imports: &Imports, linter: Option<&Lint>, path: &str, text: &str)
         }
     }
     out.finish()
-}
-
-/// The facts being written, interned.
-struct Out {
-    path: Arc<str>,
-    lines: Vec<u32>,
-    strings: FxHashMap<String, Arc<str>>,
-    facts: FactSet,
-    deps: rustc_hash::FxHashSet<(String, String, String)>,
-}
-
-impl Out {
-    fn new(path: &str, text: &str) -> Self {
-        let lines = std::iter::once(0)
-            .chain(
-                text.match_indices('\n')
-                    .map(|(at, _)| u32::try_from(at + 1).unwrap_or(u32::MAX)),
-            )
-            .collect();
-        Self {
-            path: Arc::from(path),
-            lines,
-            strings: FxHashMap::default(),
-            facts: FactSet::new(),
-            deps: rustc_hash::FxHashSet::default(),
-        }
-    }
-
-    fn path(&self) -> FactValue {
-        FactValue::Str(Arc::clone(&self.path))
-    }
-
-    fn str(&mut self, text: &str) -> FactValue {
-        if let Some(interned) = self.strings.get(text) {
-            return FactValue::Str(Arc::clone(interned));
-        }
-        let interned: Arc<str> = Arc::from(text);
-        self.strings.insert(text.to_owned(), Arc::clone(&interned));
-        FactValue::Str(interned)
-    }
-
-    /// The 1-based line of a byte offset.
-    fn line_of(&self, offset: u32) -> u32 {
-        let index = self.lines.partition_point(|&start| start <= offset);
-        u32::try_from(index).unwrap_or(u32::MAX)
-    }
-
-    fn row(&mut self, relation: &'static str, tuple: Vec<FactValue>) {
-        self.facts.insert(relation, tuple);
-    }
-
-    /// The file's own facts: it's a module in its directory.
-    fn file(&mut self) {
-        let path = Arc::clone(&self.path);
-        let file = self.path();
-        let name = self.str(id::base_name(&path));
-        self.row("symbol", vec![file.clone(), "module".into(), name]);
-        let directory = self.str(id::parent_directory(&path));
-        self.row("parent", vec![file.clone(), directory]);
-        self.row("defined_at", vec![file.clone(), file.clone(), 1u32.into()]);
-        self.row("within", vec![file.clone(), file.clone()]);
-        for directory in id::directories(&path) {
-            let directory = self.str(directory);
-            self.row("within", vec![file.clone(), directory]);
-        }
-    }
-
-    /// A symbol written in the file, under `parent` (a declaration of it or the file).
-    fn symbol(&mut self, symbol: &str, kind: &str, name: &str, parent: &str, line: u32) {
-        let path = Arc::clone(&self.path);
-        let s = self.str(symbol);
-        let kind = self.str(kind);
-        let name = self.str(name);
-        let parent_value = self.str(parent);
-        self.row("symbol", vec![s.clone(), kind, name]);
-        self.row("parent", vec![s.clone(), parent_value]);
-        self.row("module_of", vec![s.clone(), self.path()]);
-        self.row("defined_at", vec![s.clone(), self.path(), line.into()]);
-        for ancestor in id::chain(symbol).into_iter().rev() {
-            let ancestor = self.str(ancestor);
-            self.row("within", vec![s.clone(), ancestor]);
-        }
-        debug_assert!(symbol.starts_with(&*path));
-    }
-
-    /// A reference from `from` (a symbol of the file) to `to`, and the edge it lifts to.
-    fn reference(&mut self, from: &str, to: &To, kind: &str, line: u32) {
-        let target = match to {
-            To::Project(target) | To::Outside(target) => target,
-        };
-        if from == target {
-            return;
-        }
-        let from_value = self.str(from);
-        let to_value = self.str(target);
-        let kind_value = self.str(kind);
-        self.row(
-            "ref",
-            vec![from_value, to_value, kind_value, self.path(), line.into()],
-        );
-        if let To::Project(target) = to {
-            let (from_chain, to_chain) = (id::chain(from), id::chain(target));
-            if let Some((parent, a, b)) = id::lift(&from_chain, &to_chain) {
-                self.deps
-                    .insert((parent.to_owned(), a.to_owned(), b.to_owned()));
-            }
-        }
-    }
-
-    /// The file's facts, each once.
-    fn finish(mut self) -> FactSet {
-        let mut deps: Vec<_> = std::mem::take(&mut self.deps).into_iter().collect();
-        deps.sort_unstable();
-        for (parent, from, to) in deps {
-            let tuple = vec![self.str(&parent), self.str(&from), self.str(&to)];
-            self.row("dep", tuple);
-        }
-        self.facts.dedup();
-        self.facts
-    }
 }
 
 /// A file being read: its semantic model and what was found so far.
@@ -409,6 +292,7 @@ impl File<'_, '_> {
                 self.out.str(&local),
                 self.out.str(target.id()),
                 self.out.str(name.as_str()),
+                FactValue::from(self.line(entry.local_name.span)),
             ];
             self.out.row("ts:import", row);
             let to = imported(&target, &name);
@@ -443,14 +327,15 @@ impl File<'_, '_> {
         bare.sort_by_key(|(_, span)| span.start);
         for (specifier, span) in bare {
             let target = self.resolve(&specifier);
+            let line = self.line(span);
             let row = vec![
                 self.out.path(),
                 self.out.str(""),
                 self.out.str(target.id()),
                 self.out.str("*"),
+                FactValue::from(line),
             ];
             self.out.row("ts:import", row);
-            let line = self.line(span);
             self.out.reference(
                 &path,
                 &imported(&target, &ImportName::Namespace),
@@ -561,6 +446,33 @@ impl File<'_, '_> {
             "use",
             line,
         );
+    }
+
+    /// What the syntax facts need of what's been named: declarations, by node and by
+    /// symbol, and imports, by local name.
+    fn known(&self) -> crate::ids::Known {
+        let id = |index: &usize| self.declarations[*index].id.clone();
+        let imported = self
+            .imported
+            .iter()
+            .map(|(local, import)| {
+                let (To::Project(to) | To::Outside(to)) = imported(&import.target, &import.name);
+                (local.clone(), to)
+            })
+            .collect();
+        crate::ids::Known {
+            declared: self
+                .by_node
+                .iter()
+                .map(|(node, i)| (*node, id(i)))
+                .collect(),
+            symbols: self
+                .by_symbol
+                .iter()
+                .map(|(symbol, i)| (*symbol, id(i)))
+                .collect(),
+            imported,
+        }
     }
 
     /// The symbol a node is written in: the innermost declaration around it, or the file.

@@ -164,7 +164,7 @@ fn query_and_facts_read_the_database() {
             "query",
             "--format",
             "json",
-            "ts:import(\"src/main.ts\", Local, Target, _)",
+            "ts:import(\"src/main.ts\", Local, Target, _, _)",
         ],
     );
     let answers = json(&output);
@@ -183,4 +183,51 @@ fn query_and_facts_read_the_database() {
         facts.contains("ts:export(\"src/data/load.ts\", \"load\", \"src/data/load.ts#load\")."),
         "{facts}"
     );
+}
+
+#[test]
+fn syntax_facts_are_extracted_when_a_rule_reads_one() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    let (_, report) = checked(root, home.path());
+    let facts = anvil(root, home.path(), &["facts"]);
+    let facts = String::from_utf8_lossy(&facts.stdout);
+    assert!(facts.contains("ts:import("), "{facts}");
+    assert!(
+        !facts.contains("ts:expr("),
+        "none of a file's syntax: no rule reads it"
+    );
+    let files = report["files"]["computed"].as_u64().unwrap();
+
+    write(
+        root,
+        ".anvil/rules/no-calls.dl",
+        "% No calls.\nts:expr(_, _, call, Text, File, Line)\n",
+    );
+    let (found, report) = checked(root, home.path());
+    let calls: Vec<&String> = found
+        .iter()
+        .filter(|v| v.starts_with("no-calls "))
+        .collect();
+    assert_eq!(calls.len(), 3, "Button(), load(), missing(): {found:?}");
+    assert_eq!(
+        report["files"]["computed"], files,
+        "every file extracted again"
+    );
+
+    // A query that reads none of them is checked with what the rules want, kept.
+    let query = anvil(root, home.path(), &["query", "ts:export(File, Name, _)"]);
+    assert!(query.status.success());
+    let report = json(&anvil(root, home.path(), &["check", "--format", "json"]));
+    assert_eq!(report["files"]["computed"], 0, "and then not: {report}");
+
+    std::fs::remove_file(root.join(".anvil/rules/no-calls.dl")).unwrap();
+    let report = json(&anvil(root, home.path(), &["check", "--format", "json"]));
+    assert_eq!(
+        report["files"]["computed"], files,
+        "nor kept when no rule reads them"
+    );
+    let facts = anvil(root, home.path(), &["facts"]);
+    assert!(!String::from_utf8_lossy(&facts.stdout).contains("ts:expr("));
 }

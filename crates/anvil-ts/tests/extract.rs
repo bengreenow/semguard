@@ -17,7 +17,12 @@ fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 fn facts_of(root: &Path, path: &str) -> FactSet {
     let text = std::fs::read_to_string(root.join(path)).unwrap();
-    extract(&Imports::new(root), None, path, &text)
+    extract(
+        &Imports::new(root),
+        anvil_ts::Extraction::default(),
+        path,
+        &text,
+    )
 }
 
 fn rows(facts: &FactSet, relation: &str) -> Vec<String> {
@@ -134,12 +139,12 @@ fn imports_name_what_another_file_declares_without_reading_it() {
     assert_eq!(
         rows(&facts, "ts:import"),
         [
-            "src/app.ts  src/lib/math.ts *",
-            "src/app.ts  src/side.ts *",
-            "src/app.ts React react default",
-            "src/app.ts Thing ./missing Thing",
-            "src/app.ts add src/lib/math.ts add",
-            "src/app.ts lib src/lib/index.ts *",
+            "src/app.ts  src/lib/math.ts * 7",
+            "src/app.ts  src/side.ts * 5",
+            "src/app.ts React react default 4",
+            "src/app.ts Thing ./missing Thing 3",
+            "src/app.ts add src/lib/math.ts add 1",
+            "src/app.ts lib src/lib/index.ts * 2",
         ]
     );
     let refs = rows(&facts, "ref");
@@ -264,4 +269,136 @@ fn method_calls_are_by_name() {
         rows(&facts_of(tmp.path(), "a.ts"), "ts:method_call"),
         ["a.ts#f join a.ts 2", "a.ts#f map a.ts 2"]
     );
+}
+
+/// The syntax facts of a file: what's extracted when a rule reads them.
+fn syntax_of(root: &Path, path: &str) -> FactSet {
+    let text = std::fs::read_to_string(root.join(path)).unwrap();
+    let extraction = anvil_ts::Extraction {
+        lint: None,
+        syntax: anvil_ts::Syntax::Wanted,
+    };
+    extract(&Imports::new(root), extraction, path, &text)
+}
+
+#[test]
+fn each_overload_is_a_function_of_its_own() {
+    let tmp = project(&[(
+        "src/a.ts",
+        "export function read(x: string): string;\n\
+         export function read(x: unknown): unknown;\n\
+         export function read(x: unknown): unknown {\n  return x;\n}\n\
+         export class C {\n  m(a: number): number;\n  m(a: unknown): unknown {\n    return a;\n  }\n}\n\
+         export function outer() {\n  function inner(a: 1): 1;\n  function inner(a: unknown) {\n    return a;\n  }\n  return inner;\n}\n",
+    )]);
+    let facts = syntax_of(tmp.path(), "src/a.ts");
+    let functions = rows(&facts, "ts:function");
+    assert_eq!(
+        functions,
+        [
+            "src/a.ts#C.m src/a.ts method src/a.ts 7",
+            "src/a.ts#C.m'2 src/a.ts method src/a.ts 8",
+            "src/a.ts#outer src/a.ts function src/a.ts 12",
+            "src/a.ts#outer~inner src/a.ts#outer function src/a.ts 13",
+            "src/a.ts#outer~inner'2 src/a.ts#outer function src/a.ts 14",
+            "src/a.ts#read src/a.ts function src/a.ts 1",
+            "src/a.ts#read'2 src/a.ts function src/a.ts 2",
+            "src/a.ts#read'3 src/a.ts function src/a.ts 3",
+        ],
+        "{functions:#?}"
+    );
+    // Each of them returns a type of its own, where it's written.
+    let returns = rows(&facts, "ts:returns");
+    let lines: Vec<String> = returns
+        .iter()
+        .map(|row| {
+            let ty = row.split(' ').nth(1).unwrap();
+            let line = rows(&facts, "ts:type")
+                .into_iter()
+                .find(|t| t.starts_with(&format!("{ty} ")))
+                .unwrap();
+            format!(
+                "{} {}",
+                row.split(' ').next().unwrap(),
+                line.rsplit(' ').next().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "src/a.ts#C.m 7",
+            "src/a.ts#C.m'2 8",
+            "src/a.ts#outer~inner 13",
+            "src/a.ts#read 1",
+            "src/a.ts#read'2 2",
+            "src/a.ts#read'3 3",
+        ]
+    );
+}
+
+#[test]
+fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
+    let tmp = project(&[(
+        "src/a.ts",
+        "import { z } from 'zod';\n\
+         /** The input. */\n\
+         export type In = { a?: string; [k: string]: unknown } & Readonly<string[]>;\n\
+         type Box<T> = { v: T };\n\
+         export interface I<T = number> extends Base { m(this: Window, x: T): x is T }\n\
+         export function f<T extends object>(this: unknown, { a }: In, ...r: [number]) {\n\
+         \x20 const o = { ...r, a, b: a ? 1 : 2 } as const satisfies object;\n\
+         \x20 let n: number = 1;\n\
+         \x20 n = n.valueOf() + n.valueOf();\n\
+         \x20 // SAFETY: it's a number.\n\
+         \x20 const b: Box<string> = { v: n as unknown as string };\n\
+         \x20 const { v } = b;\n\
+         \x20 switch (typeof o) {\n\
+         \x20   case 'x': {\n\
+         \x20     return z.string().parse(`${n}`);\n\
+         \x20   }\n\
+         \x20 }\n\
+         \x20 return (() => <T,>(t: T) => t)();\n\
+         }\n",
+    )]);
+    let without = extract(
+        &Imports::new(tmp.path()),
+        anvil_ts::Extraction::default(),
+        "src/a.ts",
+        &std::fs::read_to_string(tmp.path().join("src/a.ts")).unwrap(),
+    );
+    let with = syntax_of(tmp.path(), "src/a.ts");
+    let only: Vec<&str> = with
+        .relations()
+        .filter(|(relation, tuples)| !tuples.is_empty() && without.get(relation).is_empty())
+        .map(|(relation, _)| relation)
+        .collect();
+    let unlisted: Vec<&&str> = only.iter().filter(|r| !anvil_ts::is_syntax(r)).collect();
+    assert!(unlisted.is_empty(), "not in SYNTAX: {unlisted:?}");
+    let missing: Vec<&&str> = anvil_ts::SYNTAX
+        .iter()
+        .filter(|r| !only.contains(r))
+        .collect();
+    assert!(missing.is_empty(), "none in the fixture: {missing:?}");
+    let known: Vec<&str> = anvil_ts::RELATIONS.iter().map(|(name, _)| *name).collect();
+    let unknown: Vec<&&str> = anvil_ts::SYNTAX
+        .iter()
+        .filter(|r| !known.contains(r))
+        .collect();
+    assert!(unknown.is_empty(), "not in RELATIONS: {unknown:?}");
+}
+
+#[test]
+fn a_declaration_and_the_function_it_holds_name_their_types_apart() {
+    let tmp = project(&[(
+        "src/a.ts",
+        "export const f: Handler<{ a: 1 }> = (x: { b: 2 }): { c: 3 } => x as never;\n",
+    )]);
+    let facts = syntax_of(tmp.path(), "src/a.ts");
+    let types = rows(&facts, "ts:type");
+    let mut ids: Vec<&str> = types.iter().map(|t| t.split(' ').next().unwrap()).collect();
+    let all = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), all, "each type its own name: {types:#?}");
 }

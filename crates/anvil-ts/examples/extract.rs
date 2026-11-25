@@ -18,7 +18,7 @@ fn main() {
         .par_iter()
         .map(|path| {
             let text = std::fs::read_to_string(root.join(path)).unwrap_or_default();
-            let facts = anvil_ts::extract(&imports, None, path, &text);
+            let facts = anvil_ts::extract(&imports, anvil_ts::Extraction::default(), path, &text);
             let errors = facts.get("ts:parse_error").len();
             (facts.len(), text.lines().count(), errors)
         })
