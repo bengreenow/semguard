@@ -274,6 +274,27 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// Forgets every source with its facts, and every relation with its columns: what a
+    /// database whose facts were extracted otherwise starts again from, as a relation's
+    /// columns may be others now.
+    ///
+    /// # Errors
+    /// If a write fails.
+    pub fn clear(&mut self) -> Result<(), StoreError> {
+        let mut sql = String::new();
+        for relation in self.relations.keys() {
+            let _ = write!(sql, "DROP TABLE {};", table(relation));
+        }
+        sql.push_str("DELETE FROM relations; DELETE FROM sources;");
+        self.transaction
+            .execute_batch(&sql)
+            .map_err(|source| self.sqlite(source))?;
+        self.relations.clear();
+        self.touched.clear();
+        self.created.clear();
+        Ok(())
+    }
+
     fn ensure_relation(&mut self, relation: &str, columns: &[Column]) -> Result<(), StoreError> {
         if let Some(known) = self.relations.get(relation) {
             if known.columns == columns {

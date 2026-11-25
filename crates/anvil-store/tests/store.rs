@@ -223,3 +223,32 @@ async fn strings_are_kept_once_and_numbers_as_numbers() {
         "nothing written"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cleared_its_relations_come_back_with_other_columns() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = FactDb::open(&tmp.path().join("facts.db")).unwrap();
+    db.write(|w| w.replace("a.ts", b"1", b"", &facts(&[("a", "b")])))
+        .unwrap();
+    let mut wider = FactSet::new();
+    let row = vec![
+        FactValue::from("a"),
+        FactValue::from("b"),
+        FactValue::Int(3),
+    ];
+    wider.insert("edge", row);
+    assert!(
+        db.write(|w| w.replace("a.ts", b"2", b"", &wider)).is_err(),
+        "an edge has two columns"
+    );
+
+    db.write(|w| {
+        w.clear()?;
+        w.replace("a.ts", b"2", b"", &wider)
+    })
+    .unwrap();
+    assert_eq!(answers(&db, "edge(X, Y, N)").await, ["N=3 X=a Y=b"]);
+    assert_eq!(db.count().unwrap(), 1);
+    let reopened = FactDb::open(&tmp.path().join("facts.db")).unwrap();
+    assert_eq!(answers(&reopened, "edge(X, Y, N)").await, ["N=3 X=a Y=b"]);
+}
