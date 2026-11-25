@@ -11,6 +11,7 @@ anvil-graph.workspace = true
 async-trait.workspace = true
 datafox.workspace = true
 rusqlite.workspace = true
+rustc-hash.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 

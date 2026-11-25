@@ -13,6 +13,7 @@ use datafox::{
     TaggedTupleStream, TupleStream, Value,
 };
 use rusqlite::{Connection, OpenFlags};
+use rustc_hash::FxHashMap;
 use tokio::sync::mpsc;
 
 use crate::Relations;
@@ -71,8 +72,8 @@ impl Pool {
 /// write may add it.
 #[derive(Default)]
 struct Strings {
-    text: HashMap<i64, Arc<str>>,
-    id: HashMap<Arc<str>, i64>,
+    text: FxHashMap<i64, Arc<str>>,
+    id: FxHashMap<Arc<str>, i64>,
 }
 
 /// How many strings a reader remembers before it forgets them all and starts again.
@@ -192,28 +193,48 @@ impl Reader {
                     return;
                 }
             };
-            let mut shapes = Shapes::default();
-            for (index, request) in requests.iter().enumerate() {
-                // A relation the database doesn't have has no facts.
-                let Some(columns) = columns.get(&request.predicate) else {
-                    continue;
-                };
-                let sql = shapes.sql(request, columns);
-                let mut send = |tuple| match tx.blocking_send(Ok((index, tuple))) {
-                    Ok(()) => Flow::Continue,
-                    Err(_) => Flow::Stop,
-                };
-                match answer(&connection, &strings, request, sql, columns, &mut send) {
-                    Ok(Flow::Continue) => {}
-                    Ok(Flow::Stop) => break,
-                    Err(err) => {
-                        let _ = tx.blocking_send(Err(err));
-                        break;
-                    }
+            // One read for the batch: SQLite looks at the file as each read starts, and a
+            // query outside a transaction is a read of its own. It's rolled back (nothing
+            // was written) when dropped, before the connection is given back.
+            match connection.unchecked_transaction() {
+                Ok(read) => answer_all(&read, &strings, &requests, &columns, &tx),
+                Err(err) => {
+                    let _ = tx.blocking_send(Err(storage_error(&err)));
                 }
             }
             pool.give(connection);
         });
+    }
+}
+
+/// Sends the rows of each of `requests` into `tx`, with its index, until the evaluation
+/// stops listening or a query fails.
+fn answer_all(
+    connection: &Connection,
+    strings: &Mutex<Strings>,
+    requests: &[FactRequest],
+    columns: &HashMap<String, Vec<Column>>,
+    tx: &mpsc::Sender<datafox::Result<(usize, FactTuple)>>,
+) {
+    let mut shapes = Shapes::default();
+    for (index, request) in requests.iter().enumerate() {
+        // A relation the database doesn't have has no facts.
+        let Some(columns) = columns.get(&request.predicate) else {
+            continue;
+        };
+        let sql = shapes.sql(request, columns);
+        let mut send = |tuple| match tx.blocking_send(Ok((index, tuple))) {
+            Ok(()) => Flow::Continue,
+            Err(_) => Flow::Stop,
+        };
+        match answer(connection, strings, request, sql, columns, &mut send) {
+            Ok(Flow::Continue) => {}
+            Ok(Flow::Stop) => break,
+            Err(err) => {
+                let _ = tx.blocking_send(Err(err));
+                break;
+            }
+        }
     }
 }
 
@@ -314,6 +335,35 @@ fn string_text(
     Ok(text)
 }
 
+/// A row's values: its `numbers`, each string column's the text of a string id, those known
+/// looked up under one lock.
+fn values(
+    connection: &Connection,
+    strings: &Mutex<Strings>,
+    numbers: &[i64],
+    columns: &[Column],
+) -> datafox::Result<FactTuple> {
+    let known: Vec<Option<Value>> = {
+        let strings = lock(strings);
+        numbers
+            .iter()
+            .zip(columns)
+            .map(|(&number, column)| match column {
+                Column::Int => Some(Value::integer(number)),
+                Column::Str => strings.text.get(&number).cloned().map(Value::String),
+            })
+            .collect()
+    };
+    known
+        .into_iter()
+        .zip(numbers)
+        .map(|(value, &number)| match value {
+            Some(value) => Ok(value),
+            None => string_text(connection, strings, number).map(Value::String),
+        })
+        .collect()
+}
+
 fn lock(strings: &Mutex<Strings>) -> std::sync::MutexGuard<'_, Strings> {
     strings.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -334,19 +384,19 @@ fn answer(
             found: request.pattern.len(),
         });
     }
-    let mut values = Vec::new();
+    let mut bound = Vec::new();
     for (value, column) in request.pattern.iter().zip(columns) {
         match value {
             // A string where integers are, or the reverse, matches nothing.
             PatternValue::Exact(value) if !fits(value, *column) => return Ok(Flow::Continue),
             PatternValue::Exact(Value::String(text)) => {
                 match string_id(connection, strings, text)? {
-                    Some(id) => values.push(id),
+                    Some(id) => bound.push(id),
                     // A string the database doesn't have is in no fact.
                     None => return Ok(Flow::Continue),
                 }
             }
-            PatternValue::Exact(Value::Integer(number)) => values.push(*number),
+            PatternValue::Exact(Value::Integer(number)) => bound.push(*number),
             PatternValue::Any => {}
         }
     }
@@ -354,18 +404,15 @@ fn answer(
         .prepare_cached(sql)
         .map_err(|err| storage_error(&err))?;
     let mut rows = statement
-        .query(rusqlite::params_from_iter(values))
+        .query(rusqlite::params_from_iter(bound))
         .map_err(|err| storage_error(&err))?;
+    let mut numbers = Vec::with_capacity(columns.len());
     while let Some(row) = rows.next().map_err(|err| storage_error(&err))? {
-        let mut tuple = Vec::with_capacity(columns.len());
-        for (i, column) in columns.iter().enumerate() {
-            let number: i64 = row.get(i).map_err(|err| storage_error(&err))?;
-            tuple.push(match column {
-                Column::Str => Value::String(string_text(connection, strings, number)?),
-                Column::Int => Value::integer(number),
-            });
+        numbers.clear();
+        for i in 0..columns.len() {
+            numbers.push(row.get::<_, i64>(i).map_err(|err| storage_error(&err))?);
         }
-        if let Flow::Stop = sink(tuple) {
+        if let Flow::Stop = sink(values(connection, strings, &numbers, columns)?) {
             return Ok(Flow::Stop);
         }
     }

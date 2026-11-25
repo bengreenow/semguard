@@ -21,7 +21,7 @@ async-trait = "0.1"
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
 # `!=` and `%` comments landed in 7ccd3b2.
-datafox = { git = "https://github.com/leostera/datafox", rev = "c108762" }
+datafox = { git = "https://github.com/leostera/datafox", rev = "f2f40ba" }
 glob = "0.3"
 ignore = "0.4"
 globset = "0.4"

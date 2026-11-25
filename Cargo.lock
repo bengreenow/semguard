@@ -181,6 +181,7 @@ dependencies = [
  "async-trait",
  "datafox",
  "rusqlite",
+ "rustc-hash",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -441,7 +442,7 @@ dependencies = [
 [[package]]
 name = "datafox"
 version = "0.1.0"
-source = "git+https://github.com/leostera/datafox?rev=c108762#c1087622407a3a1b5c103f84197bbdb71f17b355"
+source = "git+https://github.com/leostera/datafox?rev=f2f40ba#f2f40bad9748b76166593516e2320bade74346f5"
 dependencies = [
  "async-trait",
  "rayon",
