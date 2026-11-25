@@ -53,9 +53,38 @@ rust:method_target(From, "sqlx::query::Query::execute", File, Line),
 !within(From, "app::store")
 ```
 
-It is fast enough to run after every agent turn, and `pi-anvil` does: it
-hands the agent the violations its turn introduced, and the agent fixes
-them before it stops.
+TypeScript and JavaScript projects get the same relations (`symbol`,
+`parent`, `within`, `defined_at`, `ref`, `dep`, cycles), extracted with
+oxc, plus `ts:import`, `ts:export`, `ts:resolved`, `ts:unresolved` and
+`ts:parse_error`. A rule written for Rust's shape works on them as is:
+
+```prolog
+% .anvil/rules/apps-stay-apart.dl
+% The web app doesn't import the worker's code.
+ref(From, To, _, File, Line), within(From, "apps/web"), within(To, "apps/worker")
+```
+
+A project's languages are detected (`Cargo.toml`; `package.json` or
+`tsconfig.json`), or named in `anvil.toml` (`[project] languages =
+["typescript"]`). A TypeScript project's facts are kept in a SQLite
+database per project, one file's facts at a time, and rules read it
+through indexes, so an edit costs that file's extraction, not the
+project's: on `fe/stratus` (30k files, 6M facts), a first check takes
+17 s, and one after an edit 0.5 to 0.9 s.
+
+It is fast enough to run after every agent turn, and the agent plugins
+do: when a turn starts they record the project's violations, and when it
+is about to end they hand the agent the violations the turn introduced,
+with why each rule exists, at most three times a turn. They all run
+`anvil hook <agent>`:
+
+- Claude Code: `/plugin marketplace add leostera/anvil`, then
+  `/plugin install anvil@anvil` ([packages/claude-anvil](packages/claude-anvil)).
+- Codex: `codex plugin marketplace add leostera/anvil`, then
+  `codex plugin add anvil@anvil` ([packages/codex-anvil](packages/codex-anvil)).
+- opencode (2.3 or later): `"plugins": ["opencode-anvil"]` in
+  `opencode.json` ([packages/opencode-anvil](packages/opencode-anvil)).
+- pi: `pi install ./packages/pi-anvil` ([packages/pi-anvil](packages/pi-anvil)).
 
 `anvil check` asks `anvil server`, starting it if none runs: one daemon
 per anvil home that keeps each project's last report and everything it
@@ -69,4 +98,6 @@ server keeps.
 See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design,
 [RFD0002](docs/rfds/RFD0002-anvil-server.md) for the server, and
 [RFD0003](docs/rfds/RFD0003-more-rules.md) for programs, the newer
-facts, base revisions and types.
+facts, base revisions and types, and
+[RFD0004](docs/rfds/RFD0004-warm-facts.md) for TypeScript, the fact
+database and the agent plugins.

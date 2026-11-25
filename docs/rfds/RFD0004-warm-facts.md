@@ -80,10 +80,10 @@ ref(From, To, _, File, Line), startsWith(To, "process.env"),
 
 A symbol is named by where it is: a directory (`src/config`), a file
 (`src/config/index.ts`), a declaration in it
-(`src/config/index.ts::load`), a member (`src/config/index.ts::Config::load`).
-A name from a package is the package's (`react::useState`,
-`node:fs::readFileSync`); a global is its path as written
-(`process.env.PORT`, `fetch`).
+(`src/config/index.ts#load`), a member (`src/config/index.ts#Config.load`).
+A name from a package is the package's (`react#useState`,
+`node:fs#readFileSync`); an import that resolves to nothing is named as
+written (`./missing#Thing`).
 
 `anvil server` keeps each project's facts in
 `~/.anvil/cache/<project>/facts.db`. When a file changes, the server
@@ -222,6 +222,74 @@ Each plugin wires its agent's hooks to it.
 - Scale: `fe/stratus` cold, warm with one file edited, and the server's
   memory, against today's in-memory design where it can run.
 
+### As built
+
+Built as above, except where this says otherwise.
+
+- **datafox.** `evaluate_streaming` and `LayeredStorage` as proposed;
+  a clause's matches go on in batches of 256, and a batch's lookups are
+  one `get_facts_many`. A `Storage` can estimate how many rows a pattern
+  matches (`estimate_matches`), and a streamed query is planned with
+  it. Every program test runs streamed too and must answer the same.
+- **The database.** Strings are kept once, in `strings(id, text)`, and a
+  relation's string columns hold their ids: `within`'s first column
+  averaged 97 bytes, repeated in every row and index. `relations` keeps
+  each relation's column types. Indexes are `source`, the first two
+  columns together, and each other column; a relation created in a write
+  is indexed once its rows are in. After each write, statistics are
+  sampled for the tables written (`sqlite_stat1` only: with
+  `sqlite_stat4`, SQLite planned every statement again on each bind, 60%
+  of a lookup), and the log is checkpointed and truncated. Row counts for
+  planning come from `max(rowid)`. `sources` has no `extractor` column:
+  the schema's version rebuilds the database instead.
+- **TypeScript.** Symbols are named with `#` (above). Directories and
+  cycles are derived sources (`:directories`, `:cycles`): directories
+  again only when files come or go, cycles only when a file's `dep` rows
+  changed. A file whose `stat` still holds isn't read; one with the same
+  digest is only stamped again; when files come or go or a configuration
+  changes, files whose imports now resolve elsewhere are extracted again.
+  A `.js` specifier that names a `.d.ts` resolves to it. Not built yet:
+  `ts:lint` (oxlint), `ts:import_ref` and the library join that makes
+  cross-file references `ref`s (a file's `ref`s are what it resolves
+  itself), and `fan_in`. Without a cache (`--no-cache`), TypeScript's
+  facts are extracted into memory.
+- **The server** syncs the database on each check, which is what keeps
+  it warm: an unchanged file costs a `stat`. It doesn't yet apply the
+  watcher's batch without walking the tree (0.3 s of a check on
+  stratus). Reusing a report looks at every input again, in parallel.
+- **Agent plugins.** `anvil hook <agent>` answers `UserPromptSubmit`
+  and `Stop` in Claude Code's protocol, which Codex shares; a turn is
+  kept in `~/.anvil/hooks/<agent>/<session>.json`. It never exits 2,
+  which blocks in that protocol. Claude Code's and Codex's plugins are
+  the same two hooks in `hooks/hooks.json` (Codex didn't run hooks
+  written inline in its `plugin.json`), with marketplaces at the
+  repository's root (`.claude-plugin/`, `.agents/plugins/`).
+  opencode's plugin needs opencode 2.3, whose `experimental.idle` hook
+  runs before a session goes idle; a `prompt` hook starts the turn. Each
+  was run against its agent on a project whose rule forbids import
+  cycles: asked for a change that makes one, each agent was sent back
+  once, broke the cycle, and stopped.
+
+Measured on this Mac (M-series, SentinelOne inspecting every `open`),
+`anvil check --no-server`, release build:
+
+| Project | Check | Before (first build) | As built |
+| --- | --- | --- | --- |
+| artifacts (558 files) | cold | 1.56 s | 0.85 s |
+| artifacts | warm | 0.51 s | 0.44 s |
+| stratus (30,293 files, 6.0M facts) | cold | 87.2 s, 1.17 GB RSS | 17.0 s, 1.2 GB RSS |
+| stratus | warm | | 0.38 s, 135 MB RSS |
+| stratus | one file edited, same imports | 1.18 s | 0.47 s |
+| stratus | one file edited, a new import | | 0.86 s |
+| stratus | a file added | | 1.00 s |
+| stratus | database on disk | 3.04 GB + 3.06 GB log | 0.51 GB |
+
+Through `anvil server`, stratus unchanged is answered in 110 ms. Of a
+cold check, reading the files is 4.5 s (the walk and `open`s), writing
+4.6 s, and building the indexes 4.9 s. Without a database, artifacts
+checks in 0.15 s: its one rule over three relations reads 4.5 times
+slower from SQLite than from memory.
+
 ## Drawbacks
 
 - SQLite reads cost more than memory: 5.3 µs a lookup against well under
@@ -256,7 +324,9 @@ check cost what changed.
 
 ## Unresolved questions
 
-- Which columns need indexes once rules are measured on stratus.
+- Which columns need indexes: each is 0.1 to 0.6 s of stratus's cold
+  build (the line columns among the dearest), and which a rule binds
+  depends on its join order.
 - Whether `within` is stored or computed from the symbol's name, which
   says where it is.
 
