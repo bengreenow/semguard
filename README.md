@@ -77,6 +77,22 @@ noise:
 ts:lint(File, Line, "typescript/no-explicit-any"), startsWith(File, "src/domain/")
 ```
 
+Rules about how code is written read a file's syntax: `ts:expr`,
+`ts:binding`, `ts:function`, `ts:type`, `ts:statement`, `ts:identifier`
+and more. Such a rule is checked one file at a time, as files are
+extracted, and what it finds is kept with the file, so an unchanged file
+isn't checked again ([RFD0005](docs/rfds/RFD0005-syntax-per-file.md)).
+[examples/anti-slop](examples/anti-slop) ports anti-slop's 23 oxlint
+rules this way and finds exactly what they find. On a project of 30,000
+files it takes 15 s, where oxlint takes 29 s, and 3 s from the database:
+
+```prolog
+% No "shape" in symbol names.
+ts:identifier(Name, Role, File, Line), Role != member, matchesRegex(Name, "(?i)shape")
+```
+
+`anvil facts --file src/main.ts` prints one file's facts, its syntax too.
+
 A project's languages are detected (`Cargo.toml`; `package.json` or
 `tsconfig.json`), or named in `anvil.toml` (`[project] languages =
 ["typescript"]`). A TypeScript project's facts are kept in a SQLite
