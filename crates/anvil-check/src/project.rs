@@ -234,10 +234,11 @@ impl Report {
         self.stages.sum("")
     }
 
-    /// Opening the cache, reading and resolving the project, and saving the cache.
+    /// Opening the cache, reading and resolving the project (its Rust and its TypeScript,
+    /// with the fact database brought up to date), and saving the cache.
     #[must_use]
     pub fn extract(&self) -> Duration {
-        self.stages.sum("cache.") + self.stages.sum("rust.")
+        self.stages.sum("cache.") + self.stages.sum("rust.") + self.stages.sum("ts.")
     }
 
     /// Type facts: running rust-analyzer, or reading what it found last time.

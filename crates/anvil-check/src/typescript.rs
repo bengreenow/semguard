@@ -107,6 +107,23 @@ impl Plan {
             .any(|path| anvil_ts::is_config(Path::new(path)));
         added || config || !self.removed.is_empty()
     }
+
+    /// Takes `moved`, sources looked at as unchanged or touched whose imports now resolve
+    /// elsewhere, to extract again: counted as computed, not where they were counted first.
+    fn extract_again(&mut self, moved: impl Iterator<Item = Changed>) {
+        let start = self.changed.len();
+        self.changed.extend(moved);
+        let again: FxHashSet<&str> = self.changed[start..]
+            .iter()
+            .map(|changed| changed.path.as_str())
+            .collect();
+        let before = self.touched.len();
+        self.touched.retain(|(path, _)| !again.contains(path.as_str()));
+        let were_touched = before - self.touched.len();
+        self.files.by_content -= were_touched;
+        self.files.by_stat -= again.len() - were_touched;
+        self.files.computed += again.len();
+    }
 }
 
 /// Brings the database up to date with the tree at `root`: extracts the sources that
@@ -131,12 +148,11 @@ pub fn sync(
     let mut plan = look_all(root, &walk, &known, inputs);
     let imports = Imports::new(root);
     if plan.moves_imports(&known) {
-        for path in moved_imports(db, &imports, &plan)? {
-            if let Seen::Changed(changed) = look(root, &path, None, inputs) {
-                plan.files.computed += 1;
-                plan.changed.push(changed);
-            }
-        }
+        let moved = moved_imports(db, &imports, &plan)?;
+        plan.extract_again(moved.iter().filter_map(|path| match look(root, path, None, inputs) {
+            Seen::Changed(changed) => Some(changed),
+            _ => None,
+        }));
     }
     // Directories change as files come and go; cycles, as the edges between them do.
     let files_moved = !plan.removed.is_empty()
@@ -221,15 +237,18 @@ fn look_all(
         .map(|path| look(root, path, known.get(path.as_str()), inputs))
         .collect();
     let mut plan = Plan::default();
-    for (path, seen) in paths.iter().zip(seen) {
+    for (at, (path, seen)) in paths.iter().zip(seen).enumerate() {
+        // Configurations are kept to see imports move, but aren't the project's files: a
+        // check counts what it extracts facts from, as one without the database does.
+        let counted = usize::from(at < walk.sources.len());
         match seen {
-            Seen::Unchanged => plan.files.by_stat += 1,
+            Seen::Unchanged => plan.files.by_stat += counted,
             Seen::Touched { stamp } => {
-                plan.files.by_content += 1;
+                plan.files.by_content += counted;
                 plan.touched.push(((*path).clone(), stamp));
             }
             Seen::Changed(changed) => {
-                plan.files.computed += 1;
+                plan.files.computed += counted;
                 plan.changed.push(changed);
             }
             Seen::Gone => {}

@@ -108,10 +108,9 @@ fn the_database_follows_every_change() {
         ],
         "{found:#?}"
     );
-    assert_eq!(
-        report["files"]["computed"], 4,
-        "three sources and package.json"
-    );
+    // package.json is kept to see imports move, but isn't counted: as without the database.
+    assert_eq!(report["files"]["computed"], 3, "three sources");
+    assert_eq!(report["files"]["total"], 3);
 
     // Nothing changed: nothing is read again.
     let (_, report) = checked(root, home.path());
@@ -135,6 +134,11 @@ fn the_database_follows_every_change() {
     write(root, "src/nowhere.ts", "export function missing() {}\n");
     let (found, report) = checked(root, home.path());
     assert_eq!(report["files"]["computed"], 2, "the new file, and main.ts");
+    assert_eq!(
+        report["files"]["total"], 4,
+        "main.ts counted once, as computed: {}",
+        report["files"]
+    );
     assert!(
         !found.iter().any(|v| v.starts_with("unresolved-imports")),
         "{found:#?}"
