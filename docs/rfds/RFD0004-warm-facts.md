@@ -254,10 +254,28 @@ Built as above, except where this says otherwise.
   digest is only stamped again; when files come or go or a configuration
   changes, files whose imports now resolve elsewhere are extracted again.
   A `.js` specifier that names a `.d.ts` resolves to it. Not built yet:
-  `ts:lint` (oxlint), `ts:import_ref` and the library join that makes
-  cross-file references `ref`s (a file's `ref`s are what it resolves
-  itself), and `fan_in`. Without a cache (`--no-cache`), TypeScript's
-  facts are extracted into memory.
+  `ts:import_ref` and the library join that makes cross-file references
+  `ref`s (a file's `ref`s are what it resolves itself), and `fan_in`.
+  Without a cache (`--no-cache`), TypeScript's facts are extracted into
+  memory.
+- **oxlint.** `oxc_linter` isn't published, so it and every oxc crate
+  come from oxc's repository at the tag of the crates.io release
+  (`crates_v0.160.0`, a `[patch.crates-io]`). `ts:lint(File, Line, Rule)`
+  is found only when a running rule reads it, and then for every file, as
+  it's extracted: one parse, with oxlint's parse options always, so the
+  other facts don't depend on linting. The rules are those the project's
+  root `.oxlintrc.json` turns on (oxlint's correctness rules without one)
+  and those a rule or the library names (`"typescript/no-explicit-any"`),
+  which must be oxlint's: a name it doesn't have is an error when rules
+  load, with the closest. What the files were linted with (oxc's release,
+  the rules named, the configuration's text) is kept in `meta`; another
+  lints every file again. A file with a parse error isn't linted, as
+  oxlint doesn't lint one. Not read: nested `.oxlintrc.json` files, and
+  JavaScript or TypeScript configurations (`oxlint.config.mts`), which
+  oxlint loads with node. On stratus with oxlint's defaults, `ts:lint`
+  is what oxlint 1.94.0 finds, (file, line, rule) for (file, line, rule):
+  2,718 in both, and 3 more from oxlint in hidden directories anvil
+  doesn't walk. A cold check took 17.0 s with it, 17.7 s without.
 - **The server** syncs the database on each check, which is what keeps
   it warm: an unchanged file costs a `stat`. It doesn't yet apply the
   watcher's batch without walking the tree (0.3 s of a check on

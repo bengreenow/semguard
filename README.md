@@ -64,6 +64,19 @@ oxc, plus `ts:import`, `ts:export`, `ts:resolved`, `ts:unresolved` and
 ref(From, To, _, File, Line), within(From, "apps/web"), within(To, "apps/worker")
 ```
 
+oxlint is embedded too: what it finds is `ts:lint(File, Line, Rule)`,
+with oxlint's rule names. It runs what your `.oxlintrc.json` turns on
+(oxlint's correctness rules without one), plus any oxlint rule a rule
+names, and only when a rule reads `ts:lint`. Files are linted as they're
+extracted, from the same parse, so it costs less than the run-to-run
+noise:
+
+```prolog
+% .anvil/rules/no-any-in-domain.dl
+% The domain has no `any`.
+ts:lint(File, Line, "typescript/no-explicit-any"), startsWith(File, "src/domain/")
+```
+
 A project's languages are detected (`Cargo.toml`; `package.json` or
 `tsconfig.json`), or named in `anvil.toml` (`[project] languages =
 ["typescript"]`). A TypeScript project's facts are kept in a SQLite
