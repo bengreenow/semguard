@@ -1,0 +1,7 @@
+% No `filter` then `map`, or `map` then `filter`, over an array.
+%
+% Each pass makes an array of its own. Use `.values().filter(...).map(...).toArray()`,
+% or one `flatMap`, keeping what the callbacks see.
+pass("filter", "map"). pass("map", "filter").
+method_call(C, Then, R), method_call(R, First, A), pass(First, Then), array(A),
+ts:expr(C, _, _, _, File, Line)

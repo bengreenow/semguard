@@ -1,0 +1,90 @@
+% No known value given a broader declared type.
+%
+% `unknown`, `object`, an open dictionary or an anonymous object type throws away what's
+% known of it. Keep the inferred type, check it with `satisfies`, or name its contract.
+% How broad a type is, through aliases, `readonly` and the wrappers.
+broad_alias(T, unknown) :- ts:type(T, unknown, _, _, _).
+broad_alias(T, object) :- ts:type(T, object, _, _, _).
+broad_alias(T, dictionary) :- ts:type(T, type_literal, _, _, _), ts:type_index(T, _, _).
+broad_alias(T, dictionary) :- ts:type(T, mapped, _, _, _), ts:type_index(T, K, _), broad_key(K).
+broad_alias(T, dictionary) :- builtin(T, "Record"), ts:type_part(T, 0, K), broad_key(K).
+broad_alias(T, Kind) :- ts:type(T, operator, readonly, _, _), ts:type_part(T, 0, U), broad_alias(U, Kind).
+broad_alias(T, Kind) :- builtin(T, W), wrapper(W), ts:type_part(T, 0, U), broad_alias(U, Kind).
+broad_alias(T, Kind) :- stands_for(T, U), broad_alias(U, Kind).
+% Written where the value goes, a type literal with members or any mapped type is too,
+% in a wrapper or not.
+broad(T, Kind) :- broad_alias(T, Kind).
+broad(T, anonymous) :- ts:type(T, type_literal, _, _, _), !ts:type_index(T, _, _), ts:type_member(T, _, _, _).
+broad(T, dictionary) :- ts:type(T, mapped, _, _, _).
+broad(T, Kind) :- builtin(T, W), wrapper(W), ts:type_part(T, 0, U), broad(U, Kind).
+variable(const). variable(let). variable(var). variable(using). variable(field). variable(accessor).
+% Where a value meets a declared type: a variable's or property's value, a later
+% assignment, a return, an assertion.
+flow(T, E) :- ts:binding_init(B, E), ts:binding_type(B, T), ts:binding(B, _, K, _, _, _), variable(K).
+flow(T, E) :- ts:assigned(B, E), ts:binding_type(B, T), ts:binding(B, _, K, _, _, _), variable(K).
+flow(T, E) :- ts:return(F, E), ts:returns(F, T).
+flow(T, E) :- ts:expr(A, _, as, _, _, _), !nested(A), ts:expr_type(A, T), ts:operand(A, 0, E).
+nested(A) :- ts:operand(P, 0, A), ts:expr(P, _, as, _, _, _).
+% An empty object is how a dictionary starts.
+empty_object(E) :- ts:expr(E, _, object, _, _, _), !ts:property(E, _, _), !ts:spread(E, _).
+empty_object(E) :- ts:expr(E, _, as, _, _, _), ts:operand(E, 0, F), empty_object(F).
+empty_object(E) :- ts:expr(E, _, satisfies, _, _, _), ts:operand(E, 0, F), empty_object(F).
+wide(E, Kind) :- flow(T, E), broad(T, Kind), !starts(E, Kind).
+widening(E) :- wide(E, _), known(E).
+starts(E, dictionary) :- empty_object(E).
+% Whether what's widened is known where it's written: a literal, an object, an array, a
+% function, a class, `new`, or a `const` of one, through assertions. Asked only of
+% what's widened, and what it's made of.
+asked_known(E) :- wide(E, _).
+asked_known(F) :- asked_known(E), unwrapped(E, F).
+asked_known(V) :- asked_known(E), local(E, B), value(B, V).
+known(E) :- asked_known(E), ts:expr(E, _, K, _, _, _), evidence(K).
+known(E) :- asked_known(E), unwrapped(E, F), known(F).
+known(E) :- asked_known(E), local(E, B), value(B, V), known(V).
+unwrapped(E, F) :- ts:expr(E, _, as, _, _, _), ts:operand(E, 0, F).
+unwrapped(E, F) :- ts:expr(E, _, satisfies, _, _, _), ts:operand(E, 0, F).
+evidence(object). evidence(array). evidence(function). evidence(class). evidence(new).
+evidence(string). evidence(number). evidence(boolean). evidence(null). evidence(bigint).
+evidence(regexp). evidence(template). evidence(unary).
+% A `const`'s value, as anti-slop sees it: what it's declared with, the whole of it for
+% a name a pattern binds.
+value(B, V) :- ts:binding(B, _, const, _, _, _), ts:binding_init(B, V).
+value(B, V) :- ts:binding(B, _, const, _, _, _), ts:destructures(B, V).
+% A call of a type guard of its file whose subject is `unknown`, by its name, by a
+% `const`'s, or written there: anti-slop sees one file at a time.
+unknown_guard(F, I) :-
+  guard_subject(F, B), ts:param(F, I, B), ts:binding_type(B, T), has_unknown(T).
+guard_call(C, I) :-
+  unknown_guard(F, I), ts:function(F, _, _, File, _), ts:names(E, F), ts:operand(C, 0, E),
+  ts:expr(C, _, call, _, File, _).
+guard_call(C, I) :-
+  unknown_guard(F, I), ts:function(F, _, _, File, _), ts:binding_init(B, F), ts:names(E, B),
+  ts:operand(C, 0, E), ts:expr(C, _, call, _, File, _).
+guard_call(C, I) :- unknown_guard(F, I), ts:operand(C, 0, F), ts:expr(C, _, call, _, _, _).
+guard_argument(A) :- guard_call(C, I), ts:argument(C, I, A), !ts:expr(A, _, spread, _, _, _).
+guarded(A) :- guard_argument(A), given(A).
+% Whether what a guard's given is known: asserted, returned by a function of the file,
+% or declared to be of a type that says what it is; or written, or a `const`'s value.
+% Asked only of what's given, and what it's made of.
+asked_given(A) :- guard_argument(A).
+asked_given(E) :- asked_given(A), ts:expr(A, _, satisfies, _, _, _), ts:operand(A, 0, E).
+asked_given(V) :- asked_given(A), local(A, B), !ts:binding_type(B, _), value(B, V).
+informative(T) :- ts:type(T, _, _, _, _), !unsafe(T).
+given(A) :- asked_given(A), ts:expr(A, _, as, _, _, _), ts:expr_type(A, T), informative(T).
+given(A) :- asked_given(A), ts:expr(A, _, satisfies, _, _, _), ts:operand(A, 0, E), given(E).
+given(A) :- asked_given(A), returned(A, T), informative(T).
+given(A) :- asked_given(A), local(A, B), ts:binding_type(B, T), informative(T).
+given(A) :- asked_given(A), local(A, B), !ts:binding_type(B, _), value(B, V), given(V).
+given(A) :- asked_given(A), ts:expr(A, _, K, _, _, _), evidence(K).
+% What a call of a function of its file is declared to return.
+returned(A, T) :-
+  asked_given(A), ts:expr(A, _, call, _, File, _), ts:operand(A, 0, C), ts:names(C, F),
+  ts:function(F, _, _, File, _), ts:returns(F, T).
+returned(A, T) :-
+  asked_given(A), ts:expr(A, _, call, _, File, _), ts:operand(A, 0, C), ts:names(C, B),
+  ts:binding_init(B, F), ts:function(F, _, _, File, _), ts:returns(F, T).
+returned(A, T) :-
+  asked_given(A), ts:expr(A, _, call, _, _, _), ts:operand(A, 0, F), ts:function(F, _, _, _, _),
+  ts:returns(F, T).
+widening(E), ts:expr(E, _, _, _, File, Line);
+guarded(A), ts:expr(A, _, _, _, File, Line)

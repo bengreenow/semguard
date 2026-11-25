@@ -1,0 +1,13 @@
+% No assertion of an assertion: `x as unknown as T`.
+%
+% The chain throws away what the checker knew. Keep the precise type, or parse what's
+% untrusted where it comes in.
+assertion(E) :- ts:expr(E, _, as, _, _, _).
+asserted(E) :- assertion(E), ts:operand(P, 0, E), assertion(P).
+% The assertions of a chain, from its outermost.
+chain(E, E) :- assertion(E), !asserted(E).
+chain(Top, F) :- chain(Top, E), ts:operand(E, 0, F), assertion(F).
+chained(Top) :- chain(Top, E), ts:operand(E, 0, F), assertion(F).
+% `as const` keeps what's known; a chain of only those is fine.
+loose(Top) :- chain(Top, E), ts:expr_type(E, T), !ts:type(T, const, _, _, _).
+chained(E), loose(E), ts:expr(E, _, _, _, File, Line)

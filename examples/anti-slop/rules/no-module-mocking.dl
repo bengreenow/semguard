@@ -1,0 +1,7 @@
+% No Vitest or Jest module mocks.
+%
+% A test replaces a dependency through a real interface, a service, or a faithful
+% implementation for tests.
+mock("mock"). mock("doMock"). mock("unstable_mockModule").
+mocker("vi"). mocker("jest"). mocker("vitest#vi"). mocker("@jest/globals#jest").
+method_call(C, M, R), mock(M), ts:names(R, Who), mocker(Who), ts:expr(C, _, _, _, File, Line)

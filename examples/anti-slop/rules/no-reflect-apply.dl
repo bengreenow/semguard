@@ -1,0 +1,4 @@
+% No `Reflect.apply`.
+%
+% Call the typed function, and put dynamic dispatch behind a named interface.
+method_call(C, apply, R), ts:names(R, "Reflect"), ts:expr(C, _, _, _, File, Line)

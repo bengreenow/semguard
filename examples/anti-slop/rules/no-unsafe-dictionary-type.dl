@@ -1,0 +1,41 @@
+% No dictionary of `unknown`, `any`, `object` or `{}` values.
+%
+% Its values promise nothing. Derive the value type from its owner or schema, and
+% parse payloads before they go in.
+pick("Pick"). pick("Omit").
+% A dictionary's value types, through `readonly`, the wrappers, `Pick`, `Omit` and
+% aliases.
+value_of(T, V) :- ts:type(T, type_literal, _, _, _), ts:type_index(T, _, V).
+value_of(T, V) :- ts:type(T, mapped, _, _, _), ts:type_index(T, _, V).
+value_of(T, V) :- builtin(T, "Record"), ts:type_part(T, 1, V).
+value_of(T, V) :- ts:type(T, operator, readonly, _, _), ts:type_part(T, 0, U), value_of(U, V).
+value_of(T, V) :- builtin(T, W), wrapper(W), ts:type_part(T, 0, U), value_of(U, V).
+value_of(T, V) :- builtin(T, P), pick(P), ts:type_part(T, 0, U), value_of(U, V).
+value_of(T, V) :- stands_for(T, U), value_of(U, V).
+unsafe_dictionary(T) :- value_of(T, V), unsafe(V).
+% Where a type is written inside another: a function type's are its parameters' and
+% what it returns.
+inside(T, P) :- ts:type_part(P, _, T).
+inside(T, P) :- ts:type_index(P, T, _).
+inside(T, P) :- ts:type_index(P, _, T).
+inside(T, P) :- ts:type_member(P, _, T, _).
+inside(T, F) :- ts:type(F, function, _, _, _), ts:param(F, _, B), ts:binding_type(B, T).
+inside(T, F) :- ts:type(F, function, _, _, _), ts:this_param(F, B), ts:binding_type(B, T).
+inside(T, F) :- ts:type(F, function, _, _, _), ts:returns(F, T).
+% Reported once, where it's written: not in a parameter's bound, not where a plain
+% alias of one is used outside an alias, nor inside another one.
+candidate(T) :- unsafe_dictionary(T), !ts:expanded(T).
+above(T, P) :- candidate(T), inside(T, P).
+above(T, P) :- above(T, Q), inside(Q, P).
+in_bound(T) :- above(T, P), ts:type_bound(_, P).
+in_bound(T) :- candidate(T), ts:type_bound(_, T).
+% In a type alias's declaration: its type, or its parameters' defaults.
+in_alias(T) :- above(T, P), alias_part(P).
+in_alias(T) :- candidate(T), alias_part(T).
+alias_part(T) :- ts:alias(_, T).
+alias_part(T) :- ts:type_default(P, T), ts:type_param(A, _, P), ts:alias(A, _).
+plain_use(T) :- candidate(T), ts:type_names(T, A), ts:alias(A, _), !ts:type_part(T, 0, _), !in_alias(T).
+nested(T) :- above(T, P), unsafe_dictionary(P).
+candidate(T), !in_bound(T), !plain_use(T), !nested(T), ts:type(T, _, _, File, Line);
+% An interface's index signature, where its key is written.
+ts:binding(I, _, interface, _, _, _), ts:type_index(I, K, V), unsafe(V), ts:type(K, _, _, File, Line)

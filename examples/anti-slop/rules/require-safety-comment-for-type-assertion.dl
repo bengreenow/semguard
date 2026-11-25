@@ -1,0 +1,6 @@
+% A type assertion says why it holds, in a `SAFETY:` comment before it.
+%
+% State the invariant the checker can't see, right before the assertion or its
+% statement. `as const` needs none.
+justified(E) :- ts:comment_before(E, Text), matchesRegex(Text, "(?:^|[^\p{L}\p{N}_])(?:SAFETY)\s*:\s*\S").
+ts:expr(E, _, as, _, File, Line), ts:expr_type(E, T), !ts:type(T, const, _, _, _), !justified(E)

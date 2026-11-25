@@ -1,0 +1,5 @@
+% No "shape" in a name.
+%
+% It says how a thing is built, not what it's for: name it for its role. Every
+% identifier is a violation of its own, but a member another value owns (`a.shape`).
+ts:identifier(Name, Role, File, Line), Role != member, matchesRegex(Name, "(?i)shape")

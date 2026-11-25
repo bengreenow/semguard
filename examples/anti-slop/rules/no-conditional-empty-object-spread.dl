@@ -1,0 +1,9 @@
+% No `...(present ? { value } : {})` in an object.
+%
+% The empty object hides that the property is left out. Build the object in steps,
+% and add the property when it's there.
+has_part(O) :- ts:property(O, _, _).
+has_part(O) :- ts:spread(O, _).
+empty_branch(C) :- ts:operand(C, B, E), B > 0, ts:expr(E, _, object, _, _, _), !has_part(E).
+ts:spread(O, C), ts:expr(O, _, object, _, _, _), ts:expr(C, _, conditional, _, File, Line),
+empty_branch(C)

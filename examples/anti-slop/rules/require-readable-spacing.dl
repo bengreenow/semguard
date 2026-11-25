@@ -1,0 +1,36 @@
+% Blank lines between declarations and groups of statements.
+%
+% A file's statements are each apart, but imports and runs of one-line bindings;
+% functions, classes, types, multiline bindings and blocks are apart, and a blank
+% line comes before `return`, `if`, `switch`, `try` and loops. A binding with a
+% comment of its own starts a group; overloads stay together.
+apart(function). apart(class). apart(interface). apart(type).
+binding(const). binding(let). binding(var). binding(using).
+flow(return). flow(if). flow(switch). flow(try). flow(for). flow(while). flow(do).
+% Keywords match a statement as written: not an exported one.
+plain(S, K) :- ts:statement(S, _, K, _, _), !ts:exported(S).
+top(S) :- ts:statement(S, File, _, File, _).
+import(S) :- ts:statement(S, _, import, _, _).
+multiline_binding(S) :- plain(S, K), binding(K), ts:multiline(S).
+oneline_binding(S) :- ts:statement(S, _, K, _, _), binding(K), !ts:multiline(S).
+overload(S) :- ts:statement(S, _, declare_function, _, _).
+implementation(S) :- ts:statement(S, _, function, _, _).
+% Statements next to each other with no blank line between.
+close(A, B) :- ts:next_statement(A, B, none).
+% anti-slop's configuration: where a blank line is wanted ("always")...
+wanted(A, B) :- close(A, B), import(A).
+wanted(A, B) :- close(A, B), top(B), !import(B).
+wanted(A, B) :- close(A, B), top(A), !import(A).
+wanted(A, B) :- close(A, B), plain(B, K), apart(K).
+wanted(A, B) :- close(A, B), plain(A, K), apart(K).
+wanted(A, B) :- close(A, B), multiline_binding(B).
+wanted(A, B) :- close(A, B), multiline_binding(A).
+wanted(A, B) :- close(A, B), plain(B, K), flow(K).
+wanted(A, B) :- close(A, B), ts:block_like(A).
+% ... but not between imports, one-line bindings, or overloads ("any"): its later
+% entries, and the last that matches decides.
+together(A, B) :- close(A, B), import(A), import(B).
+together(A, B) :- close(A, B), oneline_binding(A), oneline_binding(B), !ts:documented(B).
+together(A, B) :- close(A, B), overload(A), overload(B).
+together(A, B) :- close(A, B), overload(A), implementation(B).
+wanted(A, B), !together(A, B), ts:statement(B, _, _, File, Line)

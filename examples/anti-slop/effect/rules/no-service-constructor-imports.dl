@@ -1,0 +1,8 @@
+% No `make<Service>` imported from the project, outside tests.
+%
+% Import the service's Layer, yield the service from the context, and let its
+% requirements reach the composition root.
+ts:import(File, _, Target, Name, Line), matchesRegex(Name, "^make[A-Z]"), ts:resolved(File, Spec, Target),
+startsWith(Spec, "./"), notMatchesRegex(File, "\.(?:test|spec)\.[cm]?[jt]sx?$");
+ts:import(File, _, Target, Name, Line), matchesRegex(Name, "^make[A-Z]"), ts:resolved(File, Spec, Target),
+startsWith(Spec, "../"), notMatchesRegex(File, "\.(?:test|spec)\.[cm]?[jt]sx?$")

@@ -1,0 +1,9 @@
+% No `typeof` checks.
+%
+% They narrow a representation without its contract. Parse input where it comes in,
+% then branch on the domain value. `typeof x === "undefined"` asks if a global exists.
+probe(E) :-
+  ts:operand(B, _, E), ts:expr(B, _, binary, Op, _, _), equality(Op),
+  ts:operand(B, _, O), ts:expr(O, _, string, "undefined", _, _).
+guard(F) :- ts:returns(F, T), ts:type(T, predicate, _, _, _).
+ts:expr(E, F, unary, typeof, File, Line), !probe(E), !guard(F)

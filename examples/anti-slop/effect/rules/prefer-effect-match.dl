@@ -1,0 +1,27 @@
+% No chain of ternaries comparing one value with literals.
+%
+% Use `Match` from Effect.
+literal(E) :- ts:expr(E, _, K, _, _, _), literal_kind(K).
+literal(E) :- ts:expr(E, _, template, _, _, _), !ts:operand(E, 0, _).
+literal_kind(string). literal_kind(number). literal_kind(boolean). literal_kind(null).
+literal_kind(bigint). literal_kind(regexp).
+conditional(Q) :- ts:expr(Q, _, conditional, _, _, _).
+% What a comparison with a literal compares: its other side, the right if both are.
+compared(C, X) :-
+  ts:expr(C, _, binary, Op, _, _), equality(Op), ts:operand(C, 0, L), literal(L), ts:operand(C, 1, X).
+compared(C, X) :-
+  ts:expr(C, _, binary, Op, _, _), equality(Op), ts:operand(C, 0, X), !literal(X),
+  ts:operand(C, 1, L), literal(L).
+% A ternary in no other, and each ternary down its chain of `else`s.
+inner(Q) :- ts:operand(P, _, Q), conditional(P).
+first(Q, X) :- conditional(Q), !inner(Q), ts:operand(Q, 0, T), compared(T, X).
+down(Q, A) :- first(Q, _), ts:operand(Q, 2, A), conditional(A).
+down(Q, B) :- down(Q, A), ts:operand(A, 2, B), conditional(B).
+% Whether each one compares what the first does: the same binding, or the same
+% expression written again. Asked only of these pairs, not of every two in a file.
+asked(X, Y) :- first(Q, X), down(Q, A), ts:operand(A, 0, U), compared(U, Y).
+same(X, Y) :- asked(X, Y), ts:names(X, B), ts:names(Y, B).
+same(X, Y) :- asked(X, Y), ts:repeated(X, K), ts:repeated(Y, K).
+agrees(Q, A) :- first(Q, X), down(Q, A), ts:operand(A, 0, U), compared(U, Y), same(X, Y).
+breaks(Q) :- down(Q, A), !agrees(Q, A).
+first(Q, _), down(Q, _), !breaks(Q), ts:expr(Q, _, _, _, File, Line)

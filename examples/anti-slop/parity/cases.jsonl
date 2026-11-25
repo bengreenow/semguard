@@ -1,0 +1,427 @@
+{"rule":"no-array-filter-map","code":"const users = []; users.values().filter(active).map(email).toArray();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.values().map(email).filter(Boolean).toArray();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"Iterator.from(users).filter(active).map(email).toArray();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"function collect(users: IteratorObject<User>) { return users.filter(active).map(email).toArray(); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.flatMap(user => user.active ? [user.email] : []);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.map(email); users.filter(active);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.map(email).map(normalize);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.filter(active).filter(verified);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const custom = { filter() { return this; }, map() {} }; custom.filter(active).map(email);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"function collect(unknownReceiver) { return unknownReceiver.filter(active).map(email); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = fetchUsers(); users.filter(active).map(email);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; function collect(users) { return users.filter(active).map(email); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"let users = []; users = iterator; users.filter(active).map(email);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users[method](active).map(email);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const first = second; const second = first; first.filter(active).map(email);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"[].filter(active).map(email);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"[].map(user => user.active ? user.email : undefined).filter(email => email !== undefined);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.map(email).filter(Boolean);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; const alias = users; alias.filter(active).map(email);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"function collect(users: User[]) { return users.filter(active).map(email); }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"function collect(users: readonly User[]) { return users.map(email).filter(present); }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"function collect(users: ReadonlyArray<User>) { return users.filter(active).map(email); }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"function collect(users: Array<User>) { return users.filter(active).map(email); }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = [] as const; users['filter'](active)['map'](email);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; (users.filter(active)!).map(email);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users?.filter(active)?.map(email);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.slice().filter(active).map(email);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-array-filter-map","code":"const users = []; users.filter(active).map(email).filter(Boolean);","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = input as User;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = (input as User);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = ({ id: 1 } as const) as const;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = input as unknown as User;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = (input as unknown) as User;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = <User>(<unknown>input);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-chained-type-assertions","code":"const value = ({ id: 1 } as const) as User;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-conditional-empty-object-spread","code":"const result = { value };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-conditional-empty-object-spread","code":"const result = { ...values };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-conditional-empty-object-spread","code":"const result = condition ? { value } : {};","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-conditional-empty-object-spread","code":"const result = { ...(value !== undefined ? { value } : {}) };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-conditional-empty-object-spread","code":"const result = { ...(condition ? {} : { value }) };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: Record<string, Command> = {};","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Index<T> = Record<string, T>; const commands: Index<Command> = {};","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; class Registry { commands: Record<string, Command> = {}; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; class Registry { accessor commands: Record<string, Command> = {}; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; let commands: Record<string, Command>; commands = {};","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; function create(): Record<string, Command> { return {}; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const create = (): Record<string, Command> => ({});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = {} as Record<string, Command>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = <Record<string, Command>>{};","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = { start: startCommand };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = { start: startCommand } as const;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = { start: startCommand } satisfies Record<string, Command>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Commands = Record<string, Command>; const commands = { start: startCommand } as const satisfies Commands;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; interface Commands { readonly start: Command } const commands: Commands = { start: startCommand };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Commands = { readonly start: Command }; const commands: Commands = { start: startCommand };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type PermissionLevels = { readonly [Level in Permission]: number }; const levels: PermissionLevels = { admin: 1 };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; function create() { return { start: startCommand }; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; interface Commands { readonly start: Command } function create(): Commands { return { start: startCommand }; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; declare function make(): Record<string, Command>; const commands: Record<string, Command> = make();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; import { Commands } from './types'; const commands: Commands = { start: startCommand };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Diet = 'vegan' | 'omnivore'; const labels: Record<Diet, string> = { vegan: 'V', omnivore: 'O' };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Diet = 'vegan' | 'omnivore'; type Labels = Record<Diet, string>; const labels: Labels = { vegan: 'V', omnivore: 'O' };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Diet = 'vegan' | 'omnivore'; const labels: Readonly<Record<Diet, string>> = { vegan: 'V', omnivore: 'O' };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const labels: Record<'a' | 'b', number> = { a: 1, b: 2 };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Index<Key extends PropertyKey, Value> = Record<Key, Value>; const commands: Index<'start', Command> = { start: startCommand };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: unknown): value is string { return true; } declare const input: unknown; isString(input);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: string | unknown): value is string { return true; } declare const input: string | unknown; isString(input);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: unknown): value is string { return true; } declare function readInput(): unknown; isString(readInput());","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"const value: unknown = {};","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"const value: object = {};","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"let value: unknown; value = {};","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function create(): unknown { return {}; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: Record<string, Command> = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: { [key: string]: Command } = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: { [K in string]: Command } = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: { start: Command } = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = { start: startCommand } as Record<string, Command>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands = ({ start: startCommand } as Record<string, Command>) as object;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; class Registry { commands: Record<string, Command> = { start: startCommand }; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; let commands: Record<string, Command>; commands = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; function create(): Record<string, Command> { return { start: startCommand }; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; function create(): { start: Command } { return { start: startCommand }; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const source = { start: startCommand }; const commands: Record<string, Command> = source;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Open = Record<string, Command>; const source = { start: startCommand }; const commands: Open = source;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Open = { [key: string]: Command }; const source = { start: startCommand }; const commands: Open = source;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Open = { [key in string]: Command }; const source = { start: startCommand }; const commands: Open = source;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Open = Readonly<Record<string, Command>>; const source = { start: startCommand }; const commands: Open = source;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; function outer() { type Open = Record<string, Command>; const commands: Open = { start: startCommand }; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Index<T> = Record<string, T>; const commands: Index<Command> = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Identity<T> = T; const commands: Identity<Record<string, Command>> = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Index<T> = Record<string, T>; type CommandsByName = Index<Command>; const commands: CommandsByName = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Index<T = Command> = Record<string, T>; const commands: Index = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; type Key = string; const commands: Record<Key, Command> = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: Record<PropertyKey, Command> = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type Command = () => void; const startCommand = () => {}; const commands: Record<string | 'start', Command> = { start: startCommand };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"const value: unknown = 1;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"const value: object = [];","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: unknown): value is string { return true; } isString('known');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: unknown): value is string { return true; } const known = 'known'; isString(known);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: string | unknown): value is string { return true; } isString('known');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"function isString(value: unknown): value is string { return true; } function check(known: string): boolean { return isString(known); }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"const isString = (value: unknown): value is string => true; const known: string = getValue(); isString(known);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-known-value-widening","code":"type User = { readonly id: string }; function isUser(value: unknown): value is User { return true; } function parse(): User { return { id: 'known' }; } const user = parse(); isUser(user);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"const store = new InMemoryUserStore();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"vi.spyOn(store, 'save');","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"const vi = { mock() {} }; vi.mock();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"function test(jest: { mock(): void }) { jest.mock(); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"import { vi as localVi } from './helpers'; localVi.mock('./module');","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"vi.mock('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"jest.mock('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"vi['doMock']('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"jest.unstable_mockModule('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"import { vi } from 'vitest'; vi.mock('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"import { vi as testApi } from 'vitest'; testApi.mock('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-module-mocking","code":"import { jest } from '@jest/globals'; jest.mock('./user-store');","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Alias = object;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function f(value: Alias) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"interface Owner { readonly id: string } function f(value: Owner) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function f<Value>(value: Value) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function f<Value extends object>(value: Value) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function f<Value extends Owner, Owner extends { readonly id: string }>(value: Value) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Owner = { readonly id: string }; function f<Value extends Owner>(value: Value) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Alias = object; function consume<Alias>(value: Alias) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Alias = object; type Consumer<Alias> = (value: Alias) => void;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Alias = object; interface Consumer<Alias> { consume(value: Alias): void }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Key = object; type Mapped<Input> = { [Key in keyof Input]: (value: Key) => void };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Item = object; type Unpacked<Input> = Input extends Promise<infer Item> ? (value: Item) => void : never;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Payload = object; function outer() { type Payload = { readonly id: string }; function consume(value: Payload) {} }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Identity<T> = T; function consume<Identity>(value: Identity) {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function one() { type Payload = object; } function two() { function consume(value: Payload) {} }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function f(value: object) {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Alias = object; function f(value: Alias) {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Alias = (object); function f(value: Alias) {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Item = object; type Fallback<Input> = Input extends infer Item ? string : (value: Item) => void;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function consume(value: object = {}): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function consume({ value }: object = {}): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Bag = object; function consume({ value }: Bag): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function outer() { type Payload = object; function consume(value: Payload) {} }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"function outer() { function consume(value: Payload) {} type Payload = object; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Identity<T> = T; function consume(value: Identity<object>) {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-object-parameters","code":"type Identity<T> = T; type Wrapped<T> = Identity<T>; function consume(value: Wrapped<object>) {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { acc.push(item); return acc; }, []);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => Object.assign(acc, item), {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => Object.assign(acc, acc, item), {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { acc[item.id] = { ...item }; return acc; }, {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { acc.push(Object.assign({}, item)); return acc; }, []);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { acc.push(item.slice()); return acc; }, []);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.concat(item), '');","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.concat(item), customCollection);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"function copy(acc) { return Object.assign({}, acc); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.map((acc, item) => Object.assign({}, acc));","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { function copy(acc) { return Object.assign({}, acc); } return acc; }, {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { const snapshot = () => Object.assign({}, acc); return acc; }, {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { { const acc = {}; Object.assign({}, acc); } return acc; }, {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"const Object = custom; items.reduce((acc, item) => Object.assign({}, acc), {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"function run(Object) { return items.reduce((acc, item) => Object.assign({}, acc), {}); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"const Array = custom; items.reduce((acc, item) => Array.from(acc), []);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { let alias = acc; alias = item; return Object.assign({}, alias); }, {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => [...acc, item], []);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => ({ ...acc, [item.id]: item }), {});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => Object.assign({}, acc, { [item.id]: item }), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduceRight((acc, item) => Object.assign({}, acc, item), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item, index, array) => Object.assign({}, acc, item), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce(acc => Object.assign({}, acc), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce(function (acc, item) { return Object.assign({}, item, acc); }, {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items['reduce'](((acc, item) => Object['assign']({}, acc, item)), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc = {}, item) => Object.assign({}, acc, item), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { const alias = acc; return Object.assign({}, alias, item); }, {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => Object.assign({}, acc as State, item), {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { const next = Object.assign({}, acc); next[item.id] = item; return next; }, {});","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.concat([item]), []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduceRight((acc, item, index) => acc['concat']([item]), [] as Item[]);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { const next = acc.slice(); next.push(item); return next; }, []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { const alias = acc; return alias.concat(item); }, []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"const initial = []; items.reduce((acc, item) => acc.concat(item), initial);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => { const next = Array.from(acc); next.push(item); return next; }, []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.toSpliced(acc.length, 0, item), []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.toSorted(), []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.toReversed(), []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reduce-accumulator-copy","code":"items.reduce((acc, item) => acc.with(0, item), []);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-apply","code":"const value = operation.apply(owner, args);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-apply","code":"Reflect.get(owner, key);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-apply","code":"const Reflect = { apply() { return 1; } }; Reflect.apply();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-apply","code":"function invoke(Reflect: { apply(): number }) { return Reflect.apply(); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-apply","code":"const value = Reflect.apply(operation, owner, args);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-apply","code":"const value = Reflect['apply'](operation, owner, args);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"const value = owner.property;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"const value = owner[key];","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"Reflect.set(owner, key, value);","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"const Reflect = { get() { return 1; } }; Reflect.get();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"function read(Reflect: { get(): number }) { return Reflect.get(); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"const value = Reflect.get(owner, key);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-reflect-get","code":"const value = Reflect['get'](owner, key);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"const isServer = typeof document === \"undefined\";","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"const hasStorage = typeof localStorage !== \"undefined\";","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"if (typeof globalThis.crypto === \"undefined\") throw new Error(\"no crypto\");","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"const missing = \"undefined\" === typeof process;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"const value = input;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"function isString(value: unknown): value is string { return typeof value === \"string\"; }","errors":0,"filename":null,"options":[{"allowInTypeGuards":true}],"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"const isString = (value: unknown): value is string => typeof value === \"string\";","errors":0,"filename":null,"options":[{"allowInTypeGuards":true}],"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"function assertString(value: unknown): asserts value is string { if (typeof value !== \"string\") throw new Error(); }","errors":0,"filename":null,"options":[{"allowInTypeGuards":true}],"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"if (typeof input === \"string\") use(input);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"if (typeof input === undefined) use(input);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"function isString(value: unknown): value is string { return typeof value === \"string\"; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"function parse(value: unknown): string { if (typeof value !== \"string\") throw new Error(); return value; }","errors":1,"filename":null,"options":[{"allowInTypeGuards":true}],"lang":"ts"}
+{"rule":"no-runtime-typeof","code":"function isString(value: unknown): value is string { const check = () => typeof value === \"string\"; return check(); }","errors":1,"filename":null,"options":[{"allowInTypeGuards":true}],"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"declare const schema: ExternalSchema; const field = schema.shape.id;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"declare const outer: External; const value = outer.inner.shape;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"declare const schema: ExternalSchema; schema.shape.id.parse('x');","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"const owner = { id: 1 }; const value = owner.id;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"const shape = 1;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"function shapeOf() {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"type PayloadShape = { id: string };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"type Payload = { shape: string };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-shape-in-symbol-names","code":"declare const owner: External; const shape = 'field'; const value = owner[shape];","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function enrich(cause: unknown): void {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function enrich(cause: Error | unknown): void {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function isString(value: unknown): value is string { return true; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"const isString = (value: unknown): value is string => true;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function assertString(value: unknown): asserts value is string {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"type Guard = (value: unknown) => value is string;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"declare function isString(value: unknown): value is string;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"type Guards = { isString(value: unknown): value is string };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function parse(value: string | number): void {}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function parse(value: unknown): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function parse(value: string | unknown): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function parse(value: string | (number | unknown)): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"function isString(value: unknown, context: unknown): value is string { return true; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-parameters","code":"export function parse({ value }: unknown = {}): void {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type ImportedValue = unknown;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function parse(): ImportedValue { return input; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function parse(): User { return user; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function infer() { return input; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function generic<Value>(): Value { return value; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Value = unknown; function generic<Value>(): Value { return value; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Key = unknown; type Mapped<Input> = { [Key in keyof Input]: () => Key };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Item = unknown; type Unpacked<Input> = Input extends Promise<infer Item> ? () => Item : never;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function cause(): { cause: unknown } { return { cause: input }; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Result = { value: unknown }; function load(): Result { return result; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function load(): Promise<User> { return promise; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Identity<T> = T; function load(): Identity<User> { return user; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Value = unknown; function outer() { type Value = User; function load(): Value { return user; } }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function load(): unknown { return input; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"const load = (): unknown => input;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Loader = () => unknown;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"interface Loader { load(): unknown }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"declare function load(): unknown;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function load(): string | unknown { return input; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function load(): Promise<unknown> { return promise; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type UnknownValue = unknown; function load(): UnknownValue { return input; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Item = unknown; type Fallback<Input> = Input extends infer Item ? string : () => Item;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"function outer() { type Result = unknown; function load(): Result { return input; } }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Identity<T> = T; function load(): Identity<unknown> { return input; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-returns","code":"type Identity<T> = T; type Wrapped<T> = Promise<Identity<T>>; function load(): Wrapped<unknown> { return promise; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type User = { readonly id: string };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Alias = string; type UserId = Alias;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Payload = string | number;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Box<T> = { readonly value: T }; type Payload = Box<unknown>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Alias = unknown;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Current = unknown;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type UnknownValue = unknown; type Alias = UnknownValue;","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Payload = string | unknown;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Payload = string | unknown; type NestedPayload = number | Payload;","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Identity<T> = T; type Payload = Identity<unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"type Identity<T> = T; type Wrapped<T> = Identity<T>; type Payload = Wrapped<unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unknown-type-aliases","code":"function outer() { type Payload = unknown; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Commands = Record<string, Command>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Metadata = Record<PropertyKey, JsonValue>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type PermissionLevels = Record<Permission, number>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Indexed = { [key: string]: Command };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type CompatibleIndexes = { [index: number]: Command; [key: string]: Command | OtherCommand };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Exhaustive = { [K in Permission]: number };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Allowed = Record<string, { payload: unknown }>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type AlsoAllowed = Record<string, Result<Data, unknown>>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Index<T> = Record<string, T>; type EntityIndex<T extends Entity> = Record<string, T>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Safe = Index<Command>; type Index<T> = Record<string, T>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Map<string, unknown>; type B = ReadonlyMap<string, unknown>; type C = WeakMap<object, unknown>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"import { Record } from './local'; type A = Record<string, unknown>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Record<K, V> = { key: K; value: V }; type A = Record<string, unknown>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Readonly<T> = { value: T }; type A = Record<string, Readonly<unknown>>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type NonNullable<T> = { value: T }; type A = Record<string, NonNullable<unknown>>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Value<T> = T; type Index<T = Command, U = Value<T>> = Record<string, U>; type A = Index;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Owner { readonly id: string } type A = Record<string, unknown & Owner>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Owner { readonly id: string } interface Child extends Owner {} type A = Record<string, Child>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Owner { readonly id: string } interface Child extends Owner { readonly __brand?: never } type A = Record<string, Child>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Escape {} interface Escape { readonly id: string } type A = Record<string, Escape>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Escape { readonly id: string } interface Escape {} type A = Record<string, Escape>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Owner { readonly id: string } type A = Record<string, object & Owner>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Wrap<T> = { readonly wrapped: T }; type Inner<T, U> = { readonly value: T } & Wrap<U>; type Outer<T, U> = Record<string, Inner<T, U>>; declare function f<T, U>(): Outer<T, U>;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type WithSchema<T extends Record<string, unknown>> = (schema: T) => void;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"function run<T extends Record<string, unknown>>(input: T): T { return input; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"declare class Store<T extends Record<string, unknown>> { read(): T }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Deep<T extends Readonly<Record<string, unknown>>> = T;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { [key: string]: any };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { [index: number]: Command; [key: string]: unknown | Command };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { [K in PropertyKey]: object };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { [K in PropertyKey]: NonNullable<unknown> };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { [key: string]: NonNullable<unknown> };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, {}>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Escape {} type A = Record<string, Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Escape { readonly __brand?: never } type A = Record<string, Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Escape = { readonly __brand?: never }; type A = Record<string, Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, { readonly __brand?: never }>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, string | unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Escape {} type A = Record<string, string | Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, unknown & {}>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface Owner { readonly id: string } type A = Record<string, any & Owner>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Escape = unknown; type A = Record<string, Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Dict = Record<string, unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Readonly<Partial<Required<(Record<string, unknown>)>>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { readonly [key: string]: unknown };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = { readonly [K in string]: unknown };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Source = Record<string, unknown>; type A = Pick<Source, string>;","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Source = Record<string, unknown>; type A = Omit<Source, never>;","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Index<T> = Record<string, T>; type A = Index<unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"interface A { [key: string]: unknown }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Readonly<Record<string, unknown>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, Readonly<unknown>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, Partial<unknown>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, Required<unknown>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Escape = Readonly<unknown>; type A = Record<string, Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Wrapped<T> = Readonly<T>; type A = Record<string, Wrapped<unknown>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type A = Record<string, NonNullable<unknown>>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Escape = NonNullable<unknown>; type A = Record<string, Escape>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Unsafe = Record<string, unknown>; const x: Unsafe = {}; const y: Unsafe = {};","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Unsafe = Record<string, unknown>; type AlsoUnsafe = Unsafe; const x: Unsafe = {};","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Index<T = unknown> = Record<string, T>; type A = Index;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Index<T, U = T> = Record<string, U>; type A = Index<string, unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Index<T, U = T> = Record<string, U>; type A = Index<unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Value<T> = T; type Index<T, U = Value<T>> = Record<string, U>; type A = Index<unknown>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"type Marker<T> = { readonly __brand?: never }; type Index<T, U = Marker<T>> = Record<string, U>; type A = Index<Item>;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"function outer() { type Identity<T> = T; type A = Record<string, Identity<unknown>>; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-unsafe-dictionary-type","code":"function local() { type Record<K, V> = { key: K; value: V }; type A = Record<string, unknown>; } function global() { type A = Record<string, unknown>; }","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-widen-then-assert","code":"const source = { id: 'first' }; const widened: unknown = source;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-widen-then-assert","code":"declare const input: unknown; const parsed = input as { readonly id: string };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-widen-then-assert","code":"const source = { id: 'second' }; const widened: unknown = source; const parsed = widened as { readonly id: string };","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"import { a } from 'a';\nimport { b } from 'b';\n\nexport const c = a + b;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\nconst a = 1;\nconst b = 2;\n\nreturn a + b;\n}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() { return 1; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f(a: string): string;\nfunction f(a: number): number;\nfunction f(a: string | number) { return a; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"export function f(a: string): string;\nexport function f(a: number): number;\nexport function f(a: string | number) { return a; }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const f = Effect.gen(function* () {\nconst a = yield* A;\nconst b = yield* B;\n\nreturn a + b;\n});","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"export type A = string;\n\n/** B documentation. */\nexport type B = number;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() { if (ok) { go(); } else { stop(); } }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\n// return docs\nreturn 1;\n}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\n\n\nconst b = 2;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"switch (x) { case 1: case 2: go(); break; default: stop(); }","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\nconst b = 2;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"export const a = 1;\nexport const b = 2;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\nlet b = 2;\nvar c = 3;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\nconst a = 1;\nusing b = open();\n\nreturn a;\n}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\nconst b = 2;\n\nconst c = 3;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1; // trailing\nconst b = 2;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"/** Heads a group. */\nconst a = 1;\nconst b = 2;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"import { a } from 'a';\n\nconst b = a;\nexport const c = b;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\n/** B docs. */\nconst b = 2;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\n// b\nconst b = 2;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\nconst b = {\n};\nconst c = 3;","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1;\nfoo(a);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"export const a = 1;\n/** B docs. */\nexport type B = number;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1; // trailing\n// leading\nconst b = 2;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1; foo(a);","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"import { a } from 'a';\nconst b = a;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\nconst a = 1;\nreturn a;\n}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\nconst a = 1;\nif (a) go();\n}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\nif (ok) { go(); }\nstop();\n}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const f = Effect.gen(function* () {\nconst a = yield* A;\nconst b = yield* B;\nconst dispatch = Effect.fn('dispatch')(function* () {\nyield* a;\n});\nreturn dispatch;\n});","errors":2,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"export interface A {}\nexport class B {}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"const a = 1\n;[1].forEach(f)","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-readable-spacing","code":"function f() {\nfoo();\nwhile (ok) go();\n}","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"vendored padding removal","code":"foo();\nbar();","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"vendored padding removal","code":"foo();\n\nbar();","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"vendored padding removal","code":"foo();\n\n// comment\n\nbar();","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion (custom markers)","code":"// INVARIANT: The caller parsed this value.\nconst value = input as User;","errors":0,"filename":null,"options":[{"markers":["INVARIANT"]}],"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion (custom markers)","code":"// SAFETY: The caller parsed this value.\nconst value = input as User;","errors":0,"filename":null,"options":[{"markers":["INVARIANT","SAFETY"]}],"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion (custom markers)","code":"// SAFE+: The caller parsed this value.\nconst value = input as User;","errors":0,"filename":null,"options":[{"markers":["SAFE+"]}],"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion (custom markers)","code":"// SAFETY: This marker is not configured.\nconst value = input as User;","errors":1,"filename":null,"options":[{"markers":["INVARIANT"]}],"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion (custom markers)","code":"// INVARIANT:   \nconst value = input as User;","errors":1,"filename":null,"options":[{"markers":["INVARIANT"]}],"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const values = [1, 2] as const;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const value = <const>{ id: 'one' };","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"// SAFETY: The parser established the UserId invariant.\nconst id = value as UserId;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"function parse(): UserId {\n// SAFETY: Validation above established the UserId invariant.\nreturn value as UserId;\n}","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const id = /* SAFETY: Validation established the invariant. */ value as UserId;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"// SAFETY: The parser established the exported UserId invariant.\nexport const id = value as UserId;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"/* SAFETY:\n * The parser established the exported UserId invariant.\n */\nexport const id = value as UserId;","errors":0,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const id = value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const id = <UserId>value;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const id = value as UserId; // SAFETY: Too late.","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"// This cast seems fine.\nconst id = value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"// SAFETY:\nconst id = value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"// SAFETY:   \nconst id = value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"const id = /* SAFETY: */ value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"export const id = value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"require-safety-comment-for-type-assertion","code":"// This is not a safety justification.\nexport const id = value as UserId;","errors":1,"filename":null,"options":null,"lang":"ts"}
+{"rule":"no-manual-effect-error-tag","code":"error._tag === \"NotFound\";","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-effect-error-tag","code":"Effect.catchTag(\"NotFound\", recover);","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-effect-error-tag","code":"Effect.catchTag(\"Wrapper\", (error) => error.reason._tag === \"Timeout\" ? retry : fail);","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-effect-error-tag","code":"Effect.catch((error) => error._tag === \"NotFound\" ? recover : fail);","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-effect-error-tag","code":"Effect.catchAll(function (error) { return error.reason._tag === \"Timeout\" ? retry : fail; });","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-effect-error-tag","code":"Effect.catchIf(predicate, (error) => { switch (error._tag) { case \"NotFound\": return recover; } });","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"Predicate.isTagged(\"Ready\")(value);","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"Match.value(value).pipe(Match.tag(\"Ready\", handleReady));","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"if (value.status === \"Ready\") handleReady(value);","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"Effect.catch((error) => error._tag === \"NotFound\" ? recover : fail);","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"value._tag === \"Ready\";","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"\"Ready\" !== value[\"_tag\"];","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tag-comparison","code":"switch (value._tag) { case \"Ready\": handleReady(value); }","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"Match.when({ _tag: \"Ready\" }, handleReady);","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"Match.not({ \"_tag\": \"Pending\" });","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"Ready.make({ value });","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"new NotFound({ id });","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"({ _tag: tag, value });","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"const value = { _tag: \"Ready\", payload };","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-manual-tagged-construction","code":"const value = { [\"_tag\"]: \"Ready\" };","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { makeIssueService } from \"./issue-service.ts\";","errors":0,"filename":"src/issue-service.test.ts","options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { makeIssueService } from \"../issue-service.ts\";","errors":0,"filename":"src/issue-service.spec.tsx","options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { makeExecutionMemo } from \"alchemy/Runtime/ExecutionMemo\";","errors":0,"filename":"src/runtime.ts","options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { issueServiceLayer } from \"./issue-service.ts\";\nWorkspaceName.make(\"name\");","errors":0,"filename":"src/runtime.ts","options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { makeissueService } from \"./issue-service.ts\";","errors":0,"filename":"src/runtime.ts","options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { makeIssueService } from \"./issue-service.ts\";","errors":1,"filename":"src/runtime.ts","options":null,"lang":null}
+{"rule":"no-service-constructor-imports","code":"import { makeIssueService as createIssueService } from \"../issue-service.ts\";","errors":1,"filename":"src/runtime.ts","options":null,"lang":null}
+{"rule":"prefer-effect-match","code":"kind === \"a\" ? first : fallback;","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"prefer-effect-match","code":"kind === \"a\" ? first : other === \"b\" ? second : fallback;","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"prefer-effect-match","code":"condition ? first : otherCondition ? second : fallback;","errors":0,"filename":null,"options":null,"lang":null}
+{"rule":"prefer-effect-match","code":"kind === \"a\" ? first : kind === \"b\" ? second : fallback;","errors":1,"filename":null,"options":null,"lang":null}
+{"rule":"prefer-effect-match","code":"`a` !== kind ? first : `b` === kind ? second : fallback;","errors":1,"filename":null,"options":null,"lang":null}
