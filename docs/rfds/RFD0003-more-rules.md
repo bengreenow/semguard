@@ -283,17 +283,21 @@ As built:
 
 As built:
 
-- Occurrences carry no column anvil has (`rust:method_call` has a line),
-  so a call is matched by file, line and method name. Two calls of the
-  same name on one line on different types get both targets.
+- A call is matched by file, line and column: the analysis keeps each
+  call's column (in bytes, as SCIP counts) beside `rust:method_call`,
+  which has only its line. (At first it was matched by file, line and
+  method name, and two calls of one name on a line got both targets.)
 - Only functions and methods (`name().`) are targets: a field of the
   same name (`name.`) isn't.
 - A target defined in the workspace is the anvil symbol defined at the
   definition occurrence's file and line with its name; derived impls
   (`#[derive(Clone)]`) have none and are named by their path
   (`anvil_cache::home::Home::clone`).
-- The cache key is the digest of what `Inputs` read, rust-analyzer's
-  path, size and modification time, and anvil's version. rust-analyzer
+- The cache key is the digest of what `Inputs` read but anvil's own
+  files (`anvil.toml`, `.anvil/`), of the calls and definitions the index
+  is matched against, rust-analyzer's path, size and modification time,
+  and anvil's version: editing a rule doesn't run rust-analyzer again.
+  rust-analyzer
   reads more than anvil does, so `Cargo.lock`, `rust-toolchain(.toml)`
   and `.cargo/config.toml` are read through `Inputs` too; a file only
   rust-analyzer reads (an `include!`d one) can change unseen. One file
@@ -301,8 +305,10 @@ As built:
 - Facts are computed when a rule that isn't off reads
   `rust:method_target` (or its `base:` form), and for `anvil query`
   when the query does. rust-analyzer is `ANVIL_RUST_ANALYZER`, a
-  `rust-analyzer` on `PATH`, or `rustup which rust-analyzer`; the
-  server uses its own environment's.
+  `rust-analyzer` on `PATH`, or `rustup which rust-analyzer` run in the
+  project's root (so its `rust-toolchain` chooses). A client sends the
+  server the one it would run; the watcher's checks run the last one a
+  client asked with.
 - For the working tree rust-analyzer builds in the project's `target`,
   as an editor's does. For a base tree it's given the project's
   `target` (`cargo.targetDir`): dependencies are shared, and the base's
