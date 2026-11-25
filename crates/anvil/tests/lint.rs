@@ -154,3 +154,16 @@ fn an_oxlint_rule_oxlint_doesnt_have_is_an_error_naming_the_closest() {
         "{stderr}"
     );
 }
+
+#[test]
+fn an_oxlint_rule_that_needs_a_type_checker_is_an_error_not_a_pass() {
+    let tmp = project(&[(
+        "floating",
+        "% Promises are handled.\nts:lint(File, Line, \"typescript/no-floating-promises\")\n",
+    )]);
+    let home = tempfile::tempdir().unwrap();
+    let output = anvil(tmp.path(), home.path(), &["check"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("needs a type checker"), "{stderr}");
+}

@@ -11,7 +11,7 @@ mod walk;
 pub use derive::{Dep, cycles, directories};
 pub use extract::extract;
 pub use lint::{
-    CONFIG as LINT_CONFIG, Config as LintConfig, Lint, LintError, OXC, has_rule as has_lint_rule,
+    CONFIG as LINT_CONFIG, Config as LintConfig, Lint, LintError, LintRule, OXC, lint_rule,
     rules as lint_rules,
 };
 pub use resolve::{Imports, Target};

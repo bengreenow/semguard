@@ -41,6 +41,10 @@ pub enum LintError {
         "`{name}` isn't one of oxlint's rules (they're named `plugin/rule`, as `typescript/no-explicit-any`)"
     )]
     UnknownRule { name: String },
+    #[error(
+        "`{name}` needs a type checker, which the oxlint anvil embeds doesn't have (oxlint gets one from tsgolint)"
+    )]
+    NeedsTypes { name: String },
     #[error("{}: {message}", path.display())]
     Config { path: PathBuf, message: String },
 }
@@ -86,8 +90,10 @@ impl Lint {
         named.dedup();
         for name in &named {
             let Some(&(plugin, rule)) = known.get(name.as_str()) else {
-                return Err(LintError::UnknownRule {
-                    name: (*name).clone(),
+                let name = (*name).clone();
+                return Err(match lint_rule(&name) {
+                    LintRule::NeedsTypes => LintError::NeedsTypes { name },
+                    LintRule::Runs | LintRule::Unknown => LintError::UnknownRule { name },
                 });
             };
             let enabled = builder.plugins() | LintPlugins::try_from(plugin).unwrap_or_default();
@@ -152,27 +158,51 @@ fn finding(message: &Message) -> Option<(u32, String)> {
     Some((message.span.start, format!("{scope}/{number}")))
 }
 
-/// Every rule oxlint has, by the name its findings carry (its plugin as a configuration
-/// names it, and its name), with its plugin and name as `oxc_linter` has them.
+/// The name a rule's findings carry: its plugin as a configuration names it, and its name.
+fn finding_name(rule: &oxc_linter::rules::RuleEnum) -> String {
+    format!("{}/{}", display(rule.plugin_name()), rule.name())
+}
+
+/// Every rule the embedded oxlint runs, by the name its findings carry, with its plugin and
+/// name as `oxc_linter` has them. Not the rules tsgolint runs for oxlint: they need a type
+/// checker, and here would find nothing.
 static KNOWN: LazyLock<FxHashMap<String, (&'static str, &'static str)>> = LazyLock::new(|| {
     oxc_linter::rules::RULES
         .iter()
-        .map(|rule| {
-            let (plugin, name) = (rule.plugin_name(), rule.name());
-            (format!("{}/{name}", display(plugin)), (plugin, name))
-        })
+        .filter(|rule| !rule.is_tsgolint_rule())
+        .map(|rule| (finding_name(rule), (rule.plugin_name(), rule.name())))
         .collect()
 });
 
-/// Every rule oxlint has, as `ts:lint` names it: `typescript/no-explicit-any`.
-pub fn rules() -> impl Iterator<Item = &'static str> {
-    KNOWN.keys().map(String::as_str)
+/// What oxlint has of a rule, by the name `ts:lint` gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LintRule {
+    /// The embedded oxlint runs it.
+    Runs,
+    /// oxlint has it, but it needs a type checker (tsgolint), which anvil doesn't embed.
+    NeedsTypes,
+    Unknown,
 }
 
-/// Whether oxlint has the rule `name` (`plugin/rule`).
+/// What oxlint has of the rule `name` (`plugin/rule`).
 #[must_use]
-pub fn has_rule(name: &str) -> bool {
-    KNOWN.contains_key(name)
+pub fn lint_rule(name: &str) -> LintRule {
+    if KNOWN.contains_key(name) {
+        return LintRule::Runs;
+    }
+    let typed = oxc_linter::rules::RULES
+        .iter()
+        .any(|rule| rule.is_tsgolint_rule() && finding_name(rule) == name);
+    if typed {
+        LintRule::NeedsTypes
+    } else {
+        LintRule::Unknown
+    }
+}
+
+/// Every rule the embedded oxlint runs, as `ts:lint` names it: `typescript/no-explicit-any`.
+pub fn rules() -> impl Iterator<Item = &'static str> {
+    KNOWN.keys().map(String::as_str)
 }
 
 /// A plugin's name as findings carry it (`oxc_linter`'s `plugin_display_name`).
@@ -198,8 +228,19 @@ mod tests {
             "react/jsx-key",
             "unicorn/no-null",
         ] {
-            assert!(has_rule(name), "{name}");
+            assert_eq!(lint_rule(name), LintRule::Runs, "{name}");
         }
+    }
+
+    #[test]
+    fn a_rule_that_needs_types_is_an_error_not_silence() {
+        assert_eq!(
+            lint_rule("typescript/no-floating-promises"),
+            LintRule::NeedsTypes
+        );
+        let named = ["typescript/no-floating-promises".to_owned()];
+        let err = Lint::new(None, &named).err().expect("an error");
+        assert!(err.to_string().contains("type checker"), "{err}");
     }
 
     #[test]
