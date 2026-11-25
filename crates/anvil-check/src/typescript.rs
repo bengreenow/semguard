@@ -138,40 +138,74 @@ pub fn sync(
             }
         }
     }
-    let extracted: Vec<(&Changed, FactSet)> = plan
-        .changed
-        .par_iter()
-        .map(|changed| {
-            let facts = if anvil_ts::is_source(Path::new(&changed.path)) {
-                anvil_ts::extract(&imports, &changed.path, &changed.text)
-            } else {
-                FactSet::new()
-            };
-            (changed, facts)
-        })
-        .collect();
-    let derive = !extracted.is_empty() || !plan.removed.is_empty() || !known.contains_key(CYCLES);
+    // Directories change as files come and go; cycles, as the edges between them do.
+    let files_moved = !plan.removed.is_empty()
+        || plan.changed.iter().any(|c| !known.contains_key(&c.path))
+        || !known.contains_key(DIRECTORIES);
     db.write(|w| {
-        for (changed, facts) in &extracted {
-            w.replace(
-                &changed.path,
-                changed.digest.as_ref(),
-                &changed.stamp,
-                facts,
-            )?;
-        }
+        let edges_moved = write_extracted(w, &imports, &plan.changed)?;
         for (path, stamp) in &plan.touched {
             w.restamp(path, stamp)?;
         }
         for path in &plan.removed {
             w.remove(path)?;
         }
-        if derive {
-            derived(w, &walk.sources)?;
+        if files_moved {
+            let directories = anvil_ts::directories(walk.sources.iter().map(String::as_str));
+            w.replace(DIRECTORIES, b"", b"", &directories)?;
+        }
+        if edges_moved || !plan.removed.is_empty() || !known.contains_key(CYCLES) {
+            let deps = deps(&w.rows("dep")?);
+            w.replace(CYCLES, b"", b"", &anvil_ts::cycles(deps))?;
         }
         Ok(())
     })?;
     Ok(Synced { files: plan.files })
+}
+
+/// How many extracted files wait for the writer: what bounds the memory a first check of
+/// a large project takes, as the writer is slower than the extractors.
+const WAITING: usize = 256;
+
+/// Extracts the changed files in parallel and writes each one's facts as it's ready; and
+/// whether any one's edges (its `dep` rows) are not what they were.
+fn write_extracted(
+    w: &mut Writer<'_>,
+    imports: &Imports,
+    changed: &[Changed],
+) -> Result<bool, StoreError> {
+    let (tx, rx) = std::sync::mpsc::sync_channel::<(&Changed, FactSet)>(WAITING);
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            changed.par_iter().for_each_with(tx, |tx, changed| {
+                let facts = if anvil_ts::is_source(Path::new(&changed.path)) {
+                    anvil_ts::extract(imports, &changed.path, &changed.text)
+                } else {
+                    FactSet::new()
+                };
+                // The writer stopped on an error, which it returns; the rest is dropped.
+                let _ = tx.send((changed, facts));
+            });
+        });
+        // On an error the channel closes, and the extractors' sends fail fast.
+        let mut edges_moved = false;
+        for (changed, facts) in rx {
+            if !edges_moved {
+                let mut before = w.rows_of(&changed.path, "dep")?;
+                let mut after = facts.get("dep").to_vec();
+                before.sort_unstable();
+                after.sort_unstable();
+                edges_moved = before != after;
+            }
+            w.replace(
+                &changed.path,
+                changed.digest.as_ref(),
+                &changed.stamp,
+                &facts,
+            )?;
+        }
+        Ok(edges_moved)
+    })
 }
 
 /// Looks at every file of the walk next to what the database has of it.
@@ -268,14 +302,6 @@ fn moved_imports(db: &FactDb, imports: &Imports, plan: &Plan) -> Result<Vec<Stri
     let mut moved: Vec<String> = moved.into_iter().collect();
     moved.sort_unstable();
     Ok(moved)
-}
-
-/// Derives the facts no one file has.
-fn derived(w: &mut Writer<'_>, sources: &[String]) -> Result<(), StoreError> {
-    let directories = anvil_ts::directories(sources.iter().map(String::as_str));
-    w.replace(DIRECTORIES, b"", b"", &directories)?;
-    let deps = deps(&w.rows("dep")?);
-    w.replace(CYCLES, b"", b"", &anvil_ts::cycles(deps))
 }
 
 fn deps(rows: &[Vec<FactValue>]) -> Vec<Dep> {
