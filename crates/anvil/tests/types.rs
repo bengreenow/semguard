@@ -170,6 +170,24 @@ fn type_facts_are_kept_until_the_project_changes() {
 }
 
 #[test]
+fn editing_rules_or_anvil_toml_keeps_type_facts() {
+    let project = typed();
+    let home = tempfile::tempdir().unwrap();
+    let fake = Fake::new(0, "");
+    check(project.path(), home.path(), &fake.path());
+    write(
+        project.path(),
+        ".anvil/rules/store.dl",
+        "% Only `store` executes, still.\nrust:method_target(From, \"demo::Store::execute\", File, Line), !within(From, \"demo::store\")\n",
+    );
+    // Its id would move the project's cache: anything else.
+    write(project.path(), "anvil.toml", "# The demo's rules.\n");
+    let output = check(project.path(), home.path(), &fake.path());
+    assert_eq!(fake.runs(), 1, "rust-analyzer doesn't read anvil's files");
+    assert_eq!(lines(&json(&output)), [14]);
+}
+
+#[test]
 fn without_rust_analyzer_a_rule_needing_types_is_an_error() {
     let project = typed();
     let home = tempfile::tempdir().unwrap();

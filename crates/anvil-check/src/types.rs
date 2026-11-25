@@ -2,10 +2,11 @@
 //! the rules that read them (RFD0003, "Types").
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use anvil_cache::{CacheDir, Digest, Home, Inputs, ProjectId};
 use anvil_graph::{FactSet, FactValue};
+use anvil_rust::MethodCallSite;
 use anvil_scip::{Call, Defined, MethodTarget, Scip, ScipError};
 
 /// The relation type facts are.
@@ -24,6 +25,9 @@ pub struct Keep<'a> {
 pub struct Tree<'a> {
     pub root: &'a Path,
     pub target_dir: Option<&'a Path>,
+    /// The rust-analyzer the person named (`ANVIL_RUST_ANALYZER`, or one on their `PATH`),
+    /// if any; else rustup's for `root`.
+    pub rust_analyzer: Option<std::path::PathBuf>,
 }
 
 /// Type facts as kept: one file per tree, holding the key of what they were computed from.
@@ -42,16 +46,18 @@ const TOOL_INPUTS: &[&str] = &[
     ".cargo/config.toml",
 ];
 
-/// What each method call in `facts` calls, in the tree at `tree`: kept from the last check of
-/// it, if that read the same inputs with the same rust-analyzer, else from running it.
-/// [`TOOL_INPUTS`] are read through `inputs` first, so they're part of that key and the
-/// server sees them change.
+/// What each of `calls` (the method calls in `facts`) calls, in the tree at `tree`: kept from
+/// the last check of it, if that read the same sources and matched the same calls with the
+/// same rust-analyzer, else from running it. [`TOOL_INPUTS`] are read through `inputs`
+/// first, so they're part of that key and the server sees them change; anvil's own
+/// configuration and rules aren't, as rust-analyzer doesn't read them.
 ///
 /// # Errors
 /// If there is no rust-analyzer, or it fails.
 pub fn method_targets(
     tree: &Tree<'_>,
     facts: &FactSet,
+    calls: &[MethodCallSite],
     keep: Option<Keep<'_>>,
     inputs: &Inputs,
 ) -> Result<Vec<MethodTarget>, ScipError> {
@@ -59,9 +65,12 @@ pub fn method_targets(
         // A missing one is recorded as missing: its appearing is a change.
         let _ = inputs.read(&tree.root.join(path));
     }
-    let rust_analyzer = anvil_scip::rust_analyzer(anvil_cache::rust_analyzer_from_env())?;
+    let rust_analyzer = anvil_scip::rust_analyzer(tree.rust_analyzer.clone(), tree.root)?;
+    let calls = as_calls(calls);
+    let defined = defined(facts);
     let key = Digest::of_parts([
-        inputs.fingerprint().as_ref(),
+        inputs.fingerprint_of(|path| !is_anvil_s(path)).as_ref(),
+        matched(&calls, &defined).as_ref(),
         anvil_scip::tool_key(&rust_analyzer).as_bytes(),
         env!("CARGO_PKG_VERSION").as_bytes(),
     ]);
@@ -77,7 +86,7 @@ pub fn method_targets(
         return Ok(kept.targets);
     }
     let scip = Scip::index(&rust_analyzer, tree.root, tree.target_dir)?;
-    let targets = anvil_scip::method_targets(&scip, &calls(facts), &defined(facts));
+    let targets = anvil_scip::method_targets(&scip, &calls, &defined);
     if let Some(dir) = &dir {
         let targets: &[MethodTarget] = &targets;
         dir.write(&name, &Kept { key, targets });
@@ -115,21 +124,48 @@ fn number(value: &FactValue) -> Option<u32> {
     }
 }
 
-/// The method calls anvil found.
-fn calls(facts: &FactSet) -> Vec<Call> {
-    facts
-        .get("rust:method_call")
+/// Whether `path` is anvil's own: its configuration, rules, library or baseline.
+fn is_anvil_s(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name == crate::config::FILE)
+        || path
+            .components()
+            .any(|part| part == Component::Normal(".anvil".as_ref()))
+}
+
+/// The method calls anvil found, as the index is matched against them.
+fn as_calls(sites: &[MethodCallSite]) -> Vec<Call> {
+    sites
         .iter()
-        .filter_map(|row| match row.as_slice() {
-            [from, name, file, line] => Some(Call {
-                from: text(from)?.to_owned(),
-                name: text(name)?.to_owned(),
-                file: text(file)?.to_owned(),
-                line: number(line)?,
-            }),
-            _ => None,
+        .map(|site| Call {
+            from: site.from.to_string(),
+            name: site.name.clone(),
+            file: site.file.to_string(),
+            line: site.line,
+            column: site.column,
         })
         .collect()
+}
+
+/// The digest of what the index is matched against: a project whose files are the same but
+/// whose calls aren't (`files.exclude` changed) matches them again.
+fn matched(calls: &[Call], defined: &HashMap<Defined, String>) -> Digest {
+    let mut lines: Vec<String> = calls
+        .iter()
+        .map(|c| {
+            format!(
+                "call {} {} {}:{}:{}",
+                c.from, c.name, c.file, c.line, c.column
+            )
+        })
+        .chain(
+            defined
+                .iter()
+                .map(|(at, id)| format!("defined {}:{} {} {id}", at.file, at.line, at.name)),
+        )
+        .collect();
+    lines.sort_unstable();
+    Digest::of_parts(lines.iter().map(String::as_bytes))
 }
 
 /// Every symbol of the project by where it's defined and its name.

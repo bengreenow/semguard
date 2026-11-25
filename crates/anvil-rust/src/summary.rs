@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,6 +174,9 @@ pub struct MethodCall {
     pub scope: Scope,
     pub name: String,
     pub line: u32,
+    /// Where `name` starts in its line, in bytes from 0: where a type checker's index
+    /// (SCIP) says the call is.
+    pub column: u32,
 }
 
 /// A function: its size and signature, and its body's shape.

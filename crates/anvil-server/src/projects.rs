@@ -32,6 +32,8 @@ struct Project {
     done: Condvar,
     /// `None` if the root can't be watched; it's still checked, when asked.
     watcher: OnceLock<Option<notify::RecommendedWatcher>>,
+    /// The rust-analyzer the last client to ask would run: the watcher's checks run it too.
+    rust_analyzer: Mutex<Option<PathBuf>>,
 }
 
 #[derive(Default)]
@@ -84,12 +86,17 @@ impl Projects {
     ///
     /// # Errors
     /// As checking the project in a process of its own.
-    pub fn check(&self, root: &Path) -> Result<Checked, anvil_check::Error> {
+    pub fn check(
+        &self,
+        root: &Path,
+        rust_analyzer: Option<PathBuf>,
+    ) -> Result<Checked, anvil_check::Error> {
         let project = Arc::clone(
             locked(&self.by_root)
                 .entry(root.to_path_buf())
                 .or_insert_with(|| Arc::new(Project::new(root))),
         );
+        *locked(&project.rust_analyzer) = rust_analyzer;
         let checked = project.check(&self.home, By::Client);
         Project::watch(&project, &self.home);
         checked
@@ -122,6 +129,7 @@ impl Project {
             state: Mutex::default(),
             done: Condvar::new(),
             watcher: OnceLock::new(),
+            rust_analyzer: Mutex::new(None),
         }
     }
 
@@ -164,8 +172,11 @@ impl Project {
         let checking = Checking(self);
 
         let inputs = Inputs::new();
-        let result = anvil_check::Project::open(&self.root, &inputs)
-            .and_then(|project| project.check(&CacheMode::Home(home.clone()), &inputs));
+        let rust_analyzer = locked(&self.rust_analyzer).clone();
+        let result = anvil_check::Project::open(&self.root, &inputs).and_then(|mut project| {
+            project.rust_analyzer = rust_analyzer;
+            project.check(&CacheMode::Home(home.clone()), &inputs)
+        });
         let took = started.elapsed();
         let mut state = locked(&self.state);
         state.checks += 1;

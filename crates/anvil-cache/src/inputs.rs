@@ -140,10 +140,17 @@ impl Inputs {
     /// the same fingerprint, whatever its files' times.
     #[must_use]
     pub fn fingerprint(&self) -> Digest {
+        self.fingerprint_of(|_| true)
+    }
+
+    /// The digest of what was read at the paths `keep` keeps, as [`Inputs::fingerprint`].
+    #[must_use]
+    pub fn fingerprint_of(&self, keep: impl Fn(&Path) -> bool) -> Digest {
         let shards = self.seen.all();
         let mut entries: Vec<(&PathBuf, Look, Vec<u8>)> = shards
             .iter()
             .flat_map(|shard| shard.iter())
+            .filter(|((path, _), _)| keep(path))
             .map(|((path, look), seen)| {
                 let what = match seen {
                     Seen::Kind(kind) => vec![*kind as u8],

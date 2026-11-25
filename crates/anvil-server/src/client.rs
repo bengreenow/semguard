@@ -140,7 +140,11 @@ impl Client {
     /// If the server doesn't answer; the check didn't fail, it's to be done elsewhere.
     pub fn check(&mut self, root: &Path) -> Result<Result<Checked, CheckFailure>, CallError> {
         let root = std::path::absolute(root)?;
-        match self.call(Call::Check(CheckParams { root })) {
+        let rust_analyzer = anvil_cache::rust_analyzer_from_env();
+        match self.call(Call::Check(CheckParams {
+            root,
+            rust_analyzer,
+        })) {
             Ok(checked) => Ok(Ok(checked)),
             Err(CallError::Server(error)) if error.code == CHECK_FAILED => {
                 let failed: CheckFailed = serde_json::from_value(error.data).unwrap_or_default();

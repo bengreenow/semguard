@@ -70,6 +70,19 @@ pub struct Tree {
 pub struct Resolved {
     pub graph: Graph,
     pub facts: FactSet,
+    pub method_calls: Vec<MethodCallSite>,
+}
+
+/// A method call, as `rust:method_call` has it and with its column: where a type checker's
+/// index (SCIP) finds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MethodCallSite {
+    pub from: Arc<str>,
+    pub name: String,
+    pub file: Arc<str>,
+    pub line: u32,
+    /// In bytes from the line's start.
+    pub column: u32,
 }
 
 /// What a path names: a project symbol, or a path outside the project.
@@ -198,6 +211,7 @@ struct Builder<'a> {
     macros_by_crate: FxHashMap<(usize, String), SymbolIx>,
     deferred: Vec<(usize, ItemIx, SymbolIx)>,
     memo: RefCell<FxHashMap<(usize, Ns), Option<Target>>>,
+    method_calls: Vec<MethodCallSite>,
     in_progress: RefCell<FxHashSet<(usize, Ns)>>,
     facts: FactSet,
 }
@@ -217,6 +231,7 @@ pub fn resolve(tree: &Tree) -> Resolved {
     Resolved {
         graph: builder.graph,
         facts: builder.facts,
+        method_calls: builder.method_calls,
     }
 }
 
@@ -265,6 +280,7 @@ impl<'a> Builder<'a> {
             memo: RefCell::default(),
             in_progress: RefCell::default(),
             facts: FactSet::new(),
+            method_calls: Vec::new(),
         }
     }
 
@@ -836,6 +852,13 @@ impl<'a> Builder<'a> {
                         call.line.into(),
                     ],
                 );
+                self.method_calls.push(MethodCallSite {
+                    from: Arc::clone(&self.graph.symbol(site).id),
+                    name: call.name.clone(),
+                    file: Arc::clone(&file),
+                    line: call.line,
+                    column: call.column,
+                });
                 let candidates: Vec<SymbolIx> = methods
                     .get(call.name.as_str())
                     .map_or(&[][..], Vec::as_slice)

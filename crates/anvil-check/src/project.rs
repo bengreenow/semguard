@@ -70,6 +70,9 @@ pub enum CacheMode {
 #[derive(Debug)]
 pub struct Project {
     pub root: PathBuf,
+    /// The rust-analyzer to run for type facts, if the person named one
+    /// (`ANVIL_RUST_ANALYZER`, or one on their `PATH`): the server's is its client's.
+    pub rust_analyzer: Option<PathBuf>,
     pub config: Config,
     /// The facts and rules every rule may use.
     pub library: Library,
@@ -275,6 +278,7 @@ impl Project {
         let baseline = Baseline::load(root, &config, inputs)?;
         Ok(Self {
             root: root.to_path_buf(),
+            rust_analyzer: anvil_cache::rust_analyzer_from_env(),
             config,
             library,
             rules,
@@ -379,8 +383,10 @@ impl Project {
         };
         let excluded = |path: &str| self.config.excludes(path);
         let languages = self.config.languages;
+        let mut method_calls = Vec::new();
         let (graph, mut facts, mut file_stats) = if languages.rust {
             let rust = anvil_rust::analyze(tree, &files, &excluded, inputs)?;
+            method_calls = rust.method_calls;
             stages.push("rust.workspace", rust.stages.workspace);
             stages.push("rust.load", rust.stages.load);
             stages.push("rust.resolve", rust.stages.resolve);
@@ -417,8 +423,9 @@ impl Project {
             let tree = types::Tree {
                 root: tree,
                 target_dir: (tree != self.root).then_some(target_dir.as_path()),
+                rust_analyzer: self.rust_analyzer.clone(),
             };
-            let targets = types::method_targets(&tree, &facts, keep, inputs)?;
+            let targets = types::method_targets(&tree, &facts, &method_calls, keep, inputs)?;
             types::insert(&mut facts, targets);
             stages.push("types", started.elapsed());
         }

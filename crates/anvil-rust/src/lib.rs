@@ -11,6 +11,7 @@
 mod body;
 pub mod extract;
 pub mod resolve;
+pub use resolve::MethodCallSite;
 pub mod summary;
 mod syntax;
 pub mod workspace;
@@ -66,6 +67,8 @@ pub const RELATIONS: &[(&str, usize)] = &[
 pub struct Analysis {
     pub graph: Graph,
     pub facts: FactSet,
+    /// Each `rust:method_call`, with its column.
+    pub method_calls: Vec<MethodCallSite>,
     pub files: FileStats,
     pub stages: Stages,
 }
@@ -156,6 +159,7 @@ pub fn analyze(
     Ok(Analysis {
         graph: resolved.graph,
         facts: resolved.facts,
+        method_calls: resolved.method_calls,
         files: loader.stats,
         stages: Stages {
             workspace: workspace_took,

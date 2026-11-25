@@ -154,7 +154,7 @@ impl Server {
                 format!("the root {} isn't absolute", params.root.display()),
                 Value::Null,
             ),
-            Call::Check(params) => match self.projects.check(&params.root) {
+            Call::Check(params) => match self.projects.check(&params.root, params.rust_analyzer) {
                 Ok(checked) => result(id, &checked),
                 Err(err) => {
                     let mut causes = Vec::new();

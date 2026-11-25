@@ -22,10 +22,14 @@ pub enum Call {
     Stop,
 }
 
-/// The project to check: its root, an absolute path.
+/// The project to check: its root, an absolute path; and the rust-analyzer its client
+/// would run (`ANVIL_RUST_ANALYZER`, or one on its `PATH`), as the server's environment is
+/// whichever client started it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CheckParams {
     pub root: PathBuf,
+    #[serde(default)]
+    pub rust_analyzer: Option<PathBuf>,
 }
 
 /// Which server answers.

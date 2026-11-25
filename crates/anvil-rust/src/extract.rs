@@ -27,7 +27,9 @@ pub fn summarize(source: &[u8]) -> FileSummary {
         Ok(file) => {
             let mut extractor = Extractor::default();
             extractor.visit_file(&file);
-            extractor.summary
+            let mut summary = extractor.summary;
+            byte_columns(text, &mut summary.method_calls);
+            summary
         }
         Err(err) => {
             let at = err.span().start();
@@ -36,6 +38,25 @@ pub fn summarize(source: &[u8]) -> FileSummary {
                 ..FileSummary::default()
             }
         }
+    }
+}
+
+/// Makes each call's column, counted in characters as the parser does, a count of bytes, as
+/// a type checker's index does.
+fn byte_columns(text: &str, calls: &mut [MethodCall]) {
+    let lines: Vec<&str> = text.lines().collect();
+    for call in calls {
+        let Some(line) = (call.line as usize)
+            .checked_sub(1)
+            .and_then(|index| lines.get(index))
+        else {
+            continue;
+        };
+        let bytes = line
+            .char_indices()
+            .nth(call.column as usize)
+            .map_or(line.len(), |(at, _)| at);
+        call.column = u32::try_from(bytes).unwrap_or(u32::MAX);
     }
 }
 
@@ -666,10 +687,13 @@ impl<'ast> Visit<'ast> for Extractor {
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        let start = call.method.span().start();
         self.summary.method_calls.push(MethodCall {
             scope: self.scope(),
             name: call.method.to_string(),
             line: line(call.method.span()),
+            // In characters until `byte_columns` makes it bytes.
+            column: u32::try_from(start.column).unwrap_or(u32::MAX),
         });
         self.visit_expr(&call.receiver);
         if let Some(turbofish) = &call.turbofish {
@@ -876,6 +900,14 @@ mod tests {
             ]
         );
         assert_eq!(s.method_calls[0].name, "go");
+    }
+
+    #[test]
+    fn a_method_call_s_column_counts_bytes() {
+        let s = summary("fn f() {\n    let n = \"é\".len() + x.len();\n}\n");
+        let columns: Vec<u32> = s.method_calls.iter().map(|call| call.column).collect();
+        // The first `len` is the 17th character and, after `é`'s two bytes, the 18th byte.
+        assert_eq!(columns, [17, 27]);
     }
 
     #[test]

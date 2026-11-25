@@ -3,7 +3,7 @@
 //! anvil resolves paths itself, but a method call's callee depends on its receiver's type,
 //! which only a type checker knows. `rust-analyzer scip` writes an index of every name in
 //! the project and what it resolves to; each method call anvil found is matched to the
-//! occurrence at its file and line with its name. A callee in the project is named as anvil
+//! occurrence of its name where the call has it: its file, line and column. A callee in the project is named as anvil
 //! names it, by where it's defined; one outside it, by its path (`core::result::Result::
 //! unwrap`).
 
@@ -30,16 +30,18 @@ pub enum ScipError {
 }
 
 /// The rust-analyzer to run: `configured` (`ANVIL_RUST_ANALYZER`, or one on `PATH`), else
-/// the one rustup installed, if it did.
+/// the one rustup chooses for the project at `root`, if it installed one.
 ///
 /// # Errors
 /// If there is none.
-pub fn rust_analyzer(configured: Option<PathBuf>) -> Result<PathBuf, ScipError> {
+pub fn rust_analyzer(configured: Option<PathBuf>, root: &Path) -> Result<PathBuf, ScipError> {
     if let Some(path) = configured {
         return Ok(path);
     }
+    // In the project's root, so its `rust-toolchain` chooses, as it would for cargo.
     let output = Command::new("rustup")
         .args(["which", "rust-analyzer"])
+        .current_dir(root)
         .output()
         .map_err(|_| ScipError::Missing)?;
     if !output.status.success() {
@@ -122,14 +124,15 @@ impl Scip {
     }
 }
 
-/// A method call anvil found: in `from`, of `name`, at `file` (relative to the root) and
-/// `line`.
+/// A method call anvil found: in `from`, of `name`, at `file` (relative to the root), `line`
+/// and `column` (in bytes from the line's start, where `name` starts).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Call {
     pub from: String,
     pub name: String,
     pub file: String,
     pub line: u32,
+    pub column: u32,
 }
 
 /// What a method call calls.
@@ -161,43 +164,40 @@ pub fn method_targets<S: std::hash::BuildHasher>(
     defined: &HashMap<Defined, String, S>,
 ) -> Vec<MethodTarget> {
     let definitions = definitions(&scip.0);
-    let mut wanted: HashMap<(&str, u32, &str), Vec<&Call>> = HashMap::new();
-    for call in calls {
-        wanted
-            .entry((call.file.as_str(), call.line, call.name.as_str()))
-            .or_default()
-            .push(call);
-    }
+    let wanted: HashMap<(&str, u32, u32), &Call> = calls
+        .iter()
+        .map(|call| ((call.file.as_str(), call.line, call.column), call))
+        .collect();
     let mut found = HashSet::new();
     for document in &scip.0.documents {
         for occurrence in &document.occurrences {
             if is_definition(occurrence.symbol_roles) || occurrence.symbol.starts_with("local ") {
                 continue;
             }
-            let Some(&line) = occurrence.range.first() else {
+            let [line, column, ..] = occurrence.range[..] else {
                 continue;
             };
             let line = u32::try_from(line).unwrap_or(0) + 1;
+            let column = u32::try_from(column).unwrap_or(u32::MAX);
+            let Some(&call) = wanted.get(&(document.relative_path.as_str(), line, column)) else {
+                continue;
+            };
             let symbol = Symbol::parse(&occurrence.symbol);
-            let Some(name) = symbol.function() else {
+            // A call's name is a function's: a field or variable there is something else.
+            if symbol.function() != Some(call.name.as_str()) {
                 continue;
-            };
-            let Some(calls) = wanted.get(&(document.relative_path.as_str(), line, name)) else {
-                continue;
-            };
+            }
             let target = definitions
                 .get(occurrence.symbol.as_str())
                 .and_then(|at| defined.get(at))
                 .cloned()
                 .unwrap_or_else(|| symbol.path());
-            for call in calls {
-                found.insert(MethodTarget {
-                    from: call.from.clone(),
-                    target: target.clone(),
-                    file: call.file.clone(),
-                    line: call.line,
-                });
-            }
+            found.insert(MethodTarget {
+                from: call.from.clone(),
+                target,
+                file: call.file.clone(),
+                line: call.line,
+            });
         }
     }
     let mut found: Vec<MethodTarget> = found.into_iter().collect();
@@ -429,12 +429,13 @@ mod tests {
         Scip::parse(&index.write_to_bytes().unwrap()).unwrap()
     }
 
-    fn call(name: &str, line: u32) -> Call {
+    fn call(name: &str, line: u32, column: u32) -> Call {
         Call {
             from: "demo::run".to_owned(),
             name: name.to_owned(),
             file: "src/lib.rs".to_owned(),
             line,
+            column,
         }
     }
 
@@ -455,10 +456,12 @@ mod tests {
         })
         .collect();
         let calls = [
-            call("execute", 14),
-            call("execute", 15),
-            call("unwrap", 16),
-            call("execute", 16),
+            call("execute", 14, 10),
+            call("execute", 15, 8),
+            call("unwrap", 16, 10),
+            // No occurrence where this one is; the field `execute` on line 15 isn't it.
+            call("execute", 16, 30),
+            call("execute", 15, 20),
         ];
         let found: Vec<(String, u32)> = method_targets(&index(), &calls, &defined)
             .into_iter()
