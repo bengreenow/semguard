@@ -168,3 +168,58 @@ async fn a_recursive_program_reads_the_database_streamed() {
     found.sort();
     assert_eq!(found, ["b", "c", "d"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn strings_are_kept_once_and_numbers_as_numbers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = FactDb::open(&tmp.path().join("facts.db")).unwrap();
+    let at = |file: &str, line: i64| {
+        let mut facts = FactSet::new();
+        facts.insert("at", vec![FactValue::from(file), FactValue::Int(line)]);
+        facts.insert("at", vec![FactValue::from(file), FactValue::Int(line + 1)]);
+        facts
+    };
+    db.write(|w| {
+        w.replace("a.ts", b"1", b"", &at("a.ts", 1))?;
+        w.replace("b.ts", b"1", b"", &at("a.ts", 10))
+    })
+    .unwrap();
+    assert_eq!(
+        answers(&db, "at(\"a.ts\", L)").await,
+        ["L=1", "L=10", "L=11", "L=2"]
+    );
+    assert_eq!(answers(&db, "at(F, 10)").await, ["F=a.ts"]);
+    assert!(
+        answers(&db, "at(\"c.ts\", L)").await.is_empty(),
+        "a string the database doesn't have"
+    );
+    assert!(
+        answers(&db, "at(F, \"10\")").await.is_empty(),
+        "a string where the database has numbers"
+    );
+
+    // What a transaction reads back is what it wrote, by source.
+    let (all, of_b) = db
+        .write(|w| Ok((w.rows("at")?, w.rows_of("b.ts", "at")?)))
+        .unwrap();
+    assert_eq!(all.len(), 4);
+    assert_eq!(
+        of_b,
+        [
+            vec![FactValue::from("a.ts"), FactValue::Int(10)],
+            vec![FactValue::from("a.ts"), FactValue::Int(11)],
+        ]
+    );
+
+    let mut mixed = FactSet::new();
+    mixed.insert("at", vec![FactValue::Int(1), FactValue::Int(1)]);
+    assert!(
+        db.write(|w| w.replace("c.ts", b"1", b"", &mixed)).is_err(),
+        "a relation's columns keep their types"
+    );
+    assert_eq!(
+        answers(&db, "at(F, 1)").await,
+        ["F=a.ts"],
+        "nothing written"
+    );
+}
