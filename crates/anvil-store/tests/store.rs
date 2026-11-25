@@ -252,3 +252,46 @@ async fn cleared_its_relations_come_back_with_other_columns() {
     let reopened = FactDb::open(&tmp.path().join("facts.db")).unwrap();
     assert_eq!(answers(&reopened, "edge(X, Y, N)").await, ["N=3 X=a Y=b"]);
 }
+
+#[test]
+fn what_s_kept_of_a_source_goes_with_its_facts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = FactDb::open(&tmp.path().join("facts.db")).unwrap();
+    let keys = ["rule-1".to_owned(), "rule-2".to_owned()];
+    db.write(|w| {
+        w.replace("a.ts", b"1", b"", &facts(&[("a", "b")]))?;
+        w.replace("b.ts", b"1", b"", &facts(&[("b", "c")]))?;
+        w.replace(":cycles", b"", b"", &FactSet::new())?;
+        w.keep("a.ts", "rule-1", b"found")?;
+        w.keep("a.ts", "rule-2", b"")?;
+        w.keep("b.ts", "rule-1", b"")
+    })
+    .unwrap();
+    assert!(
+        db.write(|w| w.keep("c.ts", "rule-1", b"")).is_err(),
+        "c.ts has no facts"
+    );
+    assert_eq!(db.lacking(&keys).unwrap(), ["b.ts"], "files only");
+    let kept = db.kept(&keys).unwrap();
+    let values: Vec<(&str, &str, &[u8])> = kept
+        .iter()
+        .map(|k| (k.source.as_str(), k.key.as_str(), k.value.as_slice()))
+        .collect();
+    assert_eq!(values, [("a.ts", "rule-1", &b"found"[..])], "nothing empty");
+
+    db.write(|w| w.replace("a.ts", b"2", b"", &facts(&[("a", "c")])))
+        .unwrap();
+    assert_eq!(db.lacking(&keys).unwrap(), ["a.ts", "b.ts"]);
+    assert!(db.kept(&keys).unwrap().is_empty(), "replaced, forgotten");
+
+    db.write(|w| {
+        w.keep("a.ts", "rule-1", b"again")?;
+        w.keep("b.ts", "rule-2", b"other")?;
+        w.forget_kept_but(&keys[..1])
+    })
+    .unwrap();
+    let kept: Vec<String> = db.kept(&keys).unwrap().into_iter().map(|k| k.key).collect();
+    assert_eq!(kept, ["rule-1"]);
+    db.write(|w| w.remove("a.ts")).unwrap();
+    assert_eq!(db.kept(&keys).unwrap().len(), 0, "forgotten with the file");
+}

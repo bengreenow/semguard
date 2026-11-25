@@ -10,8 +10,8 @@ use std::fmt::Write as _;
 use rusqlite::Connection;
 
 /// The schema's version, and of what's extracted into it: a database written with another
-/// is rebuilt. 5: files parsed as oxlint parses them, and `ts:lint`.
-pub const VERSION: i64 = 5;
+/// is rebuilt. 5: files parsed as oxlint parses them, and `ts:lint`. 6: `kept`.
+pub const VERSION: i64 = 6;
 
 /// What a column of a relation holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,7 +129,9 @@ pub fn create(connection: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE sources (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE,
                                digest BLOB NOT NULL, stamp BLOB NOT NULL, facts INTEGER NOT NULL);
          CREATE TABLE strings (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE);
-         CREATE TABLE relations (name TEXT PRIMARY KEY, columns TEXT NOT NULL);"
+         CREATE TABLE relations (name TEXT PRIMARY KEY, columns TEXT NOT NULL);
+         CREATE TABLE kept (source INTEGER NOT NULL, key TEXT NOT NULL, value BLOB NOT NULL,
+                            PRIMARY KEY (source, key)) WITHOUT ROWID;"
     ))
 }
 

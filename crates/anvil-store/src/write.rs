@@ -138,6 +138,39 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// Keeps `value` for `source`, under `key`, until its facts are replaced or removed.
+    ///
+    /// # Errors
+    /// If the database has no facts of `source`, or a write fails.
+    pub fn keep(&mut self, source: &str, key: &str, value: &[u8]) -> Result<(), StoreError> {
+        let id: Option<i64> = self
+            .transaction
+            .prepare_cached("SELECT id FROM sources WHERE path = ?1")
+            .and_then(|mut select| select.query_row([source], |row| row.get(0)).optional())
+            .map_err(|source| self.sqlite(source))?;
+        let id = id.ok_or_else(|| StoreError::NoSource(source.to_owned()))?;
+        self.transaction
+            .prepare_cached("INSERT OR REPLACE INTO kept (source, key, value) VALUES (?1, ?2, ?3)")
+            .and_then(|mut insert| insert.execute(params![id, key, value]))
+            .map_err(|source| self.sqlite(source))?;
+        Ok(())
+    }
+
+    /// Forgets what's kept under any key but `keys`.
+    ///
+    /// # Errors
+    /// If a write fails.
+    pub fn forget_kept_but(&mut self, keys: &[String]) -> Result<(), StoreError> {
+        let sql = format!(
+            "DELETE FROM kept WHERE key NOT IN ({})",
+            vec!["?"; keys.len()].join(", ")
+        );
+        self.transaction
+            .execute(&sql, rusqlite::params_from_iter(keys))
+            .map_err(|source| self.sqlite(source))?;
+        Ok(())
+    }
+
     /// Every row of `relation`, as this transaction sees it.
     ///
     /// # Errors
@@ -210,6 +243,17 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// The database's `key`, as this transaction sees it.
+    ///
+    /// # Errors
+    /// If the database can't be read.
+    pub fn meta(&self, key: &str) -> Result<Option<String>, StoreError> {
+        self.transaction
+            .prepare_cached("SELECT value FROM meta WHERE key = ?1")
+            .and_then(|mut select| select.query_row([key], |row| row.get(0)).optional())
+            .map_err(|source| self.sqlite(source))
+    }
+
     /// Records `value` as the database's `key`: what its facts were extracted under, beside
     /// each source's content.
     ///
@@ -256,7 +300,12 @@ impl Writer<'_> {
         Ok((self.transaction.last_insert_rowid(), false))
     }
 
+    /// Deletes the facts of the source `id`, and what was kept of them.
     fn delete_facts(&mut self, id: i64) -> Result<(), StoreError> {
+        self.transaction
+            .prepare_cached("DELETE FROM kept WHERE source = ?1")
+            .and_then(|mut delete| delete.execute([id]))
+            .map_err(|source| self.sqlite(source))?;
         let relations: Vec<String> = self.relations.keys().cloned().collect();
         for relation in relations {
             let deleted = self
@@ -285,7 +334,7 @@ impl Writer<'_> {
         for relation in self.relations.keys() {
             let _ = write!(sql, "DROP TABLE {};", table(relation));
         }
-        sql.push_str("DELETE FROM relations; DELETE FROM sources;");
+        sql.push_str("DELETE FROM relations; DELETE FROM sources; DELETE FROM kept;");
         self.transaction
             .execute_batch(&sql)
             .map_err(|source| self.sqlite(source))?;

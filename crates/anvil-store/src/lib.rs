@@ -5,6 +5,8 @@
 //! One SQLite file per project. `sources` records each source (a file, or a derived set of
 //! facts) and the digest of what its facts were computed from; each relation is a table of
 //! `(source, c0, ..., cn)`, whose string columns hold ids in `strings` (see [`schema`]).
+//! `kept` holds what was computed from a source but isn't facts (what a rule checked one
+//! file at a time found in it), by key, forgotten with the source's facts.
 
 mod read;
 mod schema;
@@ -39,6 +41,19 @@ pub enum StoreError {
         expected: String,
         found: String,
     },
+    #[error("nothing can be kept for `{0}`, which has no facts")]
+    NoSource(String),
+    /// The change's caller stopped it, for a reason of its own: nothing was written.
+    #[error("the change was abandoned")]
+    Abandoned,
+}
+
+/// A value kept for a source, under a key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Kept {
+    pub source: String,
+    pub key: String,
+    pub value: Vec<u8>,
 }
 
 /// A source the database has facts of, the digest of what they were computed from, and
@@ -134,6 +149,68 @@ impl FactDb {
                     path: row.get(0)?,
                     digest: row.get(1)?,
                     stamp: row.get(2)?,
+                })
+            })
+            .map_err(|source| self.sqlite(source))?;
+        rows.collect::<Result<_, _>>()
+            .map_err(|source| self.sqlite(source))
+    }
+
+    /// The files (sources but the derived ones, whose names start with `:`) that have
+    /// nothing kept under one of `keys`, sorted.
+    ///
+    /// # Errors
+    /// If the database can't be read.
+    pub fn lacking(&self, keys: &[String]) -> Result<Vec<String>, StoreError> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let writer = self.writer();
+        let sql = format!(
+            // One pass over what's kept, in its key's order, rather than a look up per
+            // source and key: 660,000 of them on a tree of 30,000 files.
+            "SELECT s.path FROM sources s
+               LEFT JOIN (SELECT source, count(*) AS n FROM kept WHERE key IN ({}) GROUP BY source) k
+                 ON k.source = s.id
+             WHERE s.path NOT LIKE ':%' AND coalesce(k.n, 0) < ?
+             ORDER BY s.path",
+            vec!["?"; keys.len()].join(", ")
+        );
+        let count = i64::try_from(keys.len()).unwrap_or(i64::MAX);
+        let mut params: Vec<rusqlite::types::Value> = keys
+            .iter()
+            .map(|key| rusqlite::types::Value::Text(key.clone()))
+            .collect();
+        params.push(rusqlite::types::Value::Integer(count));
+        let mut statement = writer.prepare(&sql).map_err(|source| self.sqlite(source))?;
+        let rows = statement
+            .query_map(rusqlite::params_from_iter(params), |row| row.get(0))
+            .map_err(|source| self.sqlite(source))?;
+        rows.collect::<Result<_, _>>()
+            .map_err(|source| self.sqlite(source))
+    }
+
+    /// Every value kept under one of `keys` that isn't empty.
+    ///
+    /// # Errors
+    /// If the database can't be read.
+    pub fn kept(&self, keys: &[String]) -> Result<Vec<Kept>, StoreError> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let writer = self.writer();
+        let sql = format!(
+            "SELECT s.path, k.key, k.value FROM kept k JOIN sources s ON s.id = k.source
+             WHERE length(k.value) > 0 AND k.key IN ({})",
+            vec!["?"; keys.len()].join(", ")
+        );
+        let mut statement = writer.prepare(&sql).map_err(|source| self.sqlite(source))?;
+        let rows = statement
+            .query_map(rusqlite::params_from_iter(keys), |row| {
+                Ok(Kept {
+                    source: row.get(0)?,
+                    key: row.get(1)?,
+                    value: row.get(2)?,
                 })
             })
             .map_err(|source| self.sqlite(source))?;
