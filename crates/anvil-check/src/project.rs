@@ -184,6 +184,12 @@ pub struct BaseInfo {
     pub commit: String,
 }
 
+/// Where a check's times go: its stages, and each rule's.
+struct Timed {
+    stages: Stages,
+    by_rule: Stages,
+}
+
 /// What checking found.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Report {
@@ -203,8 +209,12 @@ pub struct Report {
     pub symbols: usize,
     pub facts: usize,
     /// The analysis's stages, then `store` (the facts rules read), `library` (its relations
-    /// they read), and `evaluate.<rule>` for each rule.
+    /// they read), and `evaluate` (the rules).
     pub stages: Stages,
+    /// How long each rule took (`base.<rule>` against the base). The rules run at once, so
+    /// these overlap: they aren't stages.
+    #[serde(default)]
+    pub by_rule: Stages,
 }
 
 impl Report {
@@ -521,7 +531,10 @@ impl Project {
         analysis: &Analysis,
         base: Option<(&Base, &Analysis)>,
     ) -> Result<Report, Error> {
-        let mut stages = analysis.stages.clone();
+        let mut timed = Timed {
+            stages: analysis.stages.clone(),
+            by_rule: Stages::default(),
+        };
         let on = self
             .rules
             .iter()
@@ -533,10 +546,10 @@ impl Project {
             base: base.map(|(_, analysis)| &analysis.facts),
         };
         let databases = analysis.databases(base.map(|(_, analysis)| analysis));
-        let mut violations = self.violations(facts, databases, &running, "", &mut stages)?;
+        let mut violations = self.violations(facts, databases, &running, "", &mut timed)?;
         let in_base = match base {
             Some((_, base_analysis)) => {
-                stages.extend(base_analysis.stages.clone());
+                timed.stages.extend(base_analysis.stages.clone());
                 let comparable: Vec<&Rule> = running
                     .iter()
                     .copied()
@@ -544,7 +557,7 @@ impl Project {
                     .collect();
                 let facts = Facts::of(&base_analysis.facts);
                 let databases = base_analysis.databases(None);
-                Some(self.violations(facts, databases, &comparable, "base.", &mut stages)?)
+                Some(self.violations(facts, databases, &comparable, "base.", &mut timed)?)
             }
             None => None,
         };
@@ -562,7 +575,8 @@ impl Project {
             files: analysis.files,
             symbols,
             facts,
-            stages,
+            stages: timed.stages,
+            by_rule: timed.by_rule,
         })
     }
 
@@ -573,17 +587,25 @@ impl Project {
         databases: Databases,
         rules: &[&Rule],
         prefix: &str,
-        stages: &mut Stages,
+        timed: &mut Timed,
     ) -> Result<Vec<Violation>, Error> {
         let started = Instant::now();
         let mut store = Store::new(facts, rules, databases);
-        stages.push(format!("{prefix}store"), started.elapsed());
+        timed
+            .stages
+            .push(format!("{prefix}store"), started.elapsed());
         let started = Instant::now();
         store.evaluate_library(&self.library, rules)?;
-        stages.push(format!("{prefix}library"), started.elapsed());
+        timed
+            .stages
+            .push(format!("{prefix}library"), started.elapsed());
+        let started = Instant::now();
         let evaluated = evaluate(rules, &store)?;
+        timed
+            .stages
+            .push(format!("{prefix}evaluate"), started.elapsed());
         for (rule, took) in evaluated.took {
-            stages.push(format!("{prefix}evaluate.{rule}"), took);
+            timed.by_rule.push(format!("{prefix}{rule}"), took);
         }
         // Nothing waits for the store to be freed.
         std::thread::spawn(move || drop(store));

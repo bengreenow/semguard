@@ -475,7 +475,7 @@ dependencies = [
 [[package]]
 name = "datafox"
 version = "0.1.0"
-source = "git+https://github.com/leostera/datafox?rev=f2f40ba#f2f40bad9748b76166593516e2320bade74346f5"
+source = "git+https://github.com/leostera/datafox?rev=4dca0f7#4dca0f71d472941bd5c73a67e6b6706e223035c2"
 dependencies = [
  "async-trait",
  "rayon",

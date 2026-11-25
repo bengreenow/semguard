@@ -348,8 +348,10 @@ A typed `unwrap` rule finds 912 where the name finds 925.
 
 rust-analyzer runs build scripts and proc macros, as `cargo check`
 does; a rule naming a precise relation opts a project into that. The
-report's stages time the library (`library`) and each rule (`evaluate.<rule>`),
-and include `base.*` and `types` when they ran.
+report's stages time the library (`library`) and each rule
+(`evaluate.<rule>`), and include `base.*` and `types` when they ran.
+Since the rules run at once (RFD0005), `evaluate` is their stage, and
+each rule's own time is in the report's `rules_ms`.
 
 ### Rollout and validation
 

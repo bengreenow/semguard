@@ -8,6 +8,7 @@ use anvil_store::Reader;
 use datafox::{
     DatafoxClient, DatafoxConfig, Derived, FactStore, Layered, LayeredStorage, Storage, Value,
 };
+use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
@@ -350,12 +351,29 @@ pub struct Evaluated {
 /// # Errors
 /// If a rule can't be evaluated.
 pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> {
+    let running: Vec<&Rule> = rules
+        .iter()
+        .copied()
+        .filter(|rule| rule.severity != Severity::Off)
+        .collect();
+    let answer = |rule: &&Rule| {
+        let started = Instant::now();
+        store
+            .answers(rule)
+            .map(|answers| (answers, started.elapsed()))
+    };
+    // The rules read the facts in memory, and only read them, at once; the databases'
+    // runtime has one thread, so their rules run one at a time.
+    let answered: Vec<_> = if store.runtime.is_none() {
+        running.par_iter().map(answer).collect()
+    } else {
+        running.iter().map(answer).collect()
+    };
     let mut violations = Vec::new();
     let mut took = Vec::new();
-    for rule in rules.iter().filter(|rule| rule.severity != Severity::Off) {
-        let started = Instant::now();
-        let answers = store.answers(rule)?;
-        took.push((rule.name.clone(), started.elapsed()));
+    for (rule, answered) in running.iter().zip(answered) {
+        let (answers, elapsed) = answered?;
+        took.push((rule.name.clone(), elapsed));
         for bindings in answers {
             violations.push(Violation {
                 rule: rule.name.clone(),

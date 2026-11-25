@@ -218,6 +218,13 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
                 .map(|(stage, took)| (stage.to_owned(), json!(millis(took))))
                 .collect()
         ),
+        "rules_ms": Value::Object(
+            report
+                .by_rule
+                .iter()
+                .map(|(rule, took)| (rule.to_owned(), json!(millis(took))))
+                .collect()
+        ),
         "server": served.map(|served| json!({
             "answer": served.answer.as_str(),
             "waited_ms": millis(served.waited),
