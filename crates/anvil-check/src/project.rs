@@ -41,15 +41,20 @@ pub enum Error {
 /// `start` itself.
 #[must_use]
 pub fn find_root(start: &Path) -> PathBuf {
+    project_root(start).unwrap_or_else(|| start.to_path_buf())
+}
+
+/// The nearest directory from `start` up with an anvil.toml, else with an .anvil
+/// directory; `None` if `start` isn't in an anvil project.
+#[must_use]
+pub fn project_root(start: &Path) -> Option<PathBuf> {
     let has = |marker: &str| {
         start
             .ancestors()
             .find(|dir| dir.join(marker).exists())
             .map(Path::to_path_buf)
     };
-    has(crate::config::FILE)
-        .or_else(|| has(".anvil"))
-        .unwrap_or_else(|| start.to_path_buf())
+    has(crate::config::FILE).or_else(|| has(".anvil"))
 }
 
 /// Where per-file results are kept.

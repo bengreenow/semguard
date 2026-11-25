@@ -33,7 +33,7 @@ pub fn human(report: &Report, served: Option<&Served>) -> String {
         .filter(|violation| violation.status == Status::New)
         .collect();
     for violation in &new {
-        human_violation(&mut out, violation);
+        self::violation(&mut out, violation);
     }
     let errors = report.count(Severity::Deny);
     let warnings = report.count(Severity::Warn);
@@ -103,7 +103,8 @@ fn human_accepted(out: &mut String, report: &Report) {
     }
 }
 
-fn human_violation(out: &mut String, violation: &Violation) {
+/// A violation as `anvil check` prints it, and a blank line.
+pub fn violation(out: &mut String, violation: &Violation) {
     let _ = writeln!(
         out,
         "{}[{}]: {}",

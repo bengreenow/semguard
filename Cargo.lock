@@ -80,6 +80,7 @@ dependencies = [
  "datafox",
  "protobuf",
  "scip",
+ "serde",
  "serde_json",
  "tempfile",
 ]

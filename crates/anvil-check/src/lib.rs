@@ -16,5 +16,6 @@ pub use config::{Config, Severity};
 pub use evaluate::{Binding, Site, Status, Violation};
 pub use project::{
     Analysis, BaseInfo, CacheMode, Error, Project, Report, RuleInfo, Stages, find_root,
+    project_root,
 };
 pub use rules::Rule;

@@ -1,5 +1,6 @@
 //! `anvil`: check a project's rules, ask its graph questions, and print its facts.
 
+mod hook;
 mod init;
 mod render;
 mod server;
@@ -64,6 +65,12 @@ enum Command {
     Rules,
     /// Write an anvil.toml and a first rule, if the project has neither.
     Init,
+    /// Answer an agent's hook on stdin: record the project's violations when a turn
+    /// starts, and have the agent fix the ones it introduced before the turn ends.
+    Hook {
+        #[arg(value_enum)]
+        agent: hook::Agent,
+    },
     /// Run the server `anvil check` asks, in the foreground; or describe or stop it.
     Server {
         #[command(subcommand)]
@@ -137,6 +144,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Facts { relations } => facts(&root, &cache, &relations),
         Command::Rules => rules(&root),
         Command::Init => init::run(&root).map(|()| ExitCode::SUCCESS),
+        Command::Hook { agent } => Ok(hook_command(agent, &cache)),
         Command::Server { command } => {
             let home = Home::from_env().ok_or("no anvil home: set ANVIL_HOME, or HOME")?;
             server::run(&home, command)
@@ -155,7 +163,25 @@ enum Place<'a> {
 }
 
 fn check(root: &Path, cache: &CacheMode, place: &Place<'_>, format: Format) -> Result<ExitCode> {
-    let (report, served) = match place {
+    let (report, served) = checked(root, cache, place)?;
+    match format {
+        Format::Human => print!("{}", render::human(&report, served.as_ref())),
+        Format::Json => println!("{}", render::json(&report, served.as_ref())),
+    }
+    Ok(if report.passed() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+/// A check's report, and how the server answered if it did.
+fn checked(
+    root: &Path,
+    cache: &CacheMode,
+    place: &Place<'_>,
+) -> Result<(anvil_check::Report, Option<render::Served>)> {
+    Ok(match place {
         Place::Server(home) => match server::check(home, root) {
             Ok(Ok(checked)) => {
                 let served = render::Served {
@@ -173,16 +199,40 @@ fn check(root: &Path, cache: &CacheMode, place: &Place<'_>, format: Format) -> R
         },
         Place::Here => (check_here(root, cache)?, None),
         Place::Against(revision) => (check_against(root, cache, revision)?, None),
-    };
-    match format {
-        Format::Human => print!("{}", render::human(&report, served.as_ref())),
-        Format::Json => println!("{}", render::json(&report, served.as_ref())),
-    }
-    Ok(if report.passed() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
     })
+}
+
+/// `anvil hook`: what it can't do is printed for the person and exits 1, never 2, which
+/// Claude Code reads as "don't stop".
+fn hook_command(agent: hook::Agent, cache: &CacheMode) -> ExitCode {
+    let failed = |message: &str| {
+        eprintln!("anvil hook: {message}");
+        ExitCode::FAILURE
+    };
+    let Some(home) = Home::from_env() else {
+        return failed("no anvil home: set ANVIL_HOME, or HOME");
+    };
+    let mut input = String::new();
+    if let Err(err) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
+        return failed(&format!("reading the hook's input: {err}"));
+    }
+    let place = match cache {
+        CacheMode::Home(home) if ServerMode::from_env() == ServerMode::On => Place::Server(home),
+        _ => Place::Here,
+    };
+    let check = |root: &Path| {
+        checked(root, cache, &place)
+            .map(|(report, _)| report)
+            .map_err(|err| err.to_string())
+    };
+    match hook::answer(agent, &home, &input, &check) {
+        Ok(Some(answer)) => {
+            println!("{answer}");
+            ExitCode::SUCCESS
+        }
+        Ok(None) => ExitCode::SUCCESS,
+        Err(message) => failed(&message),
+    }
 }
 
 fn check_here(root: &Path, cache: &CacheMode) -> Result<anvil_check::Report> {
