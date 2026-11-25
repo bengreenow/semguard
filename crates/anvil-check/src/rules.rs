@@ -231,6 +231,15 @@ impl Relations {
                 }
             }
         }
+        for lint in crate::lint::named_in(program, &[]) {
+            if !anvil_ts::has_lint_rule(&lint) {
+                let mut message = format!("`{lint}` isn't one of oxlint's rules");
+                if let Some(close) = closest(&lint, anvil_ts::lint_rules()) {
+                    let _ = write!(message, " (did you mean `{close}`?)");
+                }
+                return Err(message);
+            }
+        }
         program.strata().map(drop).map_err(|err| err.to_string())
     }
 }

@@ -19,6 +19,7 @@ use oxc_syntax::symbol::{SymbolFlags, SymbolId};
 use rustc_hash::FxHashMap;
 
 use crate::id;
+use crate::lint::{Lint, parse_options};
 use crate::resolve::{Imports, Target};
 
 /// One declaration of the file.
@@ -62,12 +63,17 @@ impl ImportName {
 
 /// The facts of the project file at `path` (from the root, with `/`), whose text is
 /// `text`.
-pub fn extract(imports: &Imports, path: &str, text: &str) -> FactSet {
+///
+/// With `lint`, what oxlint finds in it too (`ts:lint`), if it parses without an error, as
+/// oxlint lints only such files.
+pub fn extract(imports: &Imports, linter: Option<&Lint>, path: &str, text: &str) -> FactSet {
     let mut out = Out::new(path, text);
     out.file();
     let source_type = SourceType::from_path(path).unwrap_or_default();
     let allocator = Allocator::default();
-    let parsed = Parser::new(&allocator, text, source_type).parse();
+    let parsed = Parser::new(&allocator, text, source_type)
+        .with_options(parse_options())
+        .parse();
     for error in parsed.diagnostics.errors() {
         let at = error
             .labels
@@ -87,10 +93,13 @@ pub fn extract(imports: &Imports, path: &str, text: &str) -> FactSet {
     if parsed.fatal_error {
         return out.finish();
     }
-    let semantic = SemanticBuilder::new()
-        .with_build_nodes(true)
-        .build(&parsed.program)
-        .semantic;
+    let linted = linter.filter(|_| parsed.diagnostics.is_empty());
+    // The linter needs a control flow graph, and more; extraction, only the nodes.
+    let builder = match linted {
+        Some(_) => SemanticBuilder::new_linter().with_check_syntax_error(false),
+        None => SemanticBuilder::new().with_build_nodes(true),
+    };
+    let mut semantic = builder.build(&parsed.program).semantic;
     let mut file = File {
         out,
         imports,
@@ -109,7 +118,16 @@ pub fn extract(imports: &Imports, path: &str, text: &str) -> FactSet {
     file.exports(&parsed.module_record);
     file.references();
     file.method_calls();
-    file.out.finish()
+    let File { mut out, .. } = file;
+    if let Some(lint) = linted {
+        semantic.set_irregular_whitespaces(parsed.irregular_whitespaces);
+        for (at, rule) in lint.run(path, semantic, &parsed.module_record, &allocator) {
+            let at_line = out.line_of(at);
+            let rule = out.str(&rule);
+            out.row("ts:lint", vec![out.path(), at_line.into(), rule]);
+        }
+    }
+    out.finish()
 }
 
 /// The facts being written, interned.

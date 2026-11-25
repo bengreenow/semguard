@@ -12,12 +12,14 @@ anvil-graph.workspace = true
 oxc_allocator = "0.160"
 oxc_ast = "0.160"
 oxc_ast_visit = "0.160"
+oxc_linter = { git = "https://github.com/oxc-project/oxc", tag = "crates_v0.160.0" }
 oxc_parser = "0.160"
 oxc_semantic = "0.160"
 oxc_span = "0.160"
 oxc_syntax = "0.160"
 oxc_resolver = "11"
 rustc-hash.workspace = true
+thiserror.workspace = true
 ignore.workspace = true
 
 [lints]

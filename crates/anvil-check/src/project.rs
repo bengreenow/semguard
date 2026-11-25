@@ -8,6 +8,7 @@ use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, core_facts};
 use anvil_rust::FileStats;
 use anvil_store::{FactDb, StoreError};
+use anvil_ts::Lint;
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
@@ -15,7 +16,7 @@ use crate::config::{Config, ConfigError, Severity};
 use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::store::Facts;
-use crate::{types, typescript};
+use crate::{lint, types, typescript};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -33,6 +34,8 @@ pub enum Error {
     Base(#[from] anvil_cache::BaseError),
     #[error("type facts: {0}")]
     Types(#[from] anvil_scip::ScipError),
+    #[error("oxlint: {0}")]
+    Lint(#[from] anvil_ts::LintError),
     #[error("the fact database: {0}")]
     Store(#[from] StoreError),
 }
@@ -311,7 +314,11 @@ impl Project {
         inputs: &Inputs,
         rules: &[&Rule],
     ) -> Result<Analysis, Error> {
-        self.analyze_tree(&self.root, cache, inputs, reads(rules, types::RELATION))
+        let wanted = Wanted {
+            types: reads(rules, types::RELATION),
+            lints: reads(rules, lint::RELATION).then(|| named_lints(&self.library, rules)),
+        };
+        self.analyze_tree(&self.root, cache, inputs, &wanted)
     }
 
     /// The rules that aren't off.
@@ -347,11 +354,14 @@ impl Project {
             .copied()
             .filter(|rule| !rule.needs_base())
             .collect();
-        let types = reads(
-            &running,
-            &format!("{}{}", crate::store::BASE, types::RELATION),
-        ) || reads(&alone, types::RELATION);
-        let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), types)?;
+        let wants = |relation: &str| {
+            reads(&running, &format!("{}{relation}", crate::store::BASE)) || reads(&alone, relation)
+        };
+        let wanted = Wanted {
+            types: wants(types::RELATION),
+            lints: wants(lint::RELATION).then(|| named_lints(&self.library, &running)),
+        };
+        let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
         let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
         analysis.stages = Stages(
             stages
@@ -367,7 +377,7 @@ impl Project {
         tree: &Path,
         cache: &CacheMode,
         inputs: &Inputs,
-        types: bool,
+        wanted: &Wanted,
     ) -> Result<Analysis, Error> {
         let mut stages = Stages::default();
         let key = anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
@@ -409,13 +419,18 @@ impl Project {
         let mut db = None;
         if languages.typescript {
             let home = project.as_ref().map(|(home, id)| (*home, id));
-            let (ts, opened) = self.typescript(tree, home, inputs, &mut stages, &mut facts)?;
+            let place = Place {
+                tree,
+                home,
+                lints: wanted.lints.as_deref(),
+            };
+            let (ts, opened) = self.typescript(&place, inputs, &mut stages, &mut facts)?;
             file_stats.by_stat += ts.by_stat;
             file_stats.by_content += ts.by_content;
             file_stats.computed += ts.computed;
             db = opened;
         }
-        if types {
+        if wanted.types {
             let keep = project
                 .as_ref()
                 .map(|(home, project)| types::Keep { home, project });
@@ -443,23 +458,30 @@ impl Project {
     /// the database), else into `facts`.
     fn typescript(
         &self,
-        tree: &Path,
-        home: Option<(&Home, &anvil_cache::ProjectId)>,
+        place: &Place<'_>,
         inputs: &Inputs,
         stages: &mut Stages,
         facts: &mut FactSet,
     ) -> Result<(FileStats, Option<Arc<FactDb>>), Error> {
+        let Place { tree, home, lints } = *place;
+        let lint = match lints {
+            Some(named) => Some(stages.time("ts.lint", || lint_for(tree, named, inputs))?),
+            None => None,
+        };
+        let lint = lint.as_ref();
         let excluded = |path: &str| self.config.excludes(path);
         let Some((home, id)) = home else {
             let extracted = stages.time("ts.extract", || {
-                typescript::in_memory(tree, &excluded, inputs)
+                typescript::in_memory(tree, &excluded, lint, inputs)
             });
             facts.extend(extracted.facts);
             return Ok((extracted.files, None));
         };
         let path = home.project_cache(id).join(database_name(tree, &self.root));
         let db = stages.time("ts.open", || FactDb::open(&path))?;
-        let synced = stages.time("ts.sync", || typescript::sync(&db, tree, &excluded, inputs))?;
+        let synced = stages.time("ts.sync", || {
+            typescript::sync(&db, tree, &excluded, lint, inputs)
+        })?;
         Ok((synced.files, Some(Arc::new(db))))
     }
 
@@ -563,6 +585,45 @@ fn database_name(tree: &Path, root: &Path) -> String {
     }
     let digest = anvil_cache::Digest::of_bytes(tree.as_os_str().as_encoded_bytes());
     format!("base-{}.db", digest.short(16))
+}
+
+/// What a check computes beyond each file's facts, because a rule reads it.
+struct Wanted {
+    /// Type facts, from rust-analyzer.
+    types: bool,
+    /// oxlint's findings, with the oxlint rules the project's rules name.
+    lints: Option<Vec<String>>,
+}
+
+/// Where a tree's TypeScript facts go: its fact database in `home`, if a cache is kept;
+/// linted with the oxlint rules `lints` name on too, if a rule reads `ts:lint`.
+#[derive(Clone, Copy)]
+struct Place<'a> {
+    tree: &'a Path,
+    home: Option<(&'a Home, &'a anvil_cache::ProjectId)>,
+    lints: Option<&'a [String]>,
+}
+
+/// The oxlint rules `library` and `rules` name in `ts:lint` atoms: sorted, once each.
+fn named_lints(library: &Library, rules: &[&Rule]) -> Vec<String> {
+    let mut found = lint::named_in(&library.program, &[]);
+    for rule in rules {
+        found.extend(lint::named_in(&rule.program, &rule.queries));
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// oxlint for the tree at `tree`, as its `.oxlintrc.json` configures it (read through
+/// `inputs`, so a change to it is a change), with the rules `named` on too.
+fn lint_for(tree: &Path, named: &[String], inputs: &Inputs) -> Result<Lint, Error> {
+    let path = tree.join(anvil_ts::LINT_CONFIG);
+    let text = inputs.read_to_string(&path).ok();
+    let config = text
+        .as_deref()
+        .map(|text| anvil_ts::LintConfig { path: &path, text });
+    Ok(Lint::new(config.as_ref(), named)?)
 }
 
 /// Whether one of `rules` reads `relation`.

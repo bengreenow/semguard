@@ -155,6 +155,22 @@ impl FactDb {
         Ok(usize::try_from(count).unwrap_or(0))
     }
 
+    /// The database's `key`, as [`Writer::set_meta`] recorded it; none if it never did.
+    ///
+    /// # Errors
+    /// If the database can't be read.
+    pub fn meta(&self, key: &str) -> Result<Option<String>, StoreError> {
+        let writer = self.writer();
+        let mut select = writer
+            .prepare_cached("SELECT value FROM meta WHERE key = ?1")
+            .map_err(|source| self.sqlite(source))?;
+        let mut rows = select.query([key]).map_err(|source| self.sqlite(source))?;
+        let row = rows.next().map_err(|source| self.sqlite(source))?;
+        row.map(|row| row.get(0))
+            .transpose()
+            .map_err(|source| self.sqlite(source))
+    }
+
     /// The relations the database has, sorted.
     #[must_use]
     pub fn relations(&self) -> Vec<String> {

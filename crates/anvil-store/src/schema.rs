@@ -9,8 +9,9 @@ use std::fmt::Write as _;
 
 use rusqlite::Connection;
 
-/// The schema's version: a database written with another is rebuilt.
-pub const VERSION: i64 = 4;
+/// The schema's version, and of what's extracted into it: a database written with another
+/// is rebuilt. 5: files parsed as oxlint parses them, and `ts:lint`.
+pub const VERSION: i64 = 5;
 
 /// What a column of a relation holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

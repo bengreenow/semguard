@@ -4,11 +4,16 @@
 mod derive;
 mod extract;
 pub mod id;
+mod lint;
 mod resolve;
 mod walk;
 
 pub use derive::{Dep, cycles, directories};
 pub use extract::extract;
+pub use lint::{
+    CONFIG as LINT_CONFIG, Config as LintConfig, Lint, LintError, OXC, has_rule as has_lint_rule,
+    rules as lint_rules,
+};
 pub use resolve::{Imports, Target};
 pub use walk::{Walk, is_config, is_source, relative, walk};
 
@@ -25,4 +30,5 @@ pub const RELATIONS: &[(&str, usize)] = &[
     ("ts:unresolved", 2),
     ("ts:method_call", 4),
     ("ts:parse_error", 3),
+    ("ts:lint", 3),
 ];

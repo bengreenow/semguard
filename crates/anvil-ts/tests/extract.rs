@@ -17,7 +17,7 @@ fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 fn facts_of(root: &Path, path: &str) -> FactSet {
     let text = std::fs::read_to_string(root.join(path)).unwrap();
-    extract(&Imports::new(root), path, &text)
+    extract(&Imports::new(root), None, path, &text)
 }
 
 fn rows(facts: &FactSet, relation: &str) -> Vec<String> {

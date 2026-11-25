@@ -210,6 +210,19 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// Records `value` as the database's `key`: what its facts were extracted under, beside
+    /// each source's content.
+    ///
+    /// # Errors
+    /// If a write fails.
+    pub fn set_meta(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+        self.transaction
+            .prepare_cached("INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)")
+            .and_then(|mut upsert| upsert.execute(params![key, value]))
+            .map_err(|source| self.sqlite(source))?;
+        Ok(())
+    }
+
     /// The id of `source`, recorded now with its digest, stamp and number of facts, and
     /// whether it was already there.
     fn source_id(

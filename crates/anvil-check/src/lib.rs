@@ -5,6 +5,7 @@ pub mod compare;
 pub mod config;
 mod database;
 pub mod evaluate;
+mod lint;
 pub mod project;
 pub mod rules;
 pub mod store;
