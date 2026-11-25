@@ -1,0 +1,18 @@
+{
+  "name": "anvil",
+  "version": "0.1.0",
+  "description": "Checks the project's anvil rules as a turn ends, and has the agent fix the violations the turn introduced.",
+  "author": {
+    "name": "Leandro Ostera",
+    "url": "https://github.com/leostera"
+  },
+  "homepage": "https://anvil.leostera.dev",
+  "repository": "https://github.com/leostera/anvil",
+  "license": "MIT",
+  "keywords": [
+    "anvil",
+    "architecture",
+    "datalog",
+    "rules"
+  ]
+}

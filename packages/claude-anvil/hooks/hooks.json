@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${ANVIL_BIN:-anvil} hook claude",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${ANVIL_BIN:-anvil} hook claude",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
