@@ -145,9 +145,8 @@ directly or through the library, and `Scope::Project` otherwise. Reading
 syntax together with a relation that isn't `of_a_file` is a load error.
 
 Each rule's key is the digest of its name, its source, the library's
-source and the extraction's key (the extractor's version and
-oxlint's configuration). A key changes whenever anything that could change what the
-rule finds changes.
+source and the extractor's version. A key changes whenever anything that
+could change what the rule finds changes.
 
 ### Checking a file
 

@@ -275,7 +275,6 @@ fn method_calls_are_by_name() {
 fn syntax_of(root: &Path, path: &str) -> FactSet {
     let text = std::fs::read_to_string(root.join(path)).unwrap();
     let extraction = anvil_ts::Extraction {
-        lint: None,
         syntax: anvil_ts::Syntax::Wanted,
     };
     extract(&Imports::new(root), extraction, path, &text)

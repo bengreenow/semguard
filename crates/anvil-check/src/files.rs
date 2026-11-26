@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::Digest;
 use anvil_graph::FactSet;
-use anvil_ts::Syntax;
+use anvil_ts::{Extraction, Syntax};
 use datafox::{DatafoxEnvironment, PlanningCache};
 use serde::{Deserialize, Serialize};
 
@@ -37,10 +37,11 @@ pub struct FileChecks<'a> {
 }
 
 impl<'a> FileChecks<'a> {
-    /// The checks of those of `rules` that read one file at a time, in files extracted as
-    /// `extraction` (an [`anvil_ts::Extraction`]'s key) says.
+    /// The checks of those of `rules` that read one file at a time, in files extracted by
+    /// this version of the extractor.
     #[must_use]
-    pub fn new(library: &'a Library, rules: &[&'a Rule], extraction: &str) -> Self {
+    pub fn new(library: &'a Library, rules: &[&'a Rule]) -> Self {
+        let extractor = anvil_ts::extractor_key();
         let rules: Vec<&Rule> = rules
             .iter()
             .copied()
@@ -48,7 +49,7 @@ impl<'a> FileChecks<'a> {
             .collect();
         let keys = rules
             .iter()
-            .map(|rule| Digest::of_parts([rule.digest.as_ref(), extraction.as_bytes()]).to_string())
+            .map(|rule| Digest::of_parts([rule.digest.as_ref(), extractor.as_bytes()]).to_string())
             .collect();
         let took = (0..=rules.len()).map(|_| AtomicU64::new(0)).collect();
         let environment = DatafoxEnvironment::builder()
@@ -75,6 +76,14 @@ impl<'a> FileChecks<'a> {
             Syntax::Unwanted
         } else {
             Syntax::Wanted
+        }
+    }
+
+    /// How files are extracted for these checks: with their syntax if one reads it.
+    #[must_use]
+    pub fn extraction(&self) -> Extraction {
+        Extraction {
+            syntax: self.syntax(),
         }
     }
 

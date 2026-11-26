@@ -5,7 +5,7 @@ use anvil_graph::{FactSet, FactValue};
 use oxc_allocator::Allocator;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ExportDefaultDeclarationKind, Expression, JSXElementName, PropertyKey};
-use oxc_parser::Parser;
+use oxc_parser::{ParseOptions, Parser};
 use oxc_semantic::{AstNodes, Scoping, SemanticBuilder};
 use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::module_record::{
@@ -17,7 +17,6 @@ use oxc_syntax::symbol::{SymbolFlags, SymbolId};
 use rustc_hash::FxHashMap;
 
 use crate::id;
-use crate::lint::parse_options;
 use crate::out::{Out, To};
 use crate::resolve::{Imports, Target};
 use crate::{Extraction, Syntax};
@@ -55,10 +54,8 @@ impl ImportName {
 /// The facts of the project file at `path` (from the root, with `/`), whose text is
 /// `text`.
 ///
-/// With a linter, what oxlint finds in it too (`ts:lint`), if it parses without an error,
-/// as oxlint lints only such files; with its syntax wanted, its syntax facts.
-pub fn extract(imports: &Imports, extraction: Extraction<'_>, path: &str, text: &str) -> FactSet {
-    let linter = extraction.lint;
+/// With its syntax wanted, its syntax facts too.
+pub fn extract(imports: &Imports, extraction: Extraction, path: &str, text: &str) -> FactSet {
     let mut out = Out::new(path, text);
     out.file();
     let source_type = SourceType::from_path(path).unwrap_or_default();
@@ -85,13 +82,10 @@ pub fn extract(imports: &Imports, extraction: Extraction<'_>, path: &str, text: 
     if parsed.fatal_error {
         return out.finish();
     }
-    let linted = linter.filter(|_| parsed.diagnostics.is_empty());
-    // The linter needs a control flow graph, and more; extraction, only the nodes.
-    let builder = match linted {
-        Some(_) => SemanticBuilder::new_linter().with_check_syntax_error(false),
-        None => SemanticBuilder::new().with_build_nodes(true),
-    };
-    let mut semantic = builder.build(&parsed.program).semantic;
+    let semantic = SemanticBuilder::new()
+        .with_build_nodes(true)
+        .build(&parsed.program)
+        .semantic;
     let mut file = File {
         out,
         imports,
@@ -122,15 +116,17 @@ pub fn extract(imports: &Imports, extraction: Extraction<'_>, path: &str, text: 
             program,
         );
     }
-    if let Some(lint) = linted {
-        semantic.set_irregular_whitespaces(parsed.irregular_whitespaces);
-        for (at, rule) in lint.run(path, semantic, &parsed.module_record, &allocator) {
-            let at_line = out.line_of(at);
-            let rule = out.str(&rule);
-            out.row("ts:lint", vec![out.path(), at_line.into(), rule]);
-        }
-    }
     out.finish()
+}
+
+/// How files are parsed: their regular expressions too, and a `return` outside a function
+/// (as `CommonJS` modules have) isn't an error.
+fn parse_options() -> ParseOptions {
+    ParseOptions {
+        parse_regular_expression: true,
+        allow_return_outside_function: true,
+        ..ParseOptions::default()
+    }
 }
 
 /// A file being read: its semantic model and what was found so far.

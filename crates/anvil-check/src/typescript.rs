@@ -35,24 +35,20 @@ pub struct Extracted {
     pub checked: Checked,
 }
 
-/// Every TypeScript fact of the tree at `root` but their syntax, extracted in parallel as
-/// `extraction` asks, each file checked by `checks`.
+/// Every TypeScript fact of the tree at `root` but their syntax, extracted in parallel,
+/// each file checked by `checks`.
 ///
 /// # Errors
 /// If a rule can't be evaluated.
 pub fn in_memory(
     root: &Path,
     excluded: Excluded<'_>,
-    extraction: Extraction<'_>,
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Extracted, EvalError> {
     let walk = anvil_ts::walk(root, excluded, inputs);
     let imports = Imports::new(root);
-    let extraction = Extraction {
-        syntax: checks.syntax(),
-        ..extraction
-    };
+    let extraction = checks.extraction();
     let extracted: Vec<Done> = walk
         .sources
         .par_iter()
@@ -87,23 +83,19 @@ pub fn in_memory(
 }
 
 /// What `checks` find in every TypeScript file of the tree at `root`, extracted in
-/// parallel as `extraction` asks: each file's facts are dropped once it's checked.
+/// parallel: each file's facts are dropped once it's checked.
 ///
 /// # Errors
 /// If a rule can't be evaluated.
 pub fn check_files(
     root: &Path,
     excluded: Excluded<'_>,
-    extraction: Extraction<'_>,
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Checked, EvalError> {
     let walk = anvil_ts::walk(root, excluded, inputs);
     let imports = Imports::new(root);
-    let extraction = Extraction {
-        syntax: checks.syntax(),
-        ..extraction
-    };
+    let extraction = checks.extraction();
     let found: Vec<Result<Vec<Vec<Answer>>, EvalError>> = walk
         .sources
         .par_iter()
@@ -125,7 +117,7 @@ pub fn check_files(
 /// `checks`' rules found in it.
 fn extract_checked(
     imports: &Imports,
-    extraction: Extraction<'_>,
+    extraction: Extraction,
     checks: &FileChecks<'_>,
     path: &str,
     text: &str,
@@ -257,9 +249,9 @@ const CHECKED: &str = "checked";
 
 /// Brings the database up to date with the tree at `root`: extracts the sources that
 /// changed, forgets the ones that went away, extracts again those whose imports now
-/// resolve elsewhere, then derives directories and cycles. Files are extracted as
-/// `extraction` asks: when they were extracted otherwise (or by another version of the
-/// extractor), into an empty database, as the relations' columns may be others. Every
+/// resolve elsewhere, then derives directories and cycles. Files extracted by another
+/// version of the extractor are extracted again, into an empty database, as the
+/// relations' columns may be others. Every
 /// file extracted is checked by `checks`, and so is every file one of their rules hasn't
 /// checked yet; what they find is kept with the file's facts. One transaction: a check
 /// sees the facts before it or after it.
@@ -270,16 +262,12 @@ pub fn sync(
     db: &FactDb,
     root: &Path,
     excluded: Excluded<'_>,
-    extraction: Extraction<'_>,
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Synced, SyncError> {
     let walk = anvil_ts::walk(root, excluded, inputs);
-    let extraction = Extraction {
-        syntax: checks.syntax(),
-        ..extraction
-    };
-    let extracted = Digest::of_bytes(extraction.key().as_bytes()).to_string();
+    let extraction = checks.extraction();
+    let extracted = Digest::of_bytes(anvil_ts::extractor_key().as_bytes()).to_string();
     let again = db.meta(EXTRACTED)?.unwrap_or_default() != extracted;
     let known: FxHashMap<String, SourceRecord> = if again {
         FxHashMap::default()
@@ -339,7 +327,7 @@ pub enum SyncError {
 /// What writing a plan extracts and checks files with.
 struct Work<'a> {
     imports: &'a Imports,
-    extraction: Extraction<'a>,
+    extraction: Extraction,
     checks: &'a FileChecks<'a>,
     walk: &'a Walk,
     /// Whether every file is extracted again, into an empty database.

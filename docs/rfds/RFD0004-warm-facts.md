@@ -226,6 +226,15 @@ Each plugin wires its agent's hooks to it.
 
 Built as above, except where this says otherwise.
 
+- **oxlint, removed (2026-11-26).** anvil embedded oxlint and made its
+  findings `ts:lint(File, Line, Rule)` facts. No rule used them: not
+  anvil's own rules, not the anti-slop pack, and none of the 456 code
+  rules found in 62 projects' agent instructions needed oxlint (the
+  survey behind RFD0005's follow-up). Embedding it pinned every oxc
+  crate to oxlint's unpublished git tag and was one of the heaviest
+  crates to build, for what running oxlint itself already gives. Rules
+  about how code is written read the syntax facts (RFD0005) instead.
+
 - **datafox.** `evaluate_streaming` and `LayeredStorage` as proposed;
   a clause's matches go on in batches of 256, and a batch's lookups are
   one `get_facts_many`. A `Storage` can estimate how many rows a pattern

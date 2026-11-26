@@ -260,24 +260,6 @@ impl Relations {
                 }
             }
         }
-        for lint in crate::lint::named_in(program, &[]) {
-            match anvil_ts::lint_rule(&lint) {
-                anvil_ts::LintRule::Runs => {}
-                anvil_ts::LintRule::NeedsTypes => {
-                    return Err(format!(
-                        "`{lint}` needs a type checker, which the oxlint anvil embeds doesn't \
-                         have: it would never find anything"
-                    ));
-                }
-                anvil_ts::LintRule::Unknown => {
-                    let mut message = format!("`{lint}` isn't one of oxlint's rules");
-                    if let Some(close) = closest(&lint, anvil_ts::lint_rules()) {
-                        let _ = write!(message, " (did you mean `{close}`?)");
-                    }
-                    return Err(message);
-                }
-            }
-        }
         program.strata().map(drop).map_err(|err| err.to_string())
     }
 }

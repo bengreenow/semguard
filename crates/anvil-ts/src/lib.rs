@@ -8,7 +8,6 @@ mod extract;
 pub mod id;
 mod identifiers;
 mod ids;
-mod lint;
 mod out;
 mod repeated;
 mod resolve;
@@ -20,10 +19,6 @@ mod walk;
 
 pub use derive::{Dep, cycles, directories};
 pub use extract::extract;
-pub use lint::{
-    CONFIG as LINT_CONFIG, Config as LintConfig, Lint, LintError, LintRule, OXC, lint_rule,
-    rules as lint_rules,
-};
 pub use resolve::{Imports, Target};
 pub use walk::{Walk, is_config, is_source, relative, walk};
 
@@ -110,27 +105,21 @@ pub enum Syntax {
 
 /// What's extracted of a file beyond its declarations, references, imports and exports.
 #[derive(Clone, Copy, Default)]
-pub struct Extraction<'l> {
-    /// What oxlint finds in it (`ts:lint`), with this linter.
-    pub lint: Option<&'l Lint>,
+pub struct Extraction {
     pub syntax: Syntax,
 }
 
-impl Extraction<'_> {
-    /// What files extracted so have but their syntax, as text: what a database's files
-    /// were extracted with, so a change to it extracts them again. Syntax facts aren't
-    /// kept, so whether they're extracted isn't part of it.
-    #[must_use]
-    pub fn key(&self) -> String {
-        let (extractor, version) = EXTRACTOR;
-        let lint = self.lint.map_or("", Lint::key);
-        format!("{extractor}/{version};lint={lint}")
-    }
+/// What a database's files were extracted with, as text, so a change to it extracts them
+/// again. Syntax facts aren't kept, so whether they're extracted isn't part of it.
+#[must_use]
+pub fn extractor_key() -> String {
+    let (extractor, version) = EXTRACTOR;
+    format!("{extractor}/{version}")
 }
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 3);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 4);
 
 /// The TypeScript relations, with their arities.
 pub const RELATIONS: &[(&str, usize)] = &[
@@ -141,7 +130,6 @@ pub const RELATIONS: &[(&str, usize)] = &[
     ("ts:unresolved", 2),
     ("ts:method_call", 4),
     ("ts:parse_error", 3),
-    ("ts:lint", 3),
     // The syntax facts, extracted only when asked: see `SYNTAX`.
     ("ts:expr", 6),
     ("ts:operand", 3),

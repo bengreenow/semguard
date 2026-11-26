@@ -6,7 +6,6 @@ pub mod config;
 mod database;
 pub mod evaluate;
 pub mod files;
-mod lint;
 pub mod project;
 pub mod rules;
 pub mod store;
