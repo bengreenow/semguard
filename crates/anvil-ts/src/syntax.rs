@@ -60,9 +60,10 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
     }
 
     fn visit_expression(&mut self, expression: &Expression<'a>) {
-        if let Some((id, kind, span)) = values::expression(&mut self.cx, expression) {
-            let text = self.cx.text(span);
-            self.repeats.note(id, kind, text, span);
+        if let Some(written) = values::expression(&mut self.cx, expression) {
+            let text = self.cx.text(written.span);
+            self.repeats
+                .note(written.id, written.kind, text, written.span);
         }
         walk_expression(self, expression);
     }

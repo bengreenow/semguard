@@ -441,39 +441,17 @@ impl Project {
             }
             CacheMode::Disabled => (FileCache::disabled(), None),
         };
-        let excluded = |path: &str| self.config.excludes(path);
         let languages = self.config.languages;
-        let mut method_calls = Vec::new();
-        let mut checked = Checked::default();
-        let (graph, mut facts, mut file_stats) = if languages.rust {
-            let rust = anvil_rust::analyze(tree, &files, &excluded, inputs, &wanted.rust)?;
-            method_calls = rust.method_calls;
-            stages.push("rust.workspace", rust.stages.workspace);
-            stages.push("rust.load", rust.stages.load);
-            stages.push("rust.resolve", rust.stages.resolve);
-            stages.push("rust.symbols", rust.stages.resolving.symbols);
-            stages.push("rust.references", rust.stages.resolving.references);
-            stages.push("rust.facts", rust.stages.resolving.facts);
-            let checks = FileChecks::new(&self.library, &wanted.rust_files, Language::Rust);
-            let started = Instant::now();
-            let (found, _) = rust_files::check(&checks, &rust.sources, &files)?;
-            stages.push("rust.files", started.elapsed());
-            checked = found;
-            stages.time("cache.save", || files.save());
-            let facts = stages.time("derive", || {
-                let wanted = |relation: &str| wanted.references.contains(&relation);
-                let mut facts = core_facts_of(&rust.graph, &wanted).facts;
-                facts.extend(rust.facts);
-                facts
-            });
-            (rust.graph, facts, rust.files)
+        let RustAnalysis {
+            graph,
+            mut facts,
+            files: mut file_stats,
+            method_calls,
+            mut checked,
+        } = if languages.rust {
+            self.analyze_rust(tree, &files, inputs, wanted, &mut stages)?
         } else {
-            let none = FileStats {
-                by_stat: 0,
-                by_content: 0,
-                computed: 0,
-            };
-            (Graph::new(), FactSet::new(), none)
+            RustAnalysis::none()
         };
         let mut db = None;
         if languages.typescript {
@@ -506,6 +484,44 @@ impl Project {
             checked,
             files: file_stats,
             stages,
+        })
+    }
+
+    /// The Rust tree at `tree`: its graph and facts, and what the rules that read one
+    /// file at a time find in its files.
+    fn analyze_rust(
+        &self,
+        tree: &Path,
+        files: &FileCache,
+        inputs: &Inputs,
+        wanted: &Wanted,
+        stages: &mut Stages,
+    ) -> Result<RustAnalysis, Error> {
+        let excluded = |path: &str| self.config.excludes(path);
+        let rust = anvil_rust::analyze(tree, files, &excluded, inputs, &wanted.rust)?;
+        stages.push("rust.workspace", rust.stages.workspace);
+        stages.push("rust.load", rust.stages.load);
+        stages.push("rust.resolve", rust.stages.resolve);
+        stages.push("rust.symbols", rust.stages.resolving.symbols);
+        stages.push("rust.references", rust.stages.resolving.references);
+        stages.push("rust.facts", rust.stages.resolving.facts);
+        let checks = FileChecks::new(&self.library, &wanted.rust_files, Language::Rust);
+        let started = Instant::now();
+        let checked = rust_files::check(&checks, &rust.sources, files)?;
+        stages.push("rust.files", started.elapsed());
+        stages.time("cache.save", || files.save());
+        let facts = stages.time("derive", || {
+            let wanted = |relation: &str| wanted.references.contains(&relation);
+            let mut facts = core_facts_of(&rust.graph, &wanted).facts;
+            facts.extend(rust.facts);
+            facts
+        });
+        Ok(RustAnalysis {
+            graph: rust.graph,
+            facts,
+            files: rust.files,
+            method_calls: rust.method_calls,
+            checked,
         })
     }
 
@@ -793,6 +809,29 @@ struct Wanted<'r> {
     files: Vec<&'r Rule>,
     /// The rules that check each Rust file, with its syntax.
     rust_files: Vec<&'r Rule>,
+}
+
+/// A tree's Rust: its graph and facts, how its files were found, its method calls (for
+/// type facts), and what its files' checks found.
+struct RustAnalysis {
+    graph: Graph,
+    facts: FactSet,
+    files: FileStats,
+    method_calls: Vec<MethodCallSite>,
+    checked: Checked,
+}
+
+impl RustAnalysis {
+    /// A tree with no Rust.
+    fn none() -> Self {
+        Self {
+            graph: Graph::new(),
+            facts: FactSet::new(),
+            files: FileStats::default(),
+            method_calls: Vec::new(),
+            checked: Checked::default(),
+        }
+    }
 }
 
 /// Where a tree's TypeScript facts go: its fact database in `home`, if a cache is kept;

@@ -40,7 +40,7 @@ impl KeptFile {
 }
 
 /// What `checks` find in each of `sources`: kept in `cache` if it was, else found now
-/// and kept. How many files were checked now.
+/// and kept.
 ///
 /// # Errors
 /// If a rule can't be evaluated.
@@ -48,10 +48,10 @@ pub fn check(
     checks: &FileChecks<'_>,
     sources: &[LoadedFile],
     cache: &FileCache,
-) -> Result<(Checked, usize), EvalError> {
+) -> Result<Checked, EvalError> {
     let mut checked = Checked::default();
     if checks.is_empty() {
-        return Ok((checked, 0));
+        return Ok(checked);
     }
     let kept: Kept = cache.kept(KEPT).unwrap_or_default();
     let keys = checks.keys();
@@ -68,8 +68,8 @@ pub fn check(
             Ok((checks.check(&facts)?, true))
         })
         .collect::<Result<_, EvalError>>()?;
-    let now = found.iter().filter(|(_, now)| *now).count();
-    if now > 0 || kept.len() != sources.len() {
+    let checked_now = found.iter().any(|(_, now)| *now);
+    if checked_now || kept.len() != sources.len() {
         let keep: Kept = sources
             .iter()
             .zip(&found)
@@ -92,5 +92,5 @@ pub fn check(
         checked.add(checks, answers);
     }
     checked.took = checks.took();
-    Ok((checked, now))
+    Ok(checked)
 }

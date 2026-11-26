@@ -217,17 +217,15 @@ pub fn core_facts_of(graph: &Graph, wanted: &dyn Fn(&str) -> bool) -> CoreFacts 
     if wanted("ref") || wanted("fan_in") {
         reference_facts(graph, &id, &mut atoms, &mut facts, wanted);
     }
-    let (deps, cycles) = if wanted("dep") || wanted("scc") || wanted("scc_member") {
-        dependency_facts(graph, &id, &mut facts)
-    } else {
-        (Vec::new(), Vec::new())
-    };
-
-    CoreFacts {
+    let mut core = CoreFacts {
         facts,
-        deps,
-        cycles,
+        deps: Vec::new(),
+        cycles: Vec::new(),
+    };
+    if wanted("dep") || wanted("scc") || wanted("scc_member") {
+        dependency_facts(graph, &id, &mut core);
     }
+    core
 }
 
 /// `ref` and `fan_in`, of those `wanted`.
@@ -276,27 +274,26 @@ fn reference_facts(
     }
 }
 
-/// `dep`, `scc` and `scc_member`, and what they were computed from.
-fn dependency_facts(
-    graph: &Graph,
-    id: &dyn Fn(SymbolIx) -> FactValue,
-    facts: &mut FactSet,
-) -> (Vec<Dep>, Vec<Cycle>) {
+/// `dep`, `scc` and `scc_member` into `core`, with what they were computed from.
+fn dependency_facts(graph: &Graph, id: &dyn Fn(SymbolIx) -> FactValue, core: &mut CoreFacts) {
     let deps = lift(graph);
     for dep in &deps {
-        facts.insert("dep", vec![id(dep.parent), id(dep.from), id(dep.to)]);
+        core.facts
+            .insert("dep", vec![id(dep.parent), id(dep.from), id(dep.to)]);
     }
     let cycles = cycles(&deps);
     for (scc, cycle) in cycles.iter().enumerate() {
-        facts.insert(
+        core.facts.insert(
             "scc",
             vec![id(cycle.parent), scc.into(), cycle.members.len().into()],
         );
         for &member in &cycle.members {
-            facts.insert("scc_member", vec![scc.into(), id(member)]);
+            core.facts
+                .insert("scc_member", vec![scc.into(), id(member)]);
         }
     }
-    (deps, cycles)
+    core.deps = deps;
+    core.cycles = cycles;
 }
 
 #[cfg(test)]

@@ -29,10 +29,27 @@ const VERSION: u32 = 1;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     names: Vec<Name>,
-    /// From, to (in `names`), the kind, and the line.
-    refs: Vec<(u32, u32, u8, u32)>,
-    /// Where, what was written, and the line.
-    unresolved: Vec<(u32, String, u32)>,
+    refs: Vec<RecordedRef>,
+    unresolved: Vec<RecordedUnresolved>,
+}
+
+/// A reference an entry recorded. Its ends index the entry's names; its kind indexes
+/// [`KINDS`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct RecordedRef {
+    from: u32,
+    to: u32,
+    kind: u8,
+    line: u32,
+}
+
+/// A path an entry recorded as naming nothing known, written in the symbol `from`
+/// indexes in the entry's names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct RecordedUnresolved {
+    from: u32,
+    path: String,
+    line: u32,
 }
 
 /// A symbol as an entry names it.
@@ -44,6 +61,13 @@ enum Name {
 
 /// Every instance's entry, by its key.
 pub type Resolutions = FxHashMap<String, Entry>;
+
+/// What resolving every instance's references found, by instance key, and how many
+/// instances were replayed rather than resolved.
+pub(super) struct Referenced {
+    pub(super) resolutions: Resolutions,
+    pub(super) replayed: usize,
+}
 
 /// An entry being written while an instance is resolved.
 #[derive(Default)]
@@ -166,12 +190,10 @@ impl Builder<'_> {
     /// again.
     pub(super) fn replay(&mut self, entry: &Entry, file: &Arc<str>) -> bool {
         let count = entry.names.len();
-        let whole = entry.refs.iter().all(|&(from, to, kind, _)| {
-            (from as usize) < count && (to as usize) < count && usize::from(kind) < KINDS.len()
-        }) && entry
-            .unresolved
-            .iter()
-            .all(|(from, _, _)| (*from as usize) < count);
+        let named = |at: u32| (at as usize) < count;
+        let whole = entry.refs.iter().all(|recorded| {
+            named(recorded.from) && named(recorded.to) && usize::from(recorded.kind) < KINDS.len()
+        }) && entry.unresolved.iter().all(|recorded| named(recorded.from));
         let found: Option<Vec<Option<SymbolIx>>> = entry
             .names
             .iter()
@@ -192,19 +214,20 @@ impl Builder<'_> {
                 (_, ix) => ix.expect("every project symbol was found"),
             })
             .collect();
-        for &(from, to, kind, line) in &entry.refs {
+        for recorded in &entry.refs {
             self.graph.add_ref(Reference {
-                from: symbols[from as usize],
-                to: symbols[to as usize],
-                kind: KINDS[usize::from(kind)],
+                from: symbols[recorded.from as usize],
+                to: symbols[recorded.to as usize],
+                kind: KINDS[usize::from(recorded.kind)],
                 site: Location {
                     file: Arc::clone(file),
-                    line,
+                    line: recorded.line,
                 },
             });
         }
-        for (from, path, line) in &entry.unresolved {
-            self.unresolved(symbols[*from as usize], path, file, *line);
+        for recorded in &entry.unresolved {
+            let from = symbols[recorded.from as usize];
+            self.unresolved(from, &recorded.path, file, recorded.line);
         }
         true
     }
@@ -224,7 +247,12 @@ impl Builder<'_> {
             Target::External(path) => Name::External(path.clone()),
         };
         let to = recording.name(to);
-        recording.entry.refs.push((from, to, code_of(kind), line));
+        recording.entry.refs.push(RecordedRef {
+            from,
+            to,
+            kind: code_of(kind),
+            line,
+        });
     }
 
     /// Records a path from `from` that resolved to nothing.
@@ -236,10 +264,11 @@ impl Builder<'_> {
         line: u32,
     ) {
         let from = recording.name(Name::Symbol(self.graph.symbol(from).id.to_string()));
-        recording
-            .entry
-            .unresolved
-            .push((from, path.to_owned(), line));
+        recording.entry.unresolved.push(RecordedUnresolved {
+            from,
+            path: path.to_owned(),
+            line,
+        });
     }
 }
 

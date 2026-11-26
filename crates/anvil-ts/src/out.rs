@@ -22,7 +22,7 @@ pub(crate) struct Out {
     lines: Vec<u32>,
     strings: FxHashMap<String, Arc<str>>,
     facts: FactSet,
-    deps: rustc_hash::FxHashSet<(String, String, String)>,
+    deps: rustc_hash::FxHashSet<id::Lifted<String>>,
 }
 
 impl Out {
@@ -116,9 +116,12 @@ impl Out {
         );
         if let To::Project(target) = to {
             let (from_chain, to_chain) = (id::chain(from), id::chain(target));
-            if let Some((parent, a, b)) = id::lift(&from_chain, &to_chain) {
-                self.deps
-                    .insert((parent.to_owned(), a.to_owned(), b.to_owned()));
+            if let Some(lifted) = id::lift(&from_chain, &to_chain) {
+                self.deps.insert(id::Lifted {
+                    parent: lifted.parent.to_owned(),
+                    from: lifted.from.to_owned(),
+                    to: lifted.to.to_owned(),
+                });
             }
         }
     }
@@ -127,8 +130,12 @@ impl Out {
     pub(crate) fn finish(mut self) -> FactSet {
         let mut deps: Vec<_> = std::mem::take(&mut self.deps).into_iter().collect();
         deps.sort_unstable();
-        for (parent, from, to) in deps {
-            let tuple = vec![self.str(&parent), self.str(&from), self.str(&to)];
+        for dep in deps {
+            let tuple = vec![
+                self.str(&dep.parent),
+                self.str(&dep.from),
+                self.str(&dep.to),
+            ];
             self.row("dep", tuple);
         }
         self.facts.dedup();

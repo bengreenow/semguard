@@ -57,15 +57,28 @@ pub fn chain(id: &str) -> Vec<&str> {
     chain
 }
 
+/// A reference lifted to its ends' lowest common ancestor (`dep`): that ancestor, and its
+/// two children that contain the ends.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Lifted<T> {
+    pub parent: T,
+    pub from: T,
+    pub to: T,
+}
+
 /// A reference from `from` to `to`, two project symbols, lifted to their lowest common
-/// ancestor: the two children of it that contain the ends. Nothing when one end contains
-/// the other.
-pub fn lift<'a>(from: &[&'a str], to: &[&'a str]) -> Option<(&'a str, &'a str, &'a str)> {
+/// ancestor. Nothing when one end contains the other.
+#[must_use]
+pub fn lift<'a>(from: &[&'a str], to: &[&'a str]) -> Option<Lifted<&'a str>> {
     let common = from.iter().zip(to).take_while(|(a, b)| a == b).count();
     if common == 0 || common == from.len() || common == to.len() {
         return None;
     }
-    Some((from[common - 1], from[common], to[common]))
+    Some(Lifted {
+        parent: from[common - 1],
+        from: from[common],
+        to: to[common],
+    })
 }
 
 #[cfg(test)]
@@ -95,20 +108,24 @@ mod tests {
         assert_eq!(chain("main.ts"), [".", "main.ts"]);
     }
 
+    fn lifted<'a>(parent: &'a str, from: &'a str, to: &'a str) -> Lifted<&'a str> {
+        Lifted { parent, from, to }
+    }
+
     #[test]
     fn a_reference_lifts_to_the_children_of_the_common_ancestor() {
         let from = chain("src/a/x.ts#f");
         let to = chain("src/b/y.ts#g");
-        assert_eq!(lift(&from, &to), Some(("src", "src/a", "src/b")));
+        assert_eq!(lift(&from, &to), Some(lifted("src", "src/a", "src/b")));
         let sibling = chain("src/a/z.ts#h");
         assert_eq!(
             lift(&from, &sibling),
-            Some(("src/a", "src/a/x.ts", "src/a/z.ts"))
+            Some(lifted("src/a", "src/a/x.ts", "src/a/z.ts"))
         );
         // A file's declaration referring to its file's other declaration.
         assert_eq!(
             lift(&from, &chain("src/a/x.ts#k")),
-            Some(("src/a/x.ts", "src/a/x.ts#f", "src/a/x.ts#k"))
+            Some(lifted("src/a/x.ts", "src/a/x.ts#f", "src/a/x.ts#k"))
         );
         // A member referring to its own class.
         assert_eq!(lift(&chain("a.ts#C.m"), &chain("a.ts#C")), None);

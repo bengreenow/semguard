@@ -16,12 +16,16 @@ use oxc_syntax::node::NodeId;
 use crate::cx::{Cx, expression_node};
 use crate::ids::Kind;
 
-/// The facts of an expression written where an expression goes.
-/// The facts of an expression; and its name, kind and span, if it has facts.
-pub(crate) fn expression(
-    cx: &mut Cx<'_, '_>,
-    expression: &Expression<'_>,
-) -> Option<(String, &'static str, Span)> {
+/// An expression that has facts: its id, what it is, and where it's written.
+pub(crate) struct Written {
+    pub(crate) id: String,
+    pub(crate) kind: &'static str,
+    pub(crate) span: Span,
+}
+
+/// The facts of an expression written where an expression goes, and the expression, if
+/// it has facts.
+pub(crate) fn expression(cx: &mut Cx<'_, '_>, expression: &Expression<'_>) -> Option<Written> {
     let Some((kind, text)) = describe(cx, expression) else {
         return match expression {
             Expression::ChainExpression(chain) => element(cx, &chain.expression),
@@ -33,14 +37,15 @@ pub(crate) fn expression(
     let within = cx.within(node);
     cx.put_at("ts:expr", &[&id, &within, kind, &text], expression.span());
     parts(cx, &id, expression);
-    Some((id, kind, expression.span()))
+    Some(Written {
+        id,
+        kind,
+        span: expression.span(),
+    })
 }
 
 /// The head of a `?.` chain: a call or a member, as if it had no `?.`.
-fn element(
-    cx: &mut Cx<'_, '_>,
-    element: &ChainElement<'_>,
-) -> Option<(String, &'static str, Span)> {
+fn element(cx: &mut Cx<'_, '_>, element: &ChainElement<'_>) -> Option<Written> {
     let node = crate::cx::chain_node(element);
     let id = cx.id(node, Kind::Expression);
     let within = cx.within(node);
@@ -59,7 +64,7 @@ fn element(
         ChainElement::PrivateFieldExpression(m) => private_member(cx, &id, m),
         ChainElement::TSNonNullExpression(_) => {}
     }
-    Some((id, kind, span))
+    Some(Written { id, kind, span })
 }
 
 /// What an expression is, and its text where a rule wants one. None for what's left out.
