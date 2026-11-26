@@ -364,7 +364,7 @@ fn facts(
         )
         .into());
     }
-    let analysis = project.analyze(cache, &inputs)?;
+    let analysis = project.analyze_all(cache, &inputs)?;
     render_facts(&analysis.facts, &wanted, &mut out);
     if let Some(db) = &analysis.db {
         let reader = db.reader();

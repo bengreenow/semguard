@@ -155,9 +155,21 @@ pub struct CoreFacts {
     pub cycles: Vec<Cycle>,
 }
 
+/// The core relations made of references. On a large graph they're most of the time
+/// [`core_facts`] takes (zed's 1.6 million references), so [`core_facts_of`] skips those
+/// no rule reads.
+pub const REFERENCE_RELATIONS: &[&str] = &["ref", "fan_in", "dep", "scc", "scc_member"];
+
 /// Computes the core relations of `graph`.
 #[must_use]
 pub fn core_facts(graph: &Graph) -> CoreFacts {
+    core_facts_of(graph, &|_| true)
+}
+
+/// Computes the core relations of `graph`, but of [`REFERENCE_RELATIONS`] only those
+/// `wanted`.
+#[must_use]
+pub fn core_facts_of(graph: &Graph, wanted: &dyn Fn(&str) -> bool) -> CoreFacts {
     let ids: Vec<Arc<str>> = graph
         .symbols()
         .map(|(_, symbol)| Arc::clone(&symbol.id))
@@ -202,16 +214,51 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
     facts.extend_relation("module_of", module_of);
     facts.extend_relation("defined_at", defined_at);
 
-    let mut refs = Vec::with_capacity(graph.refs().len());
+    if wanted("ref") || wanted("fan_in") {
+        reference_facts(graph, &id, &mut atoms, &mut facts, wanted);
+    }
+    let (deps, cycles) = if wanted("dep") || wanted("scc") || wanted("scc_member") {
+        dependency_facts(graph, &id, &mut facts)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+
+    CoreFacts {
+        facts,
+        deps,
+        cycles,
+    }
+}
+
+/// `ref` and `fan_in`, of those `wanted`.
+fn reference_facts(
+    graph: &Graph,
+    id: &dyn Fn(SymbolIx) -> FactValue,
+    atoms: &mut Atoms<'_>,
+    facts: &mut FactSet,
+    wanted: &dyn Fn(&str) -> bool,
+) {
+    if wanted("ref") {
+        let refs = graph
+            .refs()
+            .iter()
+            .map(|reference| {
+                vec![
+                    id(reference.from),
+                    id(reference.to),
+                    atoms.get(reference.kind.as_str()),
+                    Arc::clone(&reference.site.file).into(),
+                    reference.site.line.into(),
+                ]
+            })
+            .collect();
+        facts.extend_relation("ref", refs);
+    }
+    if !wanted("fan_in") {
+        return;
+    }
     let mut referrers: FxHashMap<SymbolIx, FxHashSet<SymbolIx>> = FxHashMap::default();
     for reference in graph.refs() {
-        refs.push(vec![
-            id(reference.from),
-            id(reference.to),
-            atoms.get(reference.kind.as_str()),
-            Arc::clone(&reference.site.file).into(),
-            reference.site.line.into(),
-        ]);
         if reference.from != reference.to {
             referrers
                 .entry(reference.to)
@@ -219,7 +266,6 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
                 .insert(reference.from);
         }
     }
-    facts.extend_relation("ref", refs);
     let mut fan_in: Vec<(SymbolIx, usize)> = referrers
         .into_iter()
         .map(|(to, from)| (to, from.len()))
@@ -228,7 +274,14 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
     for (to, count) in fan_in {
         facts.insert("fan_in", vec![id(to), count.into()]);
     }
+}
 
+/// `dep`, `scc` and `scc_member`, and what they were computed from.
+fn dependency_facts(
+    graph: &Graph,
+    id: &dyn Fn(SymbolIx) -> FactValue,
+    facts: &mut FactSet,
+) -> (Vec<Dep>, Vec<Cycle>) {
     let deps = lift(graph);
     for dep in &deps {
         facts.insert("dep", vec![id(dep.parent), id(dep.from), id(dep.to)]);
@@ -243,12 +296,7 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
             facts.insert("scc_member", vec![scc.into(), id(member)]);
         }
     }
-
-    CoreFacts {
-        facts,
-        deps,
-        cycles,
-    }
+    (deps, cycles)
 }
 
 #[cfg(test)]

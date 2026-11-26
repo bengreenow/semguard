@@ -15,7 +15,10 @@ mod lift;
 mod scc;
 mod words;
 
-pub use facts::{Atoms, CORE_RELATIONS, CoreFacts, FactSet, FactValue, core_facts};
+pub use facts::{
+    Atoms, CORE_RELATIONS, CoreFacts, FactSet, FactValue, REFERENCE_RELATIONS, core_facts,
+    core_facts_of,
+};
 pub use graph::{Graph, Location, NewSymbol, RefKind, Reference, Symbol, SymbolIx, SymbolKind};
 pub use lift::{Dep, lift};
 pub use scc::{Cycle, cycles};

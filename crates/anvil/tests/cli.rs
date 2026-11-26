@@ -133,3 +133,24 @@ fn a_query_answers_with_bindings() {
         serde_json::json!([{"A": "demo::a", "B": "demo::b"}, {"A": "demo::b", "B": "demo::a"}])
     );
 }
+
+#[test]
+fn facts_has_every_core_relation_though_a_check_derives_only_those_its_rules_read() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    // The rules read `ref` and `scc`, not `dep` or `fan_in`.
+    let check = anvil(tmp.path(), home.path(), &["check", "--format", "json"]);
+    assert_eq!(
+        json(&check)["violations"].as_array().unwrap().len(),
+        3,
+        "{check:?}"
+    );
+    let output = anvil(tmp.path(), home.path(), &["facts", "dep", "fan_in"]);
+    assert!(output.status.success(), "{output:?}");
+    let facts = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        facts.contains("dep(\"demo\", \"demo::a\", \"demo::b\")."),
+        "{facts}"
+    );
+    assert!(facts.contains("fan_in(\"demo::b::g\", 1)."), "{facts}");
+}

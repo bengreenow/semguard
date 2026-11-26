@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anvil_cache::{Base, FileCache, Home, Inputs};
-use anvil_graph::{FactSet, Graph, core_facts};
+use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
 use anvil_rust::{FileStats, MethodCallSite};
 use anvil_store::{FactDb, StoreError};
 use anvil_ts::{Extraction, Syntax};
@@ -324,6 +324,18 @@ impl Project {
         self.analyze_for(cache, inputs, &running)
     }
 
+    /// Analyzes the project for the running rules, with every core relation besides: what
+    /// `anvil facts` prints.
+    ///
+    /// # Errors
+    /// As [`Self::analyze`].
+    pub fn analyze_all(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Analysis, Error> {
+        let running = self.running();
+        let mut wanted = self.wanted_for(&running);
+        wanted.references = REFERENCE_RELATIONS.to_vec();
+        self.analyze_tree(&self.root, cache, inputs, &wanted)
+    }
+
     /// Analyzes the project for `rules`: with type facts if one of them reads them.
     ///
     /// # Errors
@@ -347,6 +359,7 @@ impl Project {
         Wanted {
             types: reads(rules, types::RELATION),
             rust_comments: reads_any(rules, anvil_rust::COMMENTS),
+            references: of_references(|relation| reads(rules, relation)),
             files: of_files(&self.running()),
         }
     }
@@ -391,6 +404,7 @@ impl Project {
         let wanted = Wanted {
             types: wants(types::RELATION),
             rust_comments: anvil_rust::COMMENTS.iter().any(|relation| wants(relation)),
+            references: of_references(wants),
             files: of_files(&alone),
         };
         let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
@@ -441,7 +455,8 @@ impl Project {
             stages.push("rust.facts", rust.stages.resolving.facts);
             stages.time("cache.save", || files.save());
             let facts = stages.time("derive", || {
-                let mut facts = core_facts(&rust.graph).facts;
+                let wanted = |relation: &str| wanted.references.contains(&relation);
+                let mut facts = core_facts_of(&rust.graph, &wanted).facts;
                 facts.extend(rust.facts);
                 facts
             });
@@ -724,6 +739,9 @@ struct Wanted<'r> {
     types: bool,
     /// Rust's comments (`rust:comment` and its words).
     rust_comments: bool,
+    /// Those of the core relations made of references that are read: deriving all of them
+    /// is most of deriving the core facts of a large graph.
+    references: Vec<&'static str>,
     /// The rules that check each TypeScript file, with its syntax.
     files: Vec<&'r Rule>,
 }
@@ -755,6 +773,15 @@ fn reads(rules: &[&Rule], relation: &str) -> bool {
         .iter()
         .flat_map(|rule| &rule.relations)
         .any(|read| read == relation)
+}
+
+/// Those of [`REFERENCE_RELATIONS`] that are `read`.
+fn of_references(read: impl Fn(&str) -> bool) -> Vec<&'static str> {
+    REFERENCE_RELATIONS
+        .iter()
+        .copied()
+        .filter(|&relation| read(relation))
+        .collect()
 }
 
 /// Those of `rules` that read one file at a time.
