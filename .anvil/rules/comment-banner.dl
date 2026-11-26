@@ -1,0 +1,4 @@
+% No banner comments.
+%
+% A module that needs `// ====== HELPERS ======` to be read is two modules.
+rust:comment(_, _, Text, File, Line), matchesRegex(Text, "^[-=*#~_/+]{5,}|^[A-Z][A-Z0-9 ]{7,}$")

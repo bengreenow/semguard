@@ -1,0 +1,4 @@
+% No code left commented out.
+%
+% Git keeps the old code. Delete it.
+rust:comment(_, line, Text, File, Line), matchesRegex(Text, "^(let|return|use|impl|match|struct|fn|pub|if|for|while)\b[^.?!]*[;{}),]$|^[a-zA-Z_.:]+\(.*\);$")
