@@ -112,7 +112,7 @@ fn analyze(root: &Path) -> anvil_rust::Analysis {
         &FileCache::disabled(),
         &|_| false,
         &Inputs::new(),
-        anvil_rust::Wanted { comments: true },
+        &anvil_rust::Wanted::all(),
     )
     .unwrap()
 }
@@ -333,7 +333,7 @@ fn every_input_of_an_analysis_is_recorded() {
         &FileCache::disabled(),
         &|_| false,
         &inputs,
-        anvil_rust::Wanted::default(),
+        &anvil_rust::Wanted::all(),
     )
     .unwrap();
     assert_eq!(inputs.changed(), None);

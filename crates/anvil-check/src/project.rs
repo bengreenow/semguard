@@ -324,7 +324,7 @@ impl Project {
         self.analyze_for(cache, inputs, &running)
     }
 
-    /// Analyzes the project for the running rules, with every core relation besides: what
+    /// Analyzes the project for the running rules, with every core and Rust relation: what
     /// `anvil facts` prints.
     ///
     /// # Errors
@@ -333,6 +333,7 @@ impl Project {
         let running = self.running();
         let mut wanted = self.wanted_for(&running);
         wanted.references = REFERENCE_RELATIONS.to_vec();
+        wanted.rust = anvil_rust::Wanted::all();
         self.analyze_tree(&self.root, cache, inputs, &wanted)
     }
 
@@ -358,7 +359,7 @@ impl Project {
     fn wanted_for(&self, rules: &[&Rule]) -> Wanted<'_> {
         Wanted {
             types: reads(rules, types::RELATION),
-            rust_comments: reads_any(rules, anvil_rust::COMMENTS),
+            rust: anvil_rust::Wanted::only(|relation| reads(rules, relation)),
             references: of_references(|relation| reads(rules, relation)),
             files: of_files(&self.running()),
         }
@@ -403,7 +404,7 @@ impl Project {
         // A rule that reads one file at a time never reads the base: it checks its files.
         let wanted = Wanted {
             types: wants(types::RELATION),
-            rust_comments: anvil_rust::COMMENTS.iter().any(|relation| wants(relation)),
+            rust: anvil_rust::Wanted::only(wants),
             references: of_references(wants),
             files: of_files(&alone),
         };
@@ -442,10 +443,7 @@ impl Project {
         let languages = self.config.languages;
         let mut method_calls = Vec::new();
         let (graph, mut facts, mut file_stats) = if languages.rust {
-            let extra = anvil_rust::Wanted {
-                comments: wanted.rust_comments,
-            };
-            let rust = anvil_rust::analyze(tree, &files, &excluded, inputs, extra)?;
+            let rust = anvil_rust::analyze(tree, &files, &excluded, inputs, &wanted.rust)?;
             method_calls = rust.method_calls;
             stages.push("rust.workspace", rust.stages.workspace);
             stages.push("rust.load", rust.stages.load);
@@ -737,8 +735,8 @@ fn database_name(tree: &Path, root: &Path) -> String {
 struct Wanted<'r> {
     /// Type facts, from rust-analyzer.
     types: bool,
-    /// Rust's comments (`rust:comment` and its words).
-    rust_comments: bool,
+    /// The Rust relations that are read.
+    rust: anvil_rust::Wanted,
     /// Those of the core relations made of references that are read: deriving all of them
     /// is most of deriving the core facts of a large graph.
     references: Vec<&'static str>,
@@ -761,11 +759,6 @@ struct TypeScript {
     files: FileStats,
     db: Option<Arc<FactDb>>,
     checked: Checked,
-}
-
-/// Whether one of `rules` reads `relation`.
-fn reads_any(rules: &[&Rule], relations: &[&str]) -> bool {
-    relations.iter().any(|relation| reads(rules, relation))
 }
 
 fn reads(rules: &[&Rule], relation: &str) -> bool {

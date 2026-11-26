@@ -90,14 +90,15 @@ impl Runs {
             anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
         let cache = FileCache::open(&home, &ProjectId::named("reuse"), root, &extractor);
         let wanted = anvil_rust::Wanted::default();
-        let cached = anvil_rust::analyze(root, &cache, &|_| false, &Inputs::new(), wanted).unwrap();
+        let cached =
+            anvil_rust::analyze(root, &cache, &|_| false, &Inputs::new(), &wanted).unwrap();
         cache.save();
         let fresh = anvil_rust::analyze(
             root,
             &FileCache::disabled(),
             &|_| false,
             &Inputs::new(),
-            wanted,
+            &wanted,
         )
         .unwrap();
         assert_eq!(fresh.replayed, 0);
@@ -151,4 +152,58 @@ fn a_run_replays_what_didn_t_change_and_finds_what_resolving_everything_finds() 
     // `b` no longer declares what `a` calls: `a`'s path to it no longer resolves.
     write(root, "b/src/lib.rs", "pub mod util;\n");
     assert_eq!(runs.analyze(root), 1);
+}
+
+#[test]
+fn what_is_wanted_leaves_out_other_relations_and_changes_none_it_keeps() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    workspace(root);
+    // A function that only forwards to a path outside the project: resolving it names
+    // an external symbol, wanted or not.
+    write(
+        root,
+        "c/src/lib.rs",
+        "pub fn alone() {\n    std::mem::drop(1);\n}\npub fn out() -> String {\n    std::env::args().collect()\n}\npub fn ahead(x: u8) -> u8 {\n    core::convert::identity(x)\n}\n",
+    );
+    let analyze = |wanted: &anvil_rust::Wanted| {
+        let cache = FileCache::disabled();
+        anvil_rust::analyze(root, &cache, &|_| false, &Inputs::new(), wanted).unwrap()
+    };
+    let all = analyze(&anvil_rust::Wanted::all());
+    let kept = ["rust:method_call", "rust:crate", "rust:test_only"];
+    let some = analyze(&anvil_rust::Wanted::only(|relation| {
+        kept.contains(&relation)
+    }));
+    assert!(all.facts.get("rust:forwards").iter().any(
+        |row| matches!(&row[1], FactValue::Str(to) if to.as_ref() == "core::convert::identity")
+    ));
+    assert_eq!(
+        facts(&some)
+            .iter()
+            .filter(|row| row.starts_with("symbol("))
+            .count(),
+        facts(&all)
+            .iter()
+            .filter(|row| row.starts_with("symbol("))
+            .count()
+    );
+    let of = |analysis: &anvil_rust::Analysis, relation: &str| {
+        facts(analysis)
+            .into_iter()
+            .filter(|row| row.starts_with(&format!("{relation}(")))
+            .collect::<Vec<_>>()
+    };
+    for relation in ["symbol", "within", "ref", "rust:method_call", "rust:crate"] {
+        assert_eq!(of(&some, relation), of(&all, relation), "{relation}");
+    }
+    for relation in [
+        "rust:lines",
+        "rust:visibility",
+        "rust:forwards",
+        "rust:params",
+    ] {
+        assert!(!of(&all, relation).is_empty(), "{relation}");
+        assert!(of(&some, relation).is_empty(), "{relation}");
+    }
 }

@@ -42,11 +42,44 @@ pub const COMMENTS: &[&str] = &[
     "rust:comment_code_word",
 ];
 
-/// What an analysis extracts beyond what every check reads.
-#[derive(Debug, Clone, Copy, Default)]
+/// Which of [`RELATIONS`] an analysis writes as facts. The graph is the same whatever is
+/// wanted, and so is every relation that is: one not wanted is only left out.
+#[derive(Debug, Clone, Default)]
 pub struct Wanted {
-    /// The comments ([`COMMENTS`]).
-    pub comments: bool,
+    /// `None` for every relation.
+    only: Option<rustc_hash::FxHashSet<&'static str>>,
+}
+
+impl Wanted {
+    /// Every relation.
+    #[must_use]
+    pub fn all() -> Self {
+        Self { only: None }
+    }
+
+    /// The relations `read`.
+    #[must_use]
+    pub fn only(read: impl Fn(&str) -> bool) -> Self {
+        let only = RELATIONS
+            .iter()
+            .map(|(relation, _)| *relation)
+            .filter(|relation| read(relation))
+            .collect();
+        Self { only: Some(only) }
+    }
+
+    #[must_use]
+    pub fn wants(&self, relation: &str) -> bool {
+        self.only
+            .as_ref()
+            .is_none_or(|only| only.contains(relation))
+    }
+
+    /// Whether any of `relations` is wanted.
+    #[must_use]
+    pub fn any(&self, relations: &[&str]) -> bool {
+        relations.iter().any(|relation| self.wants(relation))
+    }
 }
 
 /// The relations only Rust has, and their arities (RFD0001, "The Rust relations").
@@ -161,7 +194,7 @@ pub fn analyze(
     cache: &FileCache,
     excluded: &(dyn Fn(&str) -> bool + Sync),
     inputs: &Inputs,
-    wanted: Wanted,
+    wanted: &Wanted,
 ) -> Result<Analysis, WorkspaceError> {
     let started = Instant::now();
     let workspace = Workspace::discover(root, excluded, inputs)?;

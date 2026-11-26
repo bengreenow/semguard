@@ -234,6 +234,8 @@ impl Methods {
 
 struct Builder<'a> {
     tree: &'a Tree,
+    /// The relations to write as facts.
+    wanted: &'a crate::Wanted,
     by_scope: Vec<ByScope>,
     graph: Graph,
     crate_symbols: Vec<SymbolIx>,
@@ -261,9 +263,9 @@ struct Builder<'a> {
 /// Builds the graph of `tree`, replaying what `previous` found of every instance whose
 /// key it has.
 #[must_use]
-pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: crate::Wanted) -> Resolved {
+pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: &crate::Wanted) -> Resolved {
     let started = std::time::Instant::now();
-    let mut builder = Builder::new(tree);
+    let mut builder = Builder::new(tree, wanted);
     builder.create_crates();
     builder.create_impls();
     let symbols = started.elapsed();
@@ -274,7 +276,7 @@ pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: crate::Wanted) -> Re
     let started = std::time::Instant::now();
     builder.item_facts();
     builder.body_facts();
-    builder.syntax_facts(wanted);
+    builder.syntax_facts();
     builder.impl_facts();
     builder.graph.dedup_refs();
     Resolved {
@@ -292,7 +294,7 @@ pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: crate::Wanted) -> Re
 }
 
 impl<'a> Builder<'a> {
-    fn new(tree: &'a Tree) -> Self {
+    fn new(tree: &'a Tree, wanted: &'a crate::Wanted) -> Self {
         let by_scope = tree
             .instances
             .iter()
@@ -314,6 +316,7 @@ impl<'a> Builder<'a> {
             .collect();
         Self {
             tree,
+            wanted,
             by_scope,
             graph: Graph::new(),
             crate_symbols: Vec::new(),
@@ -897,7 +900,12 @@ impl<'a> Builder<'a> {
             };
             resolutions.insert(key, entry);
         }
-        for (instance, ix) in &self.tree.missing {
+        let missing = if self.wanted.wants("rust:unresolved") {
+            &self.tree.missing[..]
+        } else {
+            &[]
+        };
+        for (instance, ix) in missing {
             let Some(module) = self.item_symbols[*instance][*ix as usize] else {
                 continue;
             };
@@ -918,21 +926,22 @@ impl<'a> Builder<'a> {
     /// `rust:method_call` for each method call of `instance`, and its site: they're what's
     /// written, so they need no resolving.
     fn method_call_facts(&mut self, instance: usize, file: &Arc<str>, names: &mut Atoms<'a>) {
+        let wanted = self.wanted.wants("rust:method_call");
         let summary = self.summary(instance);
         for call in &summary.method_calls {
             let Some(site) = self.scope_symbol(instance, call.scope) else {
                 continue;
             };
             let id = Arc::clone(&self.graph.symbol(site).id);
-            self.facts.insert(
-                "rust:method_call",
-                vec![
+            if wanted {
+                let row = vec![
                     Arc::clone(&id).into(),
                     names.get(&call.name),
                     Arc::clone(file).into(),
                     call.line.into(),
-                ],
-            );
+                ];
+                self.facts.insert("rust:method_call", row);
+            }
             self.method_calls.push(MethodCallSite {
                 from: id,
                 name: call.name.clone(),
@@ -1068,6 +1077,9 @@ impl<'a> Builder<'a> {
 
     /// `rust:unresolved` for a path written at `site` that names nothing known.
     fn unresolved(&mut self, site: SymbolIx, written: &str, file: &Arc<str>, line: u32) {
+        if !self.wanted.wants("rust:unresolved") {
+            return;
+        }
         self.facts.insert(
             "rust:unresolved",
             vec![
@@ -1097,12 +1109,18 @@ impl<'a> Builder<'a> {
     }
 
     /// How code is written (`rust:syntax`), and, if they're wanted, the comments.
-    fn syntax_facts(&mut self, wanted: crate::Wanted) {
+    fn syntax_facts(&mut self) {
+        let syntax = self.wanted.wants("rust:syntax");
+        let comments = self.wanted.any(crate::COMMENTS);
+        if !syntax && !comments {
+            return;
+        }
         let mut atoms = Atoms::default();
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
             let file = self.file(instance);
-            for site in &summary.syntax {
+            let sites = if syntax { &summary.syntax[..] } else { &[] };
+            for site in sites {
                 let Some(symbol) = self.scope_symbol(instance, site.scope) else {
                     continue;
                 };
@@ -1116,7 +1134,7 @@ impl<'a> Builder<'a> {
                     ],
                 );
             }
-            if wanted.comments {
+            if comments {
                 comment_facts(&mut self.facts, &mut atoms, &file, &summary.comments);
             }
         }
@@ -1125,15 +1143,23 @@ impl<'a> Builder<'a> {
     /// What functions, fields and literals are: sizes, signatures, bodies' shapes, and what
     /// a function passes its parameters on to.
     fn body_facts(&mut self) {
+        let functions = self.wanted.any(&FUNCTION_RELATIONS);
+        let fields = self.wanted.wants("rust:field");
+        let literals = self.wanted.wants("rust:literal");
         let mut atoms = Atoms::default();
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
             for function in &summary.functions {
                 if let Some(symbol) = self.item_symbols[instance][function.item as usize] {
-                    self.function_facts(symbol, function, &mut atoms);
+                    if functions {
+                        self.function_facts(symbol, function, &mut atoms);
+                    } else {
+                        self.forwards(symbol, function);
+                    }
                 }
             }
-            for field in &summary.fields {
+            let fields = if fields { &summary.fields[..] } else { &[] };
+            for field in fields {
                 let Some(symbol) = self.item_symbols[instance][field.item as usize] else {
                     continue;
                 };
@@ -1148,7 +1174,8 @@ impl<'a> Builder<'a> {
                 );
             }
             let file = self.file(instance);
-            for literal in &summary.literals {
+            let literals = if literals { &summary.literals[..] } else { &[] };
+            for literal in literals {
                 let Some(symbol) = self.scope_symbol(instance, literal.scope) else {
                     continue;
                 };
@@ -1169,49 +1196,61 @@ impl<'a> Builder<'a> {
     fn function_facts(&mut self, symbol: SymbolIx, function: &'a Function, atoms: &mut Atoms<'a>) {
         let id: FactValue = Arc::clone(&self.graph.symbol(symbol).id).into();
         let count = u32::try_from(function.params.len()).unwrap_or(u32::MAX);
-        self.facts
-            .insert("rust:lines", vec![id.clone(), function.lines.into()]);
-        self.facts
-            .insert("rust:params", vec![id.clone(), count.into()]);
-        for (index, param) in (0u32..).zip(&function.params) {
-            self.facts.insert(
-                "rust:param",
-                vec![
+        self.fact("rust:lines", || vec![id.clone(), function.lines.into()]);
+        self.fact("rust:params", || vec![id.clone(), count.into()]);
+        if self.wanted.wants("rust:param") {
+            for (index, param) in (0u32..).zip(&function.params) {
+                let row = vec![
                     id.clone(),
                     index.into(),
                     atoms.get(&param.name),
                     atoms.get(&param.ty),
-                ],
-            );
+                ];
+                self.facts.insert("rust:param", row);
+            }
         }
-        self.facts.insert(
-            "rust:returns",
-            vec![id.clone(), atoms.get(&function.returns)],
-        );
+        if self.wanted.wants("rust:returns") {
+            let row = vec![id.clone(), atoms.get(&function.returns)];
+            self.facts.insert("rust:returns", row);
+        }
         let Some(body) = &function.body else { return };
-        self.facts
-            .insert("rust:nesting", vec![id.clone(), body.nesting.into()]);
-        self.facts.insert(
-            "rust:body_hash",
-            vec![id.clone(), body.hash.as_str().into()],
-        );
-        self.facts
-            .insert("rust:body_shape", vec![id.clone(), atoms.get(&body.shape)]);
-        match &body.forwards {
-            Some(Forward::Call(path)) => {
-                let to = match self.resolve_path(symbol, path, ns_of(PathKind::Call)) {
-                    Some(Target::Symbol(to)) => to,
-                    Some(Target::External(segments)) => self.graph.external(&segments),
-                    None => return,
-                };
-                let to = Arc::clone(&self.graph.symbol(to).id).into();
-                self.facts.insert("rust:forwards", vec![id, to]);
-            }
-            Some(Forward::Method(name)) => {
-                self.facts
-                    .insert("rust:delegates", vec![id, atoms.get(name)]);
-            }
-            None => {}
+        self.fact("rust:nesting", || vec![id.clone(), body.nesting.into()]);
+        self.fact("rust:body_hash", || {
+            vec![id.clone(), body.hash.as_str().into()]
+        });
+        if self.wanted.wants("rust:body_shape") {
+            let row = vec![id.clone(), atoms.get(&body.shape)];
+            self.facts.insert("rust:body_shape", row);
+        }
+        if let Some(to) = self.forwards(symbol, function) {
+            self.fact("rust:forwards", || vec![id.clone(), to.into()]);
+        }
+        if let Some(Forward::Method(name)) = &body.forwards
+            && self.wanted.wants("rust:delegates")
+        {
+            let row = vec![id, atoms.get(name)];
+            self.facts.insert("rust:delegates", row);
+        }
+    }
+
+    /// What `function`'s body only calls, if it's a path: resolved whether or not
+    /// `rust:forwards` is wanted, as resolving it may name an external symbol, and the
+    /// graph is the same whatever is wanted.
+    fn forwards(&mut self, symbol: SymbolIx, function: &Function) -> Option<Arc<str>> {
+        let Some(Forward::Call(path)) = function.body.as_ref()?.forwards.as_ref() else {
+            return None;
+        };
+        let to = match self.resolve_path(symbol, path, ns_of(PathKind::Call))? {
+            Target::Symbol(to) => to,
+            Target::External(segments) => self.graph.external(&segments),
+        };
+        Some(Arc::clone(&self.graph.symbol(to).id))
+    }
+
+    /// Adds the row `row` makes to `relation`, if it's wanted.
+    fn fact(&mut self, relation: &'static str, row: impl FnOnce() -> Vec<FactValue>) {
+        if self.wanted.wants(relation) {
+            self.facts.insert(relation, row());
         }
     }
 
@@ -1266,6 +1305,9 @@ impl<'a> Builder<'a> {
     // Facts.
 
     fn item_facts(&mut self) {
+        if !self.wanted.any(&ITEM_RELATIONS) {
+            return;
+        }
         let symbols: Vec<(SymbolIx, Origin)> = {
             let mut symbols: Vec<_> = self
                 .origins
@@ -1290,39 +1332,41 @@ impl<'a> Builder<'a> {
             let Some(item_ix) = origin.item else { continue };
             let item = self.item(origin.instance, item_ix);
             if test_only.contains(&ix) {
-                self.facts.insert("rust:test_only", vec![id.clone()]);
+                self.fact("rust:test_only", || vec![id.clone()]);
             }
             if item.is_unsafe || unsafe_scopes.contains(&ix) {
-                self.facts.insert("rust:unsafe", vec![id.clone()]);
+                self.fact("rust:unsafe", || vec![id.clone()]);
             }
             if !matches!(item.kind, ItemKind::Impl { .. }) {
-                self.facts.insert(
-                    "rust:visibility",
-                    vec![id.clone(), item.visibility.as_fact().as_str().into()],
-                );
+                self.fact("rust:visibility", || {
+                    vec![id.clone(), item.visibility.as_fact().as_str().into()]
+                });
             }
             for attribute in &item.attributes {
-                self.facts.insert(
-                    "rust:attribute",
-                    vec![id.clone(), attribute.as_str().into()],
-                );
+                self.fact("rust:attribute", || {
+                    vec![id.clone(), attribute.as_str().into()]
+                });
             }
             for derive in &item.derives {
-                self.facts
-                    .insert("rust:derive", vec![id.clone(), derive.as_str().into()]);
+                self.fact("rust:derive", || vec![id.clone(), derive.as_str().into()]);
             }
         }
         for file in &self.tree.files {
             if let Some(error) = &file.summary.error {
-                self.facts.insert(
-                    "rust:parse_error",
-                    vec![Arc::clone(&file.name).into(), error.as_str().into()],
-                );
+                self.fact("rust:parse_error", || {
+                    vec![Arc::clone(&file.name).into(), error.as_str().into()]
+                });
             }
         }
     }
 
     fn impl_facts(&mut self) {
+        if !self
+            .wanted
+            .any(&["rust:trait_impl", "rust:inherent_impl", "rust:impl_count"])
+        {
+            return;
+        }
         let mut counts: FxHashMap<SymbolIx, usize> = FxHashMap::default();
         for (ix, symbol) in self.graph.symbols() {
             if symbol.kind == SymbolKind::Trait {
@@ -1339,7 +1383,7 @@ impl<'a> Builder<'a> {
                 self.target_id(ty).as_str().into(),
                 self.target_id(trait_).as_str().into(),
             ];
-            self.facts.insert("rust:trait_impl", row);
+            self.fact("rust:trait_impl", || row);
         }
         let inherent = std::mem::take(&mut self.inherent_impls);
         for (impl_, ty) in &inherent {
@@ -1347,18 +1391,16 @@ impl<'a> Builder<'a> {
                 Arc::clone(&self.graph.symbol(*impl_).id).into(),
                 self.target_id(ty).as_str().into(),
             ];
-            self.facts.insert("rust:inherent_impl", row);
+            self.fact("rust:inherent_impl", || row);
         }
         let mut counts: Vec<(SymbolIx, usize)> = counts.into_iter().collect();
         counts.sort_unstable();
         for (trait_, count) in counts {
-            self.facts.insert(
-                "rust:impl_count",
-                vec![
-                    Arc::clone(&self.graph.symbol(trait_).id).into(),
-                    count.into(),
-                ],
-            );
+            let row = vec![
+                Arc::clone(&self.graph.symbol(trait_).id).into(),
+                count.into(),
+            ];
+            self.fact("rust:impl_count", || row);
         }
     }
 }
@@ -1412,6 +1454,29 @@ fn prelude(name: &str, ns: Ns) -> Option<Target> {
 
 /// More method candidates than this and a call is too ambiguous to be an edge.
 const MAX_METHOD_CANDIDATES: usize = 8;
+
+/// The relations [`Builder::item_facts`] writes.
+const ITEM_RELATIONS: [&str; 6] = [
+    "rust:test_only",
+    "rust:unsafe",
+    "rust:visibility",
+    "rust:attribute",
+    "rust:derive",
+    "rust:parse_error",
+];
+
+/// The relations [`Builder::function_facts`] writes.
+const FUNCTION_RELATIONS: [&str; 9] = [
+    "rust:lines",
+    "rust:params",
+    "rust:param",
+    "rust:returns",
+    "rust:nesting",
+    "rust:body_hash",
+    "rust:body_shape",
+    "rust:forwards",
+    "rust:delegates",
+];
 
 /// Paths that can't be resolved without types or generics, and aren't worth reporting:
 /// `Self::Item` in a trait, `T::default()`.
