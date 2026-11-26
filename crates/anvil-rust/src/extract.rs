@@ -6,12 +6,12 @@ use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
-use crate::body;
 use crate::summary::{
     FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, PathKind,
-    PathRef, RustPath, Scope, Use, UseKind, Visibility,
+    PathRef, RustPath, Scope, SyntaxKind, SyntaxSite, Use, UseKind, Visibility,
 };
 use crate::syntax::{line, rust_path};
+use crate::{body, style};
 
 /// Summarizes a file. Never fails: a file that isn't UTF-8 or doesn't parse is a summary
 /// with only an [`FileSummary::error`].
@@ -29,6 +29,7 @@ pub fn summarize(source: &[u8]) -> FileSummary {
             extractor.visit_file(&file);
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
+            summary.comments = crate::comments::comments(text);
             summary
         }
         Err(err) => {
@@ -190,6 +191,23 @@ impl Extractor {
         self.scopes
             .last()
             .map_or(Scope::File, |&ix| Scope::Item(ix))
+    }
+
+    /// Notes code written as `kind` at `span`'s line.
+    fn site(&mut self, kind: SyntaxKind, span: Span) {
+        let scope = self.scope();
+        self.summary.syntax.push(SyntaxSite {
+            scope,
+            kind,
+            line: line(span),
+        });
+    }
+
+    /// Whether the innermost item being visited is a function.
+    fn in_function(&self) -> bool {
+        self.scopes
+            .last()
+            .is_some_and(|&ix| self.summary.items[ix as usize].kind == ItemKind::Function)
     }
 
     fn add_item(&mut self, declared: Declared<'_>, attrs: &[syn::Attribute]) -> ItemIx {
@@ -581,6 +599,9 @@ impl<'ast> Visit<'ast> for Extractor {
     }
 
     fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
+        if self.in_function() {
+            self.site(SyntaxKind::LocalUse, item.use_token.span);
+        }
         let vis = visibility(&item.vis);
         self.use_tree(
             &item.tree,
@@ -659,11 +680,43 @@ impl<'ast> Visit<'ast> for Extractor {
             self.visit_expr(&field.expr);
         }
         if let Some(rest) = &expr.rest {
+            self.site(style::base(rest), expr.brace_token.span.open());
             self.visit_expr(rest);
         }
     }
 
+    fn visit_arm(&mut self, arm: &'ast syn::Arm) {
+        if let syn::Pat::Wild(wild) = &arm.pat {
+            self.site(SyntaxKind::WildcardArm, wild.underscore_token.span);
+        }
+        visit::visit_arm(self, arm);
+    }
+
+    fn visit_expr_if(&mut self, expr: &'ast syn::ExprIf) {
+        if style::nested_if_let(expr) {
+            self.site(SyntaxKind::NestedIfLet, expr.if_token.span);
+        }
+        visit::visit_expr_if(self, expr);
+    }
+
+    fn visit_local(&mut self, local: &'ast syn::Local) {
+        for kind in style::local(local) {
+            self.site(kind, local.let_token.span);
+        }
+        visit::visit_local(self, local);
+    }
+
+    fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
+        if let Some(by_ref) = &pat.by_ref {
+            self.site(SyntaxKind::RefBinding, by_ref.span);
+        }
+        visit::visit_pat_ident(self, pat);
+    }
+
     fn visit_pat_struct(&mut self, pat: &'ast syn::PatStruct) {
+        if let Some(rest) = &pat.rest {
+            self.site(SyntaxKind::RestPattern, rest.dot2_token.spans[0]);
+        }
         self.qualified(pat.qself.as_ref(), &pat.path, PathKind::Value);
         for field in &pat.fields {
             self.visit_pat(&field.pat);

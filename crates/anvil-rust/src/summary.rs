@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +26,10 @@ pub struct FileSummary {
     /// Literals written in code, outside macro calls; strings only up to
     /// [`MAX_LITERAL`] characters.
     pub literals: Vec<Literal>,
+    /// How some code is written, where rules about style ask (`rust:syntax`).
+    pub syntax: Vec<SyntaxSite>,
+    /// Every comment, in order.
+    pub comments: Vec<Comment>,
     /// Why the file couldn't be parsed, if it couldn't.
     pub error: Option<String>,
 }
@@ -257,6 +261,85 @@ impl LiteralKind {
             Self::Str => "str",
             Self::Int => "int",
             Self::Float => "float",
+        }
+    }
+}
+
+/// Where code is written a way some rule about style asks about.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntaxSite {
+    pub scope: Scope,
+    pub kind: SyntaxKind,
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SyntaxKind {
+    /// A `match` arm whose pattern is `_`.
+    WildcardArm,
+    /// A `use` inside a function.
+    LocalUse,
+    /// A struct expression filled from another value: `S { a, ..base }`.
+    StructBase,
+    /// One filled from its type's default: `..Default::default()`, `..S::default()`.
+    DefaultBase,
+    /// An `if let` whose body is only another `if let`, neither with an `else`.
+    NestedIfLet,
+    /// A `ref` or `ref mut` binding.
+    RefBinding,
+    /// A `let` with a type annotation.
+    LetType,
+    /// A `let ... else`.
+    LetElse,
+    /// A struct pattern that ignores the rest of the fields: `S { a, .. }`.
+    RestPattern,
+}
+
+impl SyntaxKind {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::WildcardArm => "wildcard_arm",
+            Self::LocalUse => "local_use",
+            Self::StructBase => "struct_base",
+            Self::DefaultBase => "default_base",
+            Self::NestedIfLet => "nested_if_let",
+            Self::RefBinding => "ref_binding",
+            Self::LetType => "let_type",
+            Self::LetElse => "let_else",
+            Self::RestPattern => "rest_pattern",
+        }
+    }
+}
+
+/// A comment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    pub kind: CommentKind,
+    /// Without its delimiters, nor a block's leading `*`s, trimmed.
+    pub text: String,
+    pub line: u32,
+    /// The first line of the code it leads, if it's on lines of its own.
+    pub code: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CommentKind {
+    /// `//`.
+    Line,
+    /// `/* */`.
+    Block,
+    /// `///`, `//!`, `/** */` and `/*! */`.
+    Doc,
+}
+
+impl CommentKind {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Line => "line",
+            Self::Block => "block",
+            Self::Doc => "doc",
         }
     }
 }

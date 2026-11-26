@@ -346,6 +346,7 @@ impl Project {
     fn wanted_for(&self, rules: &[&Rule]) -> Wanted<'_> {
         Wanted {
             types: reads(rules, types::RELATION),
+            rust_comments: reads_any(rules, anvil_rust::COMMENTS),
             files: of_files(&self.running()),
         }
     }
@@ -389,6 +390,7 @@ impl Project {
         // A rule that reads one file at a time never reads the base: it checks its files.
         let wanted = Wanted {
             types: wants(types::RELATION),
+            rust_comments: anvil_rust::COMMENTS.iter().any(|relation| wants(relation)),
             files: of_files(&alone),
         };
         let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
@@ -426,7 +428,10 @@ impl Project {
         let languages = self.config.languages;
         let mut method_calls = Vec::new();
         let (graph, mut facts, mut file_stats) = if languages.rust {
-            let rust = anvil_rust::analyze(tree, &files, &excluded, inputs)?;
+            let extra = anvil_rust::Wanted {
+                comments: wanted.rust_comments,
+            };
+            let rust = anvil_rust::analyze(tree, &files, &excluded, inputs, extra)?;
             method_calls = rust.method_calls;
             stages.push("rust.workspace", rust.stages.workspace);
             stages.push("rust.load", rust.stages.load);
@@ -714,6 +719,8 @@ fn database_name(tree: &Path, root: &Path) -> String {
 struct Wanted<'r> {
     /// Type facts, from rust-analyzer.
     types: bool,
+    /// Rust's comments (`rust:comment` and its words).
+    rust_comments: bool,
     /// The rules that check each TypeScript file, with its syntax.
     files: Vec<&'r Rule>,
 }
@@ -736,6 +743,10 @@ struct TypeScript {
 }
 
 /// Whether one of `rules` reads `relation`.
+fn reads_any(rules: &[&Rule], relations: &[&str]) -> bool {
+    relations.iter().any(|relation| reads(rules, relation))
+}
+
 fn reads(rules: &[&Rule], relation: &str) -> bool {
     rules
         .iter()

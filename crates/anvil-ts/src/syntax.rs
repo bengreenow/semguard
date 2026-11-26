@@ -1,6 +1,7 @@
 //! A file's syntax as facts: its expressions (`values`, `repeated`), what it declares
 //! and its functions (`bindings`), its types (`types`), its statements (`statements`)
-//! and its identifiers (`identifiers`), each named as `ids` has it.
+//! its identifiers (`identifiers`) and its comments (`comments`), each named as `ids`
+//! has it.
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, Program, SimpleAssignmentTarget, TSType};
@@ -15,7 +16,7 @@ use crate::out::Out;
 use crate::repeated::Repeats;
 use crate::statements::Blocks;
 use crate::types::Expansions;
-use crate::{bindings, identifiers, statements, types, values};
+use crate::{bindings, comments, identifiers, statements, types, values};
 
 /// The syntax facts of the file at `path`, given what its extraction already named.
 pub(crate) fn extract(
@@ -29,6 +30,7 @@ pub(crate) fn extract(
     let ids = Ids::new(known, &path, nodes, scoping);
     let mut cx = Cx::new(out, ids, scoping, nodes);
     bindings::symbols(&mut cx);
+    comments::file(&mut cx);
     let mut walker = Walker {
         cx,
         expansions: Expansions::default(),

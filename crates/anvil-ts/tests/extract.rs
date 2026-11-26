@@ -401,3 +401,48 @@ fn a_declaration_and_the_function_it_holds_name_their_types_apart() {
     ids.dedup();
     assert_eq!(ids.len(), all, "each type its own name: {types:#?}");
 }
+
+#[test]
+fn comments_are_facts_with_their_words_and_the_words_of_the_code_they_lead() {
+    let tmp = project(&[(
+        "src/a.ts",
+        "// Get the user\nconst user = getUser(1);\n\
+         /**\n * Loads it, then caches it.\n */\nexport function load() {}\n\
+         const x = 1; // trailing\n\
+         /* eslint-disable-next-line no-console */\n\
+         // A paragraph\n// of two lines\nconst y = 2;\n",
+    )]);
+    let facts = syntax_of(tmp.path(), "src/a.ts");
+    assert_eq!(
+        rows(&facts, "ts:comment"),
+        [
+            "src/a.ts~c0 line Get the user src/a.ts 1",
+            "src/a.ts~c1 doc Loads it, then caches it. src/a.ts 3",
+            "src/a.ts~c2 line trailing src/a.ts 7",
+            "src/a.ts~c3 block eslint-disable-next-line no-console src/a.ts 8",
+            "src/a.ts~c4 line A paragraph src/a.ts 9",
+            "src/a.ts~c5 line of two lines src/a.ts 10",
+        ]
+    );
+    let words = rows(&facts, "ts:comment_word");
+    assert!(words.contains(&"src/a.ts~c0 get".to_owned()), "{words:?}");
+    assert!(
+        words.contains(&"src/a.ts~c1 caches".to_owned()),
+        "{words:?}"
+    );
+    // Only a comment alone on lines of its own leads code: the trailing one doesn't, nor
+    // does one with nothing after it, nor either line of a paragraph.
+    let code: Vec<String> = rows(&facts, "ts:comment_code_word");
+    assert_eq!(
+        code,
+        [
+            "src/a.ts~c0 1",
+            "src/a.ts~c0 const",
+            "src/a.ts~c0 get",
+            "src/a.ts~c0 user",
+            "src/a.ts~c1 export",
+            "src/a.ts~c1 function",
+            "src/a.ts~c1 load",
+        ]
+    );
+}

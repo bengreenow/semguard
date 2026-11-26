@@ -107,7 +107,14 @@ impl Visit for Node {
 }
 
 fn analyze(root: &Path) -> anvil_rust::Analysis {
-    anvil_rust::analyze(root, &FileCache::disabled(), &|_| false, &Inputs::new()).unwrap()
+    anvil_rust::analyze(
+        root,
+        &FileCache::disabled(),
+        &|_| false,
+        &Inputs::new(),
+        anvil_rust::Wanted { comments: true },
+    )
+    .unwrap()
 }
 
 fn has_symbol(graph: &Graph, id: &str) -> bool {
@@ -321,7 +328,14 @@ fn every_input_of_an_analysis_is_recorded() {
     write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
     write(root, "src/lib.rs", "mod missing;\npub fn f() {}\n");
     let inputs = Inputs::new();
-    anvil_rust::analyze(root, &FileCache::disabled(), &|_| false, &inputs).unwrap();
+    anvil_rust::analyze(
+        root,
+        &FileCache::disabled(),
+        &|_| false,
+        &inputs,
+        anvil_rust::Wanted::default(),
+    )
+    .unwrap();
     assert_eq!(inputs.changed(), None);
 
     // The module's file didn't exist; now it does, and the analysis would differ.
@@ -455,4 +469,66 @@ impl Point {
             .to_owned()
     };
     assert_ne!(hash_of("app::area"), hash_of("app::measure"));
+}
+
+#[test]
+fn how_code_is_written_and_its_comments_are_facts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(
+        root,
+        "src/lib.rs",
+        r"#[derive(Default)]
+pub struct S { a: u8, b: u8 }
+
+// Get the value
+pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
+    use std::cmp::max;
+    let v: u8 = 1;
+    let Some(x) = x else { return 0 };
+    if let Some(y) = y {
+        if let Some(_) = Some(y) {
+            return max(x, y);
+        }
+    }
+    let S { a, .. } = s;
+    let ref r = v;
+    let _ = S { a: *a, ..Default::default() };
+    let _ = S { a: 1, ..S { a: 2, b: *r } };
+    match x {
+        1 => v, // one
+        _ => 0,
+    }
+}
+",
+    );
+    let facts = analyze(root).facts;
+    assert_eq!(
+        rows(&facts, "rust:syntax"),
+        [
+            "app::get_value local_use src/lib.rs 6",
+            "app::get_value let_type src/lib.rs 7",
+            "app::get_value let_else src/lib.rs 8",
+            "app::get_value nested_if_let src/lib.rs 9",
+            "app::get_value rest_pattern src/lib.rs 14",
+            "app::get_value ref_binding src/lib.rs 15",
+            "app::get_value default_base src/lib.rs 16",
+            "app::get_value struct_base src/lib.rs 17",
+            "app::get_value wildcard_arm src/lib.rs 20",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "rust:comment"),
+        [
+            "src/lib.rs~c0 line Get the value src/lib.rs 4",
+            "src/lib.rs~c1 line one src/lib.rs 19",
+        ]
+    );
+    let led = rows(&facts, "rust:comment_code_word");
+    assert!(led.contains(&"src/lib.rs~c0 get".to_owned()), "{led:?}");
+    assert!(
+        !led.iter().any(|row| row.starts_with("src/lib.rs~c1 ")),
+        "{led:?}"
+    );
 }

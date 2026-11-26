@@ -218,7 +218,7 @@ struct Builder<'a> {
 
 /// Builds the graph of `tree`.
 #[must_use]
-pub fn resolve(tree: &Tree) -> Resolved {
+pub fn resolve(tree: &Tree, wanted: crate::Wanted) -> Resolved {
     let mut builder = Builder::new(tree);
     builder.create_crates();
     builder.create_impls();
@@ -226,6 +226,7 @@ pub fn resolve(tree: &Tree) -> Resolved {
     builder.resolve_references();
     builder.item_facts();
     builder.body_facts();
+    builder.syntax_facts(wanted);
     builder.impl_facts();
     builder.graph.dedup_refs();
     Resolved {
@@ -978,6 +979,32 @@ impl<'a> Builder<'a> {
         methods
     }
 
+    /// How code is written (`rust:syntax`), and, if they're wanted, the comments.
+    fn syntax_facts(&mut self, wanted: crate::Wanted) {
+        let mut atoms = Atoms::default();
+        for instance in 0..self.tree.instances.len() {
+            let summary = self.summary(instance);
+            let file = self.file(instance);
+            for site in &summary.syntax {
+                let Some(symbol) = self.scope_symbol(instance, site.scope) else {
+                    continue;
+                };
+                self.facts.insert(
+                    "rust:syntax",
+                    vec![
+                        Arc::clone(&self.graph.symbol(symbol).id).into(),
+                        site.kind.as_str().into(),
+                        Arc::clone(&file).into(),
+                        site.line.into(),
+                    ],
+                );
+            }
+            if wanted.comments {
+                comment_facts(&mut self.facts, &mut atoms, &file, &summary.comments);
+            }
+        }
+    }
+
     /// What functions, fields and literals are: sizes, signatures, bodies' shapes, and what
     /// a function passes its parameters on to.
     fn body_facts(&mut self) {
@@ -1303,4 +1330,41 @@ fn is_primitive(name: &str) -> bool {
 
 fn ix_u32(ix: usize) -> ItemIx {
     ItemIx::try_from(ix).expect("fewer than 2^32 items")
+}
+
+/// `rust:comment(C, Kind, Text, File, Line)`, `rust:comment_word(C, Word)` and
+/// `rust:comment_code_word(C, Word)`, as `ts:comment` and its words are: `C` is the file
+/// and the comment's place in it (`src/lib.rs~c3`).
+fn comment_facts<'a>(
+    facts: &mut FactSet,
+    atoms: &mut Atoms<'a>,
+    file: &Arc<str>,
+    comments: &'a [crate::summary::Comment],
+) {
+    for (n, comment) in comments.iter().enumerate() {
+        let id: FactValue = FactValue::Str(format!("{file}~c{n}").into());
+        facts.insert(
+            "rust:comment",
+            vec![
+                id.clone(),
+                comment.kind.as_str().into(),
+                atoms.get(&comment.text),
+                Arc::clone(file).into(),
+                comment.line.into(),
+            ],
+        );
+        for word in anvil_graph::words(&comment.text) {
+            facts.insert("rust:comment_word", vec![id.clone(), word.as_str().into()]);
+        }
+        for word in comment
+            .code
+            .as_deref()
+            .map_or_else(Vec::new, anvil_graph::code_words)
+        {
+            facts.insert(
+                "rust:comment_code_word",
+                vec![id.clone(), word.as_str().into()],
+            );
+        }
+    }
 }

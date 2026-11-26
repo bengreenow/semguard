@@ -80,6 +80,21 @@ ts:identifier(Name, Role, File, Line), Role != member, matchesRegex(Name, "(?i)s
 
 `anvil facts --file src/main.ts` prints one file's facts, its syntax too.
 
+Comments are facts too, in TypeScript and Rust: their text, their words,
+and the words of the code a lone comment leads, so the rules projects
+give agents ("don't narrate changes", "don't restate the code", "no
+vague TODOs") can be checked ([RFD0006](docs/rfds/RFD0006-agent-rules.md)).
+Rust's `rust:syntax` has the patterns such rules name: `_` arms, imports
+in functions, `..Default::default()`, nested `if let`:
+
+```prolog
+% A comment says what the code doesn't: `// Get the user` above `getUser()`.
+filler("the"). filler("a"). filler("to").
+said(C, W) :- ts:comment_word(C, W), !filler(W).
+unsaid(C) :- said(C, W), ts:comment_code_word(C, _), !ts:comment_code_word(C, W).
+ts:comment(C, _, _, File, Line), ts:comment_code_word(C, _), said(C, _), !unsaid(C)
+```
+
 A project's languages are detected (`Cargo.toml`; `package.json` or
 `tsconfig.json`), or named in `anvil.toml` (`[project] languages =
 ["typescript"]`). A TypeScript project's facts are kept in a SQLite

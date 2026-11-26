@@ -9,9 +9,11 @@
 //! RFD describes.
 
 mod body;
+pub mod comments;
 pub mod extract;
 pub mod resolve;
 pub use resolve::MethodCallSite;
+mod style;
 pub mod summary;
 mod syntax;
 pub mod workspace;
@@ -32,6 +34,20 @@ use crate::workspace::{TargetKind, Workspace, WorkspaceError};
 
 /// The extractor's name and version, for [`anvil_cache::extractor_key`].
 pub const EXTRACTOR: (&str, u32) = ("rust-syn", summary::VERSION);
+
+/// The comment relations: many, so extracted only when a rule reads one.
+pub const COMMENTS: &[&str] = &[
+    "rust:comment",
+    "rust:comment_word",
+    "rust:comment_code_word",
+];
+
+/// What an analysis extracts beyond what every check reads.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Wanted {
+    /// The comments ([`COMMENTS`]).
+    pub comments: bool,
+}
 
 /// The relations only Rust has, and their arities (RFD0001, "The Rust relations").
 pub const RELATIONS: &[(&str, usize)] = &[
@@ -58,6 +74,10 @@ pub const RELATIONS: &[(&str, usize)] = &[
     ("rust:delegates", 2),
     ("rust:field", 4),
     ("rust:literal", 5),
+    ("rust:syntax", 4),
+    ("rust:comment", 5),
+    ("rust:comment_word", 2),
+    ("rust:comment_code_word", 2),
     ("cargo:package", 2),
     ("cargo:dependency", 4),
 ];
@@ -134,6 +154,7 @@ pub fn analyze(
     cache: &FileCache,
     excluded: &(dyn Fn(&str) -> bool + Sync),
     inputs: &Inputs,
+    wanted: Wanted,
 ) -> Result<Analysis, WorkspaceError> {
     let started = Instant::now();
     let workspace = Workspace::discover(root, excluded, inputs)?;
@@ -151,7 +172,7 @@ pub fn analyze(
     let tree = loader.tree(&workspace);
     let load = started.elapsed();
     let started = Instant::now();
-    let mut resolved = resolve::resolve(&tree);
+    let mut resolved = resolve::resolve(&tree, wanted);
     cargo_facts(root, &workspace, &mut resolved.facts);
     // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
     // nothing waits for it.

@@ -5,6 +5,7 @@
 //! - [`lift`]: every symbol as a graph of its children ([`Dep`]).
 //! - [`cycles`]: the strongly connected components of those graphs ([`Cycle`]).
 //! - [`core_facts`]: the language-agnostic relations, as a [`FactSet`].
+//! - [`words`]: the words of a comment or of code, for rules comparing the two.
 //!
 //! Frontends build the graph; everything after it is language-agnostic.
 
@@ -12,8 +13,10 @@ mod facts;
 mod graph;
 mod lift;
 mod scc;
+mod words;
 
 pub use facts::{Atoms, CORE_RELATIONS, CoreFacts, FactSet, FactValue, core_facts};
 pub use graph::{Graph, Location, NewSymbol, RefKind, Reference, Symbol, SymbolIx, SymbolKind};
 pub use lift::{Dep, lift};
 pub use scc::{Cycle, cycles};
+pub use words::{code_words, words};

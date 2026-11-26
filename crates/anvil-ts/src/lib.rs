@@ -2,6 +2,7 @@
 //! with oxc, so a changed file's facts are replaced without reading any other file.
 
 mod bindings;
+mod comments;
 mod cx;
 mod derive;
 mod extract;
@@ -35,6 +36,9 @@ pub const SYNTAX: &[&str] = &[
     "ts:spread",
     "ts:expr_type",
     "ts:comment_before",
+    "ts:comment",
+    "ts:comment_word",
+    "ts:comment_code_word",
     "ts:assigned",
     "ts:return",
     "ts:switch",
@@ -119,7 +123,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 4);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 5);
 
 /// The TypeScript relations, with their arities.
 pub const RELATIONS: &[(&str, usize)] = &[
@@ -139,6 +143,9 @@ pub const RELATIONS: &[(&str, usize)] = &[
     ("ts:spread", 2),
     ("ts:expr_type", 2),
     ("ts:comment_before", 2),
+    ("ts:comment", 5),
+    ("ts:comment_word", 2),
+    ("ts:comment_code_word", 2),
     ("ts:assigned", 2),
     ("ts:return", 2),
     ("ts:switch", 1),
