@@ -1,8 +1,10 @@
 //! A file's comments, which `syn` drops: found by scanning its text, past strings,
 //! raw strings, characters and lifetimes, so a `//` inside a string isn't one.
 
+use std::ops::Range;
 use std::sync::Arc;
 
+use anvil_graph::comments::{self, Lines};
 use anvil_graph::{Atoms, FactSet, FactValue};
 
 use crate::summary::{Comment, CommentKind};
@@ -48,14 +50,16 @@ pub fn facts(path: &str, comments: &[Comment]) -> FactSet {
 #[must_use]
 pub fn comments(text: &str) -> Vec<Comment> {
     let spans = spans(text.as_bytes());
-    let starts = line_starts(text);
+    let lines = Lines::of(text);
+    let ranges: Vec<Range<usize>> = spans.iter().map(|span| span.start..span.end).collect();
     spans
         .iter()
-        .map(|span| Comment {
+        .enumerate()
+        .map(|(at, span)| Comment {
             kind: span.kind,
-            text: content(&text[span.start..span.end], span.kind),
-            line: line_of(&starts, span.start),
-            code: code_led(text, &spans, span),
+            text: comments::text(&text[span.start..span.end]),
+            line: lines.line_of(span.start),
+            code: comments::code_led(text, &ranges, at),
         })
         .collect()
 }
@@ -216,80 +220,6 @@ fn block_kind(comment: &[u8]) -> CommentKind {
     } else {
         CommentKind::Block
     }
-}
-
-/// A comment's text: without its delimiters, nor a block's leading `*`s, trimmed.
-fn content(comment: &str, kind: CommentKind) -> String {
-    let block = comment.starts_with("/*");
-    let inner = if block {
-        comment
-            .trim_start_matches("/*")
-            .trim_start_matches(['*', '!'])
-            .trim_end_matches("*/")
-    } else {
-        let inner = comment.trim_start_matches("//");
-        if kind == CommentKind::Doc {
-            &inner[1..]
-        } else {
-            inner
-        }
-    };
-    let lines: Vec<&str> = inner
-        .lines()
-        .map(|line| {
-            let line = line.trim();
-            if block {
-                line.trim_start_matches('*').trim()
-            } else {
-                line
-            }
-        })
-        .collect();
-    lines.join("\n").trim().to_owned()
-}
-
-/// Where each line of `text` starts.
-fn line_starts(text: &str) -> Vec<usize> {
-    std::iter::once(0)
-        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
-        .collect()
-}
-
-/// The line `at` is on, given where lines start.
-fn line_of(starts: &[usize], at: usize) -> u32 {
-    u32::try_from(starts.partition_point(|&start| start <= at)).unwrap_or(u32::MAX)
-}
-
-/// The first line of the code `span` leads, if it's on lines of its own, with no other
-/// comment right above or below it: nothing but whitespace before it on its line, nor
-/// between it and the comment before it or the code after it, and the code on a later
-/// line. A paragraph of `//` lines is several comments, the last of which would say
-/// little alone: none leads code.
-fn code_led(text: &str, spans: &[Span], span: &Span) -> Option<String> {
-    let previous = spans
-        .iter()
-        .take_while(|other| other.end <= span.start)
-        .last();
-    if previous.is_some_and(|other| text[other.end..span.start].trim().is_empty()) {
-        return None;
-    }
-    let own_line = text[..span.start]
-        .trim_end_matches([' ', '\t'])
-        .chars()
-        .last()
-        .is_none_or(|c| c == '\n');
-    if !own_line {
-        return None;
-    }
-    let rest = &text[span.end..];
-    let at = span.end + rest.len() - rest.trim_start().len();
-    if spans.iter().any(|other| other.start == at) {
-        return None;
-    }
-    let rest = &text[at..];
-    let first = &rest[..rest.find('\n').unwrap_or(rest.len())];
-    let later = text[span.end..at].contains('\n');
-    (later && !first.trim().is_empty()).then(|| first.trim().to_owned())
 }
 
 #[cfg(test)]

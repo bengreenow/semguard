@@ -326,23 +326,4 @@ pub struct Comment {
     pub code: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CommentKind {
-    /// `//`.
-    Line,
-    /// `/* */`.
-    Block,
-    /// `///`, `//!`, `/** */` and `/*! */`.
-    Doc,
-}
-
-impl CommentKind {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Line => "line",
-            Self::Block => "block",
-            Self::Doc => "doc",
-        }
-    }
-}
+pub use anvil_graph::comments::CommentKind;

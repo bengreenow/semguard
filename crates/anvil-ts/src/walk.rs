@@ -2,12 +2,9 @@
 //! where their imports resolve. Read through [`Inputs`], so `anvil server` sees a file
 //! added, removed or changed as it sees a Rust one (RFD0002).
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
 
-use anvil_cache::{Inputs, Kind};
-use ignore::Match;
-use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use anvil_cache::Inputs;
 
 /// The extensions anvil reads as TypeScript or JavaScript.
 const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -52,78 +49,22 @@ pub struct Walk {
 /// looked in.
 pub fn walk(root: &Path, excluded: &(dyn Fn(&str) -> bool + Sync), inputs: &Inputs) -> Walk {
     let mut found = Walk::default();
-    let mut pending: Vec<(PathBuf, Vec<Arc<Gitignore>>)> = vec![(root.to_path_buf(), Vec::new())];
-    while let Some((dir, mut ignores)) = pending.pop() {
-        let Ok(entries) = inputs.entries(&dir) else {
-            continue;
-        };
-        if let Some(ignore) = gitignore(&dir, &entries, inputs) {
-            ignores.push(Arc::new(ignore));
+    let mut file = |path: &Path, relative: String| {
+        if is_source(path) {
+            found.sources.push(relative);
+        } else if is_config(path) {
+            found.configs.push(relative);
         }
-        for (path, kind) in entries {
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            if name.starts_with('.') || name == "node_modules" {
-                continue;
-            }
-            if ignored(&ignores, &path, kind == Kind::Dir) {
-                continue;
-            }
-            let Some(relative) = relative(root, &path) else {
-                continue;
-            };
-            if excluded(&relative) {
-                continue;
-            }
-            match kind {
-                Kind::Dir => pending.push((path, ignores.clone())),
-                Kind::File if is_source(&path) => found.sources.push(relative),
-                Kind::File if is_config(&path) => found.configs.push(relative),
-                _ => {}
-            }
-        }
-    }
+    };
+    let mut wanted = anvil_cache::walk::Wanted {
+        excluded,
+        skipped: &|name| name == "node_modules",
+        found: &mut file,
+    };
+    anvil_cache::walk::walk(root, inputs, &mut wanted);
     found.sources.sort_unstable();
     found.configs.sort_unstable();
     found
 }
 
-/// The `.gitignore` of `dir`, if it has one.
-fn gitignore(dir: &Path, entries: &[(PathBuf, Kind)], inputs: &Inputs) -> Option<Gitignore> {
-    let path = dir.join(".gitignore");
-    entries
-        .iter()
-        .any(|(entry, kind)| *entry == path && *kind == Kind::File)
-        .then_some(())?;
-    let text = inputs.read_to_string(&path).ok()?;
-    let mut builder = GitignoreBuilder::new(dir);
-    for line in text.lines() {
-        // A line that doesn't parse ignores nothing, as in git.
-        let _ = builder.add_line(Some(path.clone()), line);
-    }
-    builder.build().ok()
-}
-
-/// Whether the innermost `.gitignore` that says anything about `path` ignores it.
-fn ignored(ignores: &[Arc<Gitignore>], path: &Path, is_dir: bool) -> bool {
-    for ignore in ignores.iter().rev() {
-        match ignore.matched(path, is_dir) {
-            Match::Ignore(_) => return true,
-            Match::Whitelist(_) => return false,
-            Match::None => {}
-        }
-    }
-    false
-}
-
-/// `path` from `root`, with `/`.
-pub fn relative(root: &Path, path: &Path) -> Option<String> {
-    let parts: Option<Vec<&str>> = path
-        .strip_prefix(root)
-        .ok()?
-        .iter()
-        .map(|part| part.to_str())
-        .collect();
-    Some(parts?.join("/"))
-}
+pub use anvil_cache::walk::relative;

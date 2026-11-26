@@ -18,6 +18,7 @@ mod home;
 mod inputs;
 mod project;
 mod stat;
+pub mod walk;
 
 pub use base::{Base, BaseError, checkout};
 pub use digest::Digest;

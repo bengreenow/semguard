@@ -91,6 +91,7 @@ name = "anvil-cache"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "ignore",
  "postcard",
  "rayon",
  "rustc-hash",
@@ -128,6 +129,7 @@ name = "anvil-graph"
 version = "0.1.0"
 dependencies = [
  "rustc-hash",
+ "serde",
 ]
 
 [[package]]
