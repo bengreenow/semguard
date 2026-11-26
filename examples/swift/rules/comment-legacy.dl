@@ -1,0 +1,5 @@
+% No transition scaffolding: the old way is removed, not kept beside the new.
+%
+% Cut over, move the callers, and delete what's left. Say in the commit
+% what was removed.
+swift:comment(_, _, Text, File, Line), matchesRegex(Text, "(?i)\b(legacy|deprecated|backwards?[- ]compat\w*|kept for compat\w*|shim|workaround|hack)\b")

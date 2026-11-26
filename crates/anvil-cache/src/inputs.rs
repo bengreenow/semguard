@@ -40,10 +40,14 @@ impl Kind {
 
 /// How a path was looked at. A path looked at in two ways is two inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-enum Look {
+pub enum Look {
+    /// [`Inputs::kind`].
     Kind,
+    /// [`Inputs::read`].
     Read,
+    /// [`Inputs::read_dir`].
     List,
+    /// [`Inputs::entries`].
     Entries,
 }
 
@@ -140,17 +144,18 @@ impl Inputs {
     /// the same fingerprint, whatever its files' times.
     #[must_use]
     pub fn fingerprint(&self) -> Digest {
-        self.fingerprint_of(|_| true)
+        self.fingerprint_of(|_, _| true)
     }
 
-    /// The digest of what was read at the paths `keep` keeps, as [`Inputs::fingerprint`].
+    /// The digest of what was read at the paths, and the ways, `keep` keeps, as
+    /// [`Inputs::fingerprint`].
     #[must_use]
-    pub fn fingerprint_of(&self, keep: impl Fn(&Path) -> bool) -> Digest {
+    pub fn fingerprint_of(&self, keep: impl Fn(&Path, Look) -> bool) -> Digest {
         let shards = self.seen.all();
         let mut entries: Vec<(&PathBuf, Look, Vec<u8>)> = shards
             .iter()
             .flat_map(|shard| shard.iter())
-            .filter(|((path, _), _)| keep(path))
+            .filter(|((path, look), _)| keep(path, *look))
             .map(|((path, look), seen)| {
                 let what = match seen {
                     Seen::Kind(kind) => vec![*kind as u8],

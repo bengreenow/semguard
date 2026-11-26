@@ -25,6 +25,6 @@ pub use digest::Digest;
 pub use dir::CacheDir;
 pub use files::{FileCache, Found, Loaded, extractor_key};
 pub use home::{Home, ServerMode, rust_analyzer_from_env};
-pub use inputs::{Inputs, Kind};
+pub use inputs::{Inputs, Kind, Look};
 pub use project::ProjectId;
 pub use stat::{Observation, Stat, Timestamp};

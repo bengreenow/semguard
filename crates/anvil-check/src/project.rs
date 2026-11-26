@@ -19,7 +19,7 @@ use crate::config::{Config, ConfigError, Severity};
 use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::store::Facts;
-use crate::{rust_files, types, typescript};
+use crate::{syntax_files, types, typescript};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -261,7 +261,10 @@ impl Report {
     /// with the fact database brought up to date), and saving the cache.
     #[must_use]
     pub fn extract(&self) -> Duration {
-        self.stages.sum("cache.") + self.stages.sum("rust.") + self.stages.sum("ts.")
+        self.stages.sum("cache.")
+            + self.stages.sum("rust.")
+            + self.stages.sum("sitter.")
+            + self.stages.sum("ts.")
     }
 
     /// Type facts: running rust-analyzer, or reading what it found last time.
@@ -361,8 +364,7 @@ impl Project {
             types: reads(rules, types::RELATION),
             rust: anvil_rust::Wanted::only(|relation| reads(rules, relation)),
             references: of_references(|relation| reads(rules, relation)),
-            files: of_files(&self.running(), Language::TypeScript),
-            rust_files: of_files(&self.running(), Language::Rust),
+            files: FileRules::of(&self.running()),
         }
     }
 
@@ -407,8 +409,7 @@ impl Project {
             types: wants(types::RELATION),
             rust: anvil_rust::Wanted::only(wants),
             references: of_references(wants),
-            files: of_files(&alone, Language::TypeScript),
-            rust_files: of_files(&alone, Language::Rust),
+            files: FileRules::of(&alone),
         };
         let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
         let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
@@ -443,7 +444,7 @@ impl Project {
         };
         let languages = self.config.languages;
         let RustAnalysis {
-            graph,
+            mut graph,
             mut facts,
             files: mut file_stats,
             method_calls,
@@ -453,21 +454,33 @@ impl Project {
         } else {
             RustAnalysis::none()
         };
-        let mut db = None;
-        if languages.typescript {
-            let home = project.as_ref().map(|(home, id)| (*home, id));
+        stages.time("cache.save", || files.save());
+        let home = project.as_ref().map(|(home, id)| (*home, id));
+        if languages.sitter().any() {
             let place = Place {
                 tree,
                 home,
-                files: &wanted.files,
+                files: &[],
+            };
+            let sitter = self.analyze_sitter(&place, inputs, wanted, &mut stages, &mut graph)?;
+            add_files(&mut file_stats, sitter.files);
+            checked.extend(sitter.checked);
+        }
+        stages.time("derive", || {
+            let wanted = |relation: &str| wanted.references.contains(&relation);
+            facts.extend(core_facts_of(&graph, &wanted).facts);
+        });
+        let mut db = None;
+        if languages.typescript {
+            let place = Place {
+                tree,
+                home,
+                files: &wanted.files.typescript,
             };
             let ts = self.typescript(&place, inputs, &mut stages, &mut facts)?;
-            file_stats.by_stat += ts.files.by_stat;
-            file_stats.by_content += ts.files.by_content;
-            file_stats.computed += ts.files.computed;
+            add_files(&mut file_stats, ts.files);
             db = ts.db;
-            checked.found.extend(ts.checked.found);
-            checked.took.extend(ts.checked.took);
+            checked.extend(ts.checked);
         }
         if wanted.types {
             let keep = project
@@ -505,24 +518,66 @@ impl Project {
         stages.push("rust.symbols", rust.stages.resolving.symbols);
         stages.push("rust.references", rust.stages.resolving.references);
         stages.push("rust.facts", rust.stages.resolving.facts);
-        let checks = FileChecks::new(&self.library, &wanted.rust_files, Language::Rust);
+        let checks = FileChecks::new(&self.library, &wanted.files.rust, Language::Rust);
         let started = Instant::now();
-        let checked = rust_files::check(&checks, &rust.sources, files)?;
+        let checked = syntax_files::check(&checks, &rust.sources, files, "rust-checked")?;
         stages.push("rust.files", started.elapsed());
-        stages.time("cache.save", || files.save());
-        let facts = stages.time("derive", || {
-            let wanted = |relation: &str| wanted.references.contains(&relation);
-            let mut facts = core_facts_of(&rust.graph, &wanted).facts;
-            facts.extend(rust.facts);
-            facts
-        });
         Ok(RustAnalysis {
             graph: rust.graph,
-            facts,
+            facts: rust.facts,
             files: rust.files,
             method_calls: rust.method_calls,
             checked,
         })
+    }
+
+    /// The Swift and C# of the tree at `place`: its symbols and what their names resolve
+    /// to, into `graph`, and what the rules that read one file at a time find in its
+    /// files.
+    fn analyze_sitter(
+        &self,
+        place: &Place<'_>,
+        inputs: &Inputs,
+        wanted: &Wanted,
+        stages: &mut Stages,
+        graph: &mut Graph,
+    ) -> Result<Sitter, Error> {
+        let files = match place.home {
+            Some((home, id)) => {
+                FileCache::open(home, id, place.tree, &anvil_sitter::extractor_key())
+            }
+            None => FileCache::disabled(),
+        };
+        let excluded = |path: &str| self.config.excludes(path);
+        let languages = self.config.languages.sitter();
+        let project = stages.time("sitter.load", || {
+            anvil_sitter::load(place.tree, &files, &excluded, inputs, languages)
+        });
+        stages.time("sitter.resolve", || project.resolve_into(graph));
+        let started = Instant::now();
+        let mut checked = Checked::default();
+        for language in [
+            anvil_sitter::Language::Swift,
+            anvil_sitter::Language::CSharp,
+        ] {
+            let ours = Language::of_sitter(language);
+            let checks = FileChecks::new(&self.library, wanted.files.of_language(ours), ours);
+            let sources: Vec<&anvil_sitter::Source> = project
+                .sources
+                .iter()
+                .filter(|source| source.language == language)
+                .collect();
+            let kept_as = format!("{}-checked", language.prefix());
+            checked.extend(syntax_files::check(&checks, &sources, &files, &kept_as)?);
+        }
+        stages.push("sitter.files", started.elapsed());
+        stages.time("cache.save", || files.save());
+        let files = FileStats {
+            by_stat: project.files.by_stat,
+            by_content: project.files.by_content,
+            computed: project.files.computed,
+        };
+        Ok(Sitter { files, checked })
     }
 
     /// Adds to `facts` the type facts of the Rust tree at `tree`: what its method calls
@@ -728,9 +783,38 @@ impl Project {
                 }
                 answers
             }
+            Language::Swift | Language::CSharp => {
+                self.query_sitter_files(&checks, language, inputs)?
+            }
             Language::TypeScript | Language::Rust => Vec::new(),
         };
         answers.sort();
+        Ok(answers)
+    }
+
+    /// The answers to `checks` in each Swift or C# file: summarized now, nothing kept.
+    fn query_sitter_files(
+        &self,
+        checks: &FileChecks<'_>,
+        language: Language,
+        inputs: &Inputs,
+    ) -> Result<Vec<Vec<(String, crate::Binding)>>, Error> {
+        let languages = anvil_sitter::Languages {
+            swift: language == Language::Swift && self.config.languages.swift,
+            csharp: language == Language::CSharp && self.config.languages.csharp,
+        };
+        if !languages.any() {
+            return Ok(Vec::new());
+        }
+        let excluded = |path: &str| self.config.excludes(path);
+        let files = FileCache::disabled();
+        let project = anvil_sitter::load(&self.root, &files, &excluded, inputs, languages);
+        let mut answers = Vec::new();
+        for source in &project.sources {
+            for found in checks.check(&source.facts())? {
+                answers.extend(found.into_iter().map(|answer| answer.bindings));
+            }
+        }
         Ok(answers)
     }
 
@@ -751,6 +835,13 @@ impl Project {
     /// If it can't be read.
     pub fn file_facts(&self, path: &str, inputs: &Inputs) -> Result<FactSet, Error> {
         let full = self.root.join(path);
+        if anvil_sitter::Language::of_path(path).is_some() {
+            let text = inputs.read_to_string(&full).map_err(|source| Error::Read {
+                path: full.clone(),
+                source,
+            })?;
+            return Ok(anvil_sitter::file_facts(path, &text).unwrap_or_default());
+        }
         let rust = Path::new(path)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("rs"));
@@ -805,10 +896,42 @@ struct Wanted<'r> {
     /// Those of the core relations made of references that are read: deriving all of them
     /// is most of deriving the core facts of a large graph.
     references: Vec<&'static str>,
-    /// The rules that check each TypeScript file, with its syntax.
-    files: Vec<&'r Rule>,
-    /// The rules that check each Rust file, with its syntax.
-    rust_files: Vec<&'r Rule>,
+    /// The rules that check each file, with its syntax.
+    files: FileRules<'r>,
+}
+
+/// The rules that check each file of a language, with its syntax.
+struct FileRules<'r> {
+    typescript: Vec<&'r Rule>,
+    rust: Vec<&'r Rule>,
+    swift: Vec<&'r Rule>,
+    csharp: Vec<&'r Rule>,
+}
+
+impl<'r> FileRules<'r> {
+    fn of(rules: &[&'r Rule]) -> Self {
+        Self {
+            typescript: of_files(rules, Language::TypeScript),
+            rust: of_files(rules, Language::Rust),
+            swift: of_files(rules, Language::Swift),
+            csharp: of_files(rules, Language::CSharp),
+        }
+    }
+
+    fn of_language(&self, language: Language) -> &[&'r Rule] {
+        match language {
+            Language::TypeScript => &self.typescript,
+            Language::Rust => &self.rust,
+            Language::Swift => &self.swift,
+            Language::CSharp => &self.csharp,
+        }
+    }
+}
+
+/// A tree's Swift and C#: how its files were found, and what their checks found.
+struct Sitter {
+    files: FileStats,
+    checked: Checked,
 }
 
 /// A tree's Rust: its graph and facts, how its files were found, its method calls (for
@@ -849,6 +972,13 @@ struct TypeScript {
     files: FileStats,
     db: Option<Arc<FactDb>>,
     checked: Checked,
+}
+
+/// Adds to `total` how `more` files were looked at.
+fn add_files(total: &mut FileStats, more: FileStats) {
+    total.by_stat += more.by_stat;
+    total.by_content += more.by_content;
+    total.computed += more.computed;
 }
 
 fn reads(rules: &[&Rule], relation: &str) -> bool {

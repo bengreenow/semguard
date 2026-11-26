@@ -165,10 +165,56 @@ pub enum Scope {
 }
 
 /// A language whose files have a syntax rules read one file at a time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Language {
     TypeScript,
     Rust,
+    Swift,
+    CSharp,
+}
+
+impl Language {
+    /// Its name, as a person says it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TypeScript => "TypeScript",
+            Self::Rust => "Rust",
+            Self::Swift => "Swift",
+            Self::CSharp => "C#",
+        }
+    }
+
+    /// Which language's syntax `relation` is, if it's a file's syntax.
+    fn of_syntax(relation: &str) -> Option<Self> {
+        if anvil_ts::is_syntax(relation) {
+            return Some(Self::TypeScript);
+        }
+        if anvil_rust::is_syntax(relation) {
+            return Some(Self::Rust);
+        }
+        anvil_sitter::syntax_of(relation).map(Self::of_sitter)
+    }
+
+    /// Whether a rule that reads this language's syntax one file at a time may read
+    /// `relation`.
+    fn of_a_file(self, relation: &str) -> bool {
+        match self {
+            Self::TypeScript => anvil_ts::of_a_file(relation),
+            // A Rust file's facts are its syntax alone.
+            Self::Rust => anvil_rust::is_syntax(relation),
+            Self::Swift => anvil_sitter::of_a_file(anvil_sitter::Language::Swift, relation),
+            Self::CSharp => anvil_sitter::of_a_file(anvil_sitter::Language::CSharp, relation),
+        }
+    }
+
+    #[must_use]
+    pub const fn of_sitter(language: anvil_sitter::Language) -> Self {
+        match language {
+            anvil_sitter::Language::Swift => Self::Swift,
+            anvil_sitter::Language::CSharp => Self::CSharp,
+        }
+    }
 }
 
 impl Rule {
@@ -193,6 +239,8 @@ impl Relations {
             .iter()
             .chain(anvil_rust::RELATIONS)
             .chain(anvil_scip::RELATIONS)
+            .chain(anvil_sitter::facts::SWIFT)
+            .chain(anvil_sitter::facts::CSHARP)
             .chain(anvil_ts::RELATIONS);
         let base = now
             .clone()
@@ -435,27 +483,30 @@ pub fn parse(
 /// Whether `relation` is a file's syntax, in any language: never the project's.
 #[must_use]
 pub fn is_syntax(relation: &str) -> bool {
-    anvil_ts::is_syntax(relation) || anvil_rust::is_syntax(relation)
+    Language::of_syntax(relation).is_some()
 }
 
 /// The scope of a rule that reads `relations` of anvil's: one file's if it reads a file's
 /// syntax, which it can't read with the project's relations, nor with another language's.
 fn scope(relations: &[String]) -> Result<Scope, String> {
-    let typescript = relations.iter().find(|r| anvil_ts::is_syntax(r));
-    let rust = relations.iter().find(|r| anvil_rust::is_syntax(r));
-    let (syntax, language, of_a_file): (_, _, fn(&str) -> bool) = match (typescript, rust) {
-        (None, None) => return Ok(Scope::Project),
-        (Some(typescript), Some(rust)) => {
-            return Err(format!(
-                "reads TypeScript's syntax (`{typescript}`) and Rust's (`{rust}`): a rule \
-                 checked one file at a time reads one language's"
-            ));
-        }
-        (Some(syntax), None) => (syntax, Language::TypeScript, anvil_ts::of_a_file),
-        // A Rust file's facts are its syntax alone.
-        (None, Some(syntax)) => (syntax, Language::Rust, anvil_rust::is_syntax),
+    let mut syntax: Vec<(&String, Language)> = relations
+        .iter()
+        .filter_map(|r| Language::of_syntax(r).map(|language| (r, language)))
+        .collect();
+    syntax.sort_by_key(|(_, language)| *language);
+    let Some(&(first, language)) = syntax.first() else {
+        return Ok(Scope::Project);
     };
-    match relations.iter().find(|r| !of_a_file(r)) {
+    if let Some(&(other, second)) = syntax.iter().find(|(_, other)| *other != language) {
+        return Err(format!(
+            "reads {}'s syntax (`{first}`) and {}'s (`{other}`): a rule checked one file \
+             at a time reads one language's",
+            language.as_str(),
+            second.as_str()
+        ));
+    }
+    let syntax = first;
+    match relations.iter().find(|r| !language.of_a_file(r)) {
         None => Ok(Scope::File(language)),
         Some(project) => Err(format!(
             "reads a file's syntax (`{syntax}`), so it's checked one file at a time, and \

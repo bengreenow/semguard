@@ -1,0 +1,7 @@
+% A function fits on a screen: at most 80 lines, nested at most 4 deep.
+%
+% Past that, it does several things: give each a name.
+function(method). function(function). function(constructor).
+test_file(F) :- defined_at(F, File, _), matchesRegex(File, "(?i)tests?(/|\.cs$)").
+cs:lines(F, N), N > 80, symbol(F, Kind, _), function(Kind), !test_file(F);
+cs:nesting(F, D), D > 4, !test_file(F)

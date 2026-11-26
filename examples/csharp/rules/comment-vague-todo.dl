@@ -1,0 +1,4 @@
+% A TODO says what to do and why, or it's done now.
+%
+% `TODO: fix later` is a note to nobody. Do it, or say what and why.
+cs:comment(_, _, Text, File, Line), notContains(Text, "http"), matchesRegex(Text, "(?i)^(todo|fixme|xxx)\b\S*\s*(\S+\s*){0,2}$|^(todo|fixme)\b\S*\s*(clean ?up|refactor|improve|fix (this|later|me|it)|optimi[sz]e|make (this|it) better|needs refactoring)\W*$")

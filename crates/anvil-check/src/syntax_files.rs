@@ -1,8 +1,10 @@
-//! Rules that read Rust's syntax, its comments (RFD0008), checked one file at a time over
-//! the syntax its summary has. What each finds in a file is kept by the file's path and
-//! content, so a check evaluates them again only in files that changed.
+//! Rules that read the syntax of a language whose files are summarized (Rust's comments,
+//! RFD0008; Swift's and C#, RFD0009), checked one file at a time over the syntax its
+//! summary has. What each finds in a file is kept by the file's path and content, so a
+//! check evaluates them again only in files that changed.
 
 use anvil_cache::{Digest, FileCache};
+use anvil_graph::FactSet;
 use anvil_rust::resolve::LoadedFile;
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
@@ -11,8 +13,55 @@ use serde::{Deserialize, Serialize};
 use crate::evaluate::EvalError;
 use crate::files::{self, Answer, Checked, FileChecks};
 
-/// What the cache keeps of the last check's answers, per worktree.
-const KEPT: &str = "rust-checked";
+/// A summarized file: its syntax's facts come from its summary.
+pub trait Summarized: Sync {
+    /// Its path from the root.
+    fn name(&self) -> &str;
+    fn digest(&self) -> Digest;
+    fn facts(&self) -> FactSet;
+}
+
+impl<S: Summarized> Summarized for &S {
+    fn name(&self) -> &str {
+        (*self).name()
+    }
+
+    fn digest(&self) -> Digest {
+        (*self).digest()
+    }
+
+    fn facts(&self) -> FactSet {
+        (*self).facts()
+    }
+}
+
+impl Summarized for LoadedFile {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn digest(&self) -> Digest {
+        self.digest
+    }
+
+    fn facts(&self) -> FactSet {
+        anvil_rust::syntax_facts(&self.name, &self.summary)
+    }
+}
+
+impl Summarized for anvil_sitter::Source {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn digest(&self) -> Digest {
+        self.digest
+    }
+
+    fn facts(&self) -> FactSet {
+        anvil_sitter::Source::facts(self)
+    }
+}
 
 /// What each file's checks found, by its path.
 type Kept = FxHashMap<String, KeptFile>;
@@ -39,33 +88,33 @@ impl KeptFile {
     }
 }
 
-/// What `checks` find in each of `sources`: kept in `cache` if it was, else found now
-/// and kept.
+/// What `checks` find in each of `sources`: kept in `cache` as `kept` if it was, else
+/// found now and kept.
 ///
 /// # Errors
 /// If a rule can't be evaluated.
-pub fn check(
+pub fn check<S: Summarized>(
     checks: &FileChecks<'_>,
-    sources: &[LoadedFile],
+    sources: &[S],
     cache: &FileCache,
+    kept_as: &str,
 ) -> Result<Checked, EvalError> {
     let mut checked = Checked::default();
     if checks.is_empty() {
         return Ok(checked);
     }
-    let kept: Kept = cache.kept(KEPT).unwrap_or_default();
+    let kept: Kept = cache.kept(kept_as).unwrap_or_default();
     let keys = checks.keys();
     let found: Vec<(Vec<Vec<Answer>>, bool)> = sources
         .par_iter()
         .map(|source| {
             let reused = kept
-                .get(source.name.as_ref())
-                .and_then(|file| file.answers(source.digest, keys));
+                .get(source.name())
+                .and_then(|file| file.answers(source.digest(), keys));
             if let Some(answers) = reused {
                 return Ok((answers, false));
             }
-            let facts = anvil_rust::syntax_facts(&source.name, &source.summary);
-            Ok((checks.check(&facts)?, true))
+            Ok((checks.check(&source.facts())?, true))
         })
         .collect::<Result<_, EvalError>>()?;
     let checked_now = found.iter().any(|(_, now)| *now);
@@ -80,13 +129,13 @@ pub fn check(
                     .map(|(key, answers)| (key.clone(), files::encode(answers)))
                     .collect();
                 let file = KeptFile {
-                    digest: source.digest,
+                    digest: source.digest(),
                     found,
                 };
-                (source.name.to_string(), file)
+                (source.name().to_owned(), file)
             })
             .collect();
-        cache.keep(KEPT, &keep);
+        cache.keep(kept_as, &keep);
     }
     for (answers, _) in found {
         checked.add(checks, answers);

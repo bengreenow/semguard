@@ -35,6 +35,11 @@ pub enum SymbolKind {
     Macro,
     /// Anything outside the project, known only by its path.
     External,
+    /// A kind in a frontend's own words (`class`, `protocol`): one Rust doesn't have.
+    Other(&'static str),
+    /// A kind in a frontend's own words that holds a namespace of items, as a module
+    /// does: a Swift module, a C# project, a file.
+    Namespace(&'static str),
 }
 
 impl SymbolKind {
@@ -56,13 +61,14 @@ impl SymbolKind {
             Self::Static => "static",
             Self::Macro => "macro",
             Self::External => "external",
+            Self::Other(kind) | Self::Namespace(kind) => kind,
         }
     }
 
     /// Whether symbols of this kind hold a namespace of items: a crate's root or a module.
     #[must_use]
     pub const fn is_module(self) -> bool {
-        matches!(self, Self::Crate | Self::Module)
+        matches!(self, Self::Crate | Self::Module | Self::Namespace(_))
     }
 }
 
@@ -199,12 +205,21 @@ impl Graph {
     /// # Panics
     /// If `path` is empty.
     pub fn external(&mut self, path: &[String]) -> SymbolIx {
+        self.external_in(path, "::")
+    }
+
+    /// The external symbol at `path`, as [`Self::external`], with its segments joined by
+    /// `separator`: `.` for a language that writes `Foundation.URL`.
+    ///
+    /// # Panics
+    /// If `path` is empty.
+    pub fn external_in(&mut self, path: &[String], separator: &str) -> SymbolIx {
         assert!(!path.is_empty(), "an external path has a segment");
         let mut parent = None;
         let mut id = String::new();
         for segment in path {
             if !id.is_empty() {
-                id.push_str("::");
+                id.push_str(separator);
             }
             id.push_str(segment);
             parent = Some(match self.by_id.get(id.as_str()) {

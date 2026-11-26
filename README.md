@@ -64,6 +64,25 @@ oxc, plus `ts:import`, `ts:export`, `ts:resolved`, `ts:unresolved` and
 ref(From, To, _, File, Line), within(From, "apps/web"), within(To, "apps/worker")
 ```
 
+Swift and C# get them too, read with tree-sitter: a Swift module
+(`swift:Sources/App`) or a C# project (`cs:src/App`) holds its files,
+and each file its declarations (`Sources/App/User.swift#User.greet`).
+Names resolve through extensions, imports, namespaces and `using`s, and
+what isn't the project's is named as written (`print`,
+`Console.WriteLine`). Each language's syntax (`swift:syntax`,
+`cs:syntax`, `*:call`, `*:lines`, `*:nesting`, `*:comment` and more) is
+a file's own ([RFD0009](docs/rfds/RFD0009-swift-and-csharp.md)). After a
+one-file edit, a check takes 0.11 s on swift-nio and 0.27 s on jellyfin
+(2,292 files):
+
+```prolog
+% No force unwraps, `try!` or `as!`.
+swift:syntax(_, Kind, File, Line), Kind != implicitly_unwrapped_optional, Kind != empty_catch
+
+% No `async void`: its exceptions crash the process.
+cs:syntax(_, async_void, File, Line)
+```
+
 Rules about how code is written read a file's syntax: `ts:expr`,
 `ts:binding`, `ts:function`, `ts:type`, `ts:statement`, `ts:identifier`
 and more. Such a rule is checked one file at a time, as files are
@@ -80,11 +99,11 @@ ts:identifier(Name, Role, File, Line), Role != member, matchesRegex(Name, "(?i)s
 
 `anvil facts --file src/main.ts` prints one file's facts, its syntax too.
 
-Comments are facts too, in TypeScript and Rust: their text, their words,
+Comments are facts too, in every language: their text, their words,
 and the words of the code a lone comment leads, so the rules projects
 give agents ("don't narrate changes", "don't restate the code", "no
 vague TODOs") can be checked ([RFD0006](docs/rfds/RFD0006-agent-rules.md)).
-In both languages they're a file's syntax, so a rule that reads them is
+In every language they're a file's syntax, so a rule that reads them is
 checked one file at a time and only files that changed are checked again
 ([RFD0008](docs/rfds/RFD0008-rust-syntax-per-file.md)).
 Rust's `rust:syntax` has the patterns such rules name: `_` arms, imports
@@ -99,8 +118,9 @@ ts:comment(C, _, _, File, Line), ts:comment_code_word(C, _), said(C, _), !unsaid
 ```
 
 A project's languages are detected (`Cargo.toml`; `package.json` or
-`tsconfig.json`), or named in `anvil.toml` (`[project] languages =
-["typescript"]`). A TypeScript project's facts are kept in a SQLite
+`tsconfig.json`; `Package.swift` or an Xcode project; a `.sln`, `.slnx`
+or `.csproj`), or named in `anvil.toml` (`[project] languages =
+["typescript", "swift", "csharp"]`). A TypeScript project's facts are kept in a SQLite
 database per project, one file's facts at a time, and rules read it
 through indexes, so an edit costs that file's extraction, not the
 project's: on `fe/stratus` (30k files, 6M facts), a first check takes

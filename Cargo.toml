@@ -15,6 +15,7 @@ anvil-graph = { path = "crates/anvil-graph" }
 anvil-rust = { path = "crates/anvil-rust" }
 anvil-scip = { path = "crates/anvil-scip" }
 anvil-server = { path = "crates/anvil-server" }
+anvil-sitter = { path = "crates/anvil-sitter" }
 anvil-store = { path = "crates/anvil-store" }
 anvil-ts = { path = "crates/anvil-ts" }
 async-trait = "0.1"

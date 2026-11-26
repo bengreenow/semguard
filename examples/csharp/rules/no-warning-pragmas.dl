@@ -1,0 +1,5 @@
+% No `#pragma warning disable` or `#nullable disable`: fix what the compiler says.
+%
+% A warning turned off is a check turned off for everyone after.
+off(pragma_warning_disable). off(nullable_disable).
+cs:syntax(_, Kind, File, Line), off(Kind)

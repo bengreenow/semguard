@@ -1,0 +1,6 @@
+% No force unwraps, `try!` or `as!` outside tests.
+%
+% Each crashes the app where an error should be handled: unwrap with
+% `guard let`, `try` and `throws`, `as?`.
+force(force_unwrap). force(force_try). force(force_cast).
+swift:syntax(_, Kind, File, Line), force(Kind), notMatchesRegex(File, "(^|/)Tests/")

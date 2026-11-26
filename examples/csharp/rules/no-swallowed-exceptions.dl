@@ -1,0 +1,4 @@
+% No empty `catch`: an exception swallowed is a bug hidden.
+%
+% Handle it, log it, or let it propagate.
+cs:syntax(_, empty_catch, File, Line)

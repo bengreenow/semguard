@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Component, Path};
 
-use anvil_cache::{CacheDir, Digest, Home, Inputs, ProjectId};
+use anvil_cache::{CacheDir, Digest, Home, Inputs, Look, ProjectId};
 use anvil_graph::{FactSet, FactValue};
 use anvil_rust::MethodCallSite;
 use anvil_scip::{Call, Defined, MethodTarget, Scip, ScipError};
@@ -50,7 +50,9 @@ const TOOL_INPUTS: &[&str] = &[
 /// the last check of it, if that read the same sources and matched the same calls with the
 /// same rust-analyzer, else from running it. [`TOOL_INPUTS`] are read through `inputs`
 /// first, so they're part of that key and the server sees them change; anvil's own
-/// configuration and rules aren't, as rust-analyzer doesn't read them.
+/// configuration and rules aren't, as rust-analyzer doesn't read them, nor the
+/// directories walked for other languages (Rust's lists them with `read_dir`, never
+/// `entries`): a file added to the root doesn't run rust-analyzer again.
 ///
 /// # Errors
 /// If there is no rust-analyzer, or it fails.
@@ -69,7 +71,9 @@ pub fn method_targets(
     let calls = as_calls(calls);
     let defined = defined(facts);
     let key = Digest::of_parts([
-        inputs.fingerprint_of(|path| !is_anvil_s(path)).as_ref(),
+        inputs
+            .fingerprint_of(|path, look| !is_anvil_s(path) && look != Look::Entries)
+            .as_ref(),
         matched(&calls, &defined).as_ref(),
         anvil_scip::tool_key(&rust_analyzer).as_bytes(),
         env!("CARGO_PKG_VERSION").as_bytes(),

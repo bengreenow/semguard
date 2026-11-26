@@ -44,6 +44,7 @@ impl<'a> FileChecks<'a> {
         let extractor = match language {
             Language::TypeScript => anvil_ts::extractor_key(),
             Language::Rust => anvil_rust::extractor_key(),
+            Language::Swift | Language::CSharp => anvil_sitter::extractor_key(),
         };
         let rules: Vec<&Rule> = rules
             .iter()
@@ -160,6 +161,12 @@ pub struct Checked {
 }
 
 impl Checked {
+    /// Adds what `other` found, and how long it took.
+    pub fn extend(&mut self, other: Self) {
+        self.found.extend(other.found);
+        self.took.extend(other.took);
+    }
+
     /// What those of `rules` found, as violations.
     #[must_use]
     pub fn violations(&self, rules: &[&Rule]) -> Vec<Violation> {

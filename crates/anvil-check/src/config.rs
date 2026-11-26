@@ -90,15 +90,23 @@ struct RawProject {
 pub enum Language {
     Rust,
     TypeScript,
+    Swift,
+    #[serde(rename = "csharp", alias = "c#")]
+    CSharp,
 }
 
 /// The languages anvil reads in a project: those `project.languages` names, else those
 /// the root's manifests say it has (`Cargo.toml` for Rust, `package.json` or
-/// `tsconfig.json` for TypeScript and JavaScript).
+/// `tsconfig.json` for TypeScript and JavaScript, `Package.swift` or an Xcode project
+/// for Swift, a `.sln`, `.slnx`, `.csproj` or `Directory.Build.props` for C#).
+// A set of languages: each is read or not.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Languages {
     pub rust: bool,
     pub typescript: bool,
+    pub swift: bool,
+    pub csharp: bool,
 }
 
 impl Languages {
@@ -106,14 +114,36 @@ impl Languages {
         Self {
             rust: languages.contains(&Language::Rust),
             typescript: languages.contains(&Language::TypeScript),
+            swift: languages.contains(&Language::Swift),
+            csharp: languages.contains(&Language::CSharp),
         }
     }
 
     fn detect(root: &Path, inputs: &Inputs) -> Self {
+        let entries = inputs.entries(root).unwrap_or_default();
+        let has = |name: &str, extensions: &[&str]| {
+            entries.iter().any(|(path, _)| {
+                path.file_name().is_some_and(|file| file == name)
+                    || path.extension().is_some_and(|extension| {
+                        extensions.iter().any(|e| extension.eq_ignore_ascii_case(e))
+                    })
+            })
+        };
         Self {
             rust: inputs.is_file(&root.join("Cargo.toml")),
             typescript: inputs.is_file(&root.join("package.json"))
                 || inputs.is_file(&root.join("tsconfig.json")),
+            swift: has("Package.swift", &["xcodeproj", "xcworkspace"]),
+            csharp: has("Directory.Build.props", &["sln", "slnx", "csproj"]),
+        }
+    }
+
+    /// The languages anvil reads with tree-sitter.
+    #[must_use]
+    pub const fn sitter(self) -> anvil_sitter::Languages {
+        anvil_sitter::Languages {
+            swift: self.swift,
+            csharp: self.csharp,
         }
     }
 }
@@ -263,8 +293,17 @@ mod tests {
         assert_eq!(
             config.languages,
             Languages {
-                rust: false,
-                typescript: true
+                typescript: true,
+                ..Languages::default()
+            }
+        );
+        let config = parse("[project]\nlanguages = [\"swift\", \"csharp\"]\n").unwrap();
+        assert_eq!(
+            config.languages,
+            Languages {
+                swift: true,
+                csharp: true,
+                ..Languages::default()
             }
         );
         assert_eq!(parse("").unwrap().languages, Languages::default());

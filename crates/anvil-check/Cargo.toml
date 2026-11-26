@@ -11,6 +11,7 @@ anvil-cache.workspace = true
 anvil-graph.workspace = true
 anvil-rust.workspace = true
 anvil-scip.workspace = true
+anvil-sitter.workspace = true
 anvil-store.workspace = true
 anvil-ts.workspace = true
 async-trait.workspace = true

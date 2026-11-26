@@ -8,8 +8,8 @@ pub mod evaluate;
 pub mod files;
 pub mod project;
 pub mod rules;
-pub mod rust_files;
 pub mod store;
+pub mod syntax_files;
 pub mod types;
 pub mod typescript;
 

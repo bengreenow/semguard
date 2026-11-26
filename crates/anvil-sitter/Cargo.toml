@@ -1,0 +1,25 @@
+[package]
+name = "anvil-sitter"
+description = "anvil's Swift and C# frontends: per-file summaries with tree-sitter, and names resolved through each language's scopes."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anvil-cache.workspace = true
+anvil-graph.workspace = true
+ignore.workspace = true
+rayon.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tree-sitter = "0.25"
+tree-sitter-c-sharp = "0.23"
+tree-sitter-swift = "0.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

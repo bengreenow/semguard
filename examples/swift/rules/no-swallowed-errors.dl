@@ -1,0 +1,4 @@
+% No empty `catch`: an error swallowed is a bug hidden.
+%
+% Handle it, log it, or let it propagate with `throws`.
+swift:syntax(_, empty_catch, File, Line)
