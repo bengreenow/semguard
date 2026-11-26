@@ -262,6 +262,44 @@ fn an_item_a_derive_gives_a_type_resolves_to_the_type() {
 }
 
 #[test]
+fn a_crate_is_named_in_its_facts_as_its_symbol_is() {
+    // Two packages' integration tests are both `it`: their crates' symbols are told apart,
+    // and `rust:crate` names each as its symbol is, so a rule can join the two.
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"a\", \"b\"]\n",
+    );
+    for package in ["a", "b"] {
+        write(
+            root,
+            &format!("{package}/Cargo.toml"),
+            &format!("[package]\nname = \"{package}\"\n"),
+        );
+        write(root, &format!("{package}/src/lib.rs"), "pub fn f() {}\n");
+        write(
+            root,
+            &format!("{package}/tests/it/main.rs"),
+            "#[test]\nfn t() {}\n",
+        );
+    }
+    let analysis = analyze(root);
+    let tests: Vec<String> = rows(&analysis.facts, "rust:crate")
+        .into_iter()
+        .filter(|row| row.ends_with(" test"))
+        // The id, without the package and the target (the id may have a space).
+        .map(|row| row.rsplitn(3, ' ').nth(2).unwrap().to_owned())
+        .collect();
+    assert_eq!(tests.len(), 2, "{tests:?}");
+    assert_ne!(tests[0], tests[1], "two crates, one name");
+    for id in &tests {
+        assert!(has_symbol(&analysis.graph, id), "{id} isn't a symbol");
+    }
+}
+
+#[test]
 fn a_module_in_a_file_of_its_own_is_defined_there() {
     let tmp = fixture();
     let core = core_facts(&analyze(tmp.path()).graph);

@@ -358,10 +358,13 @@ impl<'a> Builder<'a> {
                 },
             );
             self.crate_symbols.push(symbol);
+            // The graph tells apart crates of one id (two packages' `it` tests): the
+            // facts name each as its symbol, so `within` joins them.
+            let id = Arc::clone(&self.graph.symbol(symbol).id);
             self.facts.insert(
                 "rust:crate",
                 vec![
-                    spec.id.as_str().into(),
+                    FactValue::Str(id),
                     spec.package.as_str().into(),
                     spec.target.into(),
                 ],
