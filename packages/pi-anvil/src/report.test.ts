@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { findRoot } from "./index.ts";
+import { findBin, findRoot } from "./index.ts";
 import { introduced, live, messageForAgent, parseReport, ReportError, type Violation } from "./report.ts";
 
 function violation(rule: string, from: string, line: number, severity: "error" | "warning" = "error"): Violation {
@@ -113,4 +113,13 @@ test("the root is the nearest directory with anvil.toml or .anvil", () => {
   mkdirSync(join(root, ".anvil"));
   mkdirSync(join(root, "crates", "a", "src"), { recursive: true });
   assert.equal(findRoot(join(root, "crates", "a", "src")), root);
+});
+
+test("anvil is ANVIL_BIN, else the one on PATH, else cargo's", () => {
+  const at = (...paths: string[]) => (path: string) => paths.includes(path);
+  assert.equal(findBin({ ANVIL_BIN: "/x/anvil", PATH: "/bin" }, "/h", at("/bin/anvil")), "/x/anvil");
+  assert.equal(findBin({ PATH: "/usr/bin:/bin" }, "/h", at("/bin/anvil", "/h/.cargo/bin/anvil")), "anvil");
+  assert.equal(findBin({ PATH: "/usr/bin:/bin" }, "/h", at("/h/.cargo/bin/anvil")), "/h/.cargo/bin/anvil");
+  assert.equal(findBin({ PATH: "/bin", CARGO_HOME: "/c" }, "/h", at("/c/bin/anvil")), "/c/bin/anvil");
+  assert.equal(findBin({ PATH: "/bin" }, "/h", at()), "anvil");
 });

@@ -31,7 +31,9 @@ cargo install --path crates/anvil   # puts `anvil` on PATH
 pi install ./packages/pi-anvil
 ```
 
-`ANVIL_BIN` points pi-anvil at an `anvil` that isn't on `PATH`.
+pi-anvil runs the `anvil` on `PATH`, else the one `cargo install` put in
+`~/.cargo/bin` (a pi started from an app may not have it on `PATH`).
+`ANVIL_BIN` points it at another.
 
 ## Develop
 

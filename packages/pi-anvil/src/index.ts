@@ -3,7 +3,8 @@
 // most MAX_ATTEMPTS times, then tells the person.
 
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { homedir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
@@ -30,9 +31,25 @@ export function findRoot(start: string): string | undefined {
   }
 }
 
+/**
+ * The `anvil` to run: `ANVIL_BIN` if it's set, else the one on `PATH`, else the one
+ * `cargo install` puts in `~/.cargo/bin`, which isn't on the `PATH` of a pi started from
+ * an app rather than a login shell.
+ */
+export function findBin(
+  env: Record<string, string | undefined>,
+  home: string,
+  exists: (path: string) => boolean = existsSync,
+): string {
+  if (env.ANVIL_BIN) return env.ANVIL_BIN;
+  const onPath = (env.PATH ?? "").split(delimiter).some((dir) => dir !== "" && exists(join(dir, "anvil")));
+  if (onPath) return "anvil";
+  const cargo = join(env.CARGO_HOME ?? join(home, ".cargo"), "bin", "anvil");
+  return exists(cargo) ? cargo : "anvil";
+}
+
 export default function (pi: ExtensionAPI) {
-  // The binary; ANVIL_BIN points at a build that isn't on PATH.
-  const bin = process.env.ANVIL_BIN ?? "anvil";
+  const bin = findBin(process.env, homedir());
   let run: Run | undefined;
 
   async function check(root: string, signal?: AbortSignal): Promise<Check> {
