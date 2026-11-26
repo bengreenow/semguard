@@ -472,7 +472,7 @@ impl Point {
 }
 
 #[test]
-fn how_code_is_written_and_its_comments_are_facts() {
+fn how_code_is_written_is_a_fact_and_its_comments_are_its_syntax() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
@@ -518,6 +518,12 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
             "app::get_value wildcard_arm src/lib.rs 20",
         ]
     );
+    assert!(
+        facts.get("rust:comment").is_empty(),
+        "comments are a file's syntax, never the project's"
+    );
+    let text = std::fs::read(root.join("src/lib.rs")).unwrap();
+    let facts = anvil_rust::syntax_facts("src/lib.rs", &anvil_rust::extract::summarize(&text));
     assert_eq!(
         rows(&facts, "rust:comment"),
         [

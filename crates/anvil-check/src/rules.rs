@@ -159,9 +159,16 @@ pub struct Rule {
 pub enum Scope {
     /// The project's facts.
     Project,
-    /// One file's, as extracting it finds them: a rule that reads TypeScript's syntax,
-    /// which means nothing outside its file (RFD0005).
-    File,
+    /// One file's, as extracting it finds them: a rule that reads a language's syntax,
+    /// which means nothing outside its file (RFD0005, RFD0008).
+    File(Language),
+}
+
+/// A language whose files have a syntax rules read one file at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    TypeScript,
+    Rust,
 }
 
 impl Rule {
@@ -425,14 +432,31 @@ pub fn parse(
     })
 }
 
+/// Whether `relation` is a file's syntax, in any language: never the project's.
+#[must_use]
+pub fn is_syntax(relation: &str) -> bool {
+    anvil_ts::is_syntax(relation) || anvil_rust::is_syntax(relation)
+}
+
 /// The scope of a rule that reads `relations` of anvil's: one file's if it reads a file's
-/// syntax, which it can't read with the project's relations.
+/// syntax, which it can't read with the project's relations, nor with another language's.
 fn scope(relations: &[String]) -> Result<Scope, String> {
-    let Some(syntax) = relations.iter().find(|r| anvil_ts::is_syntax(r)) else {
-        return Ok(Scope::Project);
+    let typescript = relations.iter().find(|r| anvil_ts::is_syntax(r));
+    let rust = relations.iter().find(|r| anvil_rust::is_syntax(r));
+    let (syntax, language, of_a_file): (_, _, fn(&str) -> bool) = match (typescript, rust) {
+        (None, None) => return Ok(Scope::Project),
+        (Some(typescript), Some(rust)) => {
+            return Err(format!(
+                "reads TypeScript's syntax (`{typescript}`) and Rust's (`{rust}`): a rule \
+                 checked one file at a time reads one language's"
+            ));
+        }
+        (Some(syntax), None) => (syntax, Language::TypeScript, anvil_ts::of_a_file),
+        // A Rust file's facts are its syntax alone.
+        (None, Some(syntax)) => (syntax, Language::Rust, anvil_rust::is_syntax),
     };
-    match relations.iter().find(|r| !anvil_ts::of_a_file(r)) {
-        None => Ok(Scope::File),
+    match relations.iter().find(|r| !of_a_file(r)) {
+        None => Ok(Scope::File(language)),
         Some(project) => Err(format!(
             "reads a file's syntax (`{syntax}`), so it's checked one file at a time, and \
              `{project}`, which is the project's: a rule reads one file, or the project"
@@ -605,6 +629,35 @@ mod tests {
         assert_eq!(rule.queries.len(), 1);
         assert_eq!(rule.reads, ["reaches"]);
         assert_eq!(rule.relations, ["ref", "within"]);
+    }
+
+    #[test]
+    fn a_rule_that_reads_rusts_comments_alone_reads_one_rust_file() {
+        let library = library(
+            "% A comment, in any language.\ncomment(C, T, File, Line) :- rust:comment(C, _, T, File, Line).\n",
+        )
+        .unwrap();
+        let todo = with_library(
+            "% No TODOs.\ncomment(_, Text, File, Line), startsWith(Text, \"TODO\")\n",
+            &library,
+        )
+        .unwrap();
+        assert_eq!(todo.scope, Scope::File(Language::Rust));
+
+        let err = rule("% Mixed.\nrust:comment(C, _, _, File, Line), defined_at(S, File, Line)\n")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("and `defined_at`, which is the project's"),
+            "{err}"
+        );
+        let err = rule("% Both.\nrust:comment(_, _, T, F, L), ts:comment(_, _, T, F, L)\n")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("TypeScript's syntax (`ts:comment`) and Rust's"),
+            "{err}"
+        );
     }
 
     #[test]

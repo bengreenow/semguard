@@ -1,7 +1,7 @@
-//! Rules that read TypeScript's syntax (RFD0005), checked one file at a time as it's
-//! extracted: such a rule sees that file's facts alone, its syntax with the rest, and what
-//! it finds is kept, never the syntax. A file's syntax means nothing outside it; what
-//! files share is the project's other facts, which rules of the project join.
+//! Rules that read a file's syntax (RFD0005 for TypeScript, RFD0008 for Rust), checked
+//! one file at a time: such a rule sees that file's facts alone, and what it finds is
+//! kept, never the syntax. A file's syntax means nothing outside it; what files share is
+//! the project's other facts, which rules of the project join.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -13,7 +13,7 @@ use datafox::{DatafoxEnvironment, PlanningCache};
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{Binding, Databases, EvalError, Site, Status, Store, Violation};
-use crate::rules::{Library, Rule, Scope};
+use crate::rules::{Language, Library, Rule, Scope};
 use crate::store::Facts;
 
 /// One answer to a rule, and where it is.
@@ -37,15 +37,18 @@ pub struct FileChecks<'a> {
 }
 
 impl<'a> FileChecks<'a> {
-    /// The checks of those of `rules` that read one file at a time, in files extracted by
-    /// this version of the extractor.
+    /// The checks of those of `rules` that read one `language` file at a time, in files
+    /// extracted by this version of its extractor.
     #[must_use]
-    pub fn new(library: &'a Library, rules: &[&'a Rule]) -> Self {
-        let extractor = anvil_ts::extractor_key();
+    pub fn new(library: &'a Library, rules: &[&'a Rule], language: Language) -> Self {
+        let extractor = match language {
+            Language::TypeScript => anvil_ts::extractor_key(),
+            Language::Rust => anvil_rust::extractor_key(),
+        };
         let rules: Vec<&Rule> = rules
             .iter()
             .copied()
-            .filter(|rule| rule.scope == Scope::File)
+            .filter(|rule| rule.scope == Scope::File(language))
             .collect();
         let keys = rules
             .iter()

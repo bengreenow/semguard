@@ -35,12 +35,34 @@ use crate::workspace::{TargetKind, Workspace, WorkspaceError};
 /// The extractor's name and version, for [`anvil_cache::extractor_key`].
 pub const EXTRACTOR: (&str, u32) = ("rust-syn", summary::VERSION);
 
-/// The comment relations: many, so extracted only when a rule reads one.
-pub const COMMENTS: &[&str] = &[
+/// A Rust file's syntax: its comments (RFD0008). As TypeScript's syntax (RFD0005), it
+/// means nothing outside its file, so it's never the project's: a rule that reads it is
+/// checked one file at a time, over that file's syntax alone.
+pub const SYNTAX: &[&str] = &[
     "rust:comment",
     "rust:comment_word",
     "rust:comment_code_word",
 ];
+
+/// Whether `relation` is a file's syntax ([`SYNTAX`]).
+#[must_use]
+pub fn is_syntax(relation: &str) -> bool {
+    SYNTAX.contains(&relation)
+}
+
+/// The syntax facts of the file at `path` (relative to the project root) that `summary`
+/// summarizes.
+#[must_use]
+pub fn syntax_facts(path: &str, summary: &FileSummary) -> FactSet {
+    comments::facts(path, &summary.comments)
+}
+
+/// [`EXTRACTOR`] as [`anvil_cache::extractor_key`] has it: what's kept of a file's syntax
+/// is kept under it.
+#[must_use]
+pub fn extractor_key() -> String {
+    anvil_cache::extractor_key(EXTRACTOR.0, EXTRACTOR.1)
+}
 
 /// Which of [`RELATIONS`] an analysis writes as facts. The graph is the same whatever is
 /// wanted, and so is every relation that is: one not wanted is only left out.
@@ -122,6 +144,8 @@ pub struct Analysis {
     pub facts: FactSet,
     /// Each `rust:method_call`, with its column.
     pub method_calls: Vec<MethodCallSite>,
+    /// Every module file, with its summary: what its syntax is made of.
+    pub sources: Vec<LoadedFile>,
     pub files: FileStats,
     /// How many module files' references were replayed from the last run, not resolved.
     pub replayed: usize,
@@ -184,6 +208,30 @@ fn cargo_facts(root: &Path, workspace: &Workspace, facts: &mut FactSet) {
     }
 }
 
+/// Every module file of the Cargo workspace at `root`, with its summary, from `cache` or
+/// by parsing it: what its syntax is made of, without resolving anything.
+///
+/// # Errors
+/// If a manifest can't be read or parsed.
+pub fn sources(
+    root: &Path,
+    cache: &FileCache,
+    excluded: &(dyn Fn(&str) -> bool + Sync),
+    inputs: &Inputs,
+) -> Result<Vec<LoadedFile>, WorkspaceError> {
+    let workspace = Workspace::discover(root, excluded, inputs)?;
+    let mut loader = Loader {
+        root,
+        cache,
+        excluded,
+        inputs,
+        files: Vec::new(),
+        by_path: FxHashMap::default(),
+        stats: FileStats::default(),
+    };
+    Ok(loader.tree(&workspace).files)
+}
+
 /// Analyzes the Cargo workspace at `root`. Paths `excluded` (relative to `root`) are left
 /// out: a member package, or a module's file.
 ///
@@ -223,6 +271,7 @@ pub fn analyze(
         cache.keep(RESOLUTIONS, &resolved.resolutions);
     }
     cargo_facts(root, &workspace, &mut resolved.facts);
+    let sources = tree.files.clone();
     // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
     // nothing waits for it.
     std::thread::spawn(move || drop(tree));
@@ -230,6 +279,7 @@ pub fn analyze(
         graph: resolved.graph,
         facts: resolved.facts,
         method_calls: resolved.method_calls,
+        sources,
         files: loader.stats,
         replayed: resolved.replayed,
         stages: Stages {

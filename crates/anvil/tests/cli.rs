@@ -154,3 +154,91 @@ fn facts_has_every_core_relation_though_a_check_derives_only_those_its_rules_rea
     );
     assert!(facts.contains("fan_in(\"demo::b::g\", 1)."), "{facts}");
 }
+
+/// The violations of `rule` a check of `root` finds, as `file:line`, with the cache and
+/// checked to be what a check without it finds.
+fn found(root: &Path, home: &Path, rule: &str) -> Vec<String> {
+    let of = |output: &Output| {
+        let mut found: Vec<String> = json(output)["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["rule"] == rule)
+            .map(|v| format!("{}:{}", v["file"].as_str().unwrap(), v["line"]))
+            .collect();
+        found.sort();
+        found
+    };
+    let cached = of(&anvil(root, home, &["check", "--format", "json"]));
+    let fresh = of(&anvil(
+        root,
+        home,
+        &["check", "--no-cache", "--format", "json"],
+    ));
+    assert_eq!(cached, fresh);
+    cached
+}
+
+#[test]
+fn a_rule_that_reads_rusts_comments_checks_each_file_and_keeps_what_it_finds() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        ".anvil/rules/no-todo.dl",
+        "% No TODOs.\nrust:comment(_, _, Text, File, Line), startsWith(Text, \"TODO\")\n",
+    );
+    write(
+        root,
+        "src/a.rs",
+        "// TODO: split\npub fn f() {\n    crate::b::g();\n}\n",
+    );
+    assert_eq!(found(root, home.path(), "no-todo"), ["src/a.rs:1"]);
+    assert_eq!(found(root, home.path(), "no-todo"), ["src/a.rs:1"]);
+
+    write(
+        root,
+        "src/b.rs",
+        "pub fn g() {\n    // TODO: b\n    crate::a::f();\n}\n",
+    );
+    assert_eq!(
+        found(root, home.path(), "no-todo"),
+        ["src/a.rs:1", "src/b.rs:2"]
+    );
+    write(root, "src/a.rs", "pub fn f() {\n    crate::b::g();\n}\n");
+    assert_eq!(found(root, home.path(), "no-todo"), ["src/b.rs:2"]);
+
+    let query = anvil(
+        root,
+        home.path(),
+        &[
+            "query",
+            "--format",
+            "json",
+            "rust:comment(_, _, T, F, _), startsWith(T, \"TODO\")",
+        ],
+    );
+    assert!(query.status.success(), "{query:?}");
+    assert_eq!(
+        json(&query),
+        serde_json::json!([{"T": "TODO: b", "F": "src/b.rs"}])
+    );
+
+    let facts = anvil(
+        root,
+        home.path(),
+        &["facts", "--file", "src/b.rs", "rust:comment"],
+    );
+    let facts = String::from_utf8_lossy(&facts.stdout);
+    assert!(
+        facts.contains("rust:comment(\"src/b.rs~c0\", \"line\", \"TODO: b\", \"src/b.rs\", 2)."),
+        "{facts}"
+    );
+    let asked = anvil(root, home.path(), &["facts", "rust:comment"]);
+    assert!(!asked.status.success());
+    assert!(
+        String::from_utf8_lossy(&asked.stderr).contains("--file"),
+        "{asked:?}"
+    );
+}

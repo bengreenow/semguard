@@ -1108,19 +1108,15 @@ impl<'a> Builder<'a> {
         methods
     }
 
-    /// How code is written (`rust:syntax`), and, if they're wanted, the comments.
+    /// How code is written (`rust:syntax`).
     fn syntax_facts(&mut self) {
-        let syntax = self.wanted.wants("rust:syntax");
-        let comments = self.wanted.any(crate::COMMENTS);
-        if !syntax && !comments {
+        if !self.wanted.wants("rust:syntax") {
             return;
         }
-        let mut atoms = Atoms::default();
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
             let file = self.file(instance);
-            let sites = if syntax { &summary.syntax[..] } else { &[] };
-            for site in sites {
+            for site in &summary.syntax {
                 let Some(symbol) = self.scope_symbol(instance, site.scope) else {
                     continue;
                 };
@@ -1133,9 +1129,6 @@ impl<'a> Builder<'a> {
                         site.line.into(),
                     ],
                 );
-            }
-            if comments {
-                comment_facts(&mut self.facts, &mut atoms, &file, &summary.comments);
             }
         }
     }
@@ -1512,41 +1505,4 @@ fn is_primitive(name: &str) -> bool {
 
 fn ix_u32(ix: usize) -> ItemIx {
     ItemIx::try_from(ix).expect("fewer than 2^32 items")
-}
-
-/// `rust:comment(C, Kind, Text, File, Line)`, `rust:comment_word(C, Word)` and
-/// `rust:comment_code_word(C, Word)`, as `ts:comment` and its words are: `C` is the file
-/// and the comment's place in it (`src/lib.rs~c3`).
-fn comment_facts<'a>(
-    facts: &mut FactSet,
-    atoms: &mut Atoms<'a>,
-    file: &Arc<str>,
-    comments: &'a [crate::summary::Comment],
-) {
-    for (n, comment) in comments.iter().enumerate() {
-        let id: FactValue = FactValue::Str(format!("{file}~c{n}").into());
-        facts.insert(
-            "rust:comment",
-            vec![
-                id.clone(),
-                comment.kind.as_str().into(),
-                atoms.get(&comment.text),
-                Arc::clone(file).into(),
-                comment.line.into(),
-            ],
-        );
-        for word in anvil_graph::words(&comment.text) {
-            facts.insert("rust:comment_word", vec![id.clone(), word.as_str().into()]);
-        }
-        for word in comment
-            .code
-            .as_deref()
-            .map_or_else(Vec::new, anvil_graph::code_words)
-        {
-            facts.insert(
-                "rust:comment_code_word",
-                vec![id.clone(), word.as_str().into()],
-            );
-        }
-    }
 }

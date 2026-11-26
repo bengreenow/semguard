@@ -305,8 +305,8 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &Relations::known(),
         &project.library,
     )?;
-    if rule.scope == Scope::File {
-        let answers = project.query_files(&rule, &inputs)?;
+    if let Scope::File(_) = rule.scope {
+        let answers = project.query_files(&rule, cache, &inputs)?;
         return Ok(print_answers(&answers, format));
     }
     let analysis = project.analyze_for(cache, &inputs, &[&rule])?;
@@ -358,7 +358,7 @@ fn facts(
         print!("{out}");
         return Ok(ExitCode::SUCCESS);
     }
-    if let Some(syntax) = relations.iter().find(|r| anvil_ts::is_syntax(r)) {
+    if let Some(syntax) = relations.iter().find(|r| anvil_check::rules::is_syntax(r)) {
         return Err(format!(
             "`{syntax}` is a file's syntax, which isn't kept: name the files with --file"
         )

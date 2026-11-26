@@ -149,6 +149,12 @@ joins them.
 
 ## As built
 
+> Updated by [RFD0008](RFD0008-rust-syntax-per-file.md): Rust's comments
+> are now a file's syntax, as TypeScript's are. They are never project
+> facts, a rule that reads them is checked one file at a time, and
+> `anvil_rust::Wanted` is the set of Rust relations to write, in place
+> of the comments flag described below.
+
 Built as above. Measured on 15 of the surveyed projects, at the commits
 the survey pinned, on an M4 Pro under load (times rough; `ai-research`
 has the raw data):

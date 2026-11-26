@@ -1,7 +1,48 @@
 //! A file's comments, which `syn` drops: found by scanning its text, past strings,
 //! raw strings, characters and lifetimes, so a `//` inside a string isn't one.
 
+use std::sync::Arc;
+
+use anvil_graph::{Atoms, FactSet, FactValue};
+
 use crate::summary::{Comment, CommentKind};
+
+/// `rust:comment(C, Kind, Text, File, Line)`, `rust:comment_word(C, Word)` and
+/// `rust:comment_code_word(C, Word)` of the file at `path`, as `ts:comment` and its words
+/// are: `C` is the file and the comment's place in it (`src/lib.rs~c3`).
+#[must_use]
+pub fn facts(path: &str, comments: &[Comment]) -> FactSet {
+    let file: Arc<str> = path.into();
+    let mut atoms = Atoms::default();
+    let mut facts = FactSet::new();
+    for (n, comment) in comments.iter().enumerate() {
+        let id: FactValue = FactValue::Str(format!("{file}~c{n}").into());
+        facts.insert(
+            "rust:comment",
+            vec![
+                id.clone(),
+                comment.kind.as_str().into(),
+                atoms.get(&comment.text),
+                Arc::clone(&file).into(),
+                comment.line.into(),
+            ],
+        );
+        for word in anvil_graph::words(&comment.text) {
+            facts.insert("rust:comment_word", vec![id.clone(), word.as_str().into()]);
+        }
+        for word in comment
+            .code
+            .as_deref()
+            .map_or_else(Vec::new, anvil_graph::code_words)
+        {
+            facts.insert(
+                "rust:comment_code_word",
+                vec![id.clone(), word.as_str().into()],
+            );
+        }
+    }
+    facts
+}
 
 /// Every comment in `text`, in order.
 #[must_use]

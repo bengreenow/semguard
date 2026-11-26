@@ -11,7 +11,7 @@ use anvil_store::{FactDb, StoreError};
 use anvil_ts::{Extraction, Syntax};
 
 use crate::files::{Checked, FileChecks};
-use crate::rules::Scope;
+use crate::rules::{Language, Scope};
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
@@ -19,7 +19,7 @@ use crate::config::{Config, ConfigError, Severity};
 use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::store::Facts;
-use crate::{types, typescript};
+use crate::{rust_files, types, typescript};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -361,7 +361,8 @@ impl Project {
             types: reads(rules, types::RELATION),
             rust: anvil_rust::Wanted::only(|relation| reads(rules, relation)),
             references: of_references(|relation| reads(rules, relation)),
-            files: of_files(&self.running()),
+            files: of_files(&self.running(), Language::TypeScript),
+            rust_files: of_files(&self.running(), Language::Rust),
         }
     }
 
@@ -406,7 +407,8 @@ impl Project {
             types: wants(types::RELATION),
             rust: anvil_rust::Wanted::only(wants),
             references: of_references(wants),
-            files: of_files(&alone),
+            files: of_files(&alone, Language::TypeScript),
+            rust_files: of_files(&alone, Language::Rust),
         };
         let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
         let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
@@ -442,6 +444,7 @@ impl Project {
         let excluded = |path: &str| self.config.excludes(path);
         let languages = self.config.languages;
         let mut method_calls = Vec::new();
+        let mut checked = Checked::default();
         let (graph, mut facts, mut file_stats) = if languages.rust {
             let rust = anvil_rust::analyze(tree, &files, &excluded, inputs, &wanted.rust)?;
             method_calls = rust.method_calls;
@@ -451,6 +454,11 @@ impl Project {
             stages.push("rust.symbols", rust.stages.resolving.symbols);
             stages.push("rust.references", rust.stages.resolving.references);
             stages.push("rust.facts", rust.stages.resolving.facts);
+            let checks = FileChecks::new(&self.library, &wanted.rust_files, Language::Rust);
+            let started = Instant::now();
+            let (found, _) = rust_files::check(&checks, &rust.sources, &files)?;
+            stages.push("rust.files", started.elapsed());
+            checked = found;
             stages.time("cache.save", || files.save());
             let facts = stages.time("derive", || {
                 let wanted = |relation: &str| wanted.references.contains(&relation);
@@ -468,7 +476,6 @@ impl Project {
             (Graph::new(), FactSet::new(), none)
         };
         let mut db = None;
-        let mut checked = Checked::default();
         if languages.typescript {
             let home = project.as_ref().map(|(home, id)| (*home, id));
             let place = Place {
@@ -481,7 +488,8 @@ impl Project {
             file_stats.by_content += ts.files.by_content;
             file_stats.computed += ts.files.computed;
             db = ts.db;
-            checked = ts.checked;
+            checked.found.extend(ts.checked.found);
+            checked.took.extend(ts.checked.took);
         }
         if wanted.types {
             let keep = project
@@ -533,7 +541,7 @@ impl Project {
         facts: &mut FactSet,
     ) -> Result<TypeScript, Error> {
         let Place { tree, home, files } = *place;
-        let checks = FileChecks::new(&self.library, files);
+        let checks = FileChecks::new(&self.library, files, Language::TypeScript);
         let excluded = |path: &str| self.config.excludes(path);
         let Some((home, id)) = home else {
             let extracted = stages.time("ts.extract", || {
@@ -673,21 +681,51 @@ impl Project {
     pub fn query_files(
         &self,
         rule: &Rule,
+        cache: &CacheMode,
         inputs: &Inputs,
     ) -> Result<Vec<Vec<(String, crate::Binding)>>, Error> {
-        if !self.config.languages.typescript {
+        let Scope::File(language) = rule.scope else {
             return Ok(Vec::new());
-        }
-        let checks = FileChecks::new(&self.library, &[rule]);
+        };
+        let checks = FileChecks::new(&self.library, &[rule], language);
         let excluded = |path: &str| self.config.excludes(path);
-        let checked = typescript::check_files(&self.root, &excluded, &checks, inputs)?;
-        let mut answers: Vec<_> = checked
-            .found
-            .into_iter()
-            .map(|(_, answer)| answer.bindings)
-            .collect();
+        let mut answers: Vec<_> = match language {
+            Language::TypeScript if self.config.languages.typescript => {
+                let checked = typescript::check_files(&self.root, &excluded, &checks, inputs)?;
+                checked
+                    .found
+                    .into_iter()
+                    .map(|(_, answer)| answer.bindings)
+                    .collect()
+            }
+            Language::Rust if self.config.languages.rust => {
+                let files = self.file_cache(cache);
+                let sources = anvil_rust::sources(&self.root, &files, &excluded, inputs)?;
+                files.save();
+                // Nothing is kept: a query's answers aren't the project's.
+                let mut answers = Vec::new();
+                for source in &sources {
+                    let facts = anvil_rust::syntax_facts(&source.name, &source.summary);
+                    for found in checks.check(&facts)? {
+                        answers.extend(found.into_iter().map(|answer| answer.bindings));
+                    }
+                }
+                answers
+            }
+            Language::TypeScript | Language::Rust => Vec::new(),
+        };
         answers.sort();
         Ok(answers)
+    }
+
+    /// The cache of the project's Rust files, if `cache` keeps one.
+    fn file_cache(&self, cache: &CacheMode) -> FileCache {
+        let CacheMode::Home(home) = cache else {
+            return FileCache::disabled();
+        };
+        let key = anvil_rust::extractor_key();
+        let id = home.project_id(&self.root, self.config.project_id.as_deref());
+        FileCache::open(home, &id, &self.root, &key)
     }
 
     /// Every fact of the TypeScript file at `path` (relative to the root), its syntax too,
@@ -696,10 +734,21 @@ impl Project {
     /// # Errors
     /// If it can't be read.
     pub fn file_facts(&self, path: &str, inputs: &Inputs) -> Result<FactSet, Error> {
+        let full = self.root.join(path);
+        let rust = Path::new(path)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("rs"));
+        if rust {
+            let text = inputs.read(&full).map_err(|source| Error::Read {
+                path: full.clone(),
+                source,
+            })?;
+            let summary = anvil_rust::extract::summarize(&text);
+            return Ok(anvil_rust::syntax_facts(path, &summary));
+        }
         let extraction = Extraction {
             syntax: Syntax::Wanted,
         };
-        let full = self.root.join(path);
         let text = inputs.read_to_string(&full).map_err(|source| Error::Read {
             path: full.clone(),
             source,
@@ -742,6 +791,8 @@ struct Wanted<'r> {
     references: Vec<&'static str>,
     /// The rules that check each TypeScript file, with its syntax.
     files: Vec<&'r Rule>,
+    /// The rules that check each Rust file, with its syntax.
+    rust_files: Vec<&'r Rule>,
 }
 
 /// Where a tree's TypeScript facts go: its fact database in `home`, if a cache is kept;
@@ -777,11 +828,11 @@ fn of_references(read: impl Fn(&str) -> bool) -> Vec<&'static str> {
         .collect()
 }
 
-/// Those of `rules` that read one file at a time.
-fn of_files<'r>(rules: &[&'r Rule]) -> Vec<&'r Rule> {
+/// Those of `rules` that read one `language` file at a time.
+fn of_files<'r>(rules: &[&'r Rule], language: Language) -> Vec<&'r Rule> {
     rules
         .iter()
         .copied()
-        .filter(|rule| rule.scope == Scope::File)
+        .filter(|rule| rule.scope == Scope::File(language))
         .collect()
 }

@@ -84,6 +84,9 @@ Comments are facts too, in TypeScript and Rust: their text, their words,
 and the words of the code a lone comment leads, so the rules projects
 give agents ("don't narrate changes", "don't restate the code", "no
 vague TODOs") can be checked ([RFD0006](docs/rfds/RFD0006-agent-rules.md)).
+In both languages they're a file's syntax, so a rule that reads them is
+checked one file at a time and only files that changed are checked again
+([RFD0008](docs/rfds/RFD0008-rust-syntax-per-file.md)).
 Rust's `rust:syntax` has the patterns such rules name: `_` arms, imports
 in functions, `..Default::default()`, nested `if let`:
 
