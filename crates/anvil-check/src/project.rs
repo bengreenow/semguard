@@ -436,6 +436,9 @@ impl Project {
             stages.push("rust.workspace", rust.stages.workspace);
             stages.push("rust.load", rust.stages.load);
             stages.push("rust.resolve", rust.stages.resolve);
+            stages.push("rust.symbols", rust.stages.resolving.symbols);
+            stages.push("rust.references", rust.stages.resolving.references);
+            stages.push("rust.facts", rust.stages.resolving.facts);
             stages.time("cache.save", || files.save());
             let facts = stages.time("derive", || {
                 let mut facts = core_facts(&rust.graph).facts;

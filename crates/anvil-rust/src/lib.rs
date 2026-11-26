@@ -90,8 +90,13 @@ pub struct Analysis {
     /// Each `rust:method_call`, with its column.
     pub method_calls: Vec<MethodCallSite>,
     pub files: FileStats,
+    /// How many module files' references were replayed from the last run, not resolved.
+    pub replayed: usize,
     pub stages: Stages,
 }
+
+/// What the cache keeps of the last run's resolution, per worktree.
+const RESOLUTIONS: &str = "resolutions";
 
 /// How long each stage of [`analyze`] took.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -102,6 +107,8 @@ pub struct Stages {
     pub load: Duration,
     /// Resolving names into a graph and the `rust:*` facts.
     pub resolve: Duration,
+    /// The phases of `resolve`.
+    pub resolving: resolve::ResolveStages,
 }
 
 /// How each file's summary was found.
@@ -172,7 +179,16 @@ pub fn analyze(
     let tree = loader.tree(&workspace);
     let load = started.elapsed();
     let started = Instant::now();
-    let mut resolved = resolve::resolve(&tree, wanted);
+    let previous: resolve::Resolutions = cache.kept(RESOLUTIONS).unwrap_or_default();
+    let mut resolved = resolve::resolve(&tree, &previous, wanted);
+    let unchanged = resolved.resolutions.len() == previous.len()
+        && resolved
+            .resolutions
+            .keys()
+            .all(|key| previous.contains_key(key));
+    if !unchanged {
+        cache.keep(RESOLUTIONS, &resolved.resolutions);
+    }
     cargo_facts(root, &workspace, &mut resolved.facts);
     // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
     // nothing waits for it.
@@ -182,10 +198,12 @@ pub fn analyze(
         facts: resolved.facts,
         method_calls: resolved.method_calls,
         files: loader.stats,
+        replayed: resolved.replayed,
         stages: Stages {
             workspace: workspace_took,
             load,
             resolve: started.elapsed(),
+            resolving: resolved.stages,
         },
     })
 }
@@ -206,6 +224,7 @@ struct Summarized {
     rel: String,
     summary: FileSummary,
     how: Found,
+    digest: anvil_cache::Digest,
 }
 
 /// A module file to instantiate: who declares it, in which crate, and where it is.
@@ -319,13 +338,20 @@ impl Loader<'_> {
                         rel,
                         summary: loaded.value,
                         how: loaded.found,
+                        digest: loaded.digest,
                     })
                 });
                 (path, found)
             })
             .collect();
         for (path, found) in loaded {
-            let Some(Summarized { rel, summary, how }) = found else {
+            let Some(Summarized {
+                rel,
+                summary,
+                how,
+                digest,
+            }) = found
+            else {
                 self.by_path.insert(path, None);
                 continue;
             };
@@ -338,6 +364,7 @@ impl Loader<'_> {
             self.files.push(LoadedFile {
                 name: rel.into(),
                 summary: Arc::new(summary),
+                digest,
             });
         }
     }

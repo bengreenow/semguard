@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +32,9 @@ pub struct FileSummary {
     pub comments: Vec<Comment>,
     /// Why the file couldn't be parsed, if it couldn't.
     pub error: Option<String>,
+    /// The digest of what it declares ([`crate::resolve::interface`]): what resolving
+    /// another file reads of it.
+    pub interface: Option<anvil_cache::Digest>,
 }
 
 /// An item's index in its file's [`FileSummary::items`].
@@ -115,7 +118,7 @@ impl Visibility {
 }
 
 /// A path as written, without generic arguments: `::std::env::var` or `crate::graph::Graph`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct RustPath {
     /// Written with a leading `::`.
     pub global: bool,

@@ -60,6 +60,8 @@ pub enum Found {
 pub struct Loaded<T> {
     pub value: T,
     pub found: Found,
+    /// The digest of the file's content.
+    pub digest: Digest,
 }
 
 /// Per-file results of one extractor for one worktree of one project.
@@ -147,6 +149,7 @@ impl FileCache {
             return Ok(Loaded {
                 value,
                 found: Found::ByStat,
+                digest: seen.digest,
             });
         }
 
@@ -173,6 +176,7 @@ impl FileCache {
             return Ok(Loaded {
                 value,
                 found: Found::ByContent,
+                digest,
             });
         }
         let value = compute(&bytes);
@@ -182,6 +186,7 @@ impl FileCache {
         Ok(Loaded {
             value,
             found: Found::Computed,
+            digest,
         })
     }
 
@@ -195,6 +200,20 @@ impl FileCache {
     fn blob(&self, digest: Digest) -> String {
         let hex = digest.to_string();
         format!("files/{}/{}/{hex}", self.extractor, &hex[..2])
+    }
+
+    /// What was kept as `name` for this worktree by [`Self::keep`]: a result of the whole
+    /// worktree, not of one file. `None` if nothing was, or it can't be read.
+    #[must_use]
+    pub fn kept<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
+        self.dir.as_ref()?.read(&format!("{}.{name}", self.tree))
+    }
+
+    /// Keeps `value` as `name` for this worktree, if the cache keeps anything.
+    pub fn keep(&self, name: &str, value: &impl Serialize) {
+        if let Some(dir) = &self.dir {
+            dir.write(&format!("{}.{name}", self.tree), value);
+        }
     }
 
     /// Keeps what this run saw of the worktree, if it differs from what the last run saw.

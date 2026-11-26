@@ -30,14 +30,17 @@ pub fn summarize(source: &[u8]) -> FileSummary {
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
             summary.comments = crate::comments::comments(text);
+            summary.interface = Some(crate::resolve::interface(&summary));
             summary
         }
         Err(err) => {
             let at = err.span().start();
-            FileSummary {
+            let mut summary = FileSummary {
                 error: Some(format!("{}:{}: {err}", at.line, at.column + 1)),
                 ..FileSummary::default()
-            }
+            };
+            summary.interface = Some(crate::resolve::interface(&summary));
+            summary
         }
     }
 }

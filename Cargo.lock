@@ -137,6 +137,7 @@ dependencies = [
  "anvil-cache",
  "anvil-graph",
  "glob",
+ "postcard",
  "proc-macro2",
  "quote",
  "rayon",

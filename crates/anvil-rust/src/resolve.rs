@@ -19,6 +19,10 @@ use crate::summary::{
     FileSummary, Forward, Function, Item, ItemIx, ItemKind, PathKind, RustPath, Scope, UseKind,
 };
 
+mod reuse;
+use reuse::Recording;
+pub use reuse::{Entry, Resolutions, interface};
+
 /// A crate to assemble: its id, its root file, and the crates its code can name.
 #[derive(Debug, Clone)]
 pub struct CrateSpec {
@@ -41,6 +45,8 @@ pub type FileIx = usize;
 pub struct LoadedFile {
     pub name: Arc<str>,
     pub summary: Arc<FileSummary>,
+    /// The digest of its content.
+    pub digest: anvil_cache::Digest,
 }
 
 /// One file's place in one crate's module tree. The same file can be in several crates
@@ -71,6 +77,22 @@ pub struct Resolved {
     pub graph: Graph,
     pub facts: FactSet,
     pub method_calls: Vec<MethodCallSite>,
+    /// What resolving each instance found, by its key: what the next run replays.
+    pub resolutions: Resolutions,
+    /// How many instances were replayed, not resolved.
+    pub replayed: usize,
+    pub stages: ResolveStages,
+}
+
+/// How long each phase of [`resolve`] took.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ResolveStages {
+    /// Every item a symbol, and every impl's header resolved.
+    pub symbols: std::time::Duration,
+    /// Every path, `use` and method call, resolved or replayed.
+    pub references: std::time::Duration,
+    /// The `rust:*` facts.
+    pub facts: std::time::Duration,
 }
 
 /// A method call, as `rust:method_call` has it and with its column: where a type checker's
@@ -190,6 +212,26 @@ struct ByScope {
     uses: FxHashMap<Scope, Vec<usize>>,
 }
 
+/// What a method call may land on: functions in impls and traits by name, the symbols
+/// only compiled for tests, and the crates each crate can reach.
+struct Methods {
+    by_name: FxHashMap<String, Vec<SymbolIx>>,
+    test_only: FxHashSet<SymbolIx>,
+    reachable: Vec<FxHashSet<usize>>,
+}
+
+impl Methods {
+    /// Whether code at `from` can call `to`: only if `from`'s crate can reach `to`'s, and,
+    /// if `to` is test code, only from test code of its own crate: neither another crate
+    /// nor a build without `cfg(test)` has it.
+    fn callable(&self, builder: &Builder<'_>, from: SymbolIx, to: SymbolIx) -> bool {
+        let (from_crate, to_crate) = (builder.krate(from), builder.krate(to));
+        self.reachable[from_crate].contains(&to_crate)
+            && (!self.test_only.contains(&to)
+                || (from_crate == to_crate && self.test_only.contains(&from)))
+    }
+}
+
 struct Builder<'a> {
     tree: &'a Tree,
     by_scope: Vec<ByScope>,
@@ -216,14 +258,20 @@ struct Builder<'a> {
     facts: FactSet,
 }
 
-/// Builds the graph of `tree`.
+/// Builds the graph of `tree`, replaying what `previous` found of every instance whose
+/// key it has.
 #[must_use]
-pub fn resolve(tree: &Tree, wanted: crate::Wanted) -> Resolved {
+pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: crate::Wanted) -> Resolved {
+    let started = std::time::Instant::now();
     let mut builder = Builder::new(tree);
     builder.create_crates();
     builder.create_impls();
+    let symbols = started.elapsed();
+    let started = std::time::Instant::now();
     builder.memo.borrow_mut().clear();
-    builder.resolve_references();
+    let (resolutions, replayed) = builder.resolve_references(previous);
+    let references = started.elapsed();
+    let started = std::time::Instant::now();
     builder.item_facts();
     builder.body_facts();
     builder.syntax_facts(wanted);
@@ -233,6 +281,13 @@ pub fn resolve(tree: &Tree, wanted: crate::Wanted) -> Resolved {
         graph: builder.graph,
         facts: builder.facts,
         method_calls: builder.method_calls,
+        resolutions,
+        replayed,
+        stages: ResolveStages {
+            symbols,
+            references,
+            facts: started.elapsed(),
+        },
     }
 }
 
@@ -305,6 +360,9 @@ impl<'a> Builder<'a> {
     }
 
     fn krate(&self, symbol: SymbolIx) -> usize {
+        if let Some(origin) = self.origins.get(&symbol) {
+            return origin.krate;
+        }
         self.origins[&self
             .graph
             .ancestors(symbol)
@@ -812,94 +870,32 @@ impl<'a> Builder<'a> {
 
     // Phase 3: references.
 
-    fn resolve_references(&mut self) {
-        let methods = self.methods_by_name();
-        let test_only = self.test_only();
-        let reachable = self.reachable_crates();
-        // A method can be the callee only if the caller's crate can reach its crate, and,
-        // if it's test code, only from test code of its own crate: neither another crate
-        // nor a build without `cfg(test)` has it.
-        let callable = |builder: &Self, from: SymbolIx, to: SymbolIx| {
-            let (from_crate, to_crate) = (builder.krate(from), builder.krate(to));
-            reachable[from_crate].contains(&to_crate)
-                && (!test_only.contains(&to)
-                    || (from_crate == to_crate && test_only.contains(&from)))
-        };
-        let mut names = Atoms::default();
-        for instance in 0..self.tree.instances.len() {
-            let summary = self.summary(instance);
-            let file = self.file(instance);
-            for path in &summary.paths {
-                let Some(site) = self.scope_symbol(instance, path.scope) else {
-                    continue;
-                };
-                let found = self.resolve_path(site, &path.path, ns_of(path.kind));
-                self.reference(
-                    site,
-                    found,
-                    ref_kind(path.kind),
-                    &path.path,
-                    &file,
-                    path.line,
-                );
-            }
-            for call in &summary.method_calls {
-                let Some(site) = self.scope_symbol(instance, call.scope) else {
-                    continue;
-                };
-                self.facts.insert(
-                    "rust:method_call",
-                    vec![
-                        Arc::clone(&self.graph.symbol(site).id).into(),
-                        names.get(&call.name),
-                        Arc::clone(&file).into(),
-                        call.line.into(),
-                    ],
-                );
-                self.method_calls.push(MethodCallSite {
-                    from: Arc::clone(&self.graph.symbol(site).id),
-                    name: call.name.clone(),
-                    file: Arc::clone(&file),
-                    line: call.line,
-                    column: call.column,
-                });
-                let candidates: Vec<SymbolIx> = methods
-                    .get(call.name.as_str())
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .copied()
-                    .filter(|&to| callable(self, site, to))
-                    .collect();
-                if candidates.len() <= MAX_METHOD_CANDIDATES {
-                    for to in candidates {
-                        let site_location = Location {
-                            file: Arc::clone(&file),
-                            line: call.line,
-                        };
-                        self.graph.add_ref(Reference {
-                            from: site,
-                            to,
-                            kind: RefKind::Method,
-                            site: site_location,
-                        });
-                    }
-                }
-            }
+    /// Every instance's references: replayed from `previous` if it has the instance's
+    /// key, else resolved. What each found, by key, and how many were replayed.
+    fn resolve_references(&mut self, previous: &Resolutions) -> (Resolutions, usize) {
+        let keys = self.keys();
+        let mut uses: Vec<Vec<usize>> = vec![Vec::new(); self.tree.instances.len()];
+        for (at, use_at) in self.uses.iter().enumerate() {
+            uses[use_at.instance].push(at);
         }
-        for at in 0..self.uses.len() {
-            let UseAt {
-                instance,
-                index,
-                scope,
-            } = self.uses[at];
-            let use_ = &self.summary(instance).uses[index];
-            let ns = match use_.kind {
-                UseKind::Named { .. } => Ns::Any,
-                UseKind::Glob => Ns::Type,
-            };
-            let found = self.resolve_path(scope, &use_.path, ns);
+        let mut methods = None;
+        let mut resolutions = Resolutions::default();
+        let mut replayed = 0;
+        let mut names = Atoms::default();
+        for (instance, key) in keys.into_iter().enumerate() {
             let file = self.file(instance);
-            self.reference(scope, found, RefKind::Use, &use_.path, &file, use_.line);
+            self.method_call_facts(instance, &file, &mut names);
+            let entry = match previous.get(&key) {
+                Some(entry) if self.replay(entry, &file) => {
+                    replayed += 1;
+                    entry.clone()
+                }
+                _ => {
+                    let methods = methods.get_or_insert_with(|| self.method_candidates());
+                    self.resolve_instance(instance, &uses[instance], methods, &file)
+                }
+            };
+            resolutions.insert(key, entry);
         }
         for (instance, ix) in &self.tree.missing {
             let Some(module) = self.item_symbols[*instance][*ix as usize] else {
@@ -916,10 +912,129 @@ impl<'a> Builder<'a> {
                 ],
             );
         }
+        (resolutions, replayed)
     }
 
+    /// `rust:method_call` for each method call of `instance`, and its site: they're what's
+    /// written, so they need no resolving.
+    fn method_call_facts(&mut self, instance: usize, file: &Arc<str>, names: &mut Atoms<'a>) {
+        let summary = self.summary(instance);
+        for call in &summary.method_calls {
+            let Some(site) = self.scope_symbol(instance, call.scope) else {
+                continue;
+            };
+            let id = Arc::clone(&self.graph.symbol(site).id);
+            self.facts.insert(
+                "rust:method_call",
+                vec![
+                    Arc::clone(&id).into(),
+                    names.get(&call.name),
+                    Arc::clone(file).into(),
+                    call.line.into(),
+                ],
+            );
+            self.method_calls.push(MethodCallSite {
+                from: id,
+                name: call.name.clone(),
+                file: Arc::clone(file),
+                line: call.line,
+                column: call.column,
+            });
+        }
+    }
+
+    /// What a method call may land on: functions in impls and traits by name, and which of
+    /// them each crate's code can call.
+    fn method_candidates(&self) -> Methods {
+        Methods {
+            by_name: self.methods_by_name(),
+            test_only: self.test_only(),
+            reachable: self.reachable_crates(),
+        }
+    }
+
+    /// Resolves `instance`'s paths, method calls and `uses` (indexes into `self.uses`),
+    /// adding the references to the graph, and records them.
+    fn resolve_instance(
+        &mut self,
+        instance: usize,
+        uses: &[usize],
+        methods: &Methods,
+        file: &Arc<str>,
+    ) -> Entry {
+        let mut recording = Recording::default();
+        let summary = self.summary(instance);
+        for path in &summary.paths {
+            let Some(site) = self.scope_symbol(instance, path.scope) else {
+                continue;
+            };
+            let found = self.resolve_path(site, &path.path, ns_of(path.kind));
+            let kind = ref_kind(path.kind);
+            self.reference(
+                &mut recording,
+                site,
+                found,
+                kind,
+                &path.path,
+                file,
+                path.line,
+            );
+        }
+        for call in &summary.method_calls {
+            let Some(site) = self.scope_symbol(instance, call.scope) else {
+                continue;
+            };
+            let candidates: Vec<SymbolIx> = methods
+                .by_name
+                .get(call.name.as_str())
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .copied()
+                .filter(|&to| methods.callable(self, site, to))
+                .collect();
+            if candidates.len() <= MAX_METHOD_CANDIDATES {
+                for to in candidates {
+                    let found = Some(Target::Symbol(to));
+                    let path = RustPath::default();
+                    self.reference(
+                        &mut recording,
+                        site,
+                        found,
+                        RefKind::Method,
+                        &path,
+                        file,
+                        call.line,
+                    );
+                }
+            }
+        }
+        for &at in uses {
+            let UseAt { index, scope, .. } = self.uses[at];
+            let written = &summary.uses[index];
+            let ns = match written.kind {
+                UseKind::Named { .. } => Ns::Any,
+                UseKind::Glob => Ns::Type,
+            };
+            let found = self.resolve_path(scope, &written.path, ns);
+            self.reference(
+                &mut recording,
+                scope,
+                found,
+                RefKind::Use,
+                &written.path,
+                file,
+                written.line,
+            );
+        }
+        recording.finish()
+    }
+
+    /// Adds a reference from `site` to what `path` resolved to, or that it didn't
+    /// resolve, and records it.
+    #[allow(clippy::too_many_arguments)]
     fn reference(
         &mut self,
+        recording: &mut Recording,
         site: SymbolIx,
         found: Option<Target>,
         kind: RefKind,
@@ -927,39 +1042,41 @@ impl<'a> Builder<'a> {
         file: &Arc<str>,
         line: u32,
     ) {
-        let location = Location {
-            file: Arc::clone(file),
-            line,
+        let Some(found) = found else {
+            if path.segments.len() > 1 && !is_unknowable(path) {
+                let written = path.display();
+                self.record_unresolved(recording, site, &written, line);
+                self.unresolved(site, &written, file, line);
+            }
+            return;
         };
-        match found {
-            Some(Target::Symbol(to)) => self.graph.add_ref(Reference {
-                from: site,
-                to,
-                kind,
-                site: location,
-            }),
-            Some(Target::External(segments)) => {
-                let to = self.graph.external(&segments);
-                self.graph.add_ref(Reference {
-                    from: site,
-                    to,
-                    kind,
-                    site: location,
-                });
-            }
-            None if path.segments.len() > 1 && !is_unknowable(path) => {
-                self.facts.insert(
-                    "rust:unresolved",
-                    vec![
-                        Arc::clone(&self.graph.symbol(site).id).into(),
-                        path.display().as_str().into(),
-                        Arc::clone(file).into(),
-                        line.into(),
-                    ],
-                );
-            }
-            None => {}
-        }
+        self.record_ref(recording, site, &found, kind, line);
+        let to = match found {
+            Target::Symbol(to) => to,
+            Target::External(segments) => self.graph.external(&segments),
+        };
+        self.graph.add_ref(Reference {
+            from: site,
+            to,
+            kind,
+            site: Location {
+                file: Arc::clone(file),
+                line,
+            },
+        });
+    }
+
+    /// `rust:unresolved` for a path written at `site` that names nothing known.
+    fn unresolved(&mut self, site: SymbolIx, written: &str, file: &Arc<str>, line: u32) {
+        self.facts.insert(
+            "rust:unresolved",
+            vec![
+                Arc::clone(&self.graph.symbol(site).id).into(),
+                written.into(),
+                Arc::clone(file).into(),
+                line.into(),
+            ],
+        );
     }
 
     /// Functions in impls and traits, by name: the candidates for a method call.
