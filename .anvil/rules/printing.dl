@@ -2,12 +2,15 @@
 %
 % A library returns what it found and the binary renders it; the server's
 % stdout goes nowhere. `anvil_server::log` writes the server's log. An example
-% is a program of its own.
+% is a program of its own. Writing to `std::io::stdout()` or `stderr()` is
+% printing too.
 prints("std::print").
 prints("std::println").
 prints("std::eprint").
 prints("std::eprintln").
+prints("std::io::stdout").
+prints("std::io::stderr").
 program(S) :- rust:crate(C, _, bin), within(S, C).
 program(S) :- rust:crate(C, _, example), within(S, C).
-ref(From, To, macro, File, Line), prints(To), !program(From),
+ref(From, To, _, File, Line), prints(To), !program(From),
 !within(From, "anvil_server::log"), !test_code(From)
