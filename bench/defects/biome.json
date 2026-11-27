@@ -11,5 +11,17 @@
       "suspicious": { "noConsole": "error", "noEmptyBlockStatements": "error", "noImportCycles": "error" },
       "style": { "noNonNullAssertion": "error" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/anvil-core.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": { "level": "error", "options": { "paths": { "./anvil-http.js": "The core doesn't depend on the handlers." } } }
+          }
+        }
+      }
+    }
+  ]
 }

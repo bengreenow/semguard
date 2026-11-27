@@ -8,5 +8,13 @@
     "no-empty": "error",
     "typescript/no-non-null-assertion": "error",
     "import/no-cycle": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/anvil-core.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["./anvil-http*"], "message": "The core doesn't depend on the handlers." }] }]
+      }
+    }
+  ]
 }

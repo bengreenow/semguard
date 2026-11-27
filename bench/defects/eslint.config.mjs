@@ -20,6 +20,11 @@ export default [
       "no-empty": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
       "import-x/no-cycle": "error",
+      // The project's layer: the core doesn't depend on the handlers.
+      "import-x/no-restricted-paths": [
+        "error",
+        { zones: [{ target: "**/anvil-core.ts", from: "**/anvil-http.ts", message: "The core doesn't depend on the handlers." }] },
+      ],
     },
   },
 ];

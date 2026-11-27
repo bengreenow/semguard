@@ -2,7 +2,7 @@
 //
 // For each target (a pinned open-source project), each defect (one edit an agent could
 // make), and each tool (anvil and the linters that project's language has, configured to
-// catch that defect where they have a rule for it), a run:
+// catch that defect where they have a rule for it, or a configuration that can), a run:
 //
 //   1. resets the tree and runs the tool once, unmeasured: it has run before this edit;
 //   2. makes the edit;
@@ -13,6 +13,10 @@
 // the edited tree with nothing kept: a first run in CI. Writes
 // bench/results/<time>-defects-<label>.json after every point.
 //
+// Each defect is of a category (`Category`): what kind of check finds it. Where a tool has
+// no rule for a category, and no configuration that makes one, it can't find it; the
+// report's capability table is which categories each tool found.
+//
 //   node bench/defects.ts [--anvil target/release/anvil] [--target NAME]... [--tool NAME]...
 //                         [--scenario warm|cold]... [--runs N] [--label L]
 
@@ -22,13 +26,13 @@ import { arch, cpus, loadavg, platform, tmpdir, totalmem } from "node:os";
 import { dirname, join, relative as relativePath, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const BENCH = dirname(new URL(import.meta.url).pathname);
 const REPO = resolve(BENCH, "..");
 const TOOLS_DIR = join(BENCH, "defects");
 const BIN = join(TOOLS_DIR, "node_modules", ".bin");
 
-type Language = "rust" | "typescript" | "swift";
+type Language = "rust" | "typescript" | "swift" | "python";
 
 interface Target {
   name: string;
@@ -49,11 +53,16 @@ interface Place {
   file: string;
   dir: string;
   crateRoot?: string;
+  /** Rust: the crate's name, as paths say it. */
+  crate?: string;
+  /** Python: the package `dir` is, as imports say it. */
+  package?: string;
 }
 
 const RUST = `[rules]\npacks = ["rust", "structure"]\n`;
 const TYPESCRIPT = `[rules]\npacks = ["typescript", "structure"]\n`;
 const SWIFT = `[rules]\npacks = ["swift", "structure"]\n`;
+const PYTHON = `[rules]\npacks = ["python", "structure"]\n`;
 
 const TARGETS: Target[] = [
   {
@@ -62,7 +71,7 @@ const TARGETS: Target[] = [
     url: "https://github.com/BurntSushi/ripgrep.git",
     rev: "4a51093f78bfbef86d89275f4916fd6b6039fe9e",
     anvilToml: RUST,
-    place: { file: "crates/searcher/src/line_buffer.rs", dir: "crates/searcher/src", crateRoot: "crates/searcher/src/lib.rs" },
+    place: { file: "crates/searcher/src/line_buffer.rs", dir: "crates/searcher/src", crateRoot: "crates/searcher/src/lib.rs", crate: "grep_searcher" },
   },
   {
     name: "uv",
@@ -70,7 +79,7 @@ const TARGETS: Target[] = [
     url: "https://github.com/astral-sh/uv.git",
     rev: "e3e7c1eacb980339352a5ad69affcd3b6c206c92",
     anvilToml: RUST,
-    place: { file: "crates/uv-resolver/src/exclusions.rs", dir: "crates/uv-resolver/src", crateRoot: "crates/uv-resolver/src/lib.rs" },
+    place: { file: "crates/uv-resolver/src/exclusions.rs", dir: "crates/uv-resolver/src", crateRoot: "crates/uv-resolver/src/lib.rs", crate: "uv_resolver" },
   },
   {
     name: "zod",
@@ -104,7 +113,92 @@ const TARGETS: Target[] = [
     anvilToml: SWIFT,
     place: { file: "Sources/NIOCore/AddressedEnvelope.swift", dir: "Sources/NIOCore" },
   },
+  {
+    name: "httpx",
+    language: "python",
+    url: "https://github.com/encode/httpx.git",
+    rev: "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+    anvilToml: PYTHON,
+    place: { file: "httpx/_utils.py", dir: "httpx", package: "httpx" },
+  },
+  {
+    name: "django",
+    language: "python",
+    url: "https://github.com/django/django.git",
+    rev: "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+    anvilToml: PYTHON,
+    place: { file: "django/utils/text.py", dir: "django/utils", package: "django.utils" },
+  },
 ];
+
+/**
+ * What kind of check finds a defect:
+ *
+ * - `pattern`: a construct in one file (`dbg!`, `console.log`, `x!`, `except:`).
+ * - `commented-out`: code left in a comment.
+ * - `narration`: a comment that says how the code changed, not how it is.
+ * - `cycle`: modules that depend on each other in a circle.
+ * - `layer`: a module that depends on one its project says it mustn't: the project's rule.
+ * - `reach`: a function that reaches an API through what it calls, in other modules: the
+ *   project's rule, over the call graph.
+ * - `placeholder`: a function whose body is a stub.
+ */
+type Category = "pattern" | "commented-out" | "narration" | "cycle" | "layer" | "reach" | "placeholder";
+
+/**
+ * The two modules of the `layer` and `reach` defects, and the project's rules about them:
+ * the core doesn't depend on the handlers, and nothing a handler calls reads the
+ * environment (handlers are given their configuration).
+ */
+interface Layers {
+  core: string;
+  http: string;
+  /** The modules as anvil names them. */
+  coreId: string;
+  httpId: string;
+  /** What reading the environment refers to, as anvil names it. */
+  env: string;
+}
+
+function layersOf(language: Language, p: Place): Layers {
+  switch (language) {
+    case "rust":
+      return {
+        core: `${p.dir}/anvil_core.rs`,
+        http: `${p.dir}/anvil_http.rs`,
+        coreId: `${p.crate}::anvil_core`,
+        httpId: `${p.crate}::anvil_http`,
+        env: "std::env::var",
+      };
+    case "typescript":
+      return { core: `${p.dir}/anvil-core.ts`, http: `${p.dir}/anvil-http.ts`, coreId: `${p.dir}/anvil-core.ts`, httpId: `${p.dir}/anvil-http.ts`, env: "process" };
+    case "swift":
+      return {
+        core: `${p.dir}/AnvilCore.swift`,
+        http: `${p.dir}/AnvilHttp.swift`,
+        coreId: `${p.dir}/AnvilCore.swift`,
+        httpId: `${p.dir}/AnvilHttp.swift`,
+        env: "ProcessInfo.processInfo.environment",
+      };
+    case "python":
+      return { core: `${p.dir}/anvil_core.py`, http: `${p.dir}/anvil_http.py`, coreId: `${p.dir}/anvil_core.py`, httpId: `${p.dir}/anvil_http.py`, env: "os.environ" };
+  }
+}
+
+/** The project's rules, as `.anvil/rules` has them before any edit. */
+function projectRules(target: Target): Record<string, string> {
+  const l = layersOf(target.language, target.place);
+  return {
+    "layers.dl": `% The core doesn't depend on the handlers: they use it, not the other way around.
+ref(From, To, _, File, Line), within(From, "${l.coreId}"), within(To, "${l.httpId}")
+`,
+    "handlers-are-given-config.dl": `% Nothing a handler calls reads the environment: handlers are given their configuration.
+reads_env(F, File, Line) :- ref(F, To, _, File, Line), startsWith(To, "${l.env}").
+reads_env(F, File, Line) :- ref(F, G, call, File, Line), reads_env(G, _, _).
+reads_env(F, File, Line), within(F, "${l.httpId}")
+`,
+  };
+}
 
 /** A file's new text, from its old one (null if it's new). */
 type Change = (old: string | null) => string;
@@ -113,6 +207,7 @@ type Change = (old: string | null) => string;
 interface Defect {
   id: string;
   language: Language;
+  category: Category;
   /** What the defect is, as the table says it. */
   label: string;
   /** The edit, at a target's place: each file it writes, by path. */
@@ -127,22 +222,115 @@ const append = (code: string): Change => (old) => `${old ?? ""}\n${code}\n`;
 const write = (code: string): Change => () => code;
 
 /** A defect appended to the target's file. */
-function appended(id: string, language: Language, label: string, code: string, rules: Defect["rules"]): Defect {
-  return { id, language, label, changes: (p) => ({ [p.file]: append(code) }), reportedIn: (p) => [p.file], rules };
+function appended(id: string, language: Language, category: Category, label: string, code: string, rules: Defect["rules"]): Defect {
+  return { id, language, category, label, changes: (p) => ({ [p.file]: append(code) }), reportedIn: (p) => [p.file], rules };
+}
+
+/** The `layer` and `reach` defects' code, in each language. */
+const LAYER_CODE: Record<Language, { retry: string; handle: string; settings: string; handleSettings: string }> = {
+  rust: {
+    retry: "pub(crate) fn retry() -> usize {\n    crate::anvil_http::handle()\n}\n",
+    handle: "pub(crate) fn handle() -> usize {\n    64\n}\n",
+    settings: 'pub(crate) fn settings() -> String {\n    std::env::var("APP_MODE").unwrap_or_default()\n}\n',
+    handleSettings: "pub(crate) fn handle() -> usize {\n    crate::anvil_core::settings().len()\n}\n",
+  },
+  typescript: {
+    retry: 'import { handle } from "./anvil-http.js";\nexport function retry(): number {\n  return handle();\n}\n',
+    handle: "export function handle(): number {\n  return 64;\n}\n",
+    settings: 'export function settings(): string {\n  return process.env.APP_MODE ?? "";\n}\n',
+    handleSettings: 'import { settings } from "./anvil-core.js";\nexport function handle(): number {\n  return settings().length;\n}\n',
+  },
+  swift: {
+    retry: "enum AnvilCore {\n    static func retry() -> Int {\n        AnvilHttp.handle()\n    }\n}\n",
+    handle: "enum AnvilHttp {\n    static func handle() -> Int {\n        64\n    }\n}\n",
+    settings:
+      'import Foundation\n\nenum AnvilCore {\n    static func settings() -> String {\n        ProcessInfo.processInfo.environment["APP_MODE"] ?? ""\n    }\n}\n',
+    handleSettings: "enum AnvilHttp {\n    static func handle() -> Int {\n        AnvilCore.settings().count\n    }\n}\n",
+  },
+  python: {
+    retry: "from . import anvil_http\n\n\ndef retry() -> int:\n    return anvil_http.handle()\n",
+    handle: "def handle() -> int:\n    return 64\n",
+    settings: 'import os\n\n\ndef settings() -> str:\n    return os.environ.get("APP_MODE", "")\n',
+    handleSettings: "from . import anvil_core\n\n\ndef handle() -> int:\n    return len(anvil_core.settings())\n",
+  },
+};
+
+/** The layers' files, declared as modules where the language needs it. */
+function layerFiles(language: Language, p: Place, core: string, http: string): Record<string, Change> {
+  const l = layersOf(language, p);
+  const files: Record<string, Change> = { [l.core]: write(core), [l.http]: write(http) };
+  if (language === "rust") files[p.crateRoot!] = append("mod anvil_core;\nmod anvil_http;");
+  return files;
+}
+
+const PREFIX: Record<Language, string> = { rust: "rust", typescript: "ts", swift: "swift", python: "py" };
+const PACK: Record<Language, string> = { rust: "rust", typescript: "typescript", swift: "swift", python: "python" };
+
+/** The defects every language has: comments, layers and what handlers reach. */
+function everyLanguage(language: Language, comment: string, probe: string): Defect[] {
+  const code = LAYER_CODE[language];
+  const id = PREFIX[language];
+  const pack = PACK[language];
+  const layerRules: Partial<Record<ToolName, string>> = {
+    rust: {},
+    typescript: { eslint: "import-x/no-restricted-paths", oxlint: "eslint(no-restricted-imports)", biome: "lint/style/noRestrictedImports" },
+    swift: { swiftlint: "anvil_layers" },
+    python: { ruff: "TID251" },
+  }[language];
+  const commentedOut = {
+    rust: ["let capacity = buffer.len() * 2;", "buffer.resize(capacity, 0);"],
+    typescript: ["const capacity = buffer.length * 2;", "buffer.fill(0, capacity);"],
+    swift: ["let capacity = buffer.count * 2", "buffer.reserveCapacity(capacity)"],
+    python: ["capacity = len(buffer) * 2", "buffer.extend([0] * capacity)"],
+  }[language];
+  const defects: Defect[] = [
+    appended(`${id}-narration`, language, "narration", "a comment that narrates a change", `${comment} Changed this to use the line buffer instead of the old one.\n${probe}`, {
+      anvil: `${pack}/comment-change-narration`,
+    }),
+    {
+      id: `${id}-layer`,
+      language,
+      category: "layer",
+      label: "the core calls into the handlers",
+      changes: (p) => layerFiles(language, p, code.retry, code.handle),
+      reportedIn: (p) => [layersOf(language, p).core],
+      rules: { anvil: "layers", ...layerRules },
+    },
+    {
+      id: `${id}-reach`,
+      language,
+      category: "reach",
+      label: "a handler reads the environment, through the core",
+      changes: (p) => layerFiles(language, p, code.settings, code.handleSettings),
+      reportedIn: (p) => [layersOf(language, p).http],
+      rules: { anvil: "handlers-are-given-config" },
+    },
+  ];
+  // Rust's commented-out code is the defect it had first, with its own id.
+  if (language !== "rust") {
+    defects.push(
+      appended(`${id}-commented-out`, language, "commented-out", "commented-out code", commentedOut.map((l) => `${comment} ${l}`).join("\n") + `\n${probe}`, {
+        anvil: `${pack}/comment-commented-out-code`,
+        ...(language === "python" ? { ruff: "ERA001" } : {}),
+      }),
+    );
+  }
+  return defects;
 }
 
 const DEFECTS: Defect[] = [
-  appended("rust-dbg", "rust", "`dbg!` left in", "pub fn anvil_probe(n: usize) -> usize {\n    dbg!(n)\n}", {
+  appended("rust-dbg", "rust", "pattern", "`dbg!` left in", "pub fn anvil_probe(n: usize) -> usize {\n    dbg!(n)\n}", {
     anvil: "rust/no-dbg",
     clippy: "clippy::dbg_macro",
   }),
-  appended("rust-unwrap", "rust", "`unwrap()` in a library", "pub fn anvil_probe(s: &str) -> u32 {\n    s.parse().unwrap()\n}", {
+  appended("rust-unwrap", "rust", "pattern", "`unwrap()` in a library", "pub fn anvil_probe(s: &str) -> u32 {\n    s.parse().unwrap()\n}", {
     anvil: "rust/no-unwrap",
     clippy: "clippy::unwrap_used",
   }),
   {
     id: "rust-cycle",
     language: "rust",
+    category: "cycle",
     label: "two modules that depend on each other",
     changes: (p) => ({
       [p.crateRoot!]: append("mod anvil_a;\nmod anvil_b;"),
@@ -155,6 +343,7 @@ const DEFECTS: Defect[] = [
   appended(
     "rust-commented-out",
     "rust",
+    "commented-out",
     "commented-out code",
     "// let capacity = buffer.len() * 2;\n// buffer.resize(capacity, 0);\npub fn anvil_probe() {}",
     { anvil: "rust/comment-commented-out-code" },
@@ -162,6 +351,7 @@ const DEFECTS: Defect[] = [
   appended(
     "ts-console",
     "typescript",
+    "pattern",
     "`console.log` left in",
     'export function anvilProbe(n: number): number {\n  console.log("n", n);\n  return n;\n}',
     { anvil: "typescript/no-console", eslint: "no-console", oxlint: "eslint(no-console)", biome: "lint/suspicious/noConsole" },
@@ -169,6 +359,7 @@ const DEFECTS: Defect[] = [
   appended(
     "ts-non-null",
     "typescript",
+    "pattern",
     "a non-null assertion (`x!`)",
     'export function anvilProbe(m: Map<string, number>): number {\n  return m.get("a")!;\n}',
     {
@@ -181,6 +372,7 @@ const DEFECTS: Defect[] = [
   appended(
     "ts-empty-catch",
     "typescript",
+    "pattern",
     "an empty `catch`",
     "export function anvilProbe(f: () => void): void {\n  try {\n    f();\n  } catch {}\n}",
     { anvil: "typescript/no-empty-catch", eslint: "no-empty", oxlint: "eslint(no-empty)", biome: "lint/suspicious/noEmptyBlockStatements" },
@@ -188,6 +380,7 @@ const DEFECTS: Defect[] = [
   {
     id: "ts-cycle",
     language: "typescript",
+    category: "cycle",
     label: "two files that import each other",
     changes: (p) => ({
       [`${p.dir}/anvil-a.ts`]: write('import { b } from "./anvil-b.js";\nexport function a(): number {\n  return b() + 1;\n}\n'),
@@ -196,23 +389,55 @@ const DEFECTS: Defect[] = [
     reportedIn: (p) => [`${p.dir}/anvil-a.ts`, `${p.dir}/anvil-b.ts`],
     rules: { anvil: "structure/no-module-cycles", eslint: "import-x/no-cycle", oxlint: "import(no-cycle)", biome: "lint/suspicious/noImportCycles" },
   },
-  appended("swift-force-unwrap", "swift", "a force unwrap (`x!`)", 'func anvilProbe(_ values: [String: Int]) -> Int {\n    values["a"]!\n}', {
+  appended("swift-force-unwrap", "swift", "pattern", "a force unwrap (`x!`)", 'func anvilProbe(_ values: [String: Int]) -> Int {\n    values["a"]!\n}', {
     anvil: "swift/no-force-unwrap",
     swiftlint: "force_unwrapping",
   }),
   appended(
     "swift-force-try",
     "swift",
+    "pattern",
     "`try!`",
     "func anvilProbe(_ data: [UInt8]) -> Int {\n    try! anvilDecode(data)\n}\nfunc anvilDecode(_ data: [UInt8]) throws -> Int { data.count }",
     { anvil: "swift/no-force-try", swiftlint: "force_try" },
   ),
-  appended("swift-print", "swift", "`print` left in a library", 'func anvilProbe(_ value: Int) {\n    print("value", value)\n}', {
+  appended("swift-print", "swift", "pattern", "`print` left in a library", 'func anvilProbe(_ value: Int) {\n    print("value", value)\n}', {
     anvil: "swift/no-print",
   }),
+  appended("py-print", "python", "pattern", "`print` left in a library", 'def anvil_probe(n: int) -> int:\n    print("n", n)\n    return n', {
+    anvil: "python/no-print",
+    ruff: "T201",
+  }),
+  appended("py-bare-except", "python", "pattern", "a bare `except:`", "def anvil_probe(f):\n    try:\n        return f()\n    except:\n        return None", {
+    anvil: "python/no-bare-except",
+    ruff: "E722",
+  }),
+  appended("py-mutable-default", "python", "pattern", "a mutable default argument", "def anvil_probe(items=[]):\n    items.append(1)\n    return items", {
+    anvil: "python/no-mutable-defaults",
+    ruff: "B006",
+  }),
+  appended("py-placeholder", "python", "placeholder", "a function stubbed with `pass`", "def anvil_probe(order):\n    pass", {
+    anvil: "python/no-placeholder-bodies",
+  }),
+  {
+    id: "py-cycle",
+    language: "python",
+    category: "cycle",
+    label: "two modules that import each other",
+    changes: (p) => ({
+      [`${p.dir}/anvil_a.py`]: write("from . import anvil_b\n\n\ndef a() -> int:\n    return anvil_b.b() + 1\n"),
+      [`${p.dir}/anvil_b.py`]: write("from . import anvil_a\n\n\ndef b() -> int:\n    return anvil_a.a() - 1\n"),
+    }),
+    reportedIn: (p) => [`${p.dir}/anvil_a.py`, `${p.dir}/anvil_b.py`],
+    rules: { anvil: "structure/no-module-cycles" },
+  },
+  ...everyLanguage("rust", "//", "pub fn anvil_probe() -> usize {\n    0\n}"),
+  ...everyLanguage("typescript", "//", "export function anvilProbe(): number {\n  return 0;\n}"),
+  ...everyLanguage("swift", "//", "func anvilProbe() -> Int {\n    0\n}"),
+  ...everyLanguage("python", "#", "\n\ndef anvil_probe() -> int:\n    return 0"),
 ];
 
-type ToolName = "anvil" | "clippy" | "eslint" | "oxlint" | "biome" | "swiftlint";
+type ToolName = "anvil" | "clippy" | "eslint" | "oxlint" | "biome" | "swiftlint" | "ruff";
 
 /** What a tool said about the tree: each finding's rule and file, relative to the root. */
 interface Finding {
@@ -226,9 +451,9 @@ interface Tool {
   /** Its version, as it says it. */
   version(root: string): string;
   /** Gets the tree ready to be checked by it: config files, state kept between runs. */
-  prepare(root: string, state: string, cold: boolean): void;
+  prepare(root: string, state: string, cold: boolean, target: Target): void;
   /** The command, and its environment, that checks the whole project. */
-  command(root: string, state: string): { argv: string[]; env: Record<string, string> };
+  command(root: string, state: string, target: Target): { argv: string[]; env: Record<string, string> };
   findings(stdout: string, root: string): Finding[];
 }
 
@@ -247,7 +472,7 @@ let anvilBinary = join(REPO, "target", "release", "anvil");
 const TOOLS: Tool[] = [
   {
     name: "anvil",
-    languages: ["rust", "typescript", "swift"],
+    languages: ["rust", "typescript", "swift", "python"],
     version: (root) => versionOf([anvilBinary, "--version"], root),
     prepare(root, state, cold) {
       // The warm state is the agent's: a server that has checked the tree before.
@@ -332,7 +557,49 @@ const TOOLS: Tool[] = [
     findings: (stdout, root) =>
       (JSON.parse(stdout) as { rule_id: string; file: string }[]).map((v) => ({ rule: v.rule_id, file: relative(root, v.file) })),
   },
+  {
+    name: "ruff",
+    languages: ["python"],
+    version: (root) => versionOf([ruffBinary(), "--version"], root),
+    prepare(root, state, cold, target) {
+      if (!cold) spawnSync(ruffBinary(), ruffArgs(state, target), { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 });
+    },
+    command: (_root, state, target) => ({ argv: [ruffBinary(), ...ruffArgs(state, target)], env: {} }),
+    findings: (stdout, root) =>
+      (JSON.parse(stdout) as { code: string | null; filename: string }[])
+        .filter((d) => d.code !== null)
+        .map((d) => ({ rule: d.code!, file: relative(root, d.filename) })),
+  },
 ];
+
+/** Ruff: `RUFF`, or the one on the path. */
+function ruffBinary(): string {
+  return process.env.RUFF ?? "ruff";
+}
+
+/**
+ * Ruff with only the defects' rules. The layer is a ban on importing the handlers
+ * (`banned-api`), which is the whole project's, so it's ignored everywhere but the core.
+ */
+function ruffArgs(state: string, target: Target): string[] {
+  const http = `${target.place.package}.anvil_http`;
+  return [
+    "check",
+    "--isolated",
+    "--select",
+    "T201,E722,B006,ERA001,TID251",
+    "--config",
+    `lint.flake8-tidy-imports.banned-api.'${http}'.msg = "The core doesn't depend on the handlers."`,
+    "--config",
+    `lint.per-file-ignores = { "!**/anvil_core.py" = ["TID251"] }`,
+    "--output-format",
+    "json",
+    "--exit-zero",
+    "--cache-dir",
+    join(state, "ruff-cache"),
+    ".",
+  ];
+}
 
 let coldScenario = false;
 
@@ -388,6 +655,7 @@ interface Results {
   targets: { name: string; language: Language; url: string; rev: string; place: Place }[];
   config: { runs: number; scenarios: string[] };
   notes: string;
+  defects: { id: string; language: Language; category: Category; label: string }[];
   points: Point[];
 }
 
@@ -421,6 +689,8 @@ function reset(dir: string, target: Target) {
   git(["clean", "-qfd", "--exclude=node_modules", "--exclude=anvil.toml", "--exclude=.anvil"], dir);
   rmSync(join(dir, ".anvil"), { recursive: true, force: true });
   writeFileSync(join(dir, "anvil.toml"), target.anvilToml);
+  mkdirSync(join(dir, ".anvil", "rules"), { recursive: true });
+  for (const [name, rule] of Object.entries(projectRules(target))) writeFileSync(join(dir, ".anvil", "rules", name), rule);
 }
 
 function apply(dir: string, target: Target, defect: Defect) {
@@ -433,7 +703,7 @@ function apply(dir: string, target: Target, defect: Defect) {
 }
 
 function measureOnce(tool: Tool, root: string, state: string, target: Target, defect: Defect): Run {
-  const { argv, env } = tool.command(root, state);
+  const { argv, env } = tool.command(root, state, target);
   const started = process.hrtime.bigint();
   const child = spawnSync(argv[0]!, argv.slice(1), { cwd: root, env: { ...process.env, ...env }, encoding: "utf8", maxBuffer: 1 << 30 });
   const wallMs = Number(process.hrtime.bigint() - started) / 1e6;
@@ -488,6 +758,7 @@ function main() {
     tools: {},
     targets: targets.map(({ name, language, url, rev, place }) => ({ name, language, url, rev, place })),
     config: { runs, scenarios },
+    defects: DEFECTS.map(({ id, language, category, label }) => ({ id, language, category, label })),
     notes:
       "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. " +
       "warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; " +
@@ -513,7 +784,7 @@ function main() {
           for (const tool of order) {
             const state = scenario === "cold" ? mkdtempSync(join(tmpdir(), `defects-${tool.name}-`)) : warmState.get(tool.name)!;
             reset(root, target);
-            tool.prepare(root, state, scenario === "cold");
+            tool.prepare(root, state, scenario === "cold", target);
             apply(root, target, defect);
             const measured = measureOnce(tool, root, state, target, defect);
             points.get(tool.name)!.push(measured);
@@ -550,5 +821,5 @@ function main() {
   console.log(`wrote ${path}`);
 }
 
-export { DEFECTS, TARGETS };
+export { DEFECTS, TARGETS, type Category, type Results };
 if (process.argv[1] === new URL(import.meta.url).pathname) main();
