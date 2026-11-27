@@ -12,6 +12,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use anvil_graph::Relation;
 use protobuf::Message;
 use scip::types::{Index, SymbolRole};
 
@@ -55,7 +56,11 @@ pub fn rust_analyzer(configured: Option<PathBuf>, root: &Path) -> Result<PathBuf
 }
 
 /// The relation this crate's facts are: `rust:method_target(From, Target, File, Line)`.
-pub const RELATIONS: &[(&str, usize)] = &[("rust:method_target", 4)];
+pub const RELATIONS: &[Relation] = &[Relation::new(
+    "rust:method_target",
+    &["From", "Target", "File", "Line"],
+    "The method `From` calls at `File:Line` is `Target` (`sqlx::query::Query::execute`), by rust-analyzer's types. Computed once per change when rust-analyzer is installed.",
+)];
 
 /// What identifies a rust-analyzer build: its path, size and modification time. Facts it
 /// produced are kept under this, so another build computes them again.

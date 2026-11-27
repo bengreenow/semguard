@@ -380,7 +380,7 @@ fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
         .filter(|r| !only.contains(r))
         .collect();
     assert!(missing.is_empty(), "none in the fixture: {missing:?}");
-    let known: Vec<&str> = anvil_ts::RELATIONS.iter().map(|(name, _)| *name).collect();
+    let known: Vec<&str> = anvil_ts::RELATIONS.iter().map(|r| r.name).collect();
     let unknown: Vec<&&str> = anvil_ts::SYNTAX
         .iter()
         .filter(|r| !known.contains(r))

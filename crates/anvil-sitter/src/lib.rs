@@ -71,9 +71,9 @@ impl Language {
             .and_then(Self::of_extension)
     }
 
-    /// Its syntax relations, with their arities.
+    /// Its syntax relations.
     #[must_use]
-    pub const fn syntax(self) -> &'static [(&'static str, usize)] {
+    pub const fn syntax(self) -> &'static [anvil_graph::Relation] {
         match self {
             Self::Swift => facts::SWIFT,
             Self::CSharp => facts::CSHARP,
@@ -95,14 +95,14 @@ impl Language {
 pub fn syntax_of(relation: &str) -> Option<Language> {
     [Language::Swift, Language::CSharp]
         .into_iter()
-        .find(|language| language.syntax().iter().any(|(r, _)| *r == relation))
+        .find(|language| language.syntax().iter().any(|r| r.name == relation))
 }
 
 /// Whether a rule that reads `language`'s syntax one file at a time may read
 /// `relation`: its syntax, or a core relation a file's facts have of it.
 #[must_use]
 pub fn of_a_file(language: Language, relation: &str) -> bool {
-    language.syntax().iter().any(|(r, _)| *r == relation) || facts::OF_A_FILE.contains(&relation)
+    language.syntax().iter().any(|r| r.name == relation) || facts::OF_A_FILE.contains(&relation)
 }
 
 /// A file, summarized.

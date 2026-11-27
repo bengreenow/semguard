@@ -82,17 +82,22 @@ pub(crate) fn node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {
             syntax(
                 cx,
                 expression.node_id(),
-                "non_null_assertion",
+                NON_NULL_ASSERTION,
                 expression.span,
             );
         }
         AstKind::CatchClause(clause) if clause.body.body.is_empty() => {
-            syntax(cx, clause.node_id(), "empty_catch", clause.span);
+            syntax(cx, clause.node_id(), EMPTY_CATCH, clause.span);
         }
         AstKind::TSThisParameter(this) => this_parameter(cx, this),
         kind => function_node(cx, kind),
     }
 }
+
+/// `x!`, a `ts:syntax` kind.
+pub(crate) const NON_NULL_ASSERTION: &str = "non_null_assertion";
+/// `catch {}`, a `ts:syntax` kind.
+pub(crate) const EMPTY_CATCH: &str = "empty_catch";
 
 /// `ts:syntax(S, Kind, File, Line)`: a pattern of how code is written that no other fact
 /// has, in the innermost function or the file `S`.

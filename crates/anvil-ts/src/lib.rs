@@ -18,6 +18,8 @@ mod types;
 mod values;
 mod walk;
 
+use anvil_graph::Relation;
+
 pub use derive::{Dep, cycles, directories};
 pub use extract::extract;
 pub use resolve::{Imports, Target};
@@ -126,58 +128,249 @@ pub fn extractor_key() -> String {
 /// again.
 pub const EXTRACTOR: (&str, u32) = ("typescript", 5);
 
-/// The TypeScript relations, with their arities.
-pub const RELATIONS: &[(&str, usize)] = &[
-    ("ts:import", 5),
-    ("ts:export", 3),
-    ("ts:reexport", 4),
-    ("ts:resolved", 3),
-    ("ts:unresolved", 2),
-    ("ts:method_call", 4),
-    ("ts:parse_error", 3),
-    // The syntax facts, extracted only when asked: see `SYNTAX`.
-    ("ts:expr", 6),
-    ("ts:operand", 3),
-    ("ts:argument", 3),
-    ("ts:names", 2),
-    ("ts:property", 3),
-    ("ts:spread", 2),
-    ("ts:expr_type", 2),
-    ("ts:comment_before", 2),
-    ("ts:comment", 5),
-    ("ts:comment_word", 2),
-    ("ts:comment_code_word", 2),
-    ("ts:assigned", 2),
-    ("ts:return", 2),
-    ("ts:switch", 1),
-    ("ts:syntax", 4),
-    ("ts:binding", 6),
-    ("ts:binding_type", 2),
-    ("ts:binding_init", 2),
-    ("ts:destructures", 2),
-    ("ts:function", 5),
-    ("ts:param", 3),
-    ("ts:rest_param", 2),
-    ("ts:this_param", 2),
-    ("ts:returns", 2),
-    ("ts:type", 5),
-    ("ts:type_part", 3),
-    ("ts:type_member", 4),
-    ("ts:type_index", 3),
-    ("ts:type_names", 2),
-    ("ts:alias", 2),
-    ("ts:type_param", 3),
-    ("ts:type_bound", 2),
-    ("ts:type_default", 2),
-    ("ts:type_extends", 2),
-    ("ts:expands", 2),
-    ("ts:expanded", 1),
-    ("ts:statement", 5),
-    ("ts:next_statement", 3),
-    ("ts:exported", 1),
-    ("ts:multiline", 1),
-    ("ts:documented", 1),
-    ("ts:block_like", 1),
-    ("ts:identifier", 4),
-    ("ts:repeated", 2),
+/// What `ts:syntax` has.
+pub const SYNTAX_KINDS: &[&str] = &[bindings::NON_NULL_ASSERTION, bindings::EMPTY_CATCH];
+
+/// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
+/// that reads it.
+pub const RELATIONS: &[Relation] = &[
+    Relation::new(
+        "ts:import",
+        &["File", "Local", "Target", "Name", "Line"],
+        "`File` imports `Name` (`default`, `*` for a namespace, or the name) from `Target` (a file, or a package as written) as `Local`.",
+    ),
+    Relation::new(
+        "ts:export",
+        &["File", "Name", "S"],
+        "`File` exports `S` as `Name`.",
+    ),
+    Relation::new(
+        "ts:reexport",
+        &["File", "Name", "Target", "Imported"],
+        "`export { Imported as Name } from \"Target\"`; `*` for `export * from`.",
+    ),
+    Relation::new(
+        "ts:resolved",
+        &["File", "Specifier", "Target"],
+        "An import specifier of `File` and what it resolves to: a file of the project, or a package.",
+    ),
+    Relation::new(
+        "ts:unresolved",
+        &["File", "Specifier"],
+        "An import specifier of `File` that resolves to nothing.",
+    ),
+    Relation::new(
+        "ts:method_call",
+        &["From", "Name", "File", "Line"],
+        "`From` calls a method `.Name(...)`, whatever it's called on.",
+    ),
+    Relation::new(
+        "ts:parse_error",
+        &["File", "Line", "Message"],
+        "`File` doesn't parse at `Line`; its other facts are what could be read.",
+    ),
+    Relation::new(
+        "ts:expr",
+        &["E", "Within", "Kind", "Text", "File", "Line"],
+        "Expression `E`, in the innermost function or the file `Within`. Kinds: `call` and `new` (Text: the callee as written), `member` (the property), `name`, `string` (its value), `template`, `number`, `boolean`, `null`, `regexp`, `bigint`, `this`, `super`, `meta`, `array`, `object`, `function`, `class`, `unary`, `update`, `binary`, `logical` and `assign` (the operator), `conditional`, `sequence`, `await`, `yield`, `tagged_template`, `import`, `as`, `satisfies`, `instantiation`, `jsx`, `spread`. Parentheses, `!` and `?.` are left out.",
+    ),
+    Relation::new(
+        "ts:operand",
+        &["E", "I", "Operand"],
+        "`E`'s operand `I` (0-based): a call's or `new`'s callee, a member's object, an operator's operands, an assertion's expression.",
+    ),
+    Relation::new(
+        "ts:argument",
+        &["Call", "I", "Argument"],
+        "A call's or `new`'s argument `I` (0-based); `...xs` is a `spread` expression.",
+    ),
+    Relation::new(
+        "ts:names",
+        &["E", "B"],
+        "What the name `E` refers to: a binding, an import, or a global.",
+    ),
+    Relation::new(
+        "ts:property",
+        &["Object", "Key", "Value"],
+        "An object literal's property `Key` and its value.",
+    ),
+    Relation::new(
+        "ts:spread",
+        &["E", "Of"],
+        "`...Of` in the array or object literal `E`.",
+    ),
+    Relation::new(
+        "ts:expr_type",
+        &["E", "T"],
+        "The type an `as`, `<T>x` or `satisfies` expression `E` asserts.",
+    ),
+    Relation::new(
+        "ts:comment_before",
+        &["E", "C"],
+        "Comment `C` is written right before the assertion `E`.",
+    ),
+    Relation::new(
+        "ts:comment",
+        &["C", "Kind", "Text", "File", "Line"],
+        "Each comment, by its kind: `line` (`//`), `block` (`/* */`) or `doc` (`/** */`). Its text is without its delimiters, nor a block's leading `*`s, trimmed.",
+    ),
+    Relation::new(
+        "ts:comment_word",
+        &["C", "Word"],
+        "The words of comment `C`'s text, lowercased, split where an identifier's case changes.",
+    ),
+    Relation::new(
+        "ts:comment_code_word",
+        &["C", "Word"],
+        "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings. A paragraph of `//` lines is several comments, none of which leads code.",
+    ),
+    Relation::new(
+        "ts:assigned",
+        &["B", "E"],
+        "`x = E` gives the binding `B` the value `E`.",
+    ),
+    Relation::new(
+        "ts:return",
+        &["F", "E"],
+        "The function (or file) `F` returns `E`.",
+    ),
+    Relation::new("ts:switch", &["E"], "`E` is what a `switch` switches on."),
+    Relation::new(
+        "ts:syntax",
+        &["S", "Kind", "File", "Line"],
+        "A pattern of how code is written that no other fact has, in the innermost function or the file `S`: `non_null_assertion` (`x!`), `empty_catch` (`catch {}`).",
+    ),
+    Relation::new(
+        "ts:binding",
+        &["B", "In", "Kind", "Name", "File", "Line"],
+        "Every declared name but imports, in function or file `In`. Kinds: `const`, `let`, `var`, `using`, `param`, `catch`, `function`, `class`, `type`, `interface`, `enum`, `enum_member`, `namespace`, `field`, `accessor`, `this`.",
+    ),
+    Relation::new(
+        "ts:binding_type",
+        &["B", "T"],
+        "Binding `B`'s declared type.",
+    ),
+    Relation::new("ts:binding_init", &["B", "E"], "Binding `B`'s initializer."),
+    Relation::new(
+        "ts:destructures",
+        &["B", "E"],
+        "`B` is bound by a declarator's pattern out of the whole value `E`.",
+    ),
+    Relation::new(
+        "ts:function",
+        &["F", "In", "Kind", "File", "Line"],
+        "Every function, method, signature and function type, in `In`. Kinds: `function`, `arrow`, `method`, `constructor`, `getter`, `setter`, `signature`.",
+    ),
+    Relation::new(
+        "ts:param",
+        &["F", "I", "B"],
+        "`F`'s parameter `I` (0-based) is the binding `B`.",
+    ),
+    Relation::new(
+        "ts:rest_param",
+        &["F", "B"],
+        "`F`'s `...xs` parameter, also its last `ts:param`.",
+    ),
+    Relation::new(
+        "ts:this_param",
+        &["F", "B"],
+        "`F`'s `this: T` parameter, a binding of kind `this`.",
+    ),
+    Relation::new("ts:returns", &["F", "T"], "`F`'s declared return type."),
+    Relation::new(
+        "ts:type",
+        &["T", "Kind", "Name", "File", "Line"],
+        "Every type written, but parentheses: a keyword (`unknown`, `string`, `any`, ...), a `reference` (Name: as written), a `union`, an `intersection`, a `type_literal` (`{ ... }`), a `mapped` type, a `function` type, an `array`, a `tuple`, a `literal`, `conditional`, `indexed`, `operator` (`keyof`), `predicate` (`x is T`), `query` (`typeof x`), `template`, `import`, `infer`, `this`.",
+    ),
+    Relation::new(
+        "ts:type_part",
+        &["T", "I", "U"],
+        "Part `I` of type `T`: a union's or intersection's members, a reference's type arguments, an array's element, in order.",
+    ),
+    Relation::new(
+        "ts:type_member",
+        &["T", "Name", "U", "Optional"],
+        "A member of a type literal or interface `T`: its name, its type, and whether it's optional.",
+    ),
+    Relation::new(
+        "ts:type_index",
+        &["T", "Key", "Value"],
+        "An index signature of `T`; a mapped type's keys and values.",
+    ),
+    Relation::new(
+        "ts:type_names",
+        &["T", "B"],
+        "What the type reference `T` names: a binding, an import, or a global.",
+    ),
+    Relation::new("ts:alias", &["A", "T"], "Type alias `A` is the type `T`."),
+    Relation::new(
+        "ts:type_param",
+        &["Owner", "I", "P"],
+        "`Owner`'s type parameter `I` (0-based).",
+    ),
+    Relation::new(
+        "ts:type_bound",
+        &["P", "T"],
+        "Type parameter `P` extends `T`.",
+    ),
+    Relation::new(
+        "ts:type_default",
+        &["P", "T"],
+        "Type parameter `P` defaults to `T`.",
+    ),
+    Relation::new(
+        "ts:type_extends",
+        &["I", "Name"],
+        "Interface `I` extends `Name`.",
+    ),
+    Relation::new(
+        "ts:expands",
+        &["T", "U"],
+        "A reference `T` to a type alias of the file stands for `U`: the alias's type, or a copy with its parameters replaced by the reference's arguments.",
+    ),
+    Relation::new(
+        "ts:expanded",
+        &["T"],
+        "`T` is part of such a copy, written where the reference is.",
+    ),
+    Relation::new(
+        "ts:statement",
+        &["S", "List", "Kind", "File", "Line"],
+        "A statement of a list (the file's, a block's, a function body's, a `case`'s; a `switch`'s cases). Kinds: its keyword (`const`, `return`, `if`, ...), `expression`, `block`, `function`, `declare_function`, `class`, `type`, `interface`, `import`, `export`, `case`.",
+    ),
+    Relation::new(
+        "ts:next_statement",
+        &["A", "B", "Gap"],
+        "`B` follows `A` in their list, with a `blank` line between them (outside comments) or `none`.",
+    ),
+    Relation::new(
+        "ts:exported",
+        &["S"],
+        "Statement `S` is an exported declaration.",
+    ),
+    Relation::new(
+        "ts:multiline",
+        &["S"],
+        "Statement `S` spans more than one line.",
+    ),
+    Relation::new(
+        "ts:documented",
+        &["S"],
+        "A comment on a line of its own leads statement `S`.",
+    ),
+    Relation::new(
+        "ts:block_like",
+        &["S"],
+        "Statement `S` ends with a block's `}`, or calls a function it writes.",
+    ),
+    Relation::new(
+        "ts:identifier",
+        &["Name", "Role", "File", "Line"],
+        "Each identifier, by its role: `binding`, `reference`, `member` (`b` in `a.b`), `name` (a key, a specifier's name), `label`, `private` (a class's own `#b`, without its `#`) or `jsx`.",
+    ),
+    Relation::new(
+        "ts:repeated",
+        &["X", "Key"],
+        "Expression or type `X` is written, character for character, as another of its file; every one of them has the same `Key`. Names, literals, `this` and keyword types are left out.",
+    ),
 ];

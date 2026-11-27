@@ -1,6 +1,7 @@
 //! Checking a project: `anvil.toml` ([`config`]), rules in `.anvil/rules` ([`rules`]), and
 //! their evaluation against the project's facts ([`evaluate`], [`project`]).
 
+pub mod catalog;
 pub mod compare;
 pub mod config;
 mod database;

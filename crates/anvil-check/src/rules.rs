@@ -204,7 +204,7 @@ impl Language {
     }
 
     /// Which language's syntax `relation` is, if it's a file's syntax.
-    fn of_syntax(relation: &str) -> Option<Self> {
+    pub(crate) fn of_syntax(relation: &str) -> Option<Self> {
         if anvil_ts::is_syntax(relation) {
             return Some(Self::TypeScript);
         }
@@ -245,6 +245,18 @@ impl Rule {
     }
 }
 
+/// The relations anvil produces: the core ones and every frontend's, documented
+/// ([`crate::catalog`]).
+pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clone {
+    anvil_graph::CORE_RELATIONS
+        .iter()
+        .chain(anvil_rust::RELATIONS)
+        .chain(anvil_scip::RELATIONS)
+        .chain(anvil_sitter::facts::SWIFT)
+        .chain(anvil_sitter::facts::CSHARP)
+        .chain(anvil_ts::RELATIONS)
+}
+
 /// The relations rules may name, with their arities.
 #[derive(Debug, Clone)]
 pub struct Relations(FxHashMap<String, usize>);
@@ -253,18 +265,12 @@ impl Relations {
     /// The core relations and every frontend's, and each as a base revision's (`base:ref`).
     #[must_use]
     pub fn known() -> Self {
-        let now = anvil_graph::CORE_RELATIONS
-            .iter()
-            .chain(anvil_rust::RELATIONS)
-            .chain(anvil_scip::RELATIONS)
-            .chain(anvil_sitter::facts::SWIFT)
-            .chain(anvil_sitter::facts::CSHARP)
-            .chain(anvil_ts::RELATIONS);
+        let now = produced();
         let base = now
             .clone()
-            .map(|&(relation, arity)| (format!("{BASE}{relation}"), arity));
+            .map(|relation| (format!("{BASE}{}", relation.name), relation.arity()));
         Self(
-            now.map(|&(relation, arity)| (relation.to_owned(), arity))
+            now.map(|relation| (relation.name.to_owned(), relation.arity()))
                 .chain(base)
                 .collect(),
         )

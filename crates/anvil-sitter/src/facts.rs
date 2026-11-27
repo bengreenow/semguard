@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use anvil_graph::{Atoms, FactSet, FactValue};
+use anvil_graph::{Atoms, FactSet, FactValue, Relation};
 
 use crate::Language;
 use crate::ids::{self, base_name};
@@ -28,43 +28,149 @@ const SYNTAX: &[&str] = &[
     "comment_code_word",
 ];
 
-/// Swift's syntax relations, with their arities: a rule that reads one is checked one
-/// file at a time.
-pub const SWIFT: &[(&str, usize)] = &[
-    ("swift:lines", 2),
-    ("swift:nesting", 2),
-    ("swift:params", 2),
-    ("swift:param", 4),
-    ("swift:returns", 2),
-    ("swift:modifier", 2),
-    ("swift:syntax", 4),
-    ("swift:call", 4),
-    ("swift:argument", 5),
-    ("swift:import", 3),
-    ("swift:inherits", 3),
-    ("swift:comment", 5),
-    ("swift:comment_word", 2),
-    ("swift:comment_code_word", 2),
+/// Swift's syntax relations: a rule that reads one is checked one file at a time.
+pub const SWIFT: &[Relation] = &[
+    Relation::new(
+        "swift:lines",
+        &["S", "N"],
+        "Declaration `S` spans `N` lines.",
+    ),
+    Relation::new(
+        "swift:nesting",
+        &["S", "D"],
+        "A non-type declaration's control flow nests `D` deep (`else if` doesn't add one).",
+    ),
+    Relation::new(
+        "swift:params",
+        &["F", "N"],
+        "Function `F` has `N` parameters.",
+    ),
+    Relation::new(
+        "swift:param",
+        &["F", "Ix", "Name", "Type"],
+        "`F`'s parameter `Ix` (0-based): its name and its type as written.",
+    ),
+    Relation::new(
+        "swift:returns",
+        &["S", "Type"],
+        "A function's return type, or a property's or field's type, as written.",
+    ),
+    Relation::new(
+        "swift:modifier",
+        &["S", "M"],
+        "A modifier or attribute of `S`, as written: `public`, `static`, `async`, `throws`, `@MainActor`, `[Obsolete]`, `[Fact]`.",
+    ),
+    Relation::new(
+        "swift:syntax",
+        &["S", "Kind", "File", "Line"],
+        "A pattern of how Swift is written that rules name, in declaration `S`.",
+    ),
+    Relation::new(
+        "swift:call",
+        &["S", "Callee", "File", "Line"],
+        "A call in `S`, by its callee as written: `print`, `self.save`, `new User`, `.save` (on an expression), `Task.Delay`.",
+    ),
+    Relation::new(
+        "swift:argument",
+        &["S", "Callee", "Label", "File", "Line"],
+        "A labeled or named argument of a call (or attribute) to `Callee`, on the call's line: `Task.sleep(nanoseconds:)`, `[Fact(Skip = ...)]`.",
+    ),
+    Relation::new(
+        "swift:import",
+        &["File", "Path", "Line"],
+        "`import Foundation`, `using System.Text;`.",
+    ),
+    Relation::new(
+        "swift:inherits",
+        &["S", "Name", "Line"],
+        "A base type, protocol or extended type of `S`, as written.",
+    ),
+    Relation::new(
+        "swift:comment",
+        &["C", "Kind", "Text", "File", "Line"],
+        "Each comment, by its kind: `line` (`//`), `block` (`/* */`) or `doc` (`///`, `/** */`). Its text is without its delimiters, trimmed.",
+    ),
+    Relation::new(
+        "swift:comment_word",
+        &["C", "Word"],
+        "The words of comment `C`'s text, lowercased, split where an identifier's case changes.",
+    ),
+    Relation::new(
+        "swift:comment_code_word",
+        &["C", "Word"],
+        "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings.",
+    ),
 ];
 
-/// C#'s syntax relations, with their arities; `cs:namespace` names the namespace of each
-/// type outside any.
-pub const CSHARP: &[(&str, usize)] = &[
-    ("cs:lines", 2),
-    ("cs:nesting", 2),
-    ("cs:params", 2),
-    ("cs:param", 4),
-    ("cs:returns", 2),
-    ("cs:modifier", 2),
-    ("cs:syntax", 4),
-    ("cs:call", 4),
-    ("cs:argument", 5),
-    ("cs:import", 3),
-    ("cs:inherits", 3),
-    ("cs:comment", 5),
-    ("cs:comment_word", 2),
-    ("cs:comment_code_word", 2),
-    ("cs:namespace", 2),
+/// C#'s syntax relations; `cs:namespace` names the namespace of each type outside any.
+pub const CSHARP: &[Relation] = &[
+    Relation::new("cs:lines", &["S", "N"], "Declaration `S` spans `N` lines."),
+    Relation::new(
+        "cs:nesting",
+        &["S", "D"],
+        "A non-type declaration's control flow nests `D` deep (`else if` doesn't add one).",
+    ),
+    Relation::new("cs:params", &["F", "N"], "Function `F` has `N` parameters."),
+    Relation::new(
+        "cs:param",
+        &["F", "Ix", "Name", "Type"],
+        "`F`'s parameter `Ix` (0-based): its name and its type as written.",
+    ),
+    Relation::new(
+        "cs:returns",
+        &["S", "Type"],
+        "A function's return type, or a property's or field's type, as written.",
+    ),
+    Relation::new(
+        "cs:modifier",
+        &["S", "M"],
+        "A modifier or attribute of `S`, as written: `public`, `static`, `async`, `throws`, `@MainActor`, `[Obsolete]`, `[Fact]`.",
+    ),
+    Relation::new(
+        "cs:syntax",
+        &["S", "Kind", "File", "Line"],
+        "A pattern of how C# is written that rules name, in declaration `S`.",
+    ),
+    Relation::new(
+        "cs:call",
+        &["S", "Callee", "File", "Line"],
+        "A call in `S`, by its callee as written: `print`, `self.save`, `new User`, `.save` (on an expression), `Task.Delay`.",
+    ),
+    Relation::new(
+        "cs:argument",
+        &["S", "Callee", "Label", "File", "Line"],
+        "A labeled or named argument of a call (or attribute) to `Callee`, on the call's line: `Task.sleep(nanoseconds:)`, `[Fact(Skip = ...)]`.",
+    ),
+    Relation::new(
+        "cs:import",
+        &["File", "Path", "Line"],
+        "`import Foundation`, `using System.Text;`.",
+    ),
+    Relation::new(
+        "cs:inherits",
+        &["S", "Name", "Line"],
+        "A base type, protocol or extended type of `S`, as written.",
+    ),
+    Relation::new(
+        "cs:comment",
+        &["C", "Kind", "Text", "File", "Line"],
+        "Each comment, by its kind: `line` (`//`), `block` (`/* */`) or `doc` (`///`, `/** */`). Its text is without its delimiters, trimmed.",
+    ),
+    Relation::new(
+        "cs:comment_word",
+        &["C", "Word"],
+        "The words of comment `C`'s text, lowercased, split where an identifier's case changes.",
+    ),
+    Relation::new(
+        "cs:comment_code_word",
+        &["C", "Word"],
+        "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings.",
+    ),
+    Relation::new(
+        "cs:namespace",
+        &["S", "Ns"],
+        "The namespace of type `S`, written outside any other type.",
+    ),
 ];
 
 /// The core relations a file's facts have of it: its symbols, what contains each in it,
@@ -112,7 +218,7 @@ impl<'s> Out<'s> {
             .iter()
             .position(|n| *n == name)
             .expect("a syntax relation");
-        all[at].0
+        all[at].name
     }
 
     fn file(&self) -> FactValue {

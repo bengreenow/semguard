@@ -7,6 +7,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::graph::{Graph, SymbolIx};
 use crate::lift::{Dep, lift};
+use crate::relation::Relation;
 use crate::scc::{Cycle, cycles};
 
 /// One value of a fact.
@@ -132,18 +133,62 @@ impl FactSet {
     }
 }
 
-/// The core relations and their arities: what [`core_facts`] produces.
-pub const CORE_RELATIONS: &[(&str, usize)] = &[
-    ("symbol", 3),
-    ("parent", 2),
-    ("within", 2),
-    ("module_of", 2),
-    ("defined_at", 3),
-    ("ref", 5),
-    ("fan_in", 2),
-    ("dep", 3),
-    ("scc", 3),
-    ("scc_member", 2),
+/// The core relations: what [`core_facts`] produces, in every language.
+pub const CORE_RELATIONS: &[Relation] = &[
+    Relation::new(
+        "symbol",
+        &["S", "Kind", "Name"],
+        "`S` is a symbol named `Name`. Kinds: `crate`, `module`, `function`, `struct`, `enum`, \
+         `variant`, `union`, `trait`, `impl`, `type`, `const`, `static`, `macro`, `external` \
+         (outside the project, by its path as written), and each frontend's own. TypeScript: \
+         `directory`, `module` (a file), `class`, `interface`, `enum`, `namespace`, \
+         `variable`, `export`, `value`. Swift and C#: `module` (a Swift module), \
+         `project` (a C# project), `file`, `namespace`, `class`, `struct`, `enum`, \
+         `protocol`, `extension`, `actor`, `interface`, `record`, `delegate`, `method`, \
+         `constructor`, `property`, `field`, `variable`, `event`.",
+    ),
+    Relation::new(
+        "parent",
+        &["S", "Parent"],
+        "`S` is written directly in `Parent`: an item in its module, a module in its \
+         crate or directory, a method in its type.",
+    ),
+    Relation::new(
+        "within",
+        &["S", "Ancestor"],
+        "`S` is `Ancestor` or written anywhere in it: `within(From, \"app::config\")`.",
+    ),
+    Relation::new(
+        "module_of",
+        &["S", "M"],
+        "`M` is the innermost module (or file, directory, namespace) strictly containing `S`.",
+    ),
+    Relation::new(
+        "defined_at",
+        &["S", "File", "Line"],
+        "Where `S` is defined: a file relative to the project root, and a 1-based line.",
+    ),
+    Relation::new(
+        "ref",
+        &["From", "To", "Kind", "File", "Line"],
+        "A name written in `From` resolves to `To`, at `File:Line`. Kinds: `use`, `call`, \
+         `type`, `value`, `macro`, `impl`, `method` (a method called on a value, resolved \
+         by its name).",
+    ),
+    Relation::new("fan_in", &["S", "N"], "`N` distinct symbols refer to `S`."),
+    Relation::new(
+        "dep",
+        &["Parent", "From", "To"],
+        "Children `From` and `To` of `Parent` are joined by a lifted edge: something in \
+         `From` refers to something in `To`.",
+    ),
+    Relation::new(
+        "scc",
+        &["Parent", "Scc", "Size"],
+        "A cycle: a strongly connected component of `Parent`'s `dep` graph, of `Size` (more \
+         than one) children.",
+    ),
+    Relation::new("scc_member", &["Scc", "S"], "`S` is in the cycle `Scc`."),
 ];
 
 /// The language-agnostic relations of `graph` (RFD0001, "The core relations"), with

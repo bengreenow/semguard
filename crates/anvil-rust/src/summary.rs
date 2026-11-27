@@ -306,6 +306,22 @@ pub enum SyntaxKind {
 }
 
 impl SyntaxKind {
+    /// Every kind.
+    pub const ALL: [Self; 12] = [
+        Self::WildcardArm,
+        Self::LocalUse,
+        Self::StructBase,
+        Self::DefaultBase,
+        Self::NestedIfLet,
+        Self::RefBinding,
+        Self::LetType,
+        Self::LetElse,
+        Self::RestPattern,
+        Self::GlobImport,
+        Self::StaticMut,
+        Self::UndocumentedUnsafe,
+    ];
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

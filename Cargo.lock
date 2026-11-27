@@ -156,6 +156,7 @@ dependencies = [
 name = "anvil-scip"
 version = "0.1.0"
 dependencies = [
+ "anvil-graph",
  "protobuf",
  "scip",
  "serde",

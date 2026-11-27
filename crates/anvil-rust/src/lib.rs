@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::Inputs;
 use anvil_cache::{FileCache, Found};
-use anvil_graph::{FactSet, FactValue, Graph};
+use anvil_graph::{FactSet, FactValue, Graph, Relation};
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -84,7 +84,7 @@ impl Wanted {
     pub fn only(read: impl Fn(&str) -> bool) -> Self {
         let only = RELATIONS
             .iter()
-            .map(|(relation, _)| *relation)
+            .map(|relation| relation.name)
             .filter(|relation| read(relation))
             .collect();
         Self { only: Some(only) }
@@ -104,37 +104,162 @@ impl Wanted {
     }
 }
 
-/// The relations only Rust has, and their arities (RFD0001, "The Rust relations").
-pub const RELATIONS: &[(&str, usize)] = &[
-    ("rust:crate", 3),
-    ("rust:visibility", 2),
-    ("rust:trait_impl", 3),
-    ("rust:inherent_impl", 2),
-    ("rust:impl_count", 2),
-    ("rust:attribute", 2),
-    ("rust:derive", 2),
-    ("rust:test_only", 1),
-    ("rust:unsafe", 1),
-    ("rust:method_call", 4),
-    ("rust:unresolved", 4),
-    ("rust:parse_error", 2),
-    ("rust:lines", 2),
-    ("rust:params", 2),
-    ("rust:param", 4),
-    ("rust:returns", 2),
-    ("rust:nesting", 2),
-    ("rust:body_hash", 2),
-    ("rust:body_shape", 2),
-    ("rust:forwards", 2),
-    ("rust:delegates", 2),
-    ("rust:field", 4),
-    ("rust:literal", 5),
-    ("rust:syntax", 4),
-    ("rust:comment", 5),
-    ("rust:comment_word", 2),
-    ("rust:comment_code_word", 2),
-    ("cargo:package", 2),
-    ("cargo:dependency", 4),
+/// What `rust:syntax` has: each kind of [`summary::SyntaxKind`], as rules name it.
+#[must_use]
+pub fn syntax_kinds() -> Vec<&'static str> {
+    summary::SyntaxKind::ALL
+        .iter()
+        .map(|kind| kind.as_str())
+        .collect()
+}
+
+/// The relations only Rust has (RFD0001, "The Rust relations"; RFD0003).
+pub const RELATIONS: &[Relation] = &[
+    Relation::new(
+        "rust:crate",
+        &["C", "Package", "Target"],
+        "Crate `C` is `Package`'s `lib`, `bin`, `test`, `example` or `bench` target.",
+    ),
+    Relation::new(
+        "rust:visibility",
+        &["S", "Vis"],
+        "`S`'s visibility: `pub`, `pub(crate)`, `pub(super)`, `pub(in path)` or `private`.",
+    ),
+    Relation::new(
+        "rust:trait_impl",
+        &["Impl", "Type", "Trait"],
+        "`Impl` implements `Trait` for `Type`.",
+    ),
+    Relation::new(
+        "rust:inherent_impl",
+        &["Impl", "Type"],
+        "`Impl` is an inherent impl of `Type`.",
+    ),
+    Relation::new(
+        "rust:impl_count",
+        &["Trait", "N"],
+        "A trait of the workspace with `N` impls in the workspace.",
+    ),
+    Relation::new(
+        "rust:attribute",
+        &["S", "Path"],
+        "`S` has the attribute `#[Path...]`: `test`, `allow`, `cfg`, `tokio::main`.",
+    ),
+    Relation::new(
+        "rust:derive",
+        &["S", "Trait"],
+        "`S` derives `Trait`, as written: `Debug`, `serde::Serialize`.",
+    ),
+    Relation::new(
+        "rust:test_only",
+        &["S"],
+        "`S` is under `#[cfg(test)]` or is a `#[test]`.",
+    ),
+    Relation::new(
+        "rust:unsafe",
+        &["S"],
+        "`S` is an `unsafe fn` or contains an `unsafe` block.",
+    ),
+    Relation::new(
+        "rust:method_call",
+        &["From", "Name", "File", "Line"],
+        "`From` calls a method `.Name(...)`, whatever it's called on.",
+    ),
+    Relation::new(
+        "rust:unresolved",
+        &["From", "Path", "File", "Line"],
+        "A path written in `From` that anvil couldn't resolve.",
+    ),
+    Relation::new(
+        "rust:parse_error",
+        &["File", "Message"],
+        "`File` doesn't parse; its other facts are what could be read.",
+    ),
+    Relation::new(
+        "rust:lines",
+        &["F", "N"],
+        "Function `F` spans `N` lines, from its signature to its closing brace.",
+    ),
+    Relation::new(
+        "rust:params",
+        &["F", "N"],
+        "Function `F` has `N` parameters, `self` included.",
+    ),
+    Relation::new(
+        "rust:param",
+        &["F", "I", "Name", "Type"],
+        "`F`'s parameter `I` (0-based, `self` first): its pattern and type, as written, without spaces.",
+    ),
+    Relation::new(
+        "rust:returns",
+        &["F", "Type"],
+        "`F`'s return type as written, without spaces; `()` when none.",
+    ),
+    Relation::new(
+        "rust:nesting",
+        &["F", "N"],
+        "`F`'s deepest nesting of blocks, branches, loops and closures.",
+    ),
+    Relation::new(
+        "rust:body_hash",
+        &["F", "H"],
+        "The hash of `F`'s body's tokens: two functions with one hash have the same body.",
+    ),
+    Relation::new(
+        "rust:body_shape",
+        &["F", "H"],
+        "The same, with every identifier and literal replaced by a placeholder: bodies of one shape.",
+    ),
+    Relation::new(
+        "rust:forwards",
+        &["F", "G"],
+        "`F`'s body is one call of the path `G` (resolved), passing `F`'s parameters in order.",
+    ),
+    Relation::new(
+        "rust:delegates",
+        &["F", "M"],
+        "`F`'s body is one method call `.M(...)` on `self` or a field of it, passing its parameters in order.",
+    ),
+    Relation::new(
+        "rust:field",
+        &["S", "I", "Name", "Type"],
+        "Struct or variant `S`'s field `I`: its name (or `I`, for a tuple field) and its type as written.",
+    ),
+    Relation::new(
+        "rust:literal",
+        &["S", "Kind", "Text", "File", "Line"],
+        "A literal written in `S`, outside macro calls: `str` (its value, up to 100 characters), `int` or `float` (its digits).",
+    ),
+    Relation::new(
+        "rust:syntax",
+        &["S", "Kind", "File", "Line"],
+        "How code is written in `S` (a function or module), where a rule about style asks (`wildcard_arm`, `glob_import`, ...).",
+    ),
+    Relation::new(
+        "rust:comment",
+        &["C", "Kind", "Text", "File", "Line"],
+        "Each comment, by its kind: `line` (`//`), `block` (`/* */`) or `doc` (`///`, `//!`, `/** */`). Its text is without its delimiters, nor a block's leading `*`s, trimmed; `C` is the file and its place in it (`src/lib.rs~c3`).",
+    ),
+    Relation::new(
+        "rust:comment_word",
+        &["C", "Word"],
+        "The words of comment `C`'s text, lowercased, split where an identifier's case changes (`getUser` is `get` and `user`).",
+    ),
+    Relation::new(
+        "rust:comment_code_word",
+        &["C", "Word"],
+        "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings. A comment all of whose words but filler are among these says what the code already does.",
+    ),
+    Relation::new(
+        "cargo:package",
+        &["P", "Dir"],
+        "A workspace member, and its directory relative to the root (`.` for the root).",
+    ),
+    Relation::new(
+        "cargo:dependency",
+        &["P", "Name", "Kind", "Source"],
+        "A dependency of package `P`, by the name code uses it by; `normal`, `dev` or `build`; from a `registry`, a `path` or `git`, after `workspace = true`.",
+    ),
 ];
 
 /// A project's graph and its Rust facts.

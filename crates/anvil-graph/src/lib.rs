@@ -14,6 +14,7 @@ pub mod comments;
 mod facts;
 mod graph;
 mod lift;
+mod relation;
 mod scc;
 mod words;
 
@@ -23,5 +24,6 @@ pub use facts::{
 };
 pub use graph::{Graph, Location, NewSymbol, RefKind, Reference, Symbol, SymbolIx, SymbolKind};
 pub use lift::{Dep, lift};
+pub use relation::Relation;
 pub use scc::{Cycle, cycles};
 pub use words::{code_words, words};
