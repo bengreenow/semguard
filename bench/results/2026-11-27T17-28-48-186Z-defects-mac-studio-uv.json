@@ -1,0 +1,1142 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T17:28:48.187Z",
+  "label": "mac-studio-uv",
+  "commit": "d2c8151dc2ba9c4efde150f9e5feb5da658bd333",
+  "dirty": false,
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472
+  },
+  "tools": {
+    "anvil": "anvil 0.1.0",
+    "clippy": "clippy 0.1.100"
+  },
+  "targets": [
+    {
+      "name": "uv",
+      "language": "rust",
+      "url": "https://github.com/astral-sh/uv.git",
+      "rev": "e3e7c1eacb980339352a5ad69affcd3b6c206c92",
+      "place": {
+        "file": "crates/uv-resolver/src/exclusions.rs",
+        "dir": "crates/uv-resolver/src",
+        "crateRoot": "crates/uv-resolver/src/lib.rs",
+        "crate": "uv_resolver"
+      }
+    }
+  ],
+  "config": {
+    "runs": 7,
+    "scenarios": [
+      "warm",
+      "cold"
+    ]
+  },
+  "defects": [
+    {
+      "id": "rust-dbg",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`dbg!` left in"
+    },
+    {
+      "id": "rust-unwrap",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`unwrap()` in a library"
+    },
+    {
+      "id": "rust-cycle",
+      "language": "rust",
+      "category": "cycle",
+      "label": "two modules that depend on each other"
+    },
+    {
+      "id": "rust-commented-out",
+      "language": "rust",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "ts-console",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "`console.log` left in"
+    },
+    {
+      "id": "ts-non-null",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "a non-null assertion (`x!`)"
+    },
+    {
+      "id": "ts-empty-catch",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "an empty `catch`"
+    },
+    {
+      "id": "ts-cycle",
+      "language": "typescript",
+      "category": "cycle",
+      "label": "two files that import each other"
+    },
+    {
+      "id": "swift-force-unwrap",
+      "language": "swift",
+      "category": "pattern",
+      "label": "a force unwrap (`x!`)"
+    },
+    {
+      "id": "swift-force-try",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`try!`"
+    },
+    {
+      "id": "swift-print",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-print",
+      "language": "python",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-bare-except",
+      "language": "python",
+      "category": "pattern",
+      "label": "a bare `except:`"
+    },
+    {
+      "id": "py-mutable-default",
+      "language": "python",
+      "category": "pattern",
+      "label": "a mutable default argument"
+    },
+    {
+      "id": "py-placeholder",
+      "language": "python",
+      "category": "placeholder",
+      "label": "a function stubbed with `pass`"
+    },
+    {
+      "id": "py-cycle",
+      "language": "python",
+      "category": "cycle",
+      "label": "two modules that import each other"
+    },
+    {
+      "id": "rust-narration",
+      "language": "rust",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "rust-layer",
+      "language": "rust",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "rust-reach",
+      "language": "rust",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-narration",
+      "language": "typescript",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "ts-layer",
+      "language": "typescript",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "ts-reach",
+      "language": "typescript",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-commented-out",
+      "language": "typescript",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "swift-narration",
+      "language": "swift",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "swift-layer",
+      "language": "swift",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "swift-reach",
+      "language": "swift",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "swift-commented-out",
+      "language": "swift",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "py-narration",
+      "language": "python",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "py-layer",
+      "language": "python",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "py-reach",
+      "language": "python",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "py-commented-out",
+      "language": "python",
+      "category": "commented-out",
+      "label": "commented-out code"
+    }
+  ],
+  "notes": "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
+  "points": [
+    {
+      "target": "uv",
+      "defect": "rust-dbg",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "rust/no-dbg",
+      "loadAvg": [
+        10.14990234375,
+        12.55126953125,
+        11.04150390625
+      ],
+      "runs": [
+        {
+          "wallMs": 424.075125,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 470.750042,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 376.608041,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 382.337208,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 378.52525,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 381.157959,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 385.660042,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-dbg",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": "clippy::dbg_macro",
+      "loadAvg": [
+        10.14990234375,
+        12.55126953125,
+        11.04150390625
+      ],
+      "runs": [
+        {
+          "wallMs": 15061.234916,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3765.353417,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3753.914625,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3824.750458,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3752.06075,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3757.501458,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3709.182625,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-unwrap",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "rust/no-unwrap",
+      "loadAvg": [
+        9.5859375,
+        12.1171875,
+        10.95166015625
+      ],
+      "runs": [
+        {
+          "wallMs": 377.960208,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 381.126459,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 384.631458,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 381.785416,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 379.58225,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 388.419458,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 480.51375,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-unwrap",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": "clippy::unwrap_used",
+      "loadAvg": [
+        9.5859375,
+        12.1171875,
+        10.95166015625
+      ],
+      "runs": [
+        {
+          "wallMs": 4055.549416,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3837.520792,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3730.378333,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3863.948333,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3704.357375,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3713.499542,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 3764.392375,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-cycle",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "structure/no-module-cycles",
+      "loadAvg": [
+        8.265625,
+        11.50244140625,
+        10.7734375
+      ],
+      "runs": [
+        {
+          "wallMs": 386.408292,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        },
+        {
+          "wallMs": 386.540834,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        },
+        {
+          "wallMs": 388.979,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        },
+        {
+          "wallMs": 381.218084,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        },
+        {
+          "wallMs": 383.457625,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        },
+        {
+          "wallMs": 382.625625,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        },
+        {
+          "wallMs": 393.277333,
+          "exit": 1,
+          "found": true,
+          "findings": 3065
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-cycle",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        8.265625,
+        11.50244140625,
+        10.7734375
+      ],
+      "runs": [
+        {
+          "wallMs": 4096.6135,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3686.769167,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3801.531792,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3733.8715,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3698.332166,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3780.84675,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3744.455166,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-commented-out",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "rust/comment-commented-out-code",
+      "loadAvg": [
+        7.95751953125,
+        11.0390625,
+        10.63720703125
+      ],
+      "runs": [
+        {
+          "wallMs": 382.431875,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 389.564,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 382.475708,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 380.099,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 391.187667,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 382.758958,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 374.598667,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-commented-out",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        7.95751953125,
+        11.0390625,
+        10.63720703125
+      ],
+      "runs": [
+        {
+          "wallMs": 4181.276,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3689.213458,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3784.076833,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3690.319,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3735.767292,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3708.388458,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3778.391708,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-narration",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "rust/comment-change-narration",
+      "loadAvg": [
+        6.9736328125,
+        10.47412109375,
+        10.4482421875
+      ],
+      "runs": [
+        {
+          "wallMs": 384.622042,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 386.724084,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 399.252833,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 387.380875,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 381.999667,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 383.667916,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 381.415709,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-narration",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        6.9736328125,
+        10.47412109375,
+        10.4482421875
+      ],
+      "runs": [
+        {
+          "wallMs": 4036.520333,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3724.888042,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3766.699084,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3708.253709,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3724.214042,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3737.038458,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3718.243708,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-layer",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "layers",
+      "loadAvg": [
+        6.1787109375,
+        9.80712890625,
+        10.20263671875
+      ],
+      "runs": [
+        {
+          "wallMs": 389.924667,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        },
+        {
+          "wallMs": 388.578875,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        },
+        {
+          "wallMs": 398.012333,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        },
+        {
+          "wallMs": 481.135958,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        },
+        {
+          "wallMs": 392.99,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        },
+        {
+          "wallMs": 413.684333,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        },
+        {
+          "wallMs": 465.538834,
+          "exit": 1,
+          "found": true,
+          "findings": 3063
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-layer",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        6.1787109375,
+        9.80712890625,
+        10.20263671875
+      ],
+      "runs": [
+        {
+          "wallMs": 4158.937125,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3719.7075,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3709.212958,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3706.807292,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3711.91825,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3724.648542,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3706.358334,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-reach",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "handlers-are-given-config",
+      "loadAvg": [
+        9.3720703125,
+        10.10107421875,
+        10.2861328125
+      ],
+      "runs": [
+        {
+          "wallMs": 393.080458,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 395.442875,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 391.528416,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 387.90075,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 396.591417,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 393.228167,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 388.979625,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-reach",
+      "tool": "clippy",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        9.3720703125,
+        10.10107421875,
+        10.2861328125
+      ],
+      "runs": [
+        {
+          "wallMs": 4101.721542,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3733.041791,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3827.800375,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3708.673708,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3805.863208,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3750.088416,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        },
+        {
+          "wallMs": 3690.757167,
+          "exit": 0,
+          "found": false,
+          "findings": 350
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-dbg",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "rust/no-dbg",
+      "loadAvg": [
+        16.39599609375,
+        12.62158203125,
+        11.2646484375
+      ],
+      "runs": [
+        {
+          "wallMs": 1005.261084,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 952.313833,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 962.041708,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-dbg",
+      "tool": "clippy",
+      "scenario": "cold",
+      "rule": "clippy::dbg_macro",
+      "loadAvg": [
+        16.39599609375,
+        12.62158203125,
+        11.2646484375
+      ],
+      "runs": [
+        {
+          "wallMs": 46708.387583,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 41977.20925,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 42142.041583,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-unwrap",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "rust/no-unwrap",
+      "loadAvg": [
+        13.8271484375,
+        13.0146484375,
+        11.62744140625
+      ],
+      "runs": [
+        {
+          "wallMs": 1051.090208,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 1009.779583,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        },
+        {
+          "wallMs": 993.273583,
+          "exit": 1,
+          "found": true,
+          "findings": 3062
+        }
+      ]
+    },
+    {
+      "target": "uv",
+      "defect": "rust-unwrap",
+      "tool": "clippy",
+      "scenario": "cold",
+      "rule": "clippy::unwrap_used",
+      "loadAvg": [
+        13.8271484375,
+        13.0146484375,
+        11.62744140625
+      ],
+      "runs": [
+        {
+          "wallMs": 42027.294542,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 41925.89075,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        },
+        {
+          "wallMs": 41596.275166,
+          "exit": 0,
+          "found": true,
+          "findings": 351
+        }
+      ]
+    }
+  ]
+}

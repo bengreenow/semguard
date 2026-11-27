@@ -1,0 +1,1204 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T17:23:08.954Z",
+  "label": "mac-studio-swift-nio",
+  "commit": "d2c8151dc2ba9c4efde150f9e5feb5da658bd333",
+  "dirty": false,
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472
+  },
+  "tools": {
+    "anvil": "anvil 0.1.0",
+    "swiftlint": "swiftlint 0.65.1"
+  },
+  "targets": [
+    {
+      "name": "swift-nio",
+      "language": "swift",
+      "url": "https://github.com/apple/swift-nio.git",
+      "rev": "039d70fe60720e8db699b3c7367977ca3167bec2",
+      "place": {
+        "file": "Sources/NIOCore/AddressedEnvelope.swift",
+        "dir": "Sources/NIOCore"
+      }
+    }
+  ],
+  "config": {
+    "runs": 7,
+    "scenarios": [
+      "warm",
+      "cold"
+    ]
+  },
+  "defects": [
+    {
+      "id": "rust-dbg",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`dbg!` left in"
+    },
+    {
+      "id": "rust-unwrap",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`unwrap()` in a library"
+    },
+    {
+      "id": "rust-cycle",
+      "language": "rust",
+      "category": "cycle",
+      "label": "two modules that depend on each other"
+    },
+    {
+      "id": "rust-commented-out",
+      "language": "rust",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "ts-console",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "`console.log` left in"
+    },
+    {
+      "id": "ts-non-null",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "a non-null assertion (`x!`)"
+    },
+    {
+      "id": "ts-empty-catch",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "an empty `catch`"
+    },
+    {
+      "id": "ts-cycle",
+      "language": "typescript",
+      "category": "cycle",
+      "label": "two files that import each other"
+    },
+    {
+      "id": "swift-force-unwrap",
+      "language": "swift",
+      "category": "pattern",
+      "label": "a force unwrap (`x!`)"
+    },
+    {
+      "id": "swift-force-try",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`try!`"
+    },
+    {
+      "id": "swift-print",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-print",
+      "language": "python",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-bare-except",
+      "language": "python",
+      "category": "pattern",
+      "label": "a bare `except:`"
+    },
+    {
+      "id": "py-mutable-default",
+      "language": "python",
+      "category": "pattern",
+      "label": "a mutable default argument"
+    },
+    {
+      "id": "py-placeholder",
+      "language": "python",
+      "category": "placeholder",
+      "label": "a function stubbed with `pass`"
+    },
+    {
+      "id": "py-cycle",
+      "language": "python",
+      "category": "cycle",
+      "label": "two modules that import each other"
+    },
+    {
+      "id": "rust-narration",
+      "language": "rust",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "rust-layer",
+      "language": "rust",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "rust-reach",
+      "language": "rust",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-narration",
+      "language": "typescript",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "ts-layer",
+      "language": "typescript",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "ts-reach",
+      "language": "typescript",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-commented-out",
+      "language": "typescript",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "swift-narration",
+      "language": "swift",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "swift-layer",
+      "language": "swift",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "swift-reach",
+      "language": "swift",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "swift-commented-out",
+      "language": "swift",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "py-narration",
+      "language": "python",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "py-layer",
+      "language": "python",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "py-reach",
+      "language": "python",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "py-commented-out",
+      "language": "python",
+      "category": "commented-out",
+      "label": "commented-out code"
+    }
+  ],
+  "notes": "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
+  "points": [
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-unwrap",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/no-force-unwrap",
+      "loadAvg": [
+        7.31103515625,
+        7.9267578125,
+        8.47314453125
+      ],
+      "runs": [
+        {
+          "wallMs": 155.286292,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 149.451541,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.575792,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.633125,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 159.387042,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.274541,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.007833,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-unwrap",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": "force_unwrapping",
+      "loadAvg": [
+        7.31103515625,
+        7.9267578125,
+        8.47314453125
+      ],
+      "runs": [
+        {
+          "wallMs": 190.311,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 191.971625,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 191.505709,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 184.545625,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 183.209834,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 191.468583,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 185.514083,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-try",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/no-force-try",
+      "loadAvg": [
+        7.60595703125,
+        7.9775390625,
+        8.48779296875
+      ],
+      "runs": [
+        {
+          "wallMs": 155.191,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 149.447208,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.461042,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 150.563333,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 154.277833,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.992958,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.552792,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-try",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": "force_try",
+      "loadAvg": [
+        7.60595703125,
+        7.9775390625,
+        8.48779296875
+      ],
+      "runs": [
+        {
+          "wallMs": 194.849209,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 186.9855,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 188.242917,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 186.412875,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 190.214708,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 192.877375,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 185.304083,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-print",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/no-print",
+      "loadAvg": [
+        10.13232421875,
+        8.53125,
+        8.6796875
+      ],
+      "runs": [
+        {
+          "wallMs": 151.154834,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 156.725666,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 154.578625,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.717583,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 150.861791,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 155.017625,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 154.259125,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-print",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        10.13232421875,
+        8.53125,
+        8.6796875
+      ],
+      "runs": [
+        {
+          "wallMs": 194.53725,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 187.959958,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 184.321417,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 184.867209,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 186.514208,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.017291,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.737458,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-narration",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/comment-change-narration",
+      "loadAvg": [
+        13.00439453125,
+        9.15283203125,
+        8.89794921875
+      ],
+      "runs": [
+        {
+          "wallMs": 153.530375,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.769959,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 150.650084,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.281292,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.616583,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 149.466333,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.02225,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-narration",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        13.00439453125,
+        9.15283203125,
+        8.89794921875
+      ],
+      "runs": [
+        {
+          "wallMs": 189.689958,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 184.371959,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.163834,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 185.733542,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 186.941833,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 192.243667,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 187.667125,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-layer",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "layers",
+      "loadAvg": [
+        15.486328125,
+        9.73095703125,
+        9.103515625
+      ],
+      "runs": [
+        {
+          "wallMs": 155.236125,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.3485,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.303042,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 154.8285,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.333042,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.484333,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.777042,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-layer",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": "anvil_layers",
+      "loadAvg": [
+        15.486328125,
+        9.73095703125,
+        9.103515625
+      ],
+      "runs": [
+        {
+          "wallMs": 184.661125,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 188.535125,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 189.524916,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 188.667833,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 186.678292,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 187.964375,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 189.60075,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-reach",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "handlers-are-given-config",
+      "loadAvg": [
+        14.56640625,
+        9.6357421875,
+        9.0732421875
+      ],
+      "runs": [
+        {
+          "wallMs": 154.050041,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.34475,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 213.7345,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 156.670375,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.40275,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 150.588666,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 154.413958,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-reach",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.56640625,
+        9.6357421875,
+        9.0732421875
+      ],
+      "runs": [
+        {
+          "wallMs": 187.950625,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.436625,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.398416,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 185.287458,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 191.835959,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 185.955458,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 192.96325,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-commented-out",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/comment-commented-out-code",
+      "loadAvg": [
+        13.15625,
+        9.49853515625,
+        9.03125
+      ],
+      "runs": [
+        {
+          "wallMs": 152.707666,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 153.716334,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.189625,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.55225,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 152.251291,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 149.180708,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 151.41175,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-commented-out",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        13.15625,
+        9.49853515625,
+        9.03125
+      ],
+      "runs": [
+        {
+          "wallMs": 182.391375,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 183.634375,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 185.609,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.349917,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 186.73825,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 184.593709,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 189.007041,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-unwrap",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "swift/no-force-unwrap",
+      "loadAvg": [
+        13.15625,
+        9.49853515625,
+        9.03125
+      ],
+      "runs": [
+        {
+          "wallMs": 520.195666,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 533.666208,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 487.626208,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-unwrap",
+      "tool": "swiftlint",
+      "scenario": "cold",
+      "rule": "force_unwrapping",
+      "loadAvg": [
+        13.15625,
+        9.49853515625,
+        9.03125
+      ],
+      "runs": [
+        {
+          "wallMs": 447.900083,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 444.025792,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 446.451542,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-try",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "swift/no-force-try",
+      "loadAvg": [
+        14.1845703125,
+        9.7724609375,
+        9.13037109375
+      ],
+      "runs": [
+        {
+          "wallMs": 525.580791,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 526.572375,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 553.069125,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-force-try",
+      "tool": "swiftlint",
+      "scenario": "cold",
+      "rule": "force_try",
+      "loadAvg": [
+        14.1845703125,
+        9.7724609375,
+        9.13037109375
+      ],
+      "runs": [
+        {
+          "wallMs": 444.036542,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 449.213666,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        },
+        {
+          "wallMs": 447.220292,
+          "exit": 2,
+          "found": true,
+          "findings": 1867
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-print",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "swift/no-print",
+      "loadAvg": [
+        15.45068359375,
+        10.10791015625,
+        9.25244140625
+      ],
+      "runs": [
+        {
+          "wallMs": 602.179959,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 559.245916,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        },
+        {
+          "wallMs": 593.387083,
+          "exit": 1,
+          "found": true,
+          "findings": 1801
+        }
+      ]
+    },
+    {
+      "target": "swift-nio",
+      "defect": "swift-print",
+      "tool": "swiftlint",
+      "scenario": "cold",
+      "rule": null,
+      "loadAvg": [
+        15.45068359375,
+        10.10791015625,
+        9.25244140625
+      ],
+      "runs": [
+        {
+          "wallMs": 448.302959,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 454.202,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        },
+        {
+          "wallMs": 460.670625,
+          "exit": 2,
+          "found": false,
+          "findings": 1866
+        }
+      ]
+    }
+  ]
+}

@@ -9,8 +9,10 @@ export const onboardPrompt = `Fetch and follow the instructions at ${ORIGIN}/llm
 
 export const onboarding = `# anvil: keep your program's shape
 
-anvil extracts the graph of a Rust program (its symbols, what contains what, what refers to
-what) and checks rules about it, written in Datalog. Every answer to a rule is a violation.
+anvil extracts the graph of a program in Rust, TypeScript, Swift, C# or Python (its symbols,
+what contains what, what refers to what) and checks rules about it, written in Datalog: the
+211 of its packs, on what agents get wrong in each language, and the project's own. Every
+answer to a rule is a violation.
 A rule that denies fails \`anvil check\` (exit 1); one set to warn is reported and doesn't.
 A check of a project anvil has seen takes milliseconds, so run it after every change.
 
@@ -28,12 +30,16 @@ CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --git https://github.com/leoster
 
 ## Set up
 
-In the project's root, the directory with its Cargo.toml (a workspace's root for a workspace):
+In the project's root (the directory with its Cargo.toml, package.json or tsconfig.json,
+Package.swift, .sln or .csproj, pyproject.toml or setup.py):
 
 \`\`\`sh
-anvil init    # anvil.toml, and a first rule: no cycles between modules
+anvil init    # anvil.toml, with the packs for the project's languages and structure
+anvil baseline  # accept what they find today, so only new violations fail a check
 anvil check
 \`\`\`
+
+\`anvil rules\` lists every rule the project has, and what each is about.
 
 ## Write the project's rules
 

@@ -23,6 +23,53 @@ Every answer to a rule is a violation. Cycles between modules, a second
 way to read configuration, `domain` depending on `http`, a trait with a
 single implementation: each is a few lines in `.anvil/rules/`.
 
+A linter sees deep into a file: its types, its control flow, and how to
+fix it. anvil sees the whole program, in five languages, so a rule can be
+about all of it: which layer calls which, what a handler reaches through
+what it calls, what a change added. After an edit it's faster than clippy
+and ESLint, about as fast as oxlint, Biome and SwiftLint, and slower than
+Ruff. These are open-source projects with one defect planted and the whole
+project checked after it ([bench/defects.ts](bench/defects.ts)):
+
+<!-- defects:start -->
+### What each tool can check
+
+| check | example | anvil | clippy | ESLint | oxlint | Biome | SwiftLint | Ruff |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **What a rule can see** | from each tool's documentation |  |  |  |  |  |  |  |
+| Types | what `x.save()` calls; an unawaited promise | ◐, as written; Rust's inferred, by rust-analyzer | ✓, rustc's | ✓, typescript-eslint | ✓, --type-aware | ◐, its own inference | ◐, analyze, from a build | ◐, local inference |
+| Control flow | unreachable code; a path that doesn't return | —, nesting and order only | ✓, MIR | ✓, code paths | ✓ | ✓ | —, style only | ◐, RET503 |
+| Imports and exports, resolved | what `import { x } from './a'` names | ✓, to files and symbols | ✓, rustc's | ✓, import-x | ✓, import plugin | ✓, module graph | ◐, analyze | ◐, a file at a time |
+| Rules over many files | unused exports; a layer; a cycle | ✓, any, whole program | ◐, a crate at a time | ◐, import-x's rules | ◐, import plugin's | ◐, module graph's | ◐, analyze's | — |
+| The call graph, transitively | nothing a handler calls reads the clock | ✓ | — | — | — | — | — | — |
+| One rule for every language | no module cycles, in all five | ✓, five | —, one | —, one | —, one | —, one | —, one | —, one |
+| Only what a change introduced | no new callers of `legacy` | ✓, --base, and its facts | — | ◐, suppressions file | — | ◐, changed files | ◐, baseline file | ◐, noqa comments |
+| A rule of your own | in your repo, checked with the rest | ✓, Datalog, whole program | — | ◐, JS plugin, per file | ◐, JS plugin, per file | ◐, GritQL, per file | ◐, regex, per file | — |
+| Fixes what it finds | `--fix` | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Defects planted in real projects** | measured |  |  |  |  |  |  |  |
+| A pattern in one file | `dbg!(n)`, `console.log(n)`, `x!`, `except:` | ✓ | ✓ | ✓ | ✓ | ✓ | ◐ | ✓ |
+| Commented-out code | `// buffer.resize(capacity, 0);` | ✓ | — | — | — | — | — | ✓ |
+| A comment that narrates a change | `// Changed this to use the new buffer instead of the old one.` | ✓ | — | — | — | — | — | — |
+| A stubbed function (Python) | `def charge(order): pass` | ✓ |  |  |  |  |  | — |
+| Modules that import each other | `a` imports `b`, `b` imports `a` | ✓ | — | ✓ | ✓ | ✓ |  | — |
+| A layer that depends on the one above it | `core` calls into `http` | ✓, a project rule | — | ✓, by path | ✓, by path | ✓, by path | ✓, a regex | ✓, by path |
+| What a function reaches through others | a handler → `core.settings()` → `os.environ` | ✓ | — | — | — | — | — | — |
+
+### How fast each finds a defect after an edit
+
+| project | files | anvil | other tools | first run (cold): anvil | other tools |
+| --- | --: | --: | --- | --: | --- |
+| ripgrep (Rust) | 105 | 74 ms | clippy 554 ms | 186 ms | clippy 4.61 s |
+| zod (TypeScript) | 517 | 169 ms | ESLint 528 ms, oxlint 169 ms, Biome 220 ms | 492 ms | ESLint 3.56 s, oxlint 169 ms, Biome 215 ms |
+| Alamofire (Swift) | 101 | 50 ms | SwiftLint 102 ms | 139 ms | SwiftLint 162 ms |
+| swift-nio (Swift) | 558 | 153 ms | SwiftLint 189 ms | 534 ms | SwiftLint 447 ms |
+| httpx (Python) | 60 | 25 ms | Ruff 15 ms | 111 ms | Ruff 21 ms |
+| django (Python) | 2,943 | 1.09 s | Ruff 155 ms | 2.79 s | Ruff 847 ms |
+| uv (Rust) | 772 | 382 ms | clippy 3.76 s | 999 ms | clippy 42.0 s |
+
+Medians of 7 runs (3 cold), each one edit and then the whole project checked, on an Apple M1 Ultra (20 cores, 128 GB) at load 5.4 to 17.6, 2026-11-27, anvil at `d2c8151`. anvil 0.1.0, clippy 0.1.100, eslint v10.15.0, oxlint 1.95.0, biome 2.6.9, swiftlint 0.65.1, ruff 0.17.6. Each run's raw data: [2026-11-27T17-15-46-643Z-defects-mac-studio-ripgrep.json](bench/results/2026-11-27T17-15-46-643Z-defects-mac-studio-ripgrep.json), [2026-11-27T17-17-29-487Z-defects-mac-studio-zod.json](bench/results/2026-11-27T17-17-29-487Z-defects-mac-studio-zod.json), [2026-11-27T17-22-44-036Z-defects-mac-studio-Alamofire.json](bench/results/2026-11-27T17-22-44-036Z-defects-mac-studio-Alamofire.json), [2026-11-27T17-23-08-953Z-defects-mac-studio-swift-nio.json](bench/results/2026-11-27T17-23-08-953Z-defects-mac-studio-swift-nio.json), [2026-11-27T17-24-04-950Z-defects-mac-studio-httpx.json](bench/results/2026-11-27T17-24-04-950Z-defects-mac-studio-httpx.json), [2026-11-27T17-24-16-897Z-defects-mac-studio-django.json](bench/results/2026-11-27T17-24-16-897Z-defects-mac-studio-django.json), [2026-11-27T17-28-48-186Z-defects-mac-studio-uv.json](bench/results/2026-11-27T17-28-48-186Z-defects-mac-studio-uv.json).
+<!-- defects:end -->
+
 A rule file is a Datalog program: facts and rules of its own, then the
 query. Rules can be recursive and count, and `.anvil/lib/*.dl` holds the
 ones every rule shares:

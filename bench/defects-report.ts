@@ -56,16 +56,127 @@ const LAYER_HOW: Record<string, string> = {
   swiftlint: "a regex",
 };
 
-/** What the tool offers for a rule of a project's own, from its documentation. */
-const OWN_RULES: Record<string, string> = {
-  anvil: "Datalog, whole program",
-  clippy: "none",
-  eslint: "JS plugin, per file",
-  oxlint: "JS plugin, per file",
-  biome: "GritQL, per file",
-  swiftlint: "regex, per file",
-  ruff: "none",
-};
+type Seen = Record<string, { cell: Cell; how?: string }>;
+const yes = (how?: string) => ({ cell: "yes" as const, how });
+const some = (how: string) => ({ cell: "some" as const, how });
+const no = (how?: string) => ({ cell: "no" as const, how });
+
+/**
+ * What a rule of each tool can see, which the benchmark doesn't measure: from each tool's
+ * documentation, `--help` and rule list at the versions the benchmark ran.
+ *
+ * - anvil: its relations (`anvil facts`); types are as written (`ts:type`,
+ *   `ts:binding_type`, parameters), and Rust's method calls by rust-analyzer's types
+ *   (`rust:method_target`). It has no control-flow graph and fixes nothing.
+ * - clippy: rustc's types, MIR, name resolution and `--fix`, a crate at a time.
+ * - ESLint: code path analysis (no-unreachable, consistent-return), typescript-eslint's
+ *   typed rules (no-floating-promises), import-x's module graph (no-cycle,
+ *   no-unused-modules), `--suppress-all`, `--fix`.
+ * - oxlint: `--type-aware`, no-unreachable, the import plugin, `--fix`; no baseline or
+ *   suppressions file in `--help`.
+ * - Biome: its own inference (noFloatingPromises), noUnreachable, its module graph
+ *   (noImportCycles, noPrivateImports), `--changed`, GritQL plugins, `--write`.
+ * - SwiftLint: `swiftlint analyze` rules from a build's log (unused_declaration,
+ *   unused_import, typesafe_array_init), `--baseline`, regex `custom_rules`, `--fix`; its
+ *   flow rules are style (fallthrough, implicit_return).
+ * - Ruff: "local type inference" (8 rules say so), RET503 (a function's paths' returns),
+ *   a file at a time; `--add-noqa`; "does not support custom or third-party rules" (FAQ).
+ */
+const SEES: { check: string; example: string; cells: Seen }[] = [
+  {
+    check: "Types",
+    example: "what `x.save()` calls; an unawaited promise",
+    cells: {
+      anvil: some("as written; Rust's inferred, by rust-analyzer"),
+      clippy: yes("rustc's"),
+      eslint: yes("typescript-eslint"),
+      oxlint: yes("--type-aware"),
+      biome: some("its own inference"),
+      swiftlint: some("analyze, from a build"),
+      ruff: some("local inference"),
+    },
+  },
+  {
+    check: "Control flow",
+    example: "unreachable code; a path that doesn't return",
+    cells: {
+      anvil: no("nesting and order only"),
+      clippy: yes("MIR"),
+      eslint: yes("code paths"),
+      oxlint: yes(),
+      biome: yes(),
+      swiftlint: no("style only"),
+      ruff: some("RET503"),
+    },
+  },
+  {
+    check: "Imports and exports, resolved",
+    example: "what `import { x } from './a'` names",
+    cells: {
+      anvil: yes("to files and symbols"),
+      clippy: yes("rustc's"),
+      eslint: yes("import-x"),
+      oxlint: yes("import plugin"),
+      biome: yes("module graph"),
+      swiftlint: some("analyze"),
+      ruff: some("a file at a time"),
+    },
+  },
+  {
+    check: "Rules over many files",
+    example: "unused exports; a layer; a cycle",
+    cells: {
+      anvil: yes("any, whole program"),
+      clippy: some("a crate at a time"),
+      eslint: some("import-x's rules"),
+      oxlint: some("import plugin's"),
+      biome: some("module graph's"),
+      swiftlint: some("analyze's"),
+      ruff: no(),
+    },
+  },
+  {
+    check: "The call graph, transitively",
+    example: "nothing a handler calls reads the clock",
+    cells: { anvil: yes(), clippy: no(), eslint: no(), oxlint: no(), biome: no(), swiftlint: no(), ruff: no() },
+  },
+  {
+    check: "One rule for every language",
+    example: "no module cycles, in all five",
+    cells: { anvil: yes("five"), clippy: no("one"), eslint: no("one"), oxlint: no("one"), biome: no("one"), swiftlint: no("one"), ruff: no("one") },
+  },
+  {
+    check: "Only what a change introduced",
+    example: "no new callers of `legacy`",
+    cells: {
+      anvil: yes("--base, and its facts"),
+      clippy: no(),
+      eslint: some("suppressions file"),
+      oxlint: no(),
+      biome: some("changed files"),
+      swiftlint: some("baseline file"),
+      ruff: some("noqa comments"),
+    },
+  },
+  {
+    check: "A rule of your own",
+    example: "in your repo, checked with the rest",
+    cells: {
+      anvil: yes("Datalog, whole program"),
+      clippy: no(),
+      eslint: some("JS plugin, per file"),
+      oxlint: some("JS plugin, per file"),
+      biome: some("GritQL, per file"),
+      swiftlint: some("regex, per file"),
+      ruff: no(),
+    },
+  },
+  {
+    check: "Fixes what it finds",
+    example: "`--fix`",
+    cells: { anvil: no(), clippy: yes(), eslint: yes(), oxlint: yes(), biome: yes(), swiftlint: yes(), ruff: yes() },
+  },
+];
 
 /** The files a language's tools read, by extension. */
 const EXTENSIONS: Record<string, string[]> = {
@@ -87,7 +198,7 @@ type Cell = "yes" | "some" | "no" | "missed" | "n/a";
 interface Capability {
   check: string;
   example: string;
-  cells: Record<string, { cell: Cell; how?: string }>;
+  cells: Seen;
 }
 
 interface Speed {
@@ -159,7 +270,7 @@ function seconds(ms: number): string {
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
 }
 
-const MARK: Record<Cell, string> = { yes: "✓", some: "some", no: "—", missed: "missed", "n/a": "" };
+const MARK: Record<Cell, string> = { yes: "✓", some: "◐", no: "—", missed: "missed", "n/a": "" };
 
 interface Provenance {
   sources: string[];
@@ -188,13 +299,17 @@ function provenanceOf(results: Results[], sources: string[]): Provenance {
 
 function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
   const tools = Object.keys(TOOLS);
+  const row = (c: Capability) =>
+    `| ${c.check} | ${c.example} | ${tools.map((t) => [MARK[c.cells[t]!.cell], c.cells[t]!.how].filter(Boolean).join(", ")).join(" | ")} |`;
   const lines = [
-    "### What each tool finds",
+    "### What each tool can check",
     "",
     `| check | example | ${tools.map((t) => TOOLS[t]).join(" | ")} |`,
     `| --- | --- | ${tools.map(() => ":-:").join(" | ")} |`,
-    ...caps.map((c) => `| ${c.check} | ${c.example} | ${tools.map((t) => [MARK[c.cells[t]!.cell], c.cells[t]!.how].filter(Boolean).join(", ")).join(" | ")} |`),
-    `| A rule of your own | | ${tools.map((t) => OWN_RULES[t]).join(" | ")} |`,
+    `| **What a rule can see** | from each tool's documentation | ${tools.map(() => "").join(" | ")} |`,
+    ...SEES.map(row),
+    `| **Defects planted in real projects** | measured | ${tools.map(() => "").join(" | ")} |`,
+    ...caps.map(row),
     "",
     "### How fast each finds a defect after an edit",
     "",
@@ -238,7 +353,7 @@ function main() {
     writeFileSync(values.readme, `${text.slice(0, from + start.length)}\n${tables}\n${text.slice(to)}`);
   }
   if (values.site) {
-    const body = { provenance, tools: TOOLS, languages: LANGUAGES, ownRules: OWN_RULES, capabilities: caps, speed };
+    const body = { provenance, tools: TOOLS, languages: LANGUAGES, sees: SEES, capabilities: caps, speed };
     writeFileSync(
       values.site,
       `// Generated by bench/defects-report.ts from ${sources.join(", ")}: don't edit.\n` +
