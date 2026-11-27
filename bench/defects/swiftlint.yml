@@ -1,0 +1,7 @@
+# SwiftLint, configured to catch the Swift defects bench/defects.ts makes: force_try is on
+# by default, force_unwrapping is opt-in, and SwiftLint has no rule for `print`.
+only_rules:
+  - force_try
+  - force_unwrapping
+excluded:
+  - .build

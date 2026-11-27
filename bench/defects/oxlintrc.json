@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import"],
+  "categories": { "correctness": "off" },
+  "ignorePatterns": ["**/node_modules/**", "**/dist/**"],
+  "rules": {
+    "no-console": "error",
+    "no-empty": "error",
+    "typescript/no-non-null-assertion": "error",
+    "import/no-cycle": "error"
+  }
+}

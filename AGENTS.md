@@ -4,7 +4,7 @@ Integration: direct to main (rebase, test, fast-forward).
 
 Commits are [Conventional Commits](https://www.conventionalcommits.org):
 `type(scope): summary`, with the crate or area as the scope (`graph`,
-`rust`, `ts`, `sitter`, `store`, `cache`, `check`, `server`, `cli`, `packs`, `pi`, `plugins`, `site`, `ci`). A body says why. Run `cargo fmt`
+`rust`, `ts`, `sitter`, `store`, `cache`, `check`, `server`, `cli`, `packs`, `pi`, `plugins`, `site`, `ci`, `bench`). A body says why. Run `cargo fmt`
 before committing.
 
 - `cargo test` runs every crate's tests, including `anvil check` on anvil

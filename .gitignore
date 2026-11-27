@@ -2,3 +2,4 @@
 node_modules/
 bench/.targets/
 bench/results/*.tmp
+bench/defects/node_modules/
