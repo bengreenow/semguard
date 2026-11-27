@@ -1,8 +1,8 @@
 name: setup-anvil
 description: >-
   Install anvil, which checks a project's rules (Datalog over its program graph and
-  syntax), and check the project: on a pull request, only what it adds fails, and each
-  new violation is an annotation on its line.
+  syntax), and check the project: each new violation is an annotation on its line, and
+  those in the project's baseline don't fail it.
 author: leostera
 branding:
   icon: shield
@@ -14,8 +14,8 @@ inputs:
     default: latest
   cache:
     description: >-
-      Keep anvil's home (each file's facts, each base revision's analysis) between runs
-      with actions/cache, so a check reads only the files that changed.
+      Keep anvil's home (each file's facts) between runs with actions/cache, so a check
+      reads only the files that changed.
     default: "true"
   token:
     description: A token that can read anvil's releases.
@@ -25,11 +25,6 @@ inputs:
       Run `anvil check --format github` after installing it. `false` only installs, for
       steps of your own.
     default: "true"
-  base:
-    description: >-
-      The revision to check against: a violation it has too doesn't fail the check.
-      Default: a pull request's base, and none otherwise. `none` checks everything.
-    default: ""
   args:
     description: More arguments to `anvil check`, such as `--root crates/app`.
     default: ""
@@ -84,7 +79,6 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        ANVIL_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
         ANVIL_ARGS: ${{ inputs.args }}
       run: |
         status=0

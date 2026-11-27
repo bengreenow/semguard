@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anvil_cache::{Base, FileCache, Home, Inputs};
+use anvil_cache::{FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
 use anvil_lang::Frontend;
 use anvil_lang_csharp::CSharp;
@@ -12,7 +12,7 @@ use anvil_lang_python::Python;
 use anvil_lang_rust::{FileStats, MethodCallSite};
 use anvil_lang_swift::Swift;
 use anvil_lang_ts::{Extraction, Syntax};
-use anvil_store::{FactDb, StoreError};
+use anvil_store::{FactDb, Reader, StoreError};
 
 use crate::files::{Checked, FileChecks};
 use crate::rules::{Language, Scope};
@@ -20,10 +20,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
 use crate::config::{Config, ConfigError};
-use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
+use crate::evaluate::{EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::severity::Severity;
-use crate::store::Facts;
 use crate::summarized::Summarizes;
 use crate::{syntax_files, types, typescript};
 
@@ -39,8 +38,6 @@ pub enum Error {
     Eval(#[from] EvalError),
     #[error(transparent)]
     Baseline(#[from] BaselineError),
-    #[error(transparent)]
-    Base(#[from] anvil_cache::BaseError),
     #[error("type facts: {0}")]
     Types(#[from] anvil_scip::ScipError),
     #[error("the fact database: {0}")]
@@ -107,10 +104,6 @@ impl Stages {
         self.0.push((stage.into(), took));
     }
 
-    fn extend(&mut self, other: Self) {
-        self.0.extend(other.0);
-    }
-
     /// Runs `f` as the stage `stage`.
     fn time<T>(&mut self, stage: impl Into<String>, f: impl FnOnce() -> T) -> T {
         let started = Instant::now();
@@ -147,13 +140,10 @@ pub struct Analysis {
 }
 
 impl Analysis {
-    /// The databases rules read besides the facts in memory, with `base`'s as its.
+    /// The database rules read besides the facts in memory: TypeScript's, if it has one.
     #[must_use]
-    pub fn databases(&self, base: Option<&Self>) -> Databases {
-        Databases {
-            now: self.db.as_ref().map(|db| db.reader()),
-            base: base.and_then(|base| base.db.as_ref()).map(|db| db.reader()),
-        }
+    pub fn reader(&self) -> Option<Reader> {
+        self.db.as_ref().map(|db| db.reader())
     }
 
     /// How many symbols and facts the analysis has, in memory and in its database.
@@ -193,13 +183,6 @@ impl RuleInfo {
     }
 }
 
-/// The base revision a check compared against.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BaseInfo {
-    pub revision: String,
-    pub commit: String,
-}
-
 /// Where a check's times go: its stages, and each rule's.
 struct Timed {
     stages: Stages,
@@ -212,12 +195,6 @@ pub struct Report {
     pub violations: Vec<Violation>,
     /// The rules that ran.
     pub rules: Vec<RuleInfo>,
-    /// Rules that read a base revision's relations, not run without one.
-    #[serde(default)]
-    pub skipped: Vec<String>,
-    /// The base revision the check compared against, if any.
-    #[serde(default)]
-    pub base: Option<BaseInfo>,
     /// What the baseline accepts that the check no longer found.
     #[serde(default)]
     pub gone: Vec<Gone>,
@@ -227,8 +204,8 @@ pub struct Report {
     /// The analysis's stages, then `store` (the facts rules read), `library` (its relations
     /// they read), and `evaluate` (the rules).
     pub stages: Stages,
-    /// How long each rule took (`base.<rule>` against the base). The rules run at once, so
-    /// these overlap: they aren't stages.
+    /// How long each rule took. The rules run at once, so these overlap: they aren't
+    /// stages.
     #[serde(default)]
     pub by_rule: Stages,
 }
@@ -292,12 +269,6 @@ impl Report {
     pub fn evaluate(&self) -> Duration {
         self.stages.sum("store") + self.stages.sum("library") + self.stages.sum("evaluate")
     }
-
-    /// Analyzing the base revision and running the rules against it alone.
-    #[must_use]
-    pub fn base(&self) -> Duration {
-        self.stages.sum("base.")
-    }
 }
 
 impl Project {
@@ -327,12 +298,7 @@ impl Project {
     /// # Errors
     /// If a manifest can't be read.
     pub fn analyze(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Analysis, Error> {
-        let running: Vec<&Rule> = self
-            .running()
-            .into_iter()
-            .filter(|rule| !rule.needs_base())
-            .collect();
-        self.analyze_for(cache, inputs, &running)
+        self.analyze_for(cache, inputs, &self.running())
     }
 
     /// Analyzes the project for the running rules, with every core and Rust relation: what
@@ -385,51 +351,7 @@ impl Project {
             .collect()
     }
 
-    /// Extracts `revision`'s tree into `home` (or finds it there) and analyzes it as the
-    /// project is configured now, sharing the project's cache, so its unchanged files
-    /// aren't parsed again. Its reads aren't the project's: a commit's tree never changes.
-    ///
-    /// # Errors
-    /// If `revision` isn't a commit, its tree can't be extracted, or a manifest can't be
-    /// read.
-    pub fn analyze_base(
-        &self,
-        cache: &CacheMode,
-        home: &Home,
-        revision: &str,
-    ) -> Result<(Base, Analysis), Error> {
-        let started = Instant::now();
-        let base = anvil_cache::checkout(home, &self.root, revision)?;
-        let checkout = started.elapsed();
-        // Type facts of the base are read as `base:` relations, and by every rule that runs
-        // against the base alone.
-        let running = self.running();
-        let alone: Vec<&Rule> = running
-            .iter()
-            .copied()
-            .filter(|rule| !rule.needs_base())
-            .collect();
-        let wants = |relation: &str| {
-            reads(&running, &format!("{}{relation}", crate::store::BASE)) || reads(&alone, relation)
-        };
-        // A rule that reads one file at a time never reads the base: it checks its files.
-        let wanted = Wanted {
-            types: wants(types::RELATION),
-            rust: anvil_lang_rust::Wanted::only(wants),
-            references: of_references(wants),
-            files: FileRules::of(&alone),
-        };
-        let mut analysis = self.analyze_tree(&base.root, cache, &Inputs::new(), &wanted)?;
-        let stages = std::iter::once(("checkout".to_owned(), checkout)).chain(analysis.stages.0);
-        analysis.stages = Stages(
-            stages
-                .map(|(stage, took)| (format!("base.{stage}"), took))
-                .collect(),
-        );
-        Ok((base, analysis))
-    }
-
-    /// Analyzes the tree at `tree`: the project's own, or a base revision's.
+    /// Analyzes the project's tree, at `tree`.
     fn analyze_tree(
         &self,
         tree: &Path,
@@ -611,10 +533,8 @@ impl Project {
         facts: &mut FactSet,
         inputs: &Inputs,
     ) -> Result<(), Error> {
-        let target_dir = self.root.join("target");
         let tree = types::Tree {
             root: tree,
-            target_dir: (tree != self.root).then_some(target_dir.as_path()),
             rust_analyzer: self.rust_analyzer.clone(),
         };
         let targets = types::method_targets(&tree, facts, method_calls, keep, inputs)?;
@@ -646,7 +566,7 @@ impl Project {
                 checked: extracted.checked,
             });
         };
-        let path = home.project_cache(id).join(database_name(tree, &self.root));
+        let path = home.project_cache(id).join("facts.db");
         let db = stages.time("ts.open", || FactDb::open(&path))?;
         let synced = stages.time("ts.sync", || {
             typescript::sync(&db, tree, &excluded, &checks, inputs)
@@ -658,65 +578,29 @@ impl Project {
         })
     }
 
-    /// Runs the rules against an analysis, and against a base revision's if given: a
-    /// violation the base has too is existing, one the baseline accepts is baselined.
+    /// Runs the rules against an analysis: a violation the baseline accepts is baselined.
     ///
     /// # Errors
     /// If a rule can't be evaluated.
-    pub fn evaluate(
-        &self,
-        analysis: &Analysis,
-        base: Option<(&Base, &Analysis)>,
-    ) -> Result<Report, Error> {
+    pub fn evaluate(&self, analysis: &Analysis) -> Result<Report, Error> {
         let mut timed = Timed {
             stages: analysis.stages.clone(),
             by_rule: Stages::default(),
         };
-        let on = self
-            .rules
-            .iter()
-            .filter(|rule| rule.severity != Severity::Off);
-        let (running, skipped): (Vec<&Rule>, Vec<&Rule>) =
-            on.partition(|rule| base.is_some() || !rule.needs_base());
-        let facts = Facts {
-            now: &analysis.facts,
-            base: base.map(|(_, analysis)| &analysis.facts),
-        };
-        let databases = analysis.databases(base.map(|(_, analysis)| analysis));
-        let mut violations = self.violations(facts, databases, &running, "", &mut timed)?;
+        let running = self.running();
+        let mut violations =
+            self.violations(&analysis.facts, analysis.reader(), &running, &mut timed)?;
         violations.extend(analysis.checked.violations(&running));
         timed
             .by_rule
             .0
             .extend(analysis.checked.took.iter().cloned());
         crate::evaluate::sort(&mut violations);
-        let in_base = match base {
-            Some((_, base_analysis)) => {
-                timed.stages.extend(base_analysis.stages.clone());
-                let comparable: Vec<&Rule> = running
-                    .iter()
-                    .copied()
-                    .filter(|rule| !rule.needs_base())
-                    .collect();
-                let facts = Facts::of(&base_analysis.facts);
-                let databases = base_analysis.databases(None);
-                let mut found =
-                    self.violations(facts, databases, &comparable, "base.", &mut timed)?;
-                found.extend(base_analysis.checked.violations(&comparable));
-                Some(found)
-            }
-            None => None,
-        };
-        let gone = classify(&mut violations, in_base.as_deref(), &self.baseline);
+        let gone = classify(&mut violations, &self.baseline);
         let (symbols, facts) = analysis.counts()?;
         Ok(Report {
             violations,
             rules: running.iter().map(|rule| RuleInfo::of(rule)).collect(),
-            skipped: skipped.iter().map(|rule| rule.name.clone()).collect(),
-            base: base.map(|(base, _)| BaseInfo {
-                revision: base.revision.clone(),
-                commit: base.commit.clone(),
-            }),
             gone,
             files: analysis.files,
             symbols,
@@ -726,14 +610,13 @@ impl Project {
         })
     }
 
-    /// The violations of those of `rules` that read the project over `facts`, timed as
-    /// stages named after `prefix`. The rest checked each file as it was extracted.
+    /// The violations of those of `rules` that read the project over `facts` (and `db`),
+    /// timed as stages. The rest checked each file as it was extracted.
     fn violations(
         &self,
-        facts: Facts<'_>,
-        databases: Databases,
+        facts: &FactSet,
+        db: Option<Reader>,
         rules: &[&Rule],
-        prefix: &str,
         timed: &mut Timed,
     ) -> Result<Vec<Violation>, Error> {
         let rules: Vec<&Rule> = rules
@@ -743,22 +626,16 @@ impl Project {
             .collect();
         let rules = rules.as_slice();
         let started = Instant::now();
-        let mut store = Store::new(facts, rules, databases);
-        timed
-            .stages
-            .push(format!("{prefix}store"), started.elapsed());
+        let mut store = Store::new(facts, rules, db);
+        timed.stages.push("store", started.elapsed());
         let started = Instant::now();
         store.evaluate_library(&self.library, rules)?;
-        timed
-            .stages
-            .push(format!("{prefix}library"), started.elapsed());
+        timed.stages.push("library", started.elapsed());
         let started = Instant::now();
         let evaluated = evaluate(rules, &store)?;
-        timed
-            .stages
-            .push(format!("{prefix}evaluate"), started.elapsed());
+        timed.stages.push("evaluate", started.elapsed());
         for (rule, took) in evaluated.took {
-            timed.by_rule.push(format!("{prefix}{rule}"), took);
+            timed.by_rule.push(rule, took);
         }
         // Nothing waits for the store to be freed.
         std::thread::spawn(move || drop(store));
@@ -888,21 +765,11 @@ impl Project {
     /// As [`Self::analyze`] and [`Self::evaluate`].
     pub fn check(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Report, Error> {
         let analysis = self.analyze(cache, inputs)?;
-        let report = self.evaluate(&analysis, None);
+        let report = self.evaluate(&analysis);
         // Nothing waits for the graph and its facts to be freed, one allocation at a time.
         std::thread::spawn(move || drop(analysis));
         report
     }
-}
-
-/// The database of the tree at `tree`: the project's own, or a base revision's (whose
-/// tree is extracted under anvil's home, by commit).
-fn database_name(tree: &Path, root: &Path) -> String {
-    if tree == root {
-        return "facts.db".to_owned();
-    }
-    let digest = anvil_cache::Digest::of_bytes(tree.as_os_str().as_encoded_bytes());
-    format!("base-{}.db", digest.short(16))
 }
 
 /// What a check computes beyond each file's facts, because a rule reads it.

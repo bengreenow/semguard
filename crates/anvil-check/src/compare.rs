@@ -1,5 +1,5 @@
-//! Violations a project already had, which don't fail a check: those a base revision has
-//! too (`anvil check --base`), and those its baseline accepts (`.anvil/baseline.json`).
+//! Violations a project already had, which don't fail a check: those its baseline accepts
+//! (`.anvil/baseline.json`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -169,24 +169,12 @@ pub struct Gone {
     pub count: usize,
 }
 
-/// Marks the violations the base also has as existing, then those the baseline accepts as
-/// baselined, as many of each identity as the base or baseline has. Returns what the
-/// baseline accepts that wasn't found.
-pub fn classify(
-    violations: &mut [Violation],
-    base: Option<&[Violation]>,
-    baseline: &Baseline,
-) -> Vec<Gone> {
-    let mut in_base: BTreeMap<Identity, usize> = BTreeMap::new();
-    for violation in base.unwrap_or_default() {
-        *in_base.entry(Identity::of(violation)).or_default() += 1;
-    }
+/// Marks the violations the baseline accepts as baselined, as many of each identity as it
+/// has. Returns what it accepts that wasn't found.
+pub fn classify(violations: &mut [Violation], baseline: &Baseline) -> Vec<Gone> {
     let mut accepted = baseline.0.clone();
     for violation in violations.iter_mut() {
-        let identity = Identity::of(violation);
-        if take(&mut in_base, &identity) {
-            violation.status = Status::Existing;
-        } else if take(&mut accepted, &identity) {
+        if take(&mut accepted, &Identity::of(violation)) {
             violation.status = Status::Baselined;
         }
     }
@@ -245,21 +233,24 @@ mod tests {
     }
 
     #[test]
-    fn the_base_and_the_baseline_each_accept_as_many_as_they_have() {
+    fn the_baseline_accepts_as_many_as_it_has() {
         let mut now = vec![
             violation("r", "a", 1),
             violation("r", "a", 2),
             violation("r", "b", 3),
             violation("r", "c", 4),
         ];
-        let base = [violation("r", "a", 10)];
-        let baseline = Baseline::of(&[violation("r", "b", 0), violation("r", "gone", 0)]);
-        let gone = classify(&mut now, Some(&base), &baseline);
+        let baseline = Baseline::of(&[
+            violation("r", "a", 10),
+            violation("r", "b", 0),
+            violation("r", "gone", 0),
+        ]);
+        let gone = classify(&mut now, &baseline);
         let statuses: Vec<Status> = now.iter().map(|v| v.status).collect();
         assert_eq!(
             statuses,
             [
-                Status::Existing,
+                Status::Baselined,
                 Status::New,
                 Status::Baselined,
                 Status::New

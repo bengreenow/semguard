@@ -10,7 +10,6 @@
 //! A cache never changes an answer by failing: anything unreadable is a miss, anything
 //! unwritable is skipped.
 
-mod base;
 mod digest;
 mod dir;
 mod files;
@@ -20,7 +19,6 @@ mod project;
 mod stat;
 pub mod walk;
 
-pub use base::{Base, BaseError, checkout};
 pub use digest::Digest;
 pub use dir::CacheDir;
 pub use files::{FileCache, Found, Loaded, extractor_key};

@@ -42,8 +42,8 @@ fn footer(out: &mut String, report: &Report, served: Option<&Served>) {
     let rules = plural(report.rules.len(), "rule", "rules");
     let took = served.map_or_else(|| report.total(), |served| served.took);
     let took = format!("{:.0}ms", millis(took));
-    // Against a base or a baseline, what's shown is what's new.
-    let (one, many) = if report.base.is_some() || report.count_status(Status::Baselined) > 0 {
+    // Against a baseline, what's shown is what's new.
+    let (one, many) = if report.count_status(Status::Baselined) > 0 {
         ("new violation", "new violations")
     } else {
         ("violation", "violations")
@@ -174,37 +174,12 @@ fn escape_cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
 }
 
-/// What a check didn't hold against the change: violations the base or the baseline has,
-/// rules it couldn't run, and baselined violations that are gone.
+/// What a check didn't hold against the change: violations the baseline accepts, and
+/// those it accepts that are gone.
 fn human_accepted(out: &mut String, report: &Report) {
-    let existing = report.count_status(Status::Existing);
     let baselined = report.count_status(Status::Baselined);
-    let mut accepted = Vec::new();
-    if let Some(base) = &report.base {
-        let short = &base.commit[..base.commit.len().min(12)];
-        // A base named by its commit, as a pull request's is, is named once.
-        let named = if base.commit.starts_with(&base.revision) {
-            short.to_owned()
-        } else {
-            format!("{} ({short})", base.revision)
-        };
-        accepted.push(format!(
-            "{} in {named}",
-            plural(existing, "violation", "violations")
-        ));
-    }
     if baselined > 0 {
-        accepted.push(format!("{baselined} baselined"));
-    }
-    if !accepted.is_empty() {
-        let _ = writeln!(out, "Not shown: {}.", accepted.join(", "));
-    }
-    if !report.skipped.is_empty() {
-        let _ = writeln!(
-            out,
-            "Not run without --base: {}.",
-            report.skipped.join(", ")
-        );
+        let _ = writeln!(out, "Not shown: {baselined} baselined.");
     }
     let gone: usize = report.gone.iter().map(|gone| gone.count).sum();
     if gone > 0 {
@@ -261,14 +236,8 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
         "counts": {
             "errors": report.count(Severity::Deny),
             "warnings": report.count(Severity::Warn),
-            "existing": report.count_status(Status::Existing),
             "baselined": report.count_status(Status::Baselined),
         },
-        "skipped": report.skipped,
-        "base": report.base.as_ref().map(|base| json!({
-            "revision": base.revision,
-            "commit": base.commit,
-        })),
         "gone": report
             .gone
             .iter()
@@ -326,7 +295,6 @@ fn timings_json(report: &Report) -> Value {
         "derive": millis(report.derive()),
         "types": millis(report.types()),
         "evaluate": millis(report.evaluate()),
-        "base": millis(report.base()),
         "total": millis(report.total()),
     })
 }

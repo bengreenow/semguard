@@ -80,16 +80,11 @@ pub struct Scip(Index);
 
 impl Scip {
     /// Runs `rust-analyzer scip` on the project at `root`. rust-analyzer runs the project's
-    /// build scripts and proc macros, as `cargo check` does: in `target_dir`, if given,
-    /// else where cargo would.
+    /// build scripts and proc macros, as `cargo check` does, where cargo would.
     ///
     /// # Errors
     /// If rust-analyzer can't run or fails, or its index can't be read.
-    pub fn index(
-        rust_analyzer: &Path,
-        root: &Path,
-        target_dir: Option<&Path>,
-    ) -> Result<Self, ScipError> {
+    pub fn index(rust_analyzer: &Path, root: &Path) -> Result<Self, ScipError> {
         let dir = tempfile::tempdir().map_err(|err| ScipError::Read(err.to_string()))?;
         let output_path = dir.path().join("index.scip");
         let mut command = Command::new(rust_analyzer);
@@ -98,13 +93,6 @@ impl Scip {
             .arg(root)
             .arg("--output")
             .arg(&output_path);
-        if let Some(target_dir) = target_dir {
-            let config = serde_json::json!({ "cargo": { "targetDir": target_dir } });
-            let config_path = dir.path().join("config.json");
-            std::fs::write(&config_path, config.to_string())
-                .map_err(|err| ScipError::Read(err.to_string()))?;
-            command.arg("--config-path").arg(config_path);
-        }
         let output = command.output().map_err(|source| ScipError::Run {
             program: rust_analyzer.to_path_buf(),
             source,

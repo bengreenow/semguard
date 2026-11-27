@@ -1,6 +1,6 @@
 //! The facts rules read when some are in a fact database (RFD0004): those in memory
 //! (Rust's, and what a check derives) and those in the database, as one datafox
-//! [`Storage`]. A base revision's database answers its `base:` relations.
+//! [`Storage`].
 
 use anvil_store::Reader;
 use async_trait::async_trait;
@@ -9,23 +9,12 @@ use datafox::{
     TupleStream, Value, finished_stream,
 };
 
-use crate::store::{BASE, FactIndex};
+use crate::store::FactIndex;
 
-/// The project's facts in memory and in its databases.
+/// The project's facts in memory and in its database.
 pub struct Combined<'a> {
     pub memory: &'a FactIndex,
-    pub now: Option<&'a Reader>,
-    pub base: Option<&'a Reader>,
-}
-
-impl Combined<'_> {
-    /// The database that has `predicate`, and its name there.
-    fn database<'p>(&self, predicate: &'p str) -> Option<(&Reader, &'p str)> {
-        match predicate.strip_prefix(BASE) {
-            Some(relation) => self.base.map(|db| (db, relation)),
-            None => self.now.map(|db| (db, predicate)),
-        }
-    }
+    pub db: Option<&'a Reader>,
 }
 
 /// The tuples in memory a request asks for.
@@ -50,30 +39,23 @@ fn in_memory(memory: &FactIndex, request: &FactRequest) -> Vec<FactTuple> {
         .collect()
 }
 
-/// `request`, for a relation by another name.
-fn renamed(request: &FactRequest, relation: &str) -> FactRequest {
-    let mut request = request.clone();
-    relation.clone_into(&mut request.predicate);
-    request
-}
-
 #[async_trait]
 impl Storage for Combined<'_> {
     fn estimate_matches(&self, predicate: &str, pattern: &[Option<Value>]) -> Option<FactEstimate> {
         let memory = FactStore::estimate(self.memory, predicate, pattern).rows;
         let stored = self
-            .database(predicate)
-            .and_then(|(db, relation)| db.estimate_matches(relation, pattern))
+            .db
+            .and_then(|db| db.estimate_matches(predicate, pattern))
             .map_or(0, |estimate| estimate.rows);
         Some(FactEstimate::upper_bound(memory + stored))
     }
 
     async fn get_facts(&self, request: FactRequest) -> datafox::Result<TupleStream> {
         let found = in_memory(self.memory, &request);
-        let Some((db, relation)) = self.database(&request.predicate) else {
+        let Some(db) = self.db else {
             return Ok(finished_stream(found.into_iter().map(Ok).collect()));
         };
-        let mut stored = db.get_facts(renamed(&request, relation)).await?;
+        let mut stored = db.get_facts(request).await?;
         if found.is_empty() {
             return Ok(stored);
         }
@@ -97,36 +79,19 @@ impl Storage for Combined<'_> {
         &self,
         requests: Vec<FactRequest>,
     ) -> datafox::Result<TaggedTupleStream> {
-        let mut found = Vec::new();
-        let mut now: (Vec<usize>, Vec<FactRequest>) = (Vec::new(), Vec::new());
-        let mut base: (Vec<usize>, Vec<FactRequest>) = (Vec::new(), Vec::new());
-        for (index, request) in requests.iter().enumerate() {
-            found.extend(
+        let found: Vec<_> = requests
+            .iter()
+            .enumerate()
+            .flat_map(|(index, request)| {
                 in_memory(self.memory, request)
                     .into_iter()
-                    .map(|tuple| Ok((index, tuple))),
-            );
-            let group = if request.predicate.starts_with(BASE) {
-                &mut base
-            } else {
-                &mut now
-            };
-            if let Some((_, relation)) = self.database(&request.predicate) {
-                group.0.push(index);
-                group.1.push(renamed(request, relation));
-            }
-        }
-        let mut streams = Vec::new();
-        for (db, (indexes, requests)) in [(self.now, now), (self.base, base)] {
-            if let Some(db) = db
-                && !requests.is_empty()
-            {
-                streams.push((db.get_facts_many(requests).await?, indexes));
-            }
-        }
-        if streams.is_empty() {
+                    .map(move |tuple| Ok((index, tuple)))
+            })
+            .collect();
+        let Some(db) = self.db else {
             return Ok(finished_stream(found));
-        }
+        };
+        let mut stored = db.get_facts_many(requests).await?;
         let (tx, rx) = tokio::sync::mpsc::channel(256);
         tokio::spawn(async move {
             for item in found {
@@ -134,13 +99,9 @@ impl Storage for Combined<'_> {
                     return;
                 }
             }
-            // Each database numbered its requests from 0: back to the batch's numbers.
-            for (mut stream, indexes) in streams {
-                while let Some(item) = stream.recv().await {
-                    let item = item.map(|(at, tuple)| (indexes[at], tuple));
-                    if tx.send(item).await.is_err() {
-                        return;
-                    }
+            while let Some(item) = stored.recv().await {
+                if tx.send(item).await.is_err() {
+                    return;
                 }
             }
         });

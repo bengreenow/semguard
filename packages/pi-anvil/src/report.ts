@@ -6,10 +6,10 @@ export type Severity = "error" | "warning";
 export type Binding = string | number;
 
 /**
- * Whether a violation fails a check: `new` ones do (if errors); the base revision has the
- * `existing` ones, and the project's baseline accepts the `baselined` ones.
+ * Whether a violation fails a check: `new` ones do (if errors), and the project's baseline
+ * accepts the `baselined` ones.
  */
-export type Status = "new" | "existing" | "baselined";
+export type Status = "new" | "baselined";
 
 export interface Violation {
   rule: string;
@@ -81,8 +81,8 @@ function severity(value: unknown, what: string): Severity {
 function status(value: unknown, what: string): Status {
   // Builds before baselines have no status: every violation was new.
   if (value === undefined) return "new";
-  if (value !== "new" && value !== "existing" && value !== "baselined") {
-    fail(`${what} is not "new", "existing" or "baselined"`);
+  if (value !== "new" && value !== "baselined") {
+    fail(`${what} is not "new" or "baselined"`);
   }
   return value;
 }

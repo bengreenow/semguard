@@ -34,8 +34,7 @@ error[layers]: Nothing refers to a layer above its own.
   --> src/domain.rs:7
    = From: app::domain::Order::render, To: app::http::html, A: 2, B: 3
 
-2 violations (2 errors, 0 warnings) from 2 rules, in 1ms.
-Not run without --base: no-new-legacy.`,
+2 violations (2 errors, 0 warnings) from 2 rules, in 1ms.`,
   },
   {
     id: 'rule',
@@ -50,18 +49,20 @@ ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
 !within(From, "app::config")`,
   },
   {
-    id: 'base',
-    title: 'anvil check --base main',
+    id: 'baseline',
+    title: 'anvil baseline',
     look: 'terminal',
-    name: '--base main',
-    caption: 'fails only on what main didn’t have. Rules can ask about it too: no new callers of legacy.',
-    text: `$ anvil check --base main
-error[no-new-legacy]: No new callers of \`legacy\`: it's being replaced.
-  --> src/http.rs:13
-   = From: app::http::receipt, To: app::legacy::total
+    name: 'anvil baseline',
+    caption: 'accepts what the project has now, so a new rule fails only on what comes after it.',
+    text: `$ anvil baseline
+2 violations accepted in .anvil/baseline.json.
+$ anvil check
+error[env-chokepoint]: Only \`config\` reads environment variables.
+  --> src/http.rs:9
+   = From: app::http::html, To: std::env::var
 
-1 new violation (1 error, 0 warnings) from 3 rules, in 35ms.
-Not shown: 2 violations in main (9593fbc737d4).`,
+1 new violation (1 error, 0 warnings) from 2 rules, in 35ms.
+Not shown: 2 baselined.`,
   },
   {
     id: 'pi',

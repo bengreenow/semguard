@@ -107,10 +107,6 @@ impl Fake {
 }
 
 fn check(root: &Path, home: &Path, rust_analyzer: &Path) -> Output {
-    check_with(root, home, rust_analyzer, &[])
-}
-
-fn check_with(root: &Path, home: &Path, rust_analyzer: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args([
             "--root",
@@ -119,7 +115,6 @@ fn check_with(root: &Path, home: &Path, rust_analyzer: &Path, args: &[&str]) -> 
             "--format",
             "json",
         ])
-        .args(args)
         .env("ANVIL_HOME", home)
         .env("ANVIL_SERVER", "off")
         .env("ANVIL_RUST_ANALYZER", rust_analyzer)
@@ -233,47 +228,4 @@ fn rust_analyzer_tells_them_apart_too() {
     let rust_analyzer = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
     let output = check(project.path(), home.path(), &rust_analyzer);
     assert_eq!(lines(&json(&output)), [14]);
-}
-
-fn git(root: &Path, args: &[&str]) {
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .stdout(std::process::Stdio::null())
-        .status()
-        .unwrap();
-    assert!(status.success(), "git {args:?}");
-}
-
-#[test]
-fn a_ratchet_on_types_runs_rust_analyzer_only_with_a_base() {
-    let project = typed();
-    let root = project.path();
-    fs::remove_file(root.join(".anvil/rules/store.dl")).unwrap();
-    write(
-        root,
-        ".anvil/rules/no-new-executes.dl",
-        "% No new callers of `Store::execute`.\nrust:method_target(From, \"demo::Store::execute\", File, Line),\n!base:rust:method_target(From, \"demo::Store::execute\", _, _)\n",
-    );
-    git(root, &["init", "-q"]);
-    git(root, &["config", "user.email", "a@b.c"]);
-    git(root, &["config", "user.name", "a"]);
-    git(root, &["add", "."]);
-    git(root, &["commit", "-q", "-m", "run executes"]);
-    write(
-        root,
-        "src/lib.rs",
-        &format!("{LIB}\npub fn again(store: &Store) {{\n    store.execute();\n}}\n"),
-    );
-    let home = tempfile::tempdir().unwrap();
-    let fake = Fake::new(0, "");
-
-    let report = json(&check(root, home.path(), &fake.path()));
-    assert_eq!(report["skipped"], serde_json::json!(["no-new-executes"]));
-    assert_eq!(fake.runs(), 0, "no rule that runs reads type facts");
-
-    let output = check_with(root, home.path(), &fake.path(), &["--base", "HEAD"]);
-    assert_eq!(lines(&json(&output)), [19], "`again` is new, `run` isn't");
-    assert_eq!(fake.runs(), 2, "the project's tree and the base's");
 }

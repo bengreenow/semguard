@@ -43,7 +43,7 @@ project checked after it ([bench/defects.ts](bench/defects.ts)):
 | Rules over many files | unused exports; a layer; a cycle | ✓, any, whole program | ◐, a crate at a time | ◐, import-x's rules | ◐, import plugin's | ◐, module graph's | ◐, analyze's | — |
 | The call graph, transitively | nothing a handler calls reads the clock | ✓ | — | — | — | — | — | — |
 | One rule for every language | no module cycles, in all five | ✓, five | —, one | —, one | —, one | —, one | —, one | —, one |
-| Only what a change introduced | no new callers of `legacy` | ✓, --base, and its facts | — | ◐, suppressions file | — | ◐, changed files | ◐, baseline file | ◐, noqa comments |
+| Only what a change introduced | no new callers of `legacy` | ◐, baseline file | — | ◐, suppressions file | — | ◐, changed files | ◐, baseline file | ◐, noqa comments |
 | A rule of your own | in your repo, checked with the rest | ✓, Datalog, whole program | — | ◐, JS plugin, per file | ◐, JS plugin, per file | ◐, GritQL, per file | ◐, regex, per file | — |
 | Fixes what it finds | `--fix` | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Defects planted in real projects** | measured |  |  |  |  |  |  |  |
@@ -56,7 +56,6 @@ project checked after it ([bench/defects.ts](bench/defects.ts)):
 | What a function reaches through others | a handler → `core.settings()` → `os.environ` | ✓ | — | — | — | — | — | — |
 
 - The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to.
-- oxlint missed n8n's cycle: in a checkout without its packages installed, as a CI job before its install, it can't read n8n's tsconfigs, which extend one of them. Given one it can read, it finds it. anvil missed it too, until it resolved relative imports without the tsconfig.
 
 ### How fast each finds a defect after an edit
 
@@ -106,9 +105,7 @@ off = ["structure/long-files"]
 
 A project adopts a rule without fixing everything it finds first:
 `anvil baseline` accepts what a check finds now (in
-`.anvil/baseline.json`), and `anvil check --base main` holds a change
-only to what `main` didn't have. Rules can ask about the base too
-(`!base:ref(From, To, _, _, _)`: no new callers of `legacy`).
+`.anvil/baseline.json`), and only new violations fail a check.
 
 Where a rule needs types, `rust:method_target` says what a method call
 calls, from rust-analyzer (run once per change, then kept):
@@ -237,9 +234,9 @@ pi mcp add anvil -- anvil mcp
 ```
 
 In GitHub Actions, one step after the checkout installs a release and
-checks the project. On a pull request it checks against the base, so only
-what the change adds fails, and each new violation is an annotation on its
-line of the diff, with a table of them in the job's summary
+checks the project. Each new violation is an annotation on its line of the
+diff, with a table of them in the job's summary, and those in the
+project's baseline don't fail it
 ([RFD0013](docs/rfds/RFD0013-setup-anvil.md)):
 
 ```yaml
@@ -247,8 +244,10 @@ line of the diff, with a table of them in the job's summary
 - uses: leostera/anvil@v0
 ```
 
-`check: false` only installs it, `base:` names another revision (`none`
-checks everything), and `args:` adds arguments to `anvil check`.
+`check: false` only installs it, and `args:` adds arguments to
+`anvil check`. anvil reads the project as it is, so set it up in the
+steps before, as its build does: a TypeScript project's tsconfigs may
+extend a package, which is there only once its packages are installed.
 
 Elsewhere, `scripts/install.sh [VERSION] [DIR]` installs a release.
 
@@ -264,7 +263,7 @@ server keeps.
 See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design,
 [RFD0002](docs/rfds/RFD0002-anvil-server.md) for the server, and
 [RFD0003](docs/rfds/RFD0003-more-rules.md) for programs, the newer
-facts, base revisions and types, and
+facts and types, and
 [RFD0004](docs/rfds/RFD0004-warm-facts.md) for TypeScript, the fact
 database and the agent plugins, and
 [RFD0010](docs/rfds/RFD0010-rule-packs.md) for the rule packs, and

@@ -8,6 +8,9 @@
 - Discussion PR: `TBD`
 - Tracking Issue: `TBD`
 
+Its `base` input and base fetch are removed by
+[RFD0015](RFD0015-no-base-revisions.md): the action checks the working tree.
+
 ## Summary
 
 anvil gets the following:

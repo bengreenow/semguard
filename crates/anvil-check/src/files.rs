@@ -12,9 +12,8 @@ use anvil_lang_ts::{Extraction, Syntax};
 use datafox::{DatafoxEnvironment, PlanningCache};
 use serde::{Deserialize, Serialize};
 
-use crate::evaluate::{Binding, Databases, EvalError, Site, Status, Store, Violation};
+use crate::evaluate::{Binding, EvalError, Site, Status, Store, Violation};
 use crate::rules::{Language, Library, Rule, Scope};
-use crate::store::Facts;
 
 /// One answer to a rule, and where it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,8 +111,8 @@ impl<'a> FileChecks<'a> {
     /// If the library or a rule can't be evaluated.
     pub fn check(&self, facts: &FactSet) -> Result<Vec<Vec<Answer>>, EvalError> {
         let started = Instant::now();
-        let mut store = Store::new(Facts::of(facts), &self.rules, Databases::default())
-            .with_environment(self.environment.clone());
+        let mut store =
+            Store::new(facts, &self.rules, None).with_environment(self.environment.clone());
         store.evaluate_library(self.library, &self.rules)?;
         self.add(0, started);
         let mut found = Vec::with_capacity(self.rules.len());

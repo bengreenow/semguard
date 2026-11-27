@@ -21,7 +21,7 @@ need four things it doesn't have:
 2. **Facts about bodies, signatures and manifests.** Hashes of function
    bodies (copies), functions that only forward, sizes, parameter and
    return types, fields, doc comments, literals, and Cargo dependencies.
-3. **Revisions.** `anvil check --base main` gives rules the base's facts
+3. **Revisions** (removed by [RFD0015](RFD0015-no-base-revisions.md)). `anvil check --base main` gives rules the base's facts
    as `base:*` relations (ratchets: no new callers of `legacy`), and
    accepts the violations the base already had. A committed baseline
    (`.anvil/baseline.json`) does the same without a base.

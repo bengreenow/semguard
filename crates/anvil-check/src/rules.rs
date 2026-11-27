@@ -15,7 +15,6 @@ use rustc_hash::FxHashMap;
 
 use crate::config::Config;
 use crate::severity::Severity;
-use crate::store::BASE;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RuleError {
@@ -249,16 +248,6 @@ impl Language {
     }
 }
 
-impl Rule {
-    /// Whether the rule reads a base revision's relations, so it runs only against one.
-    #[must_use]
-    pub fn needs_base(&self) -> bool {
-        self.relations
-            .iter()
-            .any(|relation| relation.starts_with(BASE))
-    }
-}
-
 /// The relations anvil produces: the core ones and every frontend's, documented
 /// ([`crate::catalog`]).
 pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clone {
@@ -277,16 +266,12 @@ pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clon
 pub struct Relations(FxHashMap<String, usize>);
 
 impl Relations {
-    /// The core relations and every frontend's, and each as a base revision's (`base:ref`).
+    /// The core relations and every frontend's.
     #[must_use]
     pub fn known() -> Self {
-        let now = produced();
-        let base = now
-            .clone()
-            .map(|relation| (format!("{BASE}{}", relation.name), relation.arity()));
         Self(
-            now.map(|relation| (relation.name.to_owned(), relation.arity()))
-                .chain(base)
+            produced()
+                .map(|relation| (relation.name.to_owned(), relation.arity()))
                 .collect(),
         )
     }

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anvil_graph::FactValue;
+use anvil_graph::{FactSet, FactValue};
 use anvil_store::Reader;
 use datafox::{
     DatafoxClient, DatafoxConfig, DatafoxEnvironment, Derived, FactStore, Layered, LayeredStorage,
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::database::Combined;
 use crate::rules::{Library, Rule};
 use crate::severity::Severity;
-use crate::store::{FactIndex, Facts};
+use crate::store::FactIndex;
 
 #[derive(Debug, thiserror::Error)]
 #[error("rule `{rule}`: {source}")]
@@ -55,11 +55,9 @@ pub struct Site {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// Neither the base nor the baseline has it: it fails the check if its rule denies.
+    /// The baseline doesn't have it: it fails the check if its rule denies.
     #[default]
     New,
-    /// The base revision has it too.
-    Existing,
     /// The baseline accepts it.
     Baselined,
 }
@@ -69,7 +67,6 @@ impl Status {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::New => "new",
-            Self::Existing => "existing",
             Self::Baselined => "baselined",
         }
     }
@@ -86,25 +83,18 @@ pub struct Violation {
     pub site: Option<Site>,
     /// The answer's variables, in the order the rule names them.
     pub bindings: Vec<(String, Binding)>,
-    /// Whether it fails the check: new, or already in the base or the baseline.
+    /// Whether it fails the check: new, or accepted by the baseline.
     #[serde(default)]
     pub status: Status,
-}
-
-/// The fact databases a check reads besides the facts in memory: the project's, and a
-/// base revision's.
-#[derive(Clone, Default)]
-pub struct Databases {
-    pub now: Option<Reader>,
-    pub base: Option<Reader>,
 }
 
 /// The facts some rules read, as a datafox store, the library's relations over them, and
 /// where each symbol is defined.
 pub struct Store {
     storage: FactIndex,
-    databases: Databases,
-    /// Runs datafox over the databases; none without one.
+    /// The fact database the check reads besides the facts in memory: TypeScript's.
+    db: Option<Reader>,
+    /// Runs datafox over the database; none without one.
     runtime: Option<tokio::runtime::Runtime>,
     /// The library's relations the rules read.
     derived: Derived,
@@ -117,15 +107,13 @@ impl Store {
     /// The store for `rules`: [`Store::answers`] finds nothing in any relation of anvil's
     /// they don't read, nor in the library's until [`Store::evaluate_library`].
     #[must_use]
-    pub fn new(facts: Facts<'_>, rules: &[&Rule], databases: Databases) -> Self {
+    pub fn new(facts: &FactSet, rules: &[&Rule], db: Option<Reader>) -> Self {
         let relations = rules
             .iter()
             .flat_map(|rule| rule.relations.iter().map(String::as_str));
         let storage = FactIndex::new(facts, relations);
         let mut definitions = FxHashMap::default();
-        let base = facts.base.map_or_default(|base| base.get("defined_at"));
-        // The project's own definitions win: a symbol defined in both is where it is now.
-        for row in base.iter().chain(facts.now.get("defined_at")) {
+        for row in facts.get("defined_at") {
             if let [
                 FactValue::Str(symbol),
                 FactValue::Str(file),
@@ -142,7 +130,7 @@ impl Store {
                 );
             }
         }
-        let runtime = (databases.now.is_some() || databases.base.is_some()).then(|| {
+        let runtime = db.is_some().then(|| {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -150,7 +138,7 @@ impl Store {
         });
         Self {
             storage,
-            databases,
+            db,
             runtime,
             derived: Derived::default(),
             definitions,
@@ -170,8 +158,7 @@ impl Store {
     fn combined(&self) -> Combined<'_> {
         Combined {
             memory: &self.storage,
-            now: self.databases.now.as_ref(),
-            base: self.databases.base.as_ref(),
+            db: self.db.as_ref(),
         }
     }
 
@@ -260,7 +247,7 @@ impl Store {
 
     /// Where `symbol` is defined, if it's in a database.
     fn stored_definition(&self, symbol: &str) -> Option<Site> {
-        let db = self.databases.now.as_ref()?;
+        let db = self.db.as_ref()?;
         let rows = db
             .rows("defined_at", &[Some(Value::string(symbol)), None, None])
             .ok()?;
@@ -463,7 +450,7 @@ mod tests {
     }
 
     fn store(rule: &Rule) -> Store {
-        Store::new(Facts::of(&facts()), &[rule], Databases::default())
+        Store::new(&facts(), &[rule], None)
     }
 
     fn rule(source: &str, severity: Severity) -> Rule {
@@ -572,7 +559,7 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(Facts::of(&facts()), &[&rule], Databases::default());
+        let mut store = Store::new(&facts(), &[&rule], None);
         store.evaluate_library(&lib, &[&rule]).unwrap();
         evaluate(&[&rule], &store).unwrap().violations
     }
@@ -644,7 +631,7 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(Facts::of(&facts), &[&rule], Databases::default());
+        let mut store = Store::new(&facts, &[&rule], None);
         store.evaluate_library(&lib, &[&rule]).unwrap();
         evaluate(&[&rule], &store).unwrap().violations
     }

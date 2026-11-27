@@ -270,7 +270,7 @@ mod tests {
             .skip(1)
             .map(|block| block.split("```").next().unwrap())
             .collect();
-        assert!(examples.len() >= 4);
+        assert!(examples.len() >= 3);
         for example in examples {
             parse(
                 "example",

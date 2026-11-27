@@ -82,17 +82,6 @@ relations only the ones a file has of itself: `symbol`, `parent`, `module_of`,
 `defined_at`. A rule that reads `ref`, `dep` or `within` is checked over the project, and
 can't read a file's syntax.
 
-## Base revisions
-
-`anvil check --base main` gives rules a base revision's facts as `base:` relations
-(`base:ref`, `base:symbol`, ...), so a rule can ask what's new:
-
-```prolog
-% No new callers of `legacy`.
-ref(From, To, call, File, Line), startsWith(To, "app::legacy"),
-!base:ref(From, To, call, _, _)
-```
-
 ## Severity and packs
 
 `anvil.toml`'s `[rules]` names rules that are errors (`deny`), warnings (`warn`) or not run

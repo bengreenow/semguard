@@ -91,9 +91,6 @@ and \`off = [...]\` set a rule's severity.
 
 - \`anvil baseline\` accepts every violation a check finds now (\`.anvil/baseline.json\`):
   only new ones fail a check, and the check says which accepted ones are gone.
-- \`anvil check --base main\` fails only on violations main didn't have. A rule can read
-  main's facts as \`base:<relation>\`: \`!base:ref(From, To, _, _, _)\` is "no new callers".
-  Such a rule runs only with \`--base\`.
 
 ## Keep checking
 

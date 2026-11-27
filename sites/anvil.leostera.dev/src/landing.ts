@@ -9,7 +9,7 @@ import { onboardPrompt } from './onboarding.ts';
 import { capabilityTable, provenance, speedTable } from './results.ts';
 import { paint, SESSIONS } from './sessions.ts';
 
-/** The one line of CI: checks what a pull request changes, against its base. */
+/** The one line of CI: checks the project as the pull request leaves it. */
 const ACTION = `- uses: leostera/anvil@v0`;
 
 /** Any agent that runs commands can be onboarded; Pi also gets pi-anvil. */
@@ -78,7 +78,7 @@ ${speedTable(BENCHMARK)}
   <section class="results" aria-labelledby="ci">
     <h2 id="ci">One line in CI</h2>
     <pre class="code"><code>${esc(ACTION)}</code></pre>
-    <p>It installs anvil, checks what the pull request changes against its base, marks each new violation on the diff and sums them up in the job's summary. A violation the base already had doesn't fail it.</p>
+    <p>It installs anvil, checks the project as the pull request leaves it, marks each new violation on the diff and sums them up in the job's summary. A violation in the project's baseline doesn't fail it. Install the project's dependencies in a step before, as its build does.</p>
   </section>
   <section class="shots" aria-label="anvil at work on a small crate">
     <div class="stage">

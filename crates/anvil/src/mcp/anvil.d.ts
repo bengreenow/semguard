@@ -40,14 +40,14 @@ interface Violation {
   /** What the rule's variables were bound to. */
   bindings: Answer;
   /** `new` fails a check; the others are a base's (`--base`) or the baseline's. */
-  status: "new" | "existing" | "baselined";
+  status: "new" | "baselined";
 }
 
 interface Report {
   /** Whether it has no new error. */
   passed: boolean;
   violations: Violation[];
-  counts: { errors: number; warnings: number; existing: number; baselined: number };
+  counts: { errors: number; warnings: number; baselined: number };
   /** The rules checked, with why each exists (`help`). */
   rules: { name: string; severity: Severity; summary: string; help: string; path: string }[];
   files: { total: number; by_stat: number; by_content: number; computed: number };

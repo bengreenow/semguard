@@ -18,13 +18,9 @@ pub struct Keep<'a> {
     pub project: &'a ProjectId,
 }
 
-/// The tree to index, and where rust-analyzer builds its build scripts and proc macros:
-/// for a base revision's tree, the project's `target`, which has its dependencies built
-/// (cargo tells the base's own crates apart by their paths); for the project's, where
-/// cargo would, as an editor does.
+/// The tree to index.
 pub struct Tree<'a> {
     pub root: &'a Path,
-    pub target_dir: Option<&'a Path>,
     /// The rust-analyzer the person named (`ANVIL_RUST_ANALYZER`, or one on their `PATH`),
     /// if any; else rustup's for `root`.
     pub rust_analyzer: Option<std::path::PathBuf>,
@@ -89,7 +85,7 @@ pub fn method_targets(
     if let Some(kept) = kept.filter(|kept| kept.key == key) {
         return Ok(kept.targets);
     }
-    let scip = Scip::index(&rust_analyzer, tree.root, tree.target_dir)?;
+    let scip = Scip::index(&rust_analyzer, tree.root)?;
     let targets = anvil_scip::method_targets(&scip, &calls, &defined);
     if let Some(dir) = &dir {
         let targets: &[MethodTarget] = &targets;
