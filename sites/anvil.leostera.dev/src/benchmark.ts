@@ -538,6 +538,10 @@ export const BENCHMARK: Benchmark = {
       }
     }
   ],
+  "notes": [
+    "The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to.",
+    "oxlint missed n8n's cycle: in a checkout without its packages installed, as a CI job before its install, it can't read n8n's tsconfigs, which extend one of them. Given one it can read, it finds it. anvil missed it too, until it resolved relative imports without the tsconfig."
+  ],
   "speed": [
     {
       "target": "ripgrep",

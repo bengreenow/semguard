@@ -55,6 +55,9 @@ project checked after it ([bench/defects.ts](bench/defects.ts)):
 | A layer that depends on the one above it | `core` calls into `http` | ✓, a project rule | — | ✓, by path | ✓, by path | ✓, by path | ✓, a regex | ✓, by path |
 | What a function reaches through others | a handler → `core.settings()` → `os.environ` | ✓ | — | — | — | — | — | — |
 
+- The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to.
+- oxlint missed n8n's cycle: in a checkout without its packages installed, as a CI job before its install, it can't read n8n's tsconfigs, which extend one of them. Given one it can read, it finds it. anvil missed it too, until it resolved relative imports without the tsconfig.
+
 ### How fast each finds a defect after an edit
 
 | project | files | anvil | other tools | first run (cold): anvil | other tools |

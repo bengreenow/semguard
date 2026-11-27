@@ -31,6 +31,8 @@ export interface Benchmark {
   sees: Capability[];
   /** The defects planted in real projects, and whether each tool found them. */
   capabilities: Capability[];
+  /** What a reader of the capability table needs to read it right. */
+  notes: string[];
   speed: {
     target: string;
     language: string;

@@ -67,7 +67,7 @@ export function landing(): string {
     <h2 id="caps">What each can check</h2>
     <p>A linter sees deep into a file: its types, its control flow, and how to fix it. anvil sees the whole program, in five languages: every module, and what refers to what across all of them. So a rule can be about the whole of it: which layer calls which, what a handler reaches through the functions it calls, what a change added. The first rows are what each tool's rules can see; the rest are defects planted in real projects. ✓ it can, or found it; ◐ partly; — it can't, or has no rule or setting for it.</p>
 ${capabilityTable(BENCHMARK)}
-    <p class="note">The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to.</p>
+${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n')}
   </section>
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">Fast enough for every turn</h2>
