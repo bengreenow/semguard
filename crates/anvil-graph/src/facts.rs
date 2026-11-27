@@ -145,7 +145,9 @@ pub const CORE_RELATIONS: &[Relation] = &[
          `variable`, `export`, `value`. Swift and C#: `module` (a Swift module), \
          `project` (a C# project), `file`, `namespace`, `class`, `struct`, `enum`, \
          `protocol`, `extension`, `actor`, `interface`, `record`, `delegate`, `method`, \
-         `constructor`, `property`, `field`, `variable`, `event`.",
+         `constructor`, `property`, `field`, `variable`, `event`. Python: `package` (a source \
+         root), `module` (a file), `class`, `function`, `method`, `constructor`, `field`, \
+         `variable`, `type`.",
     ),
     Relation::new(
         "parent",

@@ -108,6 +108,7 @@ impl Scopes for PythonScopes {
     type Key = Key;
     type Imports = Imports;
     const UNIT: &'static str = "package";
+    const FILE: &'static str = "module";
     const MEMBERS_IN_SCOPE: bool = false;
 
     fn new(units: &[Unit]) -> Self {

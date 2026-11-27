@@ -126,6 +126,7 @@ pub fn facts<F: Frontend>(path: &str, summary: &FileSummary) -> FactSet {
         .collect();
     let mut out = Out {
         prefix: F::PREFIX,
+        file_kind: <F::Scopes as crate::resolve::Scopes>::FILE,
         syntax: F::SYNTAX,
         file: path.into(),
         ids,
@@ -141,6 +142,8 @@ pub fn facts<F: Frontend>(path: &str, summary: &FileSummary) -> FactSet {
 /// A file's facts, as they're written.
 struct Out<'s> {
     prefix: &'static str,
+    /// What a file is, as the project's facts say: [`crate::resolve::Scopes::FILE`].
+    file_kind: &'static str,
     syntax: &'static [anvil_graph::Relation],
     file: Arc<str>,
     /// Each declaration's id.
@@ -178,7 +181,7 @@ impl<'s> Out<'s> {
         let file = self.file();
         self.facts.insert(
             "symbol",
-            vec![file.clone(), "file".into(), base.as_str().into()],
+            vec![file.clone(), self.file_kind.into(), base.as_str().into()],
         );
         self.facts
             .insert("defined_at", vec![file.clone(), file.clone(), 1u32.into()]);

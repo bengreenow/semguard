@@ -177,6 +177,10 @@ pub trait Scopes: Sized {
     type Imports;
     /// What a unit is: `module`, `project`, `package`.
     const UNIT: &'static str;
+    /// What a file is: a `file` of its module (Swift, C#), which sees the whole module,
+    /// or a `module` of its own (Python), which sees what it imports. The structure pack
+    /// finds cycles among modules, not files.
+    const FILE: &'static str = "file";
     /// Whether a name written in a type may name its members unqualified (Swift, C#),
     /// or only through its instance (`self.x`, Python).
     const MEMBERS_IN_SCOPE: bool = true;
@@ -287,7 +291,7 @@ fn place<S: Scopes>(
     let path: Arc<str> = file.name.into();
     let symbol = graph.add(NewSymbol {
         id: file.name.to_owned(),
-        kind: SymbolKind::Namespace("file"),
+        kind: SymbolKind::Namespace(S::FILE),
         name: base_name(file.name).to_owned(),
         parent: Some(unit),
         location: Some(Location {

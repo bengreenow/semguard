@@ -279,3 +279,33 @@ fn names_resolve_through_modules_imports_and_self() {
         assert!(refs.contains(&row.to_owned()), "{row} not in {refs:#?}");
     }
 }
+
+#[test]
+fn a_python_file_is_a_module_and_two_that_import_each_other_are_a_cycle() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "src/app/__init__.py", "");
+    write(
+        root,
+        "src/app/orders.py",
+        "from .prices import total\n\ndef place():\n    return total()\n",
+    );
+    write(
+        root,
+        "src/app/prices.py",
+        "from .orders import place\n\ndef total():\n    return place()\n",
+    );
+    let mut graph = Graph::new();
+    load(root).resolve_into(&mut graph);
+    let facts = core_facts(&graph).facts;
+    let symbols = rows(&facts, "symbol");
+    assert!(
+        symbols.contains(&"src/app/orders.py module orders.py".to_owned()),
+        "{symbols:?}"
+    );
+    assert_eq!(rows(&facts, "scc"), ["py:src 0 2"]);
+    assert_eq!(
+        rows(&facts, "scc_member"),
+        ["0 src/app/orders.py", "0 src/app/prices.py"]
+    );
+}
