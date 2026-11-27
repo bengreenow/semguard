@@ -8,36 +8,35 @@
 //! `anvil server`, started if none runs, as `anvil check`'s is. The rest is this
 //! binary's, which is the server's build.
 //!
-//! The protocol is JSON-RPC 2.0, a message a line. anvil answers `initialize`, `ping`,
-//! `tools/list` and `tools/call`, and has no resources, prompts or notifications of its
+//! The protocol is the official Rust SDK's (`rmcp`), on stdin and stdout: anvil is a
+//! `ServerHandler` with one tool, and has no resources, prompts or notifications of its
 //! own.
 
 mod api;
 mod script;
 
 use std::fmt::Write as _;
-use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use anvil_check::CacheMode;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::Result;
 
-/// The protocol revisions anvil speaks, newest first: it answers in the client's if it's
-/// one of these, else in the newest.
-const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
-
-const PARSE_ERROR: i64 = -32700;
-const METHOD_NOT_FOUND: i64 = -32601;
-const INVALID_PARAMS: i64 = -32602;
-
-/// What every tool call is answered in: the project it's about, unless it names another,
-/// and where checks go.
-pub struct Context {
+/// What every script runs in: the project it's about, unless it names another, and
+/// where checks go.
+#[derive(Clone)]
+pub struct Anvil {
     pub root: PathBuf,
     pub cache: CacheMode,
 }
@@ -45,63 +44,59 @@ pub struct Context {
 /// Answers messages on stdin until it closes.
 ///
 /// # Errors
-/// If stdin or stdout fail.
+/// If stdin or stdout fail, or the client's first message isn't `initialize`.
 pub fn run(root: PathBuf, cache: CacheMode) -> Result<ExitCode> {
-    let cx = Context { root, cache };
-    let stdin = io::stdin();
-    let mut stdout = io::stdout();
-    for line in stdin.lock().lines() {
-        let line = line?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        if let Some(response) = answer(&cx, &line) {
-            let mut text = serde_json::to_string(&response)?;
-            text.push('\n');
-            stdout.write_all(text.as_bytes())?;
-            stdout.flush()?;
-        }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let server = Anvil { root, cache }
+            .serve(rmcp::transport::stdio())
+            .await
+            .map_err(|err| err.to_string())?;
+        server.waiting().await.map_err(|err| err.to_string())?;
+        Ok(ExitCode::SUCCESS)
+    })
+}
+
+impl ServerHandler for Anvil {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("anvil", env!("CARGO_PKG_VERSION")))
+            .with_instructions(INSTRUCTIONS)
     }
-    Ok(ExitCode::SUCCESS)
-}
 
-/// The response to a message, or `None` for a notification.
-fn answer(cx: &Context, line: &str) -> Option<Value> {
-    let message: Value = match serde_json::from_str(line) {
-        Ok(message) => message,
-        Err(err) => return Some(error(&Value::Null, PARSE_ERROR, &err.to_string())),
-    };
-    let id = message.get("id")?.clone();
-    let method = message.get("method").and_then(Value::as_str).unwrap_or("");
-    let params = message.get("params").cloned().unwrap_or(Value::Null);
-    Some(match method {
-        "initialize" => result(&id, &initialize(&params)),
-        "ping" => result(&id, &json!({})),
-        "tools/list" => result(&id, &json!({ "tools": [tool()] })),
-        "tools/call" => match call(cx, &params) {
-            Ok(called) => result(&id, &called),
-            Err(message) => error(&id, INVALID_PARAMS, &message),
-        },
-        other => error(
-            &id,
-            METHOD_NOT_FOUND,
-            &format!("anvil has no method `{other}`"),
-        ),
-    })
-}
+    fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = std::result::Result<ListToolsResult, ErrorData>> + Send + '_ {
+        std::future::ready(Ok(ListToolsResult::with_all_items(vec![tool()])))
+    }
 
-fn initialize(params: &Value) -> Value {
-    let asked = params.get("protocolVersion").and_then(Value::as_str);
-    let version = PROTOCOL_VERSIONS
-        .iter()
-        .find(|version| Some(**version) == asked)
-        .unwrap_or(&PROTOCOL_VERSIONS[0]);
-    json!({
-        "protocolVersion": version,
-        "capabilities": { "tools": { "listChanged": false } },
-        "serverInfo": { "name": "anvil", "version": env!("CARGO_PKG_VERSION") },
-        "instructions": INSTRUCTIONS,
-    })
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> std::result::Result<CallToolResponse, ErrorData> {
+        if request.name != "execute" {
+            return Err(ErrorData::invalid_params(
+                format!("anvil has no tool `{}`; it has `execute`", request.name),
+                None,
+            ));
+        }
+        let arguments = Value::Object(request.arguments.unwrap_or_default());
+        let execute: Execute = serde_json::from_value(arguments)
+            .map_err(|err| ErrorData::invalid_params(format!("arguments: {err}"), None))?;
+        let anvil = self.clone();
+        // A script blocks while it runs, and its engine isn't `Send`: it runs, and is
+        // made, on a thread of its own.
+        let said = tokio::task::spawn_blocking(move || anvil.execute(&execute))
+            .await
+            .map_err(|err| ErrorData::internal_error(err.to_string(), None))?
+            .map_err(|err| ErrorData::invalid_params(err, None))?;
+        Ok(said.into())
+    }
 }
 
 const INSTRUCTIONS: &str = "anvil checks a project's rules: Datalog over its program's \
@@ -132,26 +127,30 @@ The script has these globals:\n\n";
 const DECLARATIONS: &str = include_str!("mcp/anvil.d.ts");
 
 /// `execute`, as `tools/list` has it.
-fn tool() -> Value {
-    json!({
-        "name": "execute",
-        "description": format!("{DESCRIPTION}```ts\n{DECLARATIONS}```\n"),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "description": "JavaScript: the body of an async function.",
-                },
-                "root": {
-                    "type": "string",
-                    "description": "The project's root, if not the one anvil mcp was started in. Relative to that one.",
-                },
+fn tool() -> Tool {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "JavaScript: the body of an async function.",
             },
-            "required": ["code"],
-            "additionalProperties": false,
+            "root": {
+                "type": "string",
+                "description": "The project's root, if not the one anvil mcp was started in. Relative to that one.",
+            },
         },
-    })
+        "required": ["code"],
+        "additionalProperties": false,
+    });
+    let Value::Object(schema) = schema else {
+        unreachable!("a schema is an object")
+    };
+    Tool::new(
+        "execute",
+        format!("{DESCRIPTION}```ts\n{DECLARATIONS}```\n"),
+        Arc::new(schema),
+    )
 }
 
 #[derive(Deserialize)]
@@ -161,53 +160,41 @@ struct Execute {
     root: Option<PathBuf>,
 }
 
-/// A tool's answer: what the script said, flagged as an error if it failed, as MCP has
-/// tool errors reported to the model rather than as protocol errors.
-fn call(cx: &Context, params: &Value) -> std::result::Result<Value, String> {
-    let name = params
-        .get("name")
-        .and_then(Value::as_str)
-        .ok_or("tools/call needs a tool's `name`")?;
-    if name != "execute" {
-        return Err(format!("anvil has no tool `{name}`; it has `execute`"));
-    }
-    let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
-    let execute: Execute =
-        serde_json::from_value(arguments).map_err(|err| format!("arguments: {err}"))?;
-    let root = match &execute.root {
-        Some(root) => std::path::absolute(cx.root.join(root)).map_err(|err| err.to_string())?,
-        None => cx.root.clone(),
-    };
-    let cache = cx.cache.clone();
-    let host = move |function: &str, arguments: Value| {
-        let asked = api::Asked {
-            root: &root,
-            cache: &cache,
+impl Anvil {
+    /// What the script said, flagged as an error if it failed, as MCP has tool errors
+    /// reported to the model rather than as protocol errors; or why it couldn't run.
+    fn execute(&self, execute: &Execute) -> std::result::Result<CallToolResult, String> {
+        let root = match &execute.root {
+            Some(root) => {
+                std::path::absolute(self.root.join(root)).map_err(|err| err.to_string())?
+            }
+            None => self.root.clone(),
         };
-        api::call(&asked, function, arguments)
-    };
-    let functions = script::Api {
-        namespace: "anvil",
-        functions: api::FUNCTIONS,
-    };
-    let ran = script::run(&execute.code, &functions, Rc::new(host));
-    let mut text = ran.output;
-    if let Some(error) = &ran.error {
-        let _ = writeln!(text, "Error: {error}");
+        let cache = self.cache.clone();
+        let host = move |function: &str, arguments: Value| {
+            let asked = api::Asked {
+                root: &root,
+                cache: &cache,
+            };
+            api::call(&asked, function, arguments)
+        };
+        let functions = script::Api {
+            namespace: "anvil",
+            functions: api::FUNCTIONS,
+        };
+        let ran = script::run(&execute.code, &functions, Rc::new(host));
+        let mut text = ran.output;
+        if let Some(error) = &ran.error {
+            let _ = writeln!(text, "Error: {error}");
+        }
+        if text.is_empty() {
+            text.push_str("The script said nothing: `return` or `text()` what you want to see.\n");
+        }
+        let content = vec![ContentBlock::text(text)];
+        Ok(if ran.error.is_some() {
+            CallToolResult::error(content)
+        } else {
+            CallToolResult::success(content)
+        })
     }
-    if text.is_empty() {
-        text.push_str("The script said nothing: `return` or `text()` what you want to see.\n");
-    }
-    Ok(json!({
-        "content": [{ "type": "text", "text": text }],
-        "isError": ran.error.is_some(),
-    }))
-}
-
-fn result(id: &Value, result: &Value) -> Value {
-    json!({ "jsonrpc": "2.0", "id": id, "result": result })
-}
-
-fn error(id: &Value, code: i64, message: &str) -> Value {
-    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }

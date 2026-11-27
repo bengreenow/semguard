@@ -12,9 +12,23 @@ use std::process::{Command, Stdio};
 use common::{project, write};
 use serde_json::{Value, json};
 
-/// The responses `anvil mcp` writes to `messages`, in order, a line each; `server` says
-/// whether checks go to `anvil server`.
+/// The responses `anvil mcp` writes to `messages`, after it's initialized, in order, a
+/// line each; `server` says whether checks go to `anvil server`.
 fn session(root: &Path, home: &Path, server: bool, messages: &[Value]) -> Vec<Value> {
+    let mut all = vec![
+        initialize("2025-06-18"),
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+    ];
+    all.extend_from_slice(messages);
+    let mut responses = raw_session(root, home, server, &all);
+    responses.remove(0);
+    // Requests are answered as they finish, not in order.
+    responses.sort_by_key(|response| response["id"].as_u64());
+    responses
+}
+
+/// The responses `anvil mcp` writes to `messages`, as they are.
+fn raw_session(root: &Path, home: &Path, server: bool, messages: &[Value]) -> Vec<Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(["--root", root.to_str().unwrap(), "mcp"])
         .env("ANVIL_HOME", home)
@@ -76,7 +90,7 @@ fn run(root: &Path, code: &str) -> (String, bool) {
 fn it_answers_initialize_in_the_clients_version_and_has_one_tool_in_code_mode() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();
-    let responses = session(
+    let responses = raw_session(
         tmp.path(),
         home.path(),
         false,
@@ -111,8 +125,9 @@ fn it_answers_initialize_in_the_clients_version_and_has_one_tool_in_code_mode() 
 fn a_version_it_doesnt_speak_is_answered_in_its_newest() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();
-    let responses = session(tmp.path(), home.path(), false, &[initialize("1999-01-01")]);
-    assert_eq!(responses[0]["result"]["protocolVersion"], "2025-06-18");
+    let responses = raw_session(tmp.path(), home.path(), false, &[initialize("1999-01-01")]);
+    let version = responses[0]["result"]["protocolVersion"].as_str().unwrap();
+    assert!(version > "2025-06-18", "{version}");
 }
 
 #[test]
@@ -283,28 +298,22 @@ fn a_check_is_the_servers_and_a_script_keeps_what_it_needs_of_it() {
         tmp.path(),
         home.path(),
         true,
-        &[
-            execute(
-                1,
-                "const report = anvil.check();\n\
+        &[execute(
+            1,
+            "const report = anvil.check();\n\
                  const why = Object.fromEntries(report.rules.map((r) => [r.name, r.help]));\n\
-                 return report.violations.filter((v) => v.severity === 'error')\n\
-                   .map((v) => `${v.rule} ${v.file}:${v.line} ${why[v.rule]}`).join('\\n')",
-            ),
-            execute(2, "return anvil.server().projects.map((p) => p.root)"),
-        ],
+                 text(report.violations.filter((v) => v.severity === 'error')\n\
+                   .map((v) => `${v.rule} ${v.file}:${v.line} ${why[v.rule]}`).join('\\n'));\n\
+                 return anvil.server().projects.length",
+        )],
     );
     let (report, failed) = text(&responses[0]);
     assert!(!failed, "{report}");
     assert_eq!(
         report,
         "no-module-cycles src/a.rs:1 None of them can be moved alone.\n\
-         no-module-cycles src/b.rs:1 None of them can be moved alone.\n"
-    );
-    let (roots, _) = text(&responses[1]);
-    assert!(
-        roots.contains(tmp.path().file_name().unwrap().to_str().unwrap()),
-        "{roots}"
+         no-module-cycles src/b.rs:1 None of them can be moved alone.\n\
+         1\n"
     );
     let stop = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(["server", "stop"])

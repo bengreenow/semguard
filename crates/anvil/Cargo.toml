@@ -15,10 +15,12 @@ anvil-graph.workspace = true
 anvil-server.workspace = true
 anvil-ts.workspace = true
 clap.workspace = true
+rmcp.workspace = true
 rquickjs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+tokio = { workspace = true, features = ["io-std", "macros"] }
 
 [dev-dependencies]
 protobuf.workspace = true

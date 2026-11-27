@@ -90,10 +90,14 @@ The tool's `root` argument asks about another project than the one
 
 ### Architecture and boundaries
 
-- `crates/anvil/src/mcp.rs`: the protocol, as in RFD0011. `tools/list` has
-  `execute`, whose description is a paragraph, an example and
-  `anvil.d.ts`. `tools/call` of any other tool is a protocol error
-  (-32602): "anvil has no tool `x`; it has `execute`".
+- `crates/anvil/src/mcp.rs`: the protocol, now the official Rust SDK's
+  (`rmcp` 3.12, stdio transport) rather than RFD0011's hand-written
+  JSON-RPC. `Anvil` is an `rmcp::ServerHandler`: `initialize` and the
+  protocol revision are `rmcp`'s, `tools/list` has `execute`, whose
+  description is a paragraph, an example and `anvil.d.ts`, and `tools/call`
+  of any other tool is a protocol error (-32602): "anvil has no tool `x`;
+  it has `execute`". Requests are answered concurrently, each script on a
+  blocking thread of its own, so responses come as they finish.
 - `crates/anvil/src/mcp/script.rs`: the sandbox, QuickJS through
   `rquickjs` 0.14. Each call gets a new runtime with a 256 MiB memory limit
   and an interrupt handler that ends the script 300 s after it started. The
@@ -159,6 +163,24 @@ and counted the Rust syntax relations. It answered in 176 ms.
 - **Datalog as the script.** `query` already runs Datalog, but a check's
   report, the packs and the guide aren't facts, and filtering a report
   isn't a rule.
+- **leostera/agents' `codemode` crate** (0.3.0), which runs
+  `async () => {..}` closures on deno_core with native functions. A probe
+  with one native function and a million-step loop:
+
+  | | `codemode` (V8) | `rquickjs` (QuickJS) |
+  | --- | --- | --- |
+  | probe binary | 62.3 MB | 1.6 MB |
+  | a run, warm | 9-10 ms | 17 ms |
+
+  V8 is faster at the loop, but no anvil script loops much, and it would
+  triple anvil's binary, which `setup-anvil` downloads on every CI run.
+  It also gives every script `fetch` and `env` (and `Deno.core.ops`),
+  has no deadline, doesn't capture `console`, and depends on
+  `deno_core = "0"`, which resolved to a release whose `temporal_rs`
+  didn't build against the newest `icu_calendar` until the icu crates were
+  pinned. `script.rs` is the one module that knows the engine, so
+  `codemode` can replace it once fetch and env are opt-in and it has a
+  deadline.
 - **Boa, a JavaScript engine in Rust.** It needs no C compiler. It wasn't
   measured: QuickJS is what pi's codemode runs, and starts a runtime per
   script cheaply enough for a tool call.
