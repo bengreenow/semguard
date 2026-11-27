@@ -33,8 +33,8 @@ pub fn relations() -> Vec<Documented> {
 fn kinds(relation: &str) -> Vec<&'static str> {
     match relation {
         "rust:syntax" => anvil_lang_rust::syntax_kinds(),
-        "swift:syntax" => anvil_sitter::swift::SITES.to_vec(),
-        "cs:syntax" => anvil_sitter::csharp::SITES.to_vec(),
+        "swift:syntax" => anvil_lang_swift::SITES.to_vec(),
+        "cs:syntax" => anvil_lang_csharp::SITES.to_vec(),
         "ts:syntax" => anvil_lang_ts::SYNTAX_KINDS.to_vec(),
         _ => Vec::new(),
     }

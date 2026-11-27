@@ -49,7 +49,7 @@ impl Summarized for LoadedFile {
     }
 }
 
-impl Summarized for anvil_sitter::Source {
+impl<F: anvil_lang::Frontend> Summarized for anvil_lang::Source<F> {
     fn name(&self) -> &str {
         &self.name
     }
@@ -59,7 +59,7 @@ impl Summarized for anvil_sitter::Source {
     }
 
     fn facts(&self) -> FactSet {
-        anvil_sitter::Source::facts(self)
+        anvil_lang::Source::facts(self)
     }
 }
 

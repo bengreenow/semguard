@@ -222,7 +222,10 @@ impl Language {
         if anvil_lang_rust::is_syntax(relation) {
             return Some(Self::Rust);
         }
-        anvil_sitter::syntax_of(relation).map(Self::of_sitter)
+        if anvil_lang::is_syntax::<anvil_lang_swift::Swift>(relation) {
+            return Some(Self::Swift);
+        }
+        anvil_lang::is_syntax::<anvil_lang_csharp::CSharp>(relation).then_some(Self::CSharp)
     }
 
     /// Whether a rule that reads this language's syntax one file at a time may read
@@ -232,16 +235,8 @@ impl Language {
             Self::TypeScript => anvil_lang_ts::of_a_file(relation),
             // A Rust file's facts are its syntax alone.
             Self::Rust => anvil_lang_rust::is_syntax(relation),
-            Self::Swift => anvil_sitter::of_a_file(anvil_sitter::Language::Swift, relation),
-            Self::CSharp => anvil_sitter::of_a_file(anvil_sitter::Language::CSharp, relation),
-        }
-    }
-
-    #[must_use]
-    pub const fn of_sitter(language: anvil_sitter::Language) -> Self {
-        match language {
-            anvil_sitter::Language::Swift => Self::Swift,
-            anvil_sitter::Language::CSharp => Self::CSharp,
+            Self::Swift => anvil_lang::of_a_file::<anvil_lang_swift::Swift>(relation),
+            Self::CSharp => anvil_lang::of_a_file::<anvil_lang_csharp::CSharp>(relation),
         }
     }
 }
@@ -263,8 +258,8 @@ pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clon
         .iter()
         .chain(anvil_lang_rust::RELATIONS)
         .chain(anvil_scip::RELATIONS)
-        .chain(anvil_sitter::facts::SWIFT)
-        .chain(anvil_sitter::facts::CSHARP)
+        .chain(anvil_lang_swift::SYNTAX)
+        .chain(anvil_lang_csharp::SYNTAX)
         .chain(anvil_lang_ts::RELATIONS)
 }
 

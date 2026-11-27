@@ -4,8 +4,14 @@ Integration: direct to main (rebase, test, fast-forward).
 
 Commits are [Conventional Commits](https://www.conventionalcommits.org):
 `type(scope): summary`, with the crate or area as the scope (`graph`,
-`rust`, `ts`, `sitter`, `store`, `cache`, `check`, `server`, `cli`, `packs`, `pi`, `plugins`, `site`, `ci`, `bench`). A body says why. Run `cargo fmt`
-before committing.
+`lang`, `rust`, `ts`, `swift`, `csharp`, `python`, `store`, `cache`,
+`check`, `server`, `cli`, `packs`, `pi`, `plugins`, `site`, `ci`, `bench`).
+A body says why. Run `cargo fmt` before committing.
+
+- A language anvil reads is one crate, `crates/anvil-lang-<language>`. Those
+  summarized one file at a time (Swift, C#, Python) implement
+  `anvil_lang::Frontend`; `anvil-lang` is what they share. Bump a frontend's
+  `VERSION` whenever what it extracts changes.
 
 - `cargo test` runs every crate's tests, including `anvil check` on anvil
   itself: the `rust` and `structure` packs, and the rules about anvil's own

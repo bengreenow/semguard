@@ -6,7 +6,10 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
+use anvil_lang::Frontend;
+use anvil_lang_csharp::CSharp;
 use anvil_lang_rust::{FileStats, MethodCallSite};
+use anvil_lang_swift::Swift;
 use anvil_lang_ts::{Extraction, Syntax};
 use anvil_store::{FactDb, StoreError};
 
@@ -20,6 +23,7 @@ use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::severity::Severity;
 use crate::store::Facts;
+use crate::summarized::Summarizes;
 use crate::{syntax_files, types, typescript};
 
 #[derive(Debug, thiserror::Error)]
@@ -107,7 +111,7 @@ impl Stages {
     }
 
     /// Runs `f` as the stage `stage`.
-    fn time<T>(&mut self, stage: &'static str, f: impl FnOnce() -> T) -> T {
+    fn time<T>(&mut self, stage: impl Into<String>, f: impl FnOnce() -> T) -> T {
         let started = Instant::now();
         let value = f();
         self.push(stage, started.elapsed());
@@ -264,7 +268,8 @@ impl Report {
     pub fn extract(&self) -> Duration {
         self.stages.sum("cache.")
             + self.stages.sum("rust.")
-            + self.stages.sum("sitter.")
+            + self.stages.sum("swift.")
+            + self.stages.sum("csharp.")
             + self.stages.sum("ts.")
     }
 
@@ -458,15 +463,20 @@ impl Project {
         };
         stages.time("cache.save", || files.save());
         let home = project.as_ref().map(|(home, id)| (*home, id));
-        if languages.sitter().any() {
-            let place = Place {
-                tree,
-                home,
-                files: &[],
-            };
-            let sitter = self.analyze_sitter(&place, inputs, wanted, &mut stages, &mut graph)?;
-            add_files(&mut file_stats, sitter.files);
-            checked.extend(sitter.checked);
+        let place = Place {
+            tree,
+            home,
+            files: &[],
+        };
+        for summarized in [
+            self.analyze_summarized::<Swift>(&place, inputs, wanted, &mut stages, &mut graph)?,
+            self.analyze_summarized::<CSharp>(&place, inputs, wanted, &mut stages, &mut graph)?,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            add_files(&mut file_stats, summarized.files);
+            checked.extend(summarized.checked);
         }
         stages.time("derive", || {
             let wanted = |relation: &str| wanted.references.contains(&relation);
@@ -533,53 +543,46 @@ impl Project {
         })
     }
 
-    /// The Swift and C# of the tree at `place`: its symbols and what their names resolve
-    /// to, into `graph`, and what the rules that read one file at a time find in its
-    /// files.
-    fn analyze_sitter(
+    /// The files of `F` in the tree at `place`, if the project has it: their symbols and
+    /// what their names resolve to, into `graph`, and what the rules that read one file
+    /// at a time find in them.
+    fn analyze_summarized<F: Summarizes>(
         &self,
         place: &Place<'_>,
         inputs: &Inputs,
         wanted: &Wanted,
         stages: &mut Stages,
         graph: &mut Graph,
-    ) -> Result<Sitter, Error> {
+    ) -> Result<Option<Summarized>, Error> {
+        if !F::is_read(self.config.languages) {
+            return Ok(None);
+        }
         let files = match place.home {
             Some((home, id)) => {
-                FileCache::open(home, id, place.tree, &anvil_sitter::extractor_key())
+                FileCache::open(home, id, place.tree, &anvil_lang::extractor_key::<F>())
             }
             None => FileCache::disabled(),
         };
         let excluded = |path: &str| self.config.excludes(path);
-        let languages = self.config.languages.sitter();
-        let project = stages.time("sitter.load", || {
-            anvil_sitter::load(place.tree, &files, &excluded, inputs, languages)
+        let project = stages.time(format!("{}.load", F::NAME), || {
+            anvil_lang::load::<F>(place.tree, &files, &excluded, inputs)
         });
-        stages.time("sitter.resolve", || project.resolve_into(graph));
+        stages.time(format!("{}.resolve", F::NAME), || {
+            project.resolve_into(graph);
+        });
         let started = Instant::now();
-        let mut checked = Checked::default();
-        for language in [
-            anvil_sitter::Language::Swift,
-            anvil_sitter::Language::CSharp,
-        ] {
-            let ours = Language::of_sitter(language);
-            let checks = FileChecks::new(&self.library, wanted.files.of_language(ours), ours);
-            let sources: Vec<&anvil_sitter::Source> = project
-                .sources
-                .iter()
-                .filter(|source| source.language == language)
-                .collect();
-            let kept_as = format!("{}-checked", language.prefix());
-            checked.extend(syntax_files::check(&checks, &sources, &files, &kept_as)?);
-        }
-        stages.push("sitter.files", started.elapsed());
+        let language = F::LANGUAGE;
+        let checks = FileChecks::new(&self.library, wanted.files.of_language(language), language);
+        let kept_as = format!("{}-checked", F::PREFIX);
+        let checked = syntax_files::check(&checks, &project.sources, &files, &kept_as)?;
+        stages.push(format!("{}.files", F::NAME), started.elapsed());
         stages.time("cache.save", || files.save());
         let files = FileStats {
             by_stat: project.files.by_stat,
             by_content: project.files.by_content,
             computed: project.files.computed,
         };
-        Ok(Sitter { files, checked })
+        Ok(Some(Summarized { files, checked }))
     }
 
     /// Adds to `facts` the type facts of the Rust tree at `tree`: what its method calls
@@ -785,32 +788,26 @@ impl Project {
                 }
                 answers
             }
-            Language::Swift | Language::CSharp => {
-                self.query_sitter_files(&checks, language, inputs)?
-            }
+            Language::Swift => self.query_summarized::<Swift>(&checks, inputs)?,
+            Language::CSharp => self.query_summarized::<CSharp>(&checks, inputs)?,
             Language::TypeScript | Language::Rust => Vec::new(),
         };
         answers.sort();
         Ok(answers)
     }
 
-    /// The answers to `checks` in each Swift or C# file: summarized now, nothing kept.
-    fn query_sitter_files(
+    /// The answers to `checks` in each of `F`'s files: summarized now, nothing kept.
+    fn query_summarized<F: Summarizes>(
         &self,
         checks: &FileChecks<'_>,
-        language: Language,
         inputs: &Inputs,
     ) -> Result<Vec<Vec<(String, crate::Binding)>>, Error> {
-        let languages = anvil_sitter::Languages {
-            swift: language == Language::Swift && self.config.languages.swift,
-            csharp: language == Language::CSharp && self.config.languages.csharp,
-        };
-        if !languages.any() {
+        if !F::is_read(self.config.languages) {
             return Ok(Vec::new());
         }
         let excluded = |path: &str| self.config.excludes(path);
         let files = FileCache::disabled();
-        let project = anvil_sitter::load(&self.root, &files, &excluded, inputs, languages);
+        let project = anvil_lang::load::<F>(&self.root, &files, &excluded, inputs);
         let mut answers = Vec::new();
         for source in &project.sources {
             for found in checks.check(&source.facts())? {
@@ -837,12 +834,11 @@ impl Project {
     /// If it can't be read.
     pub fn file_facts(&self, path: &str, inputs: &Inputs) -> Result<FactSet, Error> {
         let full = self.root.join(path);
-        if anvil_sitter::Language::of_path(path).is_some() {
-            let text = inputs.read_to_string(&full).map_err(|source| Error::Read {
-                path: full.clone(),
-                source,
-            })?;
-            return Ok(anvil_sitter::file_facts(path, &text).unwrap_or_default());
+        if Swift::reads(path) {
+            return summarized_file_facts::<Swift>(path, &full, inputs);
+        }
+        if CSharp::reads(path) {
+            return summarized_file_facts::<CSharp>(path, &full, inputs);
         }
         let rust = Path::new(path)
             .extension()
@@ -930,8 +926,9 @@ impl<'r> FileRules<'r> {
     }
 }
 
-/// A tree's Swift and C#: how its files were found, and what their checks found.
-struct Sitter {
+/// A tree's files of a summarized language: how they were found, and what their checks
+/// found.
+struct Summarized {
     files: FileStats,
     checked: Checked,
 }
@@ -974,6 +971,20 @@ struct TypeScript {
     files: FileStats,
     db: Option<Arc<FactDb>>,
     checked: Checked,
+}
+
+/// Every fact of `F`'s file at `path` (relative to the root; `full` from here), its
+/// syntax too: summarized now.
+fn summarized_file_facts<F: Frontend>(
+    path: &str,
+    full: &Path,
+    inputs: &Inputs,
+) -> Result<FactSet, Error> {
+    let text = inputs.read_to_string(full).map_err(|source| Error::Read {
+        path: full.to_path_buf(),
+        source,
+    })?;
+    Ok(anvil_lang::file_facts::<F>(path, &text))
 }
 
 /// Adds to `total` how `more` files were looked at.

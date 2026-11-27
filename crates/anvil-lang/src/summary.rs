@@ -1,10 +1,8 @@
-//! A file summary: what one Swift or C# file declares, names, imports and says, from its
-//! text alone. Cached by content, so bump [`VERSION`] whenever what's extracted changes.
+//! A file summary: what one file declares, names, imports and says, from its text alone.
+//! Cached by content, so a language bumps its [`crate::Frontend::VERSION`] whenever what
+//! it extracts changes, and every language whenever this format does.
 
 use serde::{Deserialize, Serialize};
-
-/// The summary format's version: summaries of another are extracted again.
-pub const VERSION: u32 = 2;
 
 /// A declaration's index in its file's [`FileSummary::decls`].
 pub type DeclIx = u32;
@@ -15,7 +13,8 @@ pub struct FileSummary {
     pub decls: Vec<Decl>,
     /// Every name written that may be a declaration's: types, calls, bases.
     pub refs: Vec<NameRef>,
-    /// `import Module` (Swift) and `using` directives (C#).
+    /// `import Module` (Swift), `using` directives (C#), `import` and `from … import`
+    /// (Python).
     pub imports: Vec<Import>,
     /// Calls of a method on a value, `x.save()`: known by name only.
     pub calls: Vec<MemberCall>,
@@ -39,7 +38,8 @@ pub struct Decl {
     pub name: String,
     /// The declaration it's written in, if any.
     pub parent: Option<DeclIx>,
-    /// The C# namespace it's in (`App.Services`); `None` in Swift and C#'s global one.
+    /// The C# namespace it's in (`App.Services`); `None` in C#'s global one, and in
+    /// languages without namespaces.
     pub namespace: Option<String>,
     pub line: u32,
     /// How many lines it spans.
@@ -71,11 +71,11 @@ pub enum DeclKind {
     Function,
     /// A function of a type.
     Method,
-    /// A Swift `init`, a C# constructor.
+    /// A Swift `init`, a C# constructor, a Python `__init__`.
     Constructor,
     Property,
     Field,
-    /// A Swift `let` or `var` outside any type.
+    /// A variable outside any type: Swift's `let` or `var`, a Python module's assignment.
     Variable,
     Event,
     /// An enum's case.
@@ -173,14 +173,18 @@ pub enum NameUse {
 }
 
 /// `import Foundation`; `using System.Text;`, `using static System.Math;`,
-/// `using Json = System.Text.Json;`.
+/// `using Json = System.Text.Json;`; `import os.path`, `from ..models import User as U`
+/// (the path `models.User`, the level 2, the alias `U`), `from x import *`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Import {
     pub path: Vec<String>,
-    /// The name a C# `using X = ...;` gives it.
+    /// The name it's bound to: C#'s `using X = ...;`, Python's `as X`, or the name a
+    /// Python `from … import name` binds.
     pub alias: Option<String>,
-    /// A C# `using static`: the type's members are named without it.
+    /// Its members are named without it: C#'s `using static`, Python's `import *`.
     pub is_static: bool,
+    /// How many packages up a Python relative import starts (`from ..x`): 0 for none.
+    pub level: u32,
     pub line: u32,
 }
 
@@ -211,7 +215,7 @@ pub struct Argument {
     pub line: u32,
 }
 
-/// A pattern of how code is written, as `swift:syntax` and `cs:syntax` have it.
+/// A pattern of how code is written, as a language's `syntax` relation has it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Site {
     pub scope: Option<DeclIx>,
@@ -223,7 +227,8 @@ pub struct Site {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Comment {
     pub kind: CommentKind,
-    /// Its text without its markers (`//`, `///`, `/* */`) and the space after them.
+    /// Its text without its markers (`//`, `///`, `/* */`, `#`, `"""`) and the space
+    /// after them.
     pub text: String,
     pub line: u32,
     /// The first line of the code it leads, if it's alone on its lines.

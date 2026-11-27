@@ -1,27 +1,25 @@
-//! What Swift's and C#'s extraction share: the walk's state (the declaration it's in, how
-//! deep its control flow nests, which names are its locals) and what a file's comments
-//! say.
+//! What every summarized language's extraction shares: the walk's state (the
+//! declaration it's in, how deep its control flow nests, which names are its locals),
+//! whatever parses the file.
 
-use std::ops::Range;
-
-use anvil_graph::comments::{self, Lines};
 use rustc_hash::FxHashSet;
-use tree_sitter::{Language, Node, Parser, Tree};
 
 use crate::summary::{
-    Comment, CommentKind, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef,
-    NameUse, Param, Site, Unknown,
+    Comment, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef, NameUse, Param,
+    Site, Unknown,
 };
 
 /// Past this depth a file's tree isn't looked in: generated code can nest an expression
 /// deeper than a thread's stack allows walking.
 const DEEPEST: u32 = 1_000;
 
-/// `text` parsed with `language`, if tree-sitter could (it gives up only when cancelled).
-pub fn parse(text: &str, language: &Language) -> Option<Tree> {
-    let mut parser = Parser::new();
-    parser.set_language(language).ok()?;
-    parser.parse(text, None)
+/// The lines something is written on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    /// Its first, from 1.
+    pub line: u32,
+    /// How many.
+    pub lines: u32,
 }
 
 /// What the names a declaration's body binds are.
@@ -72,14 +70,6 @@ impl<'t> Extractor<'t> {
         }
     }
 
-    pub fn text_of(&self, node: Node<'_>) -> &'t str {
-        &self.text[node.byte_range()]
-    }
-
-    pub fn line(node: Node<'_>) -> u32 {
-        u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX)
-    }
-
     /// The declaration the walk is in.
     pub fn scope(&self) -> Option<DeclIx> {
         self.frame().decl
@@ -106,18 +96,18 @@ impl<'t> Extractor<'t> {
             .map(|decl| self.summary.decls[decl as usize].kind)
     }
 
-    /// Declares `name` at `node`, in the declaration the walk is in.
-    pub fn declare(&mut self, kind: DeclKind, name: &str, node: Node<'_>) -> DeclIx {
+    /// Declares `name` written `at`, in the declaration the walk is in.
+    pub fn declare(&mut self, kind: DeclKind, name: &str, at: impl Into<Span>) -> DeclIx {
+        let at = at.into();
         let ix = DeclIx::try_from(self.summary.decls.len()).unwrap_or(DeclIx::MAX);
-        let lines = node.end_position().row - node.start_position().row + 1;
         let top = self.scope().is_none();
         self.summary.decls.push(Decl {
             kind,
             name: name.to_owned(),
             parent: self.scope(),
             namespace: self.namespace.clone().filter(|_| top),
-            line: Self::line(node),
-            lines: u32::try_from(lines).unwrap_or(u32::MAX),
+            line: at.line,
+            lines: at.lines,
             nesting: 0,
             modifiers: Vec::new(),
             params: Vec::new(),
@@ -193,7 +183,13 @@ impl<'t> Extractor<'t> {
         self.frame_mut().locals.insert(name.to_owned());
     }
 
-    pub fn name_ref(&mut self, path: Vec<String>, kind: NameUse, unknown: Unknown, node: Node<'_>) {
+    pub fn name_ref(
+        &mut self,
+        path: Vec<String>,
+        kind: NameUse,
+        unknown: Unknown,
+        at: impl Into<Span>,
+    ) {
         if path.is_empty() || path.iter().any(String::is_empty) {
             return;
         }
@@ -202,35 +198,35 @@ impl<'t> Extractor<'t> {
             path,
             kind,
             unknown,
-            line: Self::line(node),
+            line: at.into().line,
         });
     }
 
-    pub fn member_call(&mut self, name: &str, node: Node<'_>) {
+    pub fn member_call(&mut self, name: &str, at: impl Into<Span>) {
         self.summary.calls.push(MemberCall {
             scope: self.scope(),
             name: name.to_owned(),
-            line: Self::line(node),
+            line: at.into().line,
         });
     }
 
     /// A call of `callee`, as written: `print`, `Greeter.shared.say`, `self.save`, or
     /// `.save` on a value that isn't a name.
-    pub fn callee(&mut self, callee: String, node: Node<'_>) {
+    pub fn callee(&mut self, callee: String, at: impl Into<Span>) {
         self.summary.callees.push(crate::summary::Callee {
             scope: self.scope(),
             callee,
-            line: Self::line(node),
+            line: at.into().line,
         });
     }
 
     /// An argument of a call of `callee` labeled or named `label`.
-    pub fn argument(&mut self, callee: &str, label: &str, node: Node<'_>) {
+    pub fn argument(&mut self, callee: &str, label: &str, at: impl Into<Span>) {
         self.summary.arguments.push(crate::summary::Argument {
             scope: self.scope(),
             callee: callee.to_owned(),
             label: label.to_owned(),
-            line: Self::line(node),
+            line: at.into().line,
         });
     }
 
@@ -241,11 +237,11 @@ impl<'t> Extractor<'t> {
             .any(|callee| callees.contains(&callee.as_str()))
     }
 
-    pub fn site(&mut self, kind: &str, node: Node<'_>) {
+    pub fn site(&mut self, kind: &str, at: impl Into<Span>) {
         self.summary.sites.push(Site {
             scope: self.scope(),
             kind: kind.to_owned(),
-            line: Self::line(node),
+            line: at.into().line,
         });
     }
 
@@ -253,73 +249,11 @@ impl<'t> Extractor<'t> {
         self.summary.imports.push(import);
     }
 
-    /// The summary, with the comments `tree` has (nodes of a kind in `kinds`) and where
-    /// it first fails to parse.
-    pub fn finish(mut self, tree: &Tree, kinds: &[&str]) -> FileSummary {
-        let root = tree.root_node();
-        let mut spans = Vec::new();
-        let mut error = None;
-        collect(root, kinds, &mut spans, &mut error);
-        self.summary.comments = file_comments(self.text, &spans);
-        self.summary.error = error.map(|line| format!("doesn't parse at line {line}"));
+    /// The summary, with the file's `comments` and where it first fails to parse.
+    pub fn finish(mut self, comments: Vec<Comment>, error: Option<String>) -> FileSummary {
+        self.summary.comments = comments;
+        self.summary.error = error;
         self.summary
-    }
-}
-
-/// Comment nodes, in order, and the line of the first error, by an explicit stack: a
-/// tree can be deeper than a thread's stack.
-fn collect(root: Node<'_>, kinds: &[&str], spans: &mut Vec<Range<usize>>, error: &mut Option<u32>) {
-    let mut cursor = root.walk();
-    loop {
-        let node = cursor.node();
-        if kinds.contains(&node.kind()) {
-            spans.push(node.byte_range());
-        } else if error.is_none() && node.is_error() {
-            // A missing node isn't a failure: tree-sitter-swift parses `()` with a
-            // zero-width one.
-            *error = Some(Extractor::line(node));
-        }
-        let descend = node.has_error() || node.child_count() > 0;
-        if descend && cursor.goto_first_child() {
-            continue;
-        }
-        while !cursor.goto_next_sibling() {
-            if !cursor.goto_parent() {
-                return;
-            }
-        }
-    }
-}
-
-/// What each comment of `text` at `spans` says.
-fn file_comments(text: &str, spans: &[Range<usize>]) -> Vec<Comment> {
-    let lines = Lines::of(text);
-    spans
-        .iter()
-        .enumerate()
-        .map(|(at, span)| {
-            let written = &text[span.clone()];
-            let kind = kind_of(written);
-            Comment {
-                kind,
-                text: comments::text(written),
-                line: lines.line_of(span.start),
-                code: comments::code_led(text, spans, at),
-            }
-        })
-        .collect()
-}
-
-/// `///` and `/** */` are documentation in Swift and C#.
-fn kind_of(comment: &str) -> CommentKind {
-    let doc_line = comment.starts_with("///") && !comment.starts_with("////");
-    let doc_block = comment.starts_with("/**") && !comment.starts_with("/***") && comment != "/**/";
-    if doc_line || doc_block {
-        CommentKind::Doc
-    } else if comment.starts_with("/*") {
-        CommentKind::Block
-    } else {
-        CommentKind::Line
     }
 }
 
@@ -331,28 +265,4 @@ pub fn squash(text: &str) -> String {
 /// Whether `name` is written as a type's is: `User`, not `user`.
 pub fn is_capitalized(name: &str) -> bool {
     name.chars().next().is_some_and(char::is_uppercase)
-}
-
-/// Each named child of `node`, with the field it's in.
-pub fn fields(node: Node<'_>) -> Vec<(Option<&'static str>, Node<'_>)> {
-    let mut cursor = node.walk();
-    let mut found = Vec::new();
-    if cursor.goto_first_child() {
-        loop {
-            let child = cursor.node();
-            if child.is_named() {
-                found.push((cursor.field_name(), child));
-            }
-            if !cursor.goto_next_sibling() {
-                break;
-            }
-        }
-    }
-    found
-}
-
-/// Each child of `node`, named or not.
-pub fn children(node: Node<'_>) -> Vec<Node<'_>> {
-    let mut cursor = node.walk();
-    node.children(&mut cursor).collect()
 }

@@ -44,7 +44,8 @@ impl<'a> FileChecks<'a> {
         let extractor = match language {
             Language::TypeScript => anvil_lang_ts::extractor_key(),
             Language::Rust => anvil_lang_rust::extractor_key(),
-            Language::Swift | Language::CSharp => anvil_sitter::extractor_key(),
+            Language::Swift => anvil_lang::extractor_key::<anvil_lang_swift::Swift>(),
+            Language::CSharp => anvil_lang::extractor_key::<anvil_lang_csharp::CSharp>(),
         };
         let rules: Vec<&Rule> = rules
             .iter()

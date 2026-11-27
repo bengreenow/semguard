@@ -2,8 +2,9 @@
 
 use tree_sitter::Node;
 
-use crate::extract::{self, Binds, Extractor, children, fields, is_capitalized, squash};
-use crate::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
+use anvil_lang::extract::{Binds, Extractor, is_capitalized, squash};
+use anvil_lang::sitter::{self, children, fields};
+use anvil_lang::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
 
 /// What `cs:syntax` has: how C# is written where a rule may care.
 pub const SITES: &[&str] = &[
@@ -41,7 +42,7 @@ pub const SITES: &[&str] = &[
 #[must_use]
 pub fn summarize(text: &str) -> FileSummary {
     let language = tree_sitter_c_sharp::LANGUAGE.into();
-    let Some(tree) = extract::parse(text, &language) else {
+    let Some(tree) = sitter::parse(text, &language) else {
         return FileSummary {
             error: Some("doesn't parse".to_owned()),
             ..FileSummary::default()
@@ -49,7 +50,7 @@ pub fn summarize(text: &str) -> FileSummary {
     };
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
-    x.finish(&tree, &["comment"])
+    x.finish_tree(&tree, &["comment"])
 }
 
 fn visit(x: &mut Extractor<'_>, node: Node<'_>) {
@@ -296,6 +297,7 @@ fn using(x: &mut Extractor<'_>, node: Node<'_>) {
         path,
         alias: alias.map(|alias| x.text_of(alias).to_owned()),
         is_static,
+        level: 0,
         line: Extractor::line(node),
     });
 }
@@ -327,7 +329,7 @@ fn primary_parameters(x: &mut Extractor<'_>, decl: DeclIx, list: Node<'_>) {
         let ty = parameter.child_by_field_name("type");
         let property = x.declare(DeclKind::Property, x.text_of(name), parameter);
         x.decl_mut(property).returns = ty.map(|ty| squash(x.text_of(ty)));
-        let param = crate::summary::Param {
+        let param = anvil_lang::summary::Param {
             name: x.text_of(name).to_owned(),
             ty: squash(ty.map_or("", |ty| x.text_of(ty))),
         };
@@ -459,7 +461,7 @@ fn attribute_arguments(x: &mut Extractor<'_>, decl: DeclIx, name: &str, attribut
     for argument in arguments {
         if let Some(label) = argument.child_by_field_name("name") {
             let label = x.text_of(label).to_owned();
-            x.summary.arguments.push(crate::summary::Argument {
+            x.summary.arguments.push(anvil_lang::summary::Argument {
                 scope: Some(decl),
                 callee: name.to_owned(),
                 label,

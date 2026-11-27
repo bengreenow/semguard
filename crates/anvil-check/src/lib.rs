@@ -12,6 +12,7 @@ pub mod project;
 pub mod rules;
 pub mod severity;
 pub mod store;
+pub mod summarized;
 pub mod syntax_files;
 pub mod types;
 pub mod typescript;

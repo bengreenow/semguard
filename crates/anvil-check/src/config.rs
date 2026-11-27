@@ -125,15 +125,6 @@ impl Languages {
             csharp: has("Directory.Build.props", &["sln", "slnx", "csproj"]),
         }
     }
-
-    /// The languages anvil reads with tree-sitter.
-    #[must_use]
-    pub const fn sitter(self) -> anvil_sitter::Languages {
-        anvil_sitter::Languages {
-            swift: self.swift,
-            csharp: self.csharp,
-        }
-    }
 }
 
 #[derive(Debug, Default, Deserialize)]

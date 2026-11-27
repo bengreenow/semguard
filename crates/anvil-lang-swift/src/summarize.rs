@@ -2,8 +2,9 @@
 
 use tree_sitter::Node;
 
-use crate::extract::{self, Binds, Extractor, children, fields, is_capitalized, squash};
-use crate::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
+use anvil_lang::extract::{Binds, Extractor, is_capitalized, squash};
+use anvil_lang::sitter::{self, children, fields};
+use anvil_lang::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
 
 /// What `swift:syntax` has: how Swift is written where a rule may care.
 pub const SITES: &[&str] = &[
@@ -27,7 +28,7 @@ pub const SITES: &[&str] = &[
 #[must_use]
 pub fn summarize(text: &str) -> FileSummary {
     let language = tree_sitter_swift::LANGUAGE.into();
-    let Some(tree) = extract::parse(text, &language) else {
+    let Some(tree) = sitter::parse(text, &language) else {
         return FileSummary {
             error: Some("doesn't parse".to_owned()),
             ..FileSummary::default()
@@ -35,7 +36,7 @@ pub fn summarize(text: &str) -> FileSummary {
     };
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
-    x.finish(&tree, &["comment", "multiline_comment"])
+    x.finish_tree(&tree, &["comment", "multiline_comment"])
 }
 
 fn visit(x: &mut Extractor<'_>, node: Node<'_>) {
@@ -211,6 +212,7 @@ fn import(x: &mut Extractor<'_>, node: Node<'_>) {
         path,
         alias: None,
         is_static: false,
+        level: 0,
         line: Extractor::line(node),
     });
 }

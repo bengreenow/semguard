@@ -109,10 +109,12 @@ version = "0.1.0"
 dependencies = [
  "anvil-cache",
  "anvil-graph",
+ "anvil-lang",
+ "anvil-lang-csharp",
  "anvil-lang-rust",
+ "anvil-lang-swift",
  "anvil-lang-ts",
  "anvil-scip",
- "anvil-sitter",
  "anvil-store",
  "async-trait",
  "datafox",
@@ -137,6 +139,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "anvil-lang"
+version = "0.1.0"
+dependencies = [
+ "anvil-cache",
+ "anvil-graph",
+ "rayon",
+ "rustc-hash",
+ "serde",
+ "tree-sitter",
+]
+
+[[package]]
+name = "anvil-lang-csharp"
+version = "0.1.0"
+dependencies = [
+ "anvil-cache",
+ "anvil-graph",
+ "anvil-lang",
+ "rustc-hash",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-c-sharp",
+]
+
+[[package]]
 name = "anvil-lang-rust"
 version = "0.1.0"
 dependencies = [
@@ -153,6 +180,19 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml",
+]
+
+[[package]]
+name = "anvil-lang-swift"
+version = "0.1.0"
+dependencies = [
+ "anvil-cache",
+ "anvil-graph",
+ "anvil-lang",
+ "rustc-hash",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-swift",
 ]
 
 [[package]]
@@ -201,23 +241,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "anvil-sitter"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "ignore",
- "rayon",
- "rustc-hash",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
- "tree-sitter",
- "tree-sitter-c-sharp",
- "tree-sitter-swift",
 ]
 
 [[package]]

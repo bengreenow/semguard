@@ -12,12 +12,14 @@ repository = "https://github.com/leostera/anvil"
 anvil-cache = { path = "crates/anvil-cache" }
 anvil-check = { path = "crates/anvil-check" }
 anvil-graph = { path = "crates/anvil-graph" }
+anvil-lang = { path = "crates/anvil-lang" }
+anvil-lang-csharp = { path = "crates/anvil-lang-csharp" }
 anvil-lang-rust = { path = "crates/anvil-lang-rust" }
+anvil-lang-swift = { path = "crates/anvil-lang-swift" }
+anvil-lang-ts = { path = "crates/anvil-lang-ts" }
 anvil-scip = { path = "crates/anvil-scip" }
 anvil-server = { path = "crates/anvil-server" }
-anvil-sitter = { path = "crates/anvil-sitter" }
 anvil-store = { path = "crates/anvil-store" }
-anvil-lang-ts = { path = "crates/anvil-lang-ts" }
 async-trait = "0.1"
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
@@ -45,6 +47,7 @@ tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync"] }
 toml = "0.9"
+tree-sitter = "0.25"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
