@@ -10,7 +10,9 @@
 //   4. resets the tree.
 //
 // The tools take turns, in a different order each run. `--scenario cold` runs each once on
-// the edited tree with nothing kept: a first run in CI. Writes
+// the edited tree with nothing kept, a first run in CI, on the `pattern` defects only:
+// what it measures is time, which doesn't depend on the defect, and a clippy that keeps
+// nothing builds the whole project each time. Writes
 // bench/results/<time>-defects-<label>.json after every point.
 //
 // Each defect is of a category (`Category`): what kind of check finds it. Where a tool has
@@ -492,8 +494,8 @@ const TOOLS: Tool[] = [
     name: "clippy",
     languages: ["rust"],
     version: (root) => versionOf(["cargo", "clippy", "--version"], root),
-    prepare(root, state) {
-      spawnSync("cargo", clippyArgs(), { cwd: root, env: { ...process.env, CARGO_TARGET_DIR: join(state, "target") }, encoding: "utf8" });
+    prepare(root, state, cold) {
+      if (!cold) spawnSync("cargo", clippyArgs(), { cwd: root, env: { ...process.env, CARGO_TARGET_DIR: join(state, "target") }, encoding: "utf8" });
     },
     command: (_root, state) => ({ argv: ["cargo", ...clippyArgs()], env: { CARGO_TARGET_DIR: join(state, "target") } }),
     findings(stdout, root) {
@@ -512,8 +514,8 @@ const TOOLS: Tool[] = [
     name: "eslint",
     languages: ["typescript"],
     version: (root) => `eslint ${versionOf([join(BIN, "eslint"), "--version"], root)}`,
-    prepare(root, state) {
-      spawnSync(join(BIN, "eslint"), eslintArgs(state), { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 });
+    prepare(root, state, cold) {
+      if (!cold) spawnSync(join(BIN, "eslint"), eslintArgs(state), { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 });
     },
     command: (_root, state) => ({ argv: [join(BIN, "eslint"), ...eslintArgs(state)], env: {} }),
     findings: (stdout, root) =>
@@ -770,9 +772,10 @@ function main() {
     const root = checkout(target);
     const tools = TOOLS.filter((t) => t.languages.includes(target.language) && (!values.tool || values.tool.includes(t.name)));
     for (const tool of tools) results.tools[tool.name] = tool.version(root);
-    const defects = DEFECTS.filter((d) => d.language === target.language && (!values.defect || values.defect.includes(d.id)));
+    const chosen = DEFECTS.filter((d) => d.language === target.language && (!values.defect || values.defect.includes(d.id)));
     for (const scenario of scenarios) {
       coldScenario = scenario === "cold";
+      const defects = coldScenario ? chosen.filter((d) => d.category === "pattern") : chosen;
       // Warm, each tool keeps its state from run to run and defect to defect, as it would
       // between an agent's edits; cold, it starts from nothing each time.
       const warmState = new Map(tools.map((tool) => [tool.name, mkdtempSync(join(tmpdir(), `defects-${tool.name}-`))]));
