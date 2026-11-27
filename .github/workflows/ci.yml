@@ -29,16 +29,10 @@ jobs:
       # Includes `anvil check` on anvil itself (crates/anvil-check/tests/self_check.rs).
       - run: cargo test --locked
 
-  # anvil checks its own pull requests as any project would: setup-anvil, then a check
-  # against the base that annotates the diff.
+  # anvil checks its own pull requests as any project would: one step, which installs
+  # the latest release and checks against the base, annotating the diff.
   anvil:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
       - uses: ./
-      - if: github.event_name == 'pull_request'
-        run: anvil check --format github --base ${{ github.event.pull_request.base.sha }}
-      - if: github.event_name != 'pull_request'
-        run: anvil check --format github

@@ -15,8 +15,9 @@ anvil gets the following:
 - **Releases:** a tag `v<version>` builds anvil for Linux and macOS, on
   x86_64 and arm64, and publishes each archive with its SHA-256.
 - **An action:** `setup-anvil` (`action.yml` at the root, so
-  `uses: leostera/anvil@v0`) installs a release and keeps anvil's home
-  between runs.
+  `uses: leostera/anvil@v0`) installs a release, keeps anvil's home between
+  runs, and checks the project: against a pull request's base, so only
+  what it adds fails.
 - **An output format:** `anvil check --format github` prints each new
   violation as a GitHub annotation and writes a job summary.
 - **Its own CI:** anvil tests itself, and checks its own pull requests with
@@ -39,7 +40,7 @@ which is what a pull request's check should do. What was missing:
 
 ## Goals
 
-- A workflow checks pull requests with three steps: checkout, setup, check.
+- A workflow checks pull requests with one step after its checkout.
 - Installing takes seconds, and checks what it downloads.
 - A run after the first reads only the files that changed.
 - Violations appear on their lines in the pull request.
@@ -48,8 +49,6 @@ which is what a pull request's check should do. What was missing:
 
 - Windows, and Linux on musl.
 - SARIF and code scanning.
-- An action that runs the check itself. The step is one line, and running
-  it in a plain step keeps every flag of `anvil check` available.
 - Publishing to crates.io: `anvil-check` embeds `packs/` from outside its
   crate.
 
@@ -62,11 +61,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0 # --base reads the base commit
-      - uses: leostera/anvil@v0 # version: v0.1.0, cache: true
-      - run: anvil check --format github --base ${{ github.event.pull_request.base.sha }}
+      - uses: leostera/anvil@v0
 ```
+
+| input | default | |
+| --- | --- | --- |
+| `version` | `latest` | a release tag, `v0.1.0` |
+| `check` | `true` | run `anvil check --format github`; `false` only installs |
+| `base` | a pull request's base, else none | the revision a violation must be new against; `none` checks everything |
+| `args` | | more arguments to `anvil check` |
+| `working-directory` | `.` | where to check |
+| `cache` | `true` | keep anvil's home between runs |
+| `token` | `github.token` | one that can read anvil's releases |
 
 A violation the change adds is an annotation on its line:
 
@@ -108,15 +114,22 @@ Outside Actions, `scripts/install.sh [VERSION] [DIR]` installs a release.
     - `ANVIL_DOWNLOAD_URL` points it at another host.
   - It refuses an archive whose SHA-256 isn't the release's, then installs
     `anvil` to the directory it was given.
+- `scripts/check.sh` runs `anvil check --format github`, with `--base`
+  when there's a base. A shallow checkout (`actions/checkout`'s default)
+  doesn't have the base commit, so it fetches that one commit with
+  `git fetch --depth=1 origin <sha>`: `--base` reads only its tree.
 - `action.yml`, a composite action:
   - **Install:** it runs `install.sh` into `$RUNNER_TEMP/anvil/bin`, adds
     that directory to `PATH`, and sets `ANVIL_HOME` to
     `$RUNNER_TEMP/anvil/home`.
   - **Outputs:** `version` and `path`.
-  - **Cache:** with `cache: true`, `actions/cache` saves the home under
-    `anvil-<os>-<arch>-<version>-<sha>` and restores the newest that
-    matches `anvil-<os>-<arch>-<version>-`. A cached home is never used by
-    another version of anvil.
+  - **Cache:** with `cache: true`, the home is saved under
+    `anvil-<os>-<arch>-<version>-<sha>`, and the newest matching
+    `anvil-<os>-<arch>-<version>-` is restored. A cached home is never
+    used by another version of anvil. When the action checks, it restores,
+    checks, saves even if the check failed (the run after a fix is the one
+    that needs it), then fails with the check's exit code. When it only
+    installs, `actions/cache` saves at the job's end.
 - `anvil check --format github` (`render::github`, `render::github_summary`):
   - **Annotations:** each new violation becomes `::error` or `::warning`,
     with `file`, `line` and the rule as `title`. The message is the rule's
@@ -129,8 +142,7 @@ Outside Actions, `scripts/install.sh [VERSION] [DIR]` installs a release.
 - `.github/workflows/ci.yml`:
   - fmt, `clippy -D warnings` and `cargo test --locked` on ubuntu and
     macOS;
-  - an `anvil` job that runs `uses: ./` and then
-    `anvil check --format github`, with `--base` on pull requests.
+  - an `anvil` job that is the checkout and `uses: ./`.
 
 ### Lifecycle and failure semantics
 
@@ -138,9 +150,8 @@ Outside Actions, `scripts/install.sh [VERSION] [DIR]` installs a release.
   and starts no server (RFD0002).
 - A missing release, archive or checksum fails the step with what was
   missing. A checksum that doesn't match fails with both sums.
-- On a pull request, `--base` needs the base commit. Without
-  `fetch-depth: 0`, git can't read it, and the check fails with git's
-  error.
+- A base that `origin` doesn't have fails the step with an annotation
+  saying so.
 - The `anvil` job in anvil's own CI runs the latest release, not the pull
   request's build: the tests already check anvil with its own build
   (`self_check.rs`). The job tests the action, and that a released anvil
@@ -155,6 +166,10 @@ Outside Actions, `scripts/install.sh [VERSION] [DIR]` installs a release.
 
 ### Validation
 
+- `check.sh` was run in a `--depth 1` clone of a two-commit repository:
+  it fetched the base and reported only the violation the second commit
+  added. With `none` it reported both, and an unknown base failed with an
+  annotation.
 - `install.sh` was run against a local copy of a release
   (`ANVIL_DOWNLOAD_URL=file://...`) for `latest` and for a tag. It also
   refused a corrupted archive and a release that doesn't exist.

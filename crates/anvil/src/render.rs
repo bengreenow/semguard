@@ -181,11 +181,16 @@ fn human_accepted(out: &mut String, report: &Report) {
     let baselined = report.count_status(Status::Baselined);
     let mut accepted = Vec::new();
     if let Some(base) = &report.base {
+        let short = &base.commit[..base.commit.len().min(12)];
+        // A base named by its commit, as a pull request's is, is named once.
+        let named = if base.commit.starts_with(&base.revision) {
+            short.to_owned()
+        } else {
+            format!("{} ({short})", base.revision)
+        };
         accepted.push(format!(
-            "{} in {} ({})",
-            plural(existing, "violation", "violations"),
-            base.revision,
-            &base.commit[..base.commit.len().min(12)]
+            "{} in {named}",
+            plural(existing, "violation", "violations")
         ));
     }
     if baselined > 0 {

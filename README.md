@@ -179,18 +179,19 @@ codex mcp add anvil -- anvil mcp
 pi mcp add anvil -- anvil mcp
 ```
 
-In GitHub Actions, `setup-anvil` installs a release and keeps anvil's
-home between runs, and `--format github` puts each new violation on its
-line of the pull request's diff, with a table of them in the job's summary
+In GitHub Actions, one step after the checkout installs a release and
+checks the project. On a pull request it checks against the base, so only
+what the change adds fails, and each new violation is an annotation on its
+line of the diff, with a table of them in the job's summary
 ([RFD0013](docs/rfds/RFD0013-setup-anvil.md)):
 
 ```yaml
 - uses: actions/checkout@v5
-  with:
-    fetch-depth: 0 # --base reads the base commit
 - uses: leostera/anvil@v0
-- run: anvil check --format github --base ${{ github.event.pull_request.base.sha }}
 ```
+
+`check: false` only installs it, `base:` names another revision (`none`
+checks everything), and `args:` adds arguments to `anvil check`.
 
 Elsewhere, `scripts/install.sh [VERSION] [DIR]` installs a release.
 
