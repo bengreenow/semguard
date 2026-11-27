@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -278,7 +278,8 @@ pub struct SyntaxSite {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SyntaxKind {
-    /// A `match` arm whose pattern is `_`.
+    /// A `match` arm whose pattern is `_`, unguarded, in a match whose other arms
+    /// match no literal: a match on an enum that could name every variant.
     WildcardArm,
     /// A `use` inside a function.
     LocalUse,
@@ -296,7 +297,7 @@ pub enum SyntaxKind {
     LetElse,
     /// A struct pattern that ignores the rest of the fields: `S { a, .. }`.
     RestPattern,
-    /// A `use` of every name in a path: `use a::*`.
+    /// A `use` of every name in a path: `use a::*`, but not `use a::prelude::*`.
     GlobImport,
     /// A `static mut`.
     StaticMut,

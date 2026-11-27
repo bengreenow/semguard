@@ -371,7 +371,10 @@ impl Extractor {
                 }
             }
             syn::UseTree::Glob(glob) => {
-                self.site(SyntaxKind::GlobImport, glob.star_token.span);
+                // A crate's `prelude` is made to be imported so.
+                if prefix.last().is_none_or(|last| last != "prelude") {
+                    self.site(SyntaxKind::GlobImport, glob.star_token.span);
+                }
                 push(self, prefix.clone(), UseKind::Glob, glob.star_token.span);
             }
             syn::UseTree::Group(group) => {
@@ -728,11 +731,17 @@ impl<'ast> Visit<'ast> for Extractor {
         }
     }
 
-    fn visit_arm(&mut self, arm: &'ast syn::Arm) {
-        if let syn::Pat::Wild(wild) = &arm.pat {
-            self.site(SyntaxKind::WildcardArm, wild.underscore_token.span);
+    fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
+        // A match on a value with literals for patterns, a string or a number, needs its
+        // `_`; so does one whose `_` is guarded.
+        if !expr.arms.iter().any(|arm| is_literal(&arm.pat)) {
+            for arm in &expr.arms {
+                if let (syn::Pat::Wild(wild), None) = (&arm.pat, &arm.guard) {
+                    self.site(SyntaxKind::WildcardArm, wild.underscore_token.span);
+                }
+            }
         }
-        visit::visit_arm(self, arm);
+        visit::visit_expr_match(self, expr);
     }
 
     fn visit_expr_if(&mut self, expr: &'ast syn::ExprIf) {
@@ -914,6 +923,23 @@ impl Extractor {
     }
 }
 
+/// Whether `pat` is, or holds, a literal: `"a"`, `1..=9`, `'a' | 'b'`, `(0, _)`.
+fn is_literal(pat: &syn::Pat) -> bool {
+    match pat {
+        syn::Pat::Lit(_) | syn::Pat::Range(_) => true,
+        syn::Pat::Or(or) => or.cases.iter().any(is_literal),
+        syn::Pat::Paren(paren) => is_literal(&paren.pat),
+        syn::Pat::Reference(reference) => is_literal(&reference.pat),
+        syn::Pat::Tuple(tuple) => tuple.elems.iter().any(is_literal),
+        syn::Pat::Slice(slice) => slice.elems.iter().any(is_literal),
+        syn::Pat::Ident(ident) => ident
+            .subpat
+            .as_ref()
+            .is_some_and(|(_, subpat)| is_literal(subpat)),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -955,6 +981,40 @@ mod tests {
         assert!(s.items[4].cfg_test);
         assert_eq!(s.items[1].visibility, Visibility::Public);
         assert_eq!(s.items[4].line, 3);
+    }
+
+    fn syntax(source: &str) -> Vec<(SyntaxKind, u32)> {
+        summary(source)
+            .syntax
+            .iter()
+            .map(|site| (site.kind, site.line))
+            .collect()
+    }
+
+    #[test]
+    fn a_wildcard_arm_is_one_that_could_name_a_variant() {
+        let found = syntax(
+            "fn f(o: Ordering, n: u8, s: &str) {\n\
+             match o { Ordering::Less => {}, _ => {} }\n\
+             match n { 0 | 1 => {}, _ => {} }\n\
+             match s { \"a\" => {}, _ => {} }\n\
+             match (o, n) { (Ordering::Less, 0) => {}, _ => {} }\n\
+             match o { Ordering::Less => {}, _ if n > 1 => {}, _ => {} }\n\
+             }",
+        );
+        assert_eq!(
+            found,
+            [(SyntaxKind::WildcardArm, 2), (SyntaxKind::WildcardArm, 6)]
+        );
+    }
+
+    #[test]
+    fn a_glob_import_is_one_of_anything_but_a_prelude() {
+        let found = syntax("use a::*;\nuse rayon::prelude::*;\nuse b::{c::*, prelude::*};");
+        assert_eq!(
+            found,
+            [(SyntaxKind::GlobImport, 1), (SyntaxKind::GlobImport, 3)]
+        );
     }
 
     #[test]

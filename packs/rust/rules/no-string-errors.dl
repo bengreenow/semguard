@@ -1,6 +1,8 @@
-% An error is a type, not a `String`.
+% A library's public error is a type, not a `String`.
 %
 % A caller can't match on a string. desloppify: "Result with String error type".
 % microsoft/rust-guidelines M-ERRORS-CANONICAL-STRUCTS. leonardomso/rust-skills
-% err-custom-type.
-rust:returns(S, Type), matchesRegex(Type, "Result<.*,(String|&'static str|&str)>$"), !rust_test_code(S), defined_at(S, File, Line)
+% err-custom-type. A private helper's message, which its caller wraps, and a program's,
+% which a person reads, are left alone.
+rust:returns(S, Type), matchesRegex(Type, "Result<.*,(String|&'static str|&str)>$"),
+rust:visibility(S, pub), rust_library_code(S), defined_at(S, File, Line)

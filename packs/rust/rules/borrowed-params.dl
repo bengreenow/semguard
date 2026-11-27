@@ -2,4 +2,6 @@
 %
 % awesome-copilot: "Use `&str` instead of `String` for function parameters when you
 % don't need ownership". leonardomso/rust-skills own-slice-over-vec. clippy's `ptr_arg`.
-rust:param(S, _, _, Type), matchesRegex(Type, "^&(mut )?(String|Vec<.*>|Box<.*>|PathBuf)$"), defined_at(S, File, Line)
+% `&mut String` and `&mut Vec<T>` are left alone: a function that writes into one needs
+% the container.
+rust:param(S, _, _, Type), matchesRegex(Type, "^&(String|Vec<.*>|Box<.*>|PathBuf)$"), defined_at(S, File, Line)

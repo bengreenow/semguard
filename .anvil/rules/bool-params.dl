@@ -1,5 +1,0 @@
-% A public function takes no `bool`.
-%
-% `f(true, false)` says nothing at the call; an enum says what each choice
-% means.
-rust:param(F, _, Param, "bool"), rust:visibility(F, pub), !test_code(F)

@@ -98,6 +98,13 @@ pub fn kind(cents: u64) -> &'static str {
     }
 }
 
+pub fn is_east(direction: std::cmp::Ordering) -> bool {
+    match direction {
+        std::cmp::Ordering::Greater => true,
+        _ => false,
+    }
+}
+
 pub fn nested(a: Option<u64>, b: Option<u64>) -> u64 {
     if let Some(a) = a {
         if let Some(b) = b {

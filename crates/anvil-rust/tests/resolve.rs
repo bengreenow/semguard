@@ -496,8 +496,8 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
     let ref r = v;
     let _ = S { a: *a, ..Default::default() };
     let _ = S { a: 1, ..S { a: 2, b: *r } };
-    match x {
-        1 => v, // one
+    match Some(x) {
+        Some(_) => v, // one
         _ => 0,
     }
 }

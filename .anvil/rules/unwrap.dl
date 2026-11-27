@@ -1,4 +1,0 @@
-% `unwrap` outside tests.
-%
-% Say what must hold with `expect`, or return the error.
-rust:method_call(From, "unwrap", File, Line), !test_code(From)

@@ -2,5 +2,6 @@
 %
 % A glob hides where a name comes from and breaks when the module grows.
 % microsoft/rust-guidelines M-NO-GLOB-REEXPORTS, M-NO-PRELUDE. desloppify: "Public glob
-% re-export". `use super::*` in a test module is left alone.
+% re-export". `use super::*` in a test module, and another crate's `prelude::*`, made
+% to be imported so, are left alone.
 rust:syntax(S, glob_import, File, Line), !rust_test_code(S)
