@@ -82,12 +82,12 @@ impl<K: Eq + Hash> Index<K> {
         self.by_key.get(key).copied()
     }
 
-    /// Makes `symbol` a declaration of `family`: its primary one unless it's an
-    /// extension, or the family has one.
-    pub fn declare(&mut self, family: FamilyIx, symbol: SymbolIx, is_extension: bool) {
+    /// Makes `symbol` a declaration of `family`, as `part` of it: its primary one if
+    /// it's the first that isn't an extension.
+    pub fn declare(&mut self, family: FamilyIx, symbol: SymbolIx, part: Part) {
         self.family_of.insert(symbol, family);
         let entry = &mut self.families[family];
-        if !is_extension && entry.primary.is_none() {
+        if part == Part::Primary && entry.primary.is_none() {
             entry.primary = Some(symbol);
         }
     }
@@ -116,6 +116,34 @@ impl<K: Eq + Hash> Index<K> {
             Some(symbol) => Start::Symbol { symbol, at },
             None => Start::Family { family, at },
         })
+    }
+}
+
+/// What a declaration of a family is of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// What declares it: a type's declaration, a `partial` part, a module's file.
+    Primary,
+    /// A Swift extension: it adds members to a type declared elsewhere, if at all.
+    Extension,
+}
+
+/// The path a name stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named<'p> {
+    /// As written.
+    Written(&'p [String]),
+    /// What an alias stands for: `using Models = App.Models;` makes `Models.User`
+    /// `App.Models.User`, `import numpy as np` makes `np.array` `numpy.array`.
+    Aliased(&'p [String]),
+}
+
+impl<'p> Named<'p> {
+    #[must_use]
+    pub const fn path(self) -> &'p [String] {
+        match self {
+            Self::Written(path) | Self::Aliased(path) => path,
+        }
     }
 }
 
@@ -189,15 +217,13 @@ pub trait Scopes: Sized {
         None
     }
 
-    /// What `path`'s first names name outside the types it's written in; `aliased` if
-    /// it's what an alias stands for.
+    /// What `named`'s first names name outside the types it's written in.
     fn top(
         &self,
         index: &Index<Self::Key>,
         here: &Here<'_>,
         imports: &Self::Imports,
-        path: &[String],
-        aliased: bool,
+        named: Named<'_>,
     ) -> Option<Start>;
 }
 
@@ -296,7 +322,12 @@ fn place<S: Scopes>(
         });
         let family = key.clone().map(|key| index.family(key));
         if let Some(family) = family {
-            index.declare(family, ix, decl.kind == DeclKind::Extension);
+            let part = if decl.kind == DeclKind::Extension {
+                Part::Extension
+            } else {
+                Part::Primary
+            };
+            index.declare(family, ix, part);
         }
         match decl.parent {
             Some(parent) => {
@@ -360,7 +391,19 @@ impl<S: Scopes> Resolver<'_, '_, S> {
         for name in &file.summary.refs {
             let from = scope(name.scope);
             let kind = ref_kind(name.kind);
-            match self.resolve(file, placed, &imports, name) {
+            // `using Models = App.Models;` makes `Models.User` `App.Models.User`, and
+            // `import numpy as np` makes `np.array` `numpy.array`.
+            let aliased = self.scopes.alias(&imports, &name.path[0]).map(|target| {
+                let mut path = target.to_vec();
+                path.extend(name.path[1..].iter().cloned());
+                path
+            });
+            let named = aliased
+                .as_deref()
+                .map_or(Named::Written(&name.path), Named::Aliased);
+            let path = named.path();
+            let resolved = self.resolve(file, placed, &imports, name, named);
+            match resolved {
                 Some(Resolved::Symbol(to)) => self.graph.add_ref(Reference {
                     from,
                     to,
@@ -379,7 +422,7 @@ impl<S: Scopes> Resolver<'_, '_, S> {
                     self.methods(from, &method, &site(name.line));
                 }
                 None | Some(Resolved::Elsewhere) if name.unknown == Unknown::Outside => {
-                    let to = self.graph.external_in(&name.path, ".");
+                    let to = self.graph.external_in(path, ".");
                     self.graph.add_ref(Reference {
                         from,
                         to,
@@ -389,7 +432,7 @@ impl<S: Scopes> Resolver<'_, '_, S> {
                 }
                 None | Some(Resolved::Elsewhere) => {
                     if name.kind == NameUse::Call
-                        && let [_, .., last] = name.path.as_slice()
+                        && let [_, .., last] = path
                     {
                         self.methods(from, last, &site(name.line));
                     }
@@ -420,20 +463,16 @@ impl<S: Scopes> Resolver<'_, '_, S> {
         }
     }
 
+    /// What `name`, which stands for `named`, resolves to.
     fn resolve(
         &self,
         file: &File<'_>,
         placed: &Placed,
         imports: &S::Imports,
         name: &NameRef,
+        named: Named<'_>,
     ) -> Option<Resolved> {
-        // `using Models = App.Models;` makes `Models.User` `App.Models.User`.
-        let aliased = self.scopes.alias(imports, &name.path[0]).map(|target| {
-            let mut path = target.to_vec();
-            path.extend(name.path[1..].iter().cloned());
-            path
-        });
-        let path = aliased.as_deref().unwrap_or(&name.path);
+        let path = named.path();
         let here = Here {
             file,
             scope: name.scope,
@@ -446,10 +485,7 @@ impl<S: Scopes> Resolver<'_, '_, S> {
         } else {
             None
         };
-        let start = enclosing.or_else(|| {
-            self.scopes
-                .top(self.index, &here, imports, path, aliased.is_some())
-        })?;
+        let start = enclosing.or_else(|| self.scopes.top(self.index, &here, imports, named))?;
         Some(self.members(start, name.kind, path))
     }
 

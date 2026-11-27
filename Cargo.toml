@@ -14,6 +14,7 @@ anvil-check = { path = "crates/anvil-check" }
 anvil-graph = { path = "crates/anvil-graph" }
 anvil-lang = { path = "crates/anvil-lang" }
 anvil-lang-csharp = { path = "crates/anvil-lang-csharp" }
+anvil-lang-python = { path = "crates/anvil-lang-python" }
 anvil-lang-rust = { path = "crates/anvil-lang-rust" }
 anvil-lang-swift = { path = "crates/anvil-lang-swift" }
 anvil-lang-ts = { path = "crates/anvil-lang-ts" }
@@ -37,6 +38,11 @@ quote = "1"
 rayon = "1"
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-io"] }
 rquickjs = "0.14"
+# Ruff's parser: Astral publishes its crates each week as internal ones, whose API may
+# change in any release, so they're pinned and moved together.
+ruff_python_ast = "=0.0.23"
+ruff_python_parser = { version = "=0.0.23", features = ["stacker"] }
+ruff_text_size = "=0.0.23"
 rusqlite = { version = "0.37", features = ["bundled"] }
 rustc-hash = "2"
 scip = "0.10"

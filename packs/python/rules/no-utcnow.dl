@@ -1,0 +1,5 @@
+% No `datetime.utcnow()` or `utcfromtimestamp()`: `datetime.now(UTC)`.
+%
+% They return a naive time that's UTC, which the next function reads as local; Python
+% 3.12 deprecates them. Ruff's `DTZ003` and `DTZ004`.
+py:call(_, Callee, File, Line), matchesRegex(Callee, "(^|[.])utc(now|fromtimestamp)$")

@@ -11,6 +11,7 @@ anvil-cache.workspace = true
 anvil-graph.workspace = true
 anvil-lang.workspace = true
 anvil-lang-csharp.workspace = true
+anvil-lang-python.workspace = true
 anvil-lang-rust.workspace = true
 anvil-lang-swift.workspace = true
 anvil-lang-ts.workspace = true

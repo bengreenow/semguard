@@ -78,12 +78,14 @@ pub enum Language {
     Swift,
     #[serde(rename = "csharp", alias = "c#")]
     CSharp,
+    Python,
 }
 
 /// The languages anvil reads in a project: those `project.languages` names, else those
 /// the root's manifests say it has (`Cargo.toml` for Rust, `package.json` or
 /// `tsconfig.json` for TypeScript and JavaScript, `Package.swift` or an Xcode project
-/// for Swift, a `.sln`, `.slnx`, `.csproj` or `Directory.Build.props` for C#).
+/// for Swift, a `.sln`, `.slnx`, `.csproj` or `Directory.Build.props` for C#, a
+/// `pyproject.toml`, `setup.py`, `setup.cfg` or `requirements.txt` for Python).
 // A set of languages: each is read or not.
 #[expect(
     clippy::struct_excessive_bools,
@@ -95,6 +97,7 @@ pub struct Languages {
     pub typescript: bool,
     pub swift: bool,
     pub csharp: bool,
+    pub python: bool,
 }
 
 impl Languages {
@@ -104,6 +107,7 @@ impl Languages {
             typescript: languages.contains(&Language::TypeScript),
             swift: languages.contains(&Language::Swift),
             csharp: languages.contains(&Language::CSharp),
+            python: languages.contains(&Language::Python),
         }
     }
 
@@ -123,6 +127,14 @@ impl Languages {
                 || inputs.is_file(&root.join("tsconfig.json")),
             swift: has("Package.swift", &["xcodeproj", "xcworkspace"]),
             csharp: has("Directory.Build.props", &["sln", "slnx", "csproj"]),
+            python: [
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+                "requirements.txt",
+            ]
+            .iter()
+            .any(|name| inputs.is_file(&root.join(name))),
         }
     }
 }

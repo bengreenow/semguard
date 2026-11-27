@@ -1,0 +1,4 @@
+% A `# noqa` names the rules it silences: `# noqa: E501`.
+%
+% A blanket one silences every rule on its line, the next ones too. Ruff's `PGH004`.
+py:comment(_, _, Text, File, Line), matchesRegex(Text, "(?i)(^|\s)noqa($|[^:\w])")

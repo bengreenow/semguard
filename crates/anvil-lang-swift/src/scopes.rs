@@ -5,7 +5,7 @@
 
 use anvil_graph::SymbolIx;
 use anvil_lang::Unit;
-use anvil_lang::resolve::{FamilyIx, File, Here, Index, Scopes, Start, common_prefix};
+use anvil_lang::resolve::{FamilyIx, File, Here, Index, Named, Scopes, Start, common_prefix};
 use anvil_lang::summary::{Decl, Import};
 use rustc_hash::FxHashMap;
 
@@ -52,10 +52,12 @@ impl SwiftScopes {
     }
 }
 
+/// The project's modules a file imports.
+pub struct Imports(Vec<usize>);
+
 impl Scopes for SwiftScopes {
     type Key = Key;
-    /// The project's modules imported.
-    type Imports = Vec<usize>;
+    type Imports = Imports;
     const UNIT: &'static str = "module";
 
     fn new(units: &[Unit]) -> Self {
@@ -101,14 +103,16 @@ impl Scopes for SwiftScopes {
         }
     }
 
-    fn imports(&self, _index: &Index<Key>, file: &File<'_>) -> Vec<usize> {
-        file.summary
+    fn imports(&self, _index: &Index<Key>, file: &File<'_>) -> Imports {
+        let units = file
+            .summary
             .imports
             .iter()
             .filter_map(|import| self.modules.get(&import.path[0]))
             .flatten()
             .copied()
-            .collect()
+            .collect();
+        Imports(units)
     }
 
     fn imported(&self, file: &File<'_>, import: &Import, units: &[SymbolIx]) -> Option<SymbolIx> {
@@ -120,12 +124,12 @@ impl Scopes for SwiftScopes {
         &self,
         index: &Index<Key>,
         here: &Here<'_>,
-        imports: &Vec<usize>,
-        path: &[String],
-        _aliased: bool,
+        imports: &Imports,
+        named: Named<'_>,
     ) -> Option<Start> {
+        let path = named.path();
         let file = here.file;
-        let units = std::iter::once(file.unit).chain(imports.iter().copied());
+        let units = std::iter::once(file.unit).chain(imports.0.iter().copied());
         for unit in units {
             if let Some(start) = self.in_unit(index, unit, &path[0], 1) {
                 return Some(start);

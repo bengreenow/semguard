@@ -1,0 +1,4 @@
+% A `# type: ignore` names what it ignores: `# type: ignore[attr-defined]`.
+%
+% A blanket one hides every error on its line, the next ones too. Ruff's `PGH003`.
+py:comment(_, _, Text, File, Line), matchesRegex(Text, "(?i)(^|\s)type:\s*ignore($|[^\[\w])")

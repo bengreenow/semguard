@@ -1,0 +1,34 @@
+summary = "Python: what Ruff's rules and the anti-slop guides ask that matters most when an agent writes the code: no bare or silent `except`, no mutable defaults, no placeholder bodies, no `Any`, no debugger, no `print`."
+languages = [
+    "python",
+]
+sources = [
+    "https://docs.astral.sh/ruff/rules/",
+    "https://github.com/dmmulroy/anti-slop",
+    "The agent-rules corpus (RFD0006)",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "deep-nesting",
+    "function-size",
+    "no-any",
+    "no-assert-in-library",
+    "no-blanket-noqa",
+    "no-blanket-type-ignore",
+    "no-broad-except",
+    "no-global-statement",
+    "no-print",
+    "no-utcnow",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

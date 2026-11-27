@@ -1,0 +1,5 @@
+% No `from x import *` outside a package's `__init__.py`: import the names used.
+%
+% A reader can't tell where a name comes from, and every name of the module leaks in.
+% Ruff's `F403`.
+py:syntax(_, star_import, File, Line), notEndsWith(File, "__init__.py")

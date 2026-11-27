@@ -1,0 +1,15 @@
+% No placeholder functions: a function whose body is only `pass` or `...` (or, outside
+% a class, `raise NotImplementedError`) is work left undone, unless it says why it does
+% nothing.
+%
+% An agent that stubs a function and moves on leaves code that runs and does nothing.
+% A no-op that's meant says so in its docstring or a comment (`"""Nothing to close."""`);
+% a `TODO` or "implement" doesn't. A method that raises `NotImplementedError` is a base
+% class's for subclasses to override, and is left alone, as are abstract methods,
+% overloads, protocols' and ABCs' methods, and tests.
+abstract(F) :- py:modifier(F, M), matchesRegex(M, "^@(abc[.])?abstract(method|property|classmethod|staticmethod)$|^@(typing[.])?overload$").
+in_interface(F) :- parent(F, C), py:inherits(C, Name, _), matchesRegex(Name, "^(typing[.]|typing_extensions[.])?Protocol$|^(abc[.])?ABC$").
+explained(F) :- defined_at(F, File, Start), py:lines(F, N), py:comment(_, _, Text, File, At), At >= Start, At < (Start + N), notMatchesRegex(Text, "(?i)^(todo|fixme|xxx|tbd)\b|\bimplement").
+placeholder(F, File, Line) :- py:syntax(F, placeholder_body, File, Line).
+placeholder(F, File, Line) :- py:syntax(F, not_implemented, File, Line), symbol(F, function, _).
+placeholder(F, File, Line), !abstract(F), !in_interface(F), !explained(F), !py_test(F)

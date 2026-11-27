@@ -1,0 +1,5 @@
+% No commented-out code.
+%
+% The history keeps it. reth: "Never commit commented-out code." desloppify and
+% anti-slop say the same. Ruff's `ERA001`.
+py:comment(_, line, Text, File, Line), matchesRegex(Text, "^(def|class) \w+.*:$|^for \w+(, \w+)* in \S.*:$|^(import [\w.]+( as \w+)?|from [\w.]+ import [\w, ]+)$|^return [\w.]+(\(.*\))?$|^[a-z_][\w.]*(\[[^\]]*\])?\s*=\s*[\w.]+(\(.*\))?$|^[a-zA-Z_.]+\(.*\)$")

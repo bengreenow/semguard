@@ -14,6 +14,7 @@ fn packs_for(languages: Languages) -> Vec<&'static str> {
         (languages.typescript, "typescript"),
         (languages.swift, "swift"),
         (languages.csharp, "csharp"),
+        (languages.python, "python"),
     ] {
         if has {
             packs.push(pack);

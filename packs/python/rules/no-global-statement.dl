@@ -1,0 +1,5 @@
+% No `global`: pass the state, or keep it in an object.
+%
+% A function that rebinds a module's name changes what every other one sees. Ruff's
+% `PLW0603`.
+py:syntax(S, global, File, Line), !py_script(S)

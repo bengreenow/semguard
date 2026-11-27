@@ -5,7 +5,7 @@
 
 use anvil_graph::SymbolIx;
 use anvil_lang::Unit;
-use anvil_lang::resolve::{FamilyIx, File, Here, Index, Scopes, Start};
+use anvil_lang::resolve::{FamilyIx, File, Here, Index, Named, Scopes, Start};
 use anvil_lang::summary::{Decl, FileSummary};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -137,12 +137,12 @@ impl Scopes for CSharpScopes {
         index: &Index<Key>,
         here: &Here<'_>,
         imports: &Imports,
-        path: &[String],
-        aliased: bool,
+        named: Named<'_>,
     ) -> Option<Start> {
-        if aliased {
-            return self.qualified(index, "", path);
-        }
+        let path = match named {
+            Named::Aliased(path) => return self.qualified(index, "", path),
+            Named::Written(path) => path,
+        };
         let summary = here.file.summary;
         let namespace = here
             .scope

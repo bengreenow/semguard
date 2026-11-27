@@ -39,10 +39,10 @@ ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 ```
 
 anvil ships rule packs too: what the most-used agent skill files and
-de-slop tools ask of Rust, TypeScript, Swift and C#, as 182 rules a
-project turns on in `anvil.toml`. No `unwrap` outside tests, no `catch
-{}`, no `async void`, no force unwraps, no comments that narrate a change
-or restate the code. Each rule says why, and quotes where that comes
+de-slop tools ask of Rust, TypeScript, Swift, C# and Python, as 211 rules
+a project turns on in `anvil.toml`. No `unwrap` outside tests, no `catch
+{}`, no `async void`, no force unwraps, no silent `except:`, no stubbed
+functions, no comments that narrate a change or restate the code. Each rule says why, and quotes where that comes
 from. `anvil init` turns on the packs for the project's languages, and
 `anvil rules --packs` lists them ([packs](packs),
 [RFD0010](docs/rfds/RFD0010-rule-packs.md)):
@@ -80,16 +80,19 @@ oxc, plus `ts:import`, `ts:export`, `ts:resolved`, `ts:unresolved` and
 ref(From, To, _, File, Line), within(From, "apps/web"), within(To, "apps/worker")
 ```
 
-Swift and C# get them too, read with tree-sitter: a Swift module
-(`swift:Sources/App`) or a C# project (`cs:src/App`) holds its files,
-and each file its declarations (`Sources/App/User.swift#User.greet`).
-Names resolve through extensions, imports, namespaces and `using`s, and
-what isn't the project's is named as written (`print`,
-`Console.WriteLine`). Each language's syntax (`swift:syntax`,
-`cs:syntax`, `*:call`, `*:lines`, `*:nesting`, `*:comment` and more) is
-a file's own ([RFD0009](docs/rfds/RFD0009-swift-and-csharp.md)). After a
-one-file edit, a check takes 0.11 s on swift-nio and 0.27 s on jellyfin
-(2,292 files):
+Swift, C# and Python get them too: Swift and C# read with tree-sitter,
+Python with Ruff's parser. A Swift module (`swift:Sources/App`), a C#
+project (`cs:src/App`) or a Python source root (`py:src`) holds its files,
+and each file its declarations (`Sources/App/User.swift#User.greet`,
+`src/app/models.py#User.save`). Names resolve through extensions, imports,
+namespaces, `using`s, relative imports and `self`, and what isn't the
+project's is named by what it stands for (`print`, `Console.WriteLine`,
+`numpy.array` for `np.array`). Each language's syntax (`swift:syntax`,
+`cs:syntax`, `py:syntax`, `*:call`, `*:lines`, `*:nesting`, `*:comment`
+and more) is a file's own ([RFD0009](docs/rfds/RFD0009-swift-and-csharp.md),
+[RFD0014](docs/rfds/RFD0014-language-crates-and-python.md)). After a
+one-file edit, a check takes 0.11 s on swift-nio, 0.27 s on jellyfin
+(2,292 files) and 0.84 s on Django (2,941 files):
 
 ```prolog
 % No force unwraps, `try!` or `as!`.
@@ -97,6 +100,9 @@ swift:syntax(_, Kind, File, Line), Kind != implicitly_unwrapped_optional, Kind !
 
 % No `async void`: its exceptions crash the process.
 cs:syntax(_, async_void, File, Line)
+
+% No mutable defaults: one list, shared by every call.
+py:syntax(_, mutable_default, File, Line)
 ```
 
 Rules about how code is written read a file's syntax: `ts:expr`,
@@ -135,8 +141,9 @@ ts:comment(C, _, _, File, Line), ts:comment_code_word(C, _), said(C, _), !unsaid
 
 A project's languages are detected (`Cargo.toml`; `package.json` or
 `tsconfig.json`; `Package.swift` or an Xcode project; a `.sln`, `.slnx`
-or `.csproj`), or named in `anvil.toml` (`[project] languages =
-["typescript", "swift", "csharp"]`). A TypeScript project's facts are kept in a SQLite
+or `.csproj`; a `pyproject.toml`, `setup.py`, `setup.cfg` or
+`requirements.txt`), or named in `anvil.toml` (`[project] languages =
+["typescript", "swift", "csharp", "python"]`). A TypeScript project's facts are kept in a SQLite
 database per project, one file's facts at a time, and rules read it
 through indexes, so an edit costs that file's extraction, not the
 project's: on `fe/stratus` (30k files, 6M facts), a first check takes

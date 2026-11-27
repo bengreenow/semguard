@@ -1,0 +1,9 @@
+% Parameters and returns say their type, not `Any`.
+%
+% `Any` turns the type checker off for everything it touches. Ruff's `ANN401`. `*args`
+% and `**kwargs` are left alone.
+any("Any"). any("typing.Any").
+callable(function). callable(method). callable(constructor).
+untyped(F) :- py:param(F, _, Name, Type), any(Type), notStartsWith(Name, "*").
+untyped(F) :- py:returns(F, Type), any(Type), symbol(F, Kind, _), callable(Kind).
+untyped(F), !py_test(F), defined_at(F, File, Line)

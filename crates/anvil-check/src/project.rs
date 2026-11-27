@@ -8,6 +8,7 @@ use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
 use anvil_lang::Frontend;
 use anvil_lang_csharp::CSharp;
+use anvil_lang_python::Python;
 use anvil_lang_rust::{FileStats, MethodCallSite};
 use anvil_lang_swift::Swift;
 use anvil_lang_ts::{Extraction, Syntax};
@@ -270,6 +271,7 @@ impl Report {
             + self.stages.sum("rust.")
             + self.stages.sum("swift.")
             + self.stages.sum("csharp.")
+            + self.stages.sum("python.")
             + self.stages.sum("ts.")
     }
 
@@ -468,12 +470,8 @@ impl Project {
             home,
             files: &[],
         };
-        for summarized in [
-            self.analyze_summarized::<Swift>(&place, inputs, wanted, &mut stages, &mut graph)?,
-            self.analyze_summarized::<CSharp>(&place, inputs, wanted, &mut stages, &mut graph)?,
-        ]
-        .into_iter()
-        .flatten()
+        for summarized in
+            self.analyze_all_summarized(&place, inputs, wanted, &mut stages, &mut graph)?
         {
             add_files(&mut file_stats, summarized.files);
             checked.extend(summarized.checked);
@@ -541,6 +539,24 @@ impl Project {
             method_calls: rust.method_calls,
             checked,
         })
+    }
+
+    /// The files of each summarized language the project has in the tree at `place`:
+    /// as [`Self::analyze_summarized`] has them.
+    fn analyze_all_summarized(
+        &self,
+        place: &Place<'_>,
+        inputs: &Inputs,
+        wanted: &Wanted,
+        stages: &mut Stages,
+        graph: &mut Graph,
+    ) -> Result<Vec<Summarized>, Error> {
+        let all = [
+            self.analyze_summarized::<Swift>(place, inputs, wanted, stages, graph)?,
+            self.analyze_summarized::<CSharp>(place, inputs, wanted, stages, graph)?,
+            self.analyze_summarized::<Python>(place, inputs, wanted, stages, graph)?,
+        ];
+        Ok(all.into_iter().flatten().collect())
     }
 
     /// The files of `F` in the tree at `place`, if the project has it: their symbols and
@@ -790,6 +806,7 @@ impl Project {
             }
             Language::Swift => self.query_summarized::<Swift>(&checks, inputs)?,
             Language::CSharp => self.query_summarized::<CSharp>(&checks, inputs)?,
+            Language::Python => self.query_summarized::<Python>(&checks, inputs)?,
             Language::TypeScript | Language::Rust => Vec::new(),
         };
         answers.sort();
@@ -839,6 +856,9 @@ impl Project {
         }
         if CSharp::reads(path) {
             return summarized_file_facts::<CSharp>(path, &full, inputs);
+        }
+        if Python::reads(path) {
+            return summarized_file_facts::<Python>(path, &full, inputs);
         }
         let rust = Path::new(path)
             .extension()
@@ -904,6 +924,7 @@ struct FileRules<'r> {
     rust: Vec<&'r Rule>,
     swift: Vec<&'r Rule>,
     csharp: Vec<&'r Rule>,
+    python: Vec<&'r Rule>,
 }
 
 impl<'r> FileRules<'r> {
@@ -913,6 +934,7 @@ impl<'r> FileRules<'r> {
             rust: of_files(rules, Language::Rust),
             swift: of_files(rules, Language::Swift),
             csharp: of_files(rules, Language::CSharp),
+            python: of_files(rules, Language::Python),
         }
     }
 
@@ -922,6 +944,7 @@ impl<'r> FileRules<'r> {
             Language::Rust => &self.rust,
             Language::Swift => &self.swift,
             Language::CSharp => &self.csharp,
+            Language::Python => &self.python,
         }
     }
 }

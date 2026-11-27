@@ -17,6 +17,7 @@ off = ["swift/one-type-per-file"]
 | [typescript](typescript) | 31 | What the TypeScript skills and de-slop tools ask that `tsc` doesn't check: `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
 | [swift](swift) | 38 | What the Swift, SwiftUI and Swift Concurrency skills ask: `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`, deprecated modifiers. |
 | [csharp](csharp) | 39 | What the .NET skills and slopwatch ask: `async void`, `.Result`, `catch {}`, `throw ex;`, `#pragma warning disable`, `== null`, skipped tests, `DateTime.Now`, `new HttpClient()`. |
+| [python](python) | 29 | What Ruff's rules ask that matters most when an agent writes the code: bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `breakpoint()`, `print`, `requests` without `timeout`, blanket `type: ignore` and `noqa`. |
 | [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 

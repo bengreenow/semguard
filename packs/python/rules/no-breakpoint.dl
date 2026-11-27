@@ -1,0 +1,9 @@
+% No debugger left in: `breakpoint()`, `pdb.set_trace()`, `import pdb`.
+%
+% It stops the program wherever it runs and waits for someone at a terminal. Ruff's
+% `T100`.
+debugger("breakpoint"). debugger("pdb.set_trace"). debugger("ipdb.set_trace").
+debugger("pudb.set_trace"). debugging("pdb"). debugging("ipdb"). debugging("pudb").
+stops(File, Line) :- py:call(_, Callee, File, Line), debugger(Callee).
+stops(File, Line) :- py:import(File, Path, Line), debugging(Path).
+stops(File, Line)

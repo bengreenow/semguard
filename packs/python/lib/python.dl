@@ -1,0 +1,11 @@
+% What the Python pack's rules share. Named after the pack, so they don't meet a
+% project's own.
+
+% A declaration in a test: under a `tests` directory, or in a `test_*.py`,
+% `*_test.py` or `conftest.py`.
+py_test(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)tests?/|(^|/)test_[^/]*[.]py$|_test[.]py$|(^|/)conftest[.]py$").
+
+% A script, a tool or documentation's code: a `__main__.py`, `manage.py`, `setup.py`
+% or `noxfile.py`, or a file under scripts, examples, benchmarks, tools, bin, docs or
+% docs_src.
+py_script(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)(__main__|manage|setup|noxfile)[.]py$|(^|/)(scripts?|examples?|benchmarks?|tools?|bin|docs|docs_src)/").

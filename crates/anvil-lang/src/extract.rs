@@ -122,18 +122,36 @@ impl<'t> Extractor<'t> {
 
     /// Walks what `walk` walks inside `decl`, whose names are `binds`.
     pub fn inside(&mut self, decl: DeclIx, binds: Binds, walk: impl FnOnce(&mut Self)) {
+        self.enter(decl, binds);
+        walk(self);
+        self.leave();
+    }
+
+    /// The walk is inside `decl`, whose names are `binds`, until [`Self::leave`].
+    pub fn enter(&mut self, decl: DeclIx, binds: Binds) {
         self.frames.push(Frame {
             decl: Some(decl),
             depth: 0,
             runs: binds == Binds::Locals,
             locals: FxHashSet::default(),
         });
-        walk(self);
+    }
+
+    /// Leaves the declaration [`Self::enter`] entered last.
+    pub fn leave(&mut self) {
+        assert!(self.frames.len() > 1, "the file's frame is never left");
         self.frames.pop();
     }
 
     /// Walks what `walk` walks one level of control flow deeper.
     pub fn nested(&mut self, walk: impl FnOnce(&mut Self)) {
+        self.deepen();
+        walk(self);
+        self.undeepen();
+    }
+
+    /// The walk is one level of control flow deeper, until [`Self::undeepen`].
+    pub fn deepen(&mut self) {
         let frame = self.frame_mut();
         frame.depth += 1;
         let (depth, decl) = (frame.depth, frame.decl);
@@ -141,7 +159,10 @@ impl<'t> Extractor<'t> {
             let nesting = &mut self.decl_mut(decl).nesting;
             *nesting = (*nesting).max(depth);
         }
-        walk(self);
+    }
+
+    /// Undoes the last [`Self::deepen`].
+    pub fn undeepen(&mut self) {
         self.frame_mut().depth -= 1;
     }
 

@@ -1,0 +1,5 @@
+% A function fits on a screen: at most 80 lines.
+%
+% Past that it does several things: give each a name. Ruff's `PLR0915`.
+function(method). function(function). function(constructor).
+py:lines(F, N), N > 80, symbol(F, Kind, _), function(Kind), !py_test(F), defined_at(F, File, Line)

@@ -1,0 +1,6 @@
+% No `print` or `pprint` outside tests and scripts: log through `logging`.
+%
+% A print can't be leveled, filtered or routed, and it's lost wherever the program runs
+% unattended. Ruff's `T201` and `T203`.
+printing("print"). printing("pprint"). printing("pprint.pprint").
+py:call(S, Callee, File, Line), printing(Callee), !py_test(S), !py_script(S)

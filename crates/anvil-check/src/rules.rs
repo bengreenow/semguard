@@ -189,6 +189,7 @@ pub enum Language {
     Rust,
     Swift,
     CSharp,
+    Python,
 }
 
 impl Language {
@@ -200,10 +201,12 @@ impl Language {
             Self::Rust => "Rust",
             Self::Swift => "Swift",
             Self::CSharp => "C#",
+            Self::Python => "Python",
         }
     }
 
-    /// Its name, as a program says it: `typescript`, `rust`, `swift`, `csharp`.
+    /// Its name, as a program says it: `typescript`, `rust`, `swift`, `csharp`,
+    /// `python`.
     #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
@@ -211,6 +214,7 @@ impl Language {
             Self::Rust => "rust",
             Self::Swift => "swift",
             Self::CSharp => "csharp",
+            Self::Python => "python",
         }
     }
 
@@ -225,7 +229,10 @@ impl Language {
         if anvil_lang::is_syntax::<anvil_lang_swift::Swift>(relation) {
             return Some(Self::Swift);
         }
-        anvil_lang::is_syntax::<anvil_lang_csharp::CSharp>(relation).then_some(Self::CSharp)
+        if anvil_lang::is_syntax::<anvil_lang_csharp::CSharp>(relation) {
+            return Some(Self::CSharp);
+        }
+        anvil_lang::is_syntax::<anvil_lang_python::Python>(relation).then_some(Self::Python)
     }
 
     /// Whether a rule that reads this language's syntax one file at a time may read
@@ -237,6 +244,7 @@ impl Language {
             Self::Rust => anvil_lang_rust::is_syntax(relation),
             Self::Swift => anvil_lang::of_a_file::<anvil_lang_swift::Swift>(relation),
             Self::CSharp => anvil_lang::of_a_file::<anvil_lang_csharp::CSharp>(relation),
+            Self::Python => anvil_lang::of_a_file::<anvil_lang_python::Python>(relation),
         }
     }
 }
@@ -260,6 +268,7 @@ pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clon
         .chain(anvil_scip::RELATIONS)
         .chain(anvil_lang_swift::SYNTAX)
         .chain(anvil_lang_csharp::SYNTAX)
+        .chain(anvil_lang_python::SYNTAX)
         .chain(anvil_lang_ts::RELATIONS)
 }
 

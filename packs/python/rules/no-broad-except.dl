@@ -1,0 +1,5 @@
+% Catch what can be handled, not `Exception` or `BaseException`.
+%
+% A broad handler turns every bug into the failure it expected. Ruff's `BLE001`. The
+% top of a program that logs and exits is the exception: keep it and say why.
+py:syntax(S, broad_except, File, Line), !py_test(S), !py_script(S)
