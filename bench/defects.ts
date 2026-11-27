@@ -526,7 +526,7 @@ const TOOLS: Tool[] = [
   {
     name: "oxlint",
     languages: ["typescript"],
-    version: (root) => versionOf([join(BIN, "oxlint"), "--version"], root),
+    version: (root) => `oxlint ${versionOf([join(BIN, "oxlint"), "--version"], root).replace(/^Version:\s*/, "")}`,
     prepare() {},
     command: () => ({ argv: [join(BIN, "oxlint"), "-c", join(TOOLS_DIR, "oxlintrc.json"), "--format", "json", "."], env: {} }),
     findings: (stdout, root) =>
@@ -535,7 +535,7 @@ const TOOLS: Tool[] = [
   {
     name: "biome",
     languages: ["typescript"],
-    version: (root) => versionOf([join(BIN, "biome"), "--version"], root),
+    version: (root) => `biome ${versionOf([join(BIN, "biome"), "--version"], root).replace(/^Version:\s*/, "")}`,
     prepare() {},
     // Biome reads the project's files only with its configuration's path relative to it.
     command: (root) => ({
@@ -755,7 +755,8 @@ function main() {
     generatedAt: new Date().toISOString(),
     label: values.label!,
     commit: git(["rev-parse", "HEAD"], REPO),
-    dirty: git(["status", "--porcelain"], REPO) !== "",
+    // What the harness writes (results, targets) is untracked: only a tracked change is.
+    dirty: git(["status", "--porcelain", "--untracked-files=no"], REPO) !== "",
     machine: { platform: platform(), arch: arch(), cpu, cpus: cpus().length, memoryBytes: totalmem() },
     tools: {},
     targets: targets.map(({ name, language, url, rev, place }) => ({ name, language, url, rev, place })),
