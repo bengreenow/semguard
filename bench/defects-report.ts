@@ -1,10 +1,11 @@
 // The tables bench/defects.ts's results make: how fast each tool finds a defect after an
 // edit, and which kinds of defect each can find at all.
 //
-//   node bench/defects-report.ts bench/results/<...>-defects-*.json... [--site <file>]
+//   node bench/defects-report.ts bench/results/<...>-defects-*.json... [--site <file>] [--readme <file>]
 //
 // Prints both as Markdown. With --site, also writes them as a TypeScript module the
-// website renders, with where they came from.
+// website renders, with where they came from; with --readme, puts the Markdown between the
+// file's `<!-- defects:start -->` and `<!-- defects:end -->`.
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -160,7 +161,32 @@ function seconds(ms: number): string {
 
 const MARK: Record<Cell, string> = { yes: "✓", some: "some", no: "—", missed: "missed", "n/a": "" };
 
-function markdown(caps: Capability[], speed: Speed[], sources: string[]): string {
+interface Provenance {
+  sources: string[];
+  commits: string[];
+  dirty: boolean;
+  machine: Results["machine"];
+  generatedAt: string;
+  loadAvg: number[];
+  runs: number;
+  tools: Record<string, string>;
+}
+
+function provenanceOf(results: Results[], sources: string[]): Provenance {
+  const loads = results.flatMap((r) => r.points.map((p) => p.loadAvg[0]!));
+  return {
+    sources,
+    commits: [...new Set(results.map((r) => r.commit))],
+    dirty: results.some((r) => r.dirty),
+    machine: results[0]!.machine,
+    generatedAt: results.map((r) => r.generatedAt).sort()[0]!,
+    loadAvg: [Math.min(...loads), Math.max(...loads)],
+    runs: results[0]!.config.runs,
+    tools: Object.assign({}, ...results.map((r) => r.tools)) as Record<string, string>,
+  };
+}
+
+function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
   const tools = Object.keys(TOOLS);
   const lines = [
     "### What each tool finds",
@@ -183,13 +209,16 @@ function markdown(caps: Capability[], speed: Speed[], sources: string[]): string
       return `| ${s.target} (${LANGUAGES[s.language]}) | ${s.files?.toLocaleString("en-US") ?? ""} | ${s.warm.anvil ? seconds(s.warm.anvil) : ""} | ${others(s.warm)} | ${s.cold.anvil ? seconds(s.cold.anvil) : ""} | ${others(s.cold)} |`;
     }),
     "",
-    `From ${sources.join(", ")}.`,
+    `Medians of ${p.runs} runs (3 cold), each one edit and then the whole project checked, on an ${p.machine.cpu} ` +
+      `(${p.machine.cpus} cores, ${Math.round(p.machine.memoryBytes / 2 ** 30)} GB) at load ${p.loadAvg.map((n) => n.toFixed(1)).join(" to ")}, ` +
+      `${p.generatedAt.slice(0, 10)}, anvil at ${p.commits.map((c) => `\`${c.slice(0, 7)}\``).join(", ")}${p.dirty ? " (with changes)" : ""}. ` +
+      `${Object.values(p.tools).join(", ")}. Each run's raw data: ${p.sources.map((s) => `[${s}](bench/results/${s})`).join(", ")}.`,
   ];
   return lines.join("\n");
 }
 
 function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { site: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { site: { type: "string" }, readme: { type: "string" } } });
   const results = positionals.map((path) => JSON.parse(readFileSync(path, "utf8")) as Results);
   for (const [i, r] of results.entries()) {
     if (r.schemaVersion !== 2) throw new Error(`${positionals[i]}: schema ${r.schemaVersion}, not 2`);
@@ -197,19 +226,18 @@ function main() {
   const caps = capabilities(results);
   const speed = speeds(results);
   const sources = positionals.map((p) => basename(p));
-  console.log(markdown(caps, speed, sources));
+  const provenance = provenanceOf(results, sources);
+  const tables = markdown(caps, speed, provenance);
+  console.log(tables);
+  if (values.readme) {
+    const text = readFileSync(values.readme, "utf8");
+    const [start, end] = ["<!-- defects:start -->", "<!-- defects:end -->"];
+    const from = text.indexOf(start);
+    const to = text.indexOf(end);
+    if (from < 0 || to < from) throw new Error(`${values.readme} has no ${start} ... ${end}`);
+    writeFileSync(values.readme, `${text.slice(0, from + start.length)}\n${tables}\n${text.slice(to)}`);
+  }
   if (values.site) {
-    const first = results[0]!;
-    const provenance = {
-      sources,
-      commits: [...new Set(results.map((r) => r.commit))],
-      dirty: results.some((r) => r.dirty),
-      machine: first.machine,
-      generatedAt: results.map((r) => r.generatedAt).sort()[0],
-      loadAvg: [Math.min(...results.flatMap((r) => r.points.map((p) => p.loadAvg[0]!))), Math.max(...results.flatMap((r) => r.points.map((p) => p.loadAvg[0]!)))],
-      runs: first.config.runs,
-      tools: Object.assign({}, ...results.map((r) => r.tools)) as Record<string, string>,
-    };
     const body = { provenance, tools: TOOLS, languages: LANGUAGES, ownRules: OWN_RULES, capabilities: caps, speed };
     writeFileSync(
       values.site,
