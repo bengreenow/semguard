@@ -33,7 +33,7 @@ interface Target {
 }
 
 const TARGETS: Target[] = [
-  { name: "anvil", edit: "crates/anvil-rust/src/resolve.rs" },
+  { name: "anvil", edit: "crates/anvil-lang-rust/src/resolve.rs" },
   {
     name: "ripgrep",
     url: "https://github.com/BurntSushi/ripgrep.git",

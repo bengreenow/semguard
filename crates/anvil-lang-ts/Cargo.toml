@@ -1,5 +1,5 @@
 [package]
-name = "anvil-ts"
+name = "anvil-lang-ts"
 description = "TypeScript and JavaScript for anvil: each file's facts, with oxc."
 edition.workspace = true
 version.workspace = true

@@ -106,13 +106,13 @@ impl Visit for Node {
     tmp
 }
 
-fn analyze(root: &Path) -> anvil_rust::Analysis {
-    anvil_rust::analyze(
+fn analyze(root: &Path) -> anvil_lang_rust::Analysis {
+    anvil_lang_rust::analyze(
         root,
         &FileCache::disabled(),
         &|_| false,
         &Inputs::new(),
-        &anvil_rust::Wanted::all(),
+        &anvil_lang_rust::Wanted::all(),
     )
     .unwrap()
 }
@@ -328,12 +328,12 @@ fn every_input_of_an_analysis_is_recorded() {
     write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
     write(root, "src/lib.rs", "mod missing;\npub fn f() {}\n");
     let inputs = Inputs::new();
-    anvil_rust::analyze(
+    anvil_lang_rust::analyze(
         root,
         &FileCache::disabled(),
         &|_| false,
         &inputs,
-        &anvil_rust::Wanted::all(),
+        &anvil_lang_rust::Wanted::all(),
     )
     .unwrap();
     assert_eq!(inputs.changed(), None);
@@ -523,7 +523,8 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
         "comments are a file's syntax, never the project's"
     );
     let text = std::fs::read(root.join("src/lib.rs")).unwrap();
-    let facts = anvil_rust::syntax_facts("src/lib.rs", &anvil_rust::extract::summarize(&text));
+    let facts =
+        anvil_lang_rust::syntax_facts("src/lib.rs", &anvil_lang_rust::extract::summarize(&text));
     assert_eq!(
         rows(&facts, "rust:comment"),
         [

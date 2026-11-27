@@ -12,12 +12,12 @@ repository = "https://github.com/leostera/anvil"
 anvil-cache = { path = "crates/anvil-cache" }
 anvil-check = { path = "crates/anvil-check" }
 anvil-graph = { path = "crates/anvil-graph" }
-anvil-rust = { path = "crates/anvil-rust" }
+anvil-lang-rust = { path = "crates/anvil-lang-rust" }
 anvil-scip = { path = "crates/anvil-scip" }
 anvil-server = { path = "crates/anvil-server" }
 anvil-sitter = { path = "crates/anvil-sitter" }
 anvil-store = { path = "crates/anvil-store" }
-anvil-ts = { path = "crates/anvil-ts" }
+anvil-lang-ts = { path = "crates/anvil-lang-ts" }
 async-trait = "0.1"
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }

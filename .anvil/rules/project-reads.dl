@@ -13,7 +13,7 @@ reads_fs(S, File, Line) :- ref(S, To, _, File, Line), startsWith(To, "std::fs::"
   !within(S, "anvil_cache"), !within(S, "anvil_scip"), !within(S, "anvil_store").
 reads_fs(F, File, Line) :- call_at(F, G, File, Line), reads_fs(G, _, _),
   !within(F, "anvil_cache"), !within(F, "anvil_scip"), !within(F, "anvil_store").
-reader(S) :- within(S, "anvil_rust"), !test_code(S).
+reader(S) :- within(S, "anvil_lang_rust"), !test_code(S).
 reader(S) :- within(S, "anvil_check"), !test_code(S).
-reader(S) :- within(S, "anvil_ts"), !test_code(S).
+reader(S) :- within(S, "anvil_lang_ts"), !test_code(S).
 reads_fs(S, File, Line), reader(S)

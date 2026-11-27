@@ -1,5 +1,5 @@
 [package]
-name = "anvil-rust"
+name = "anvil-lang-rust"
 description = "anvil's Rust frontend: Cargo workspaces, per-file extraction, and name resolution."
 edition.workspace = true
 version.workspace = true

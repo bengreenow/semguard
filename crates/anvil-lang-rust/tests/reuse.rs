@@ -55,7 +55,7 @@ fn workspace(root: &Path) {
 }
 
 /// Every fact of an analysis, each relation's rows sorted.
-fn facts(analysis: &anvil_rust::Analysis) -> Vec<String> {
+fn facts(analysis: &anvil_lang_rust::Analysis) -> Vec<String> {
     let mut all = core_facts(&analysis.graph).facts;
     all.extend(analysis.facts.clone());
     let mut rows: Vec<String> = all
@@ -87,13 +87,13 @@ impl Runs {
     fn analyze(&self, root: &Path) -> usize {
         let home = Home::at(self.home.path().to_path_buf());
         let extractor =
-            anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
+            anvil_cache::extractor_key(anvil_lang_rust::EXTRACTOR.0, anvil_lang_rust::EXTRACTOR.1);
         let cache = FileCache::open(&home, &ProjectId::named("reuse"), root, &extractor);
-        let wanted = anvil_rust::Wanted::default();
+        let wanted = anvil_lang_rust::Wanted::default();
         let cached =
-            anvil_rust::analyze(root, &cache, &|_| false, &Inputs::new(), &wanted).unwrap();
+            anvil_lang_rust::analyze(root, &cache, &|_| false, &Inputs::new(), &wanted).unwrap();
         cache.save();
-        let fresh = anvil_rust::analyze(
+        let fresh = anvil_lang_rust::analyze(
             root,
             &FileCache::disabled(),
             &|_| false,
@@ -166,13 +166,13 @@ fn what_is_wanted_leaves_out_other_relations_and_changes_none_it_keeps() {
         "c/src/lib.rs",
         "pub fn alone() {\n    std::mem::drop(1);\n}\npub fn out() -> String {\n    std::env::args().collect()\n}\npub fn ahead(x: u8) -> u8 {\n    core::convert::identity(x)\n}\n",
     );
-    let analyze = |wanted: &anvil_rust::Wanted| {
+    let analyze = |wanted: &anvil_lang_rust::Wanted| {
         let cache = FileCache::disabled();
-        anvil_rust::analyze(root, &cache, &|_| false, &Inputs::new(), wanted).unwrap()
+        anvil_lang_rust::analyze(root, &cache, &|_| false, &Inputs::new(), wanted).unwrap()
     };
-    let all = analyze(&anvil_rust::Wanted::all());
+    let all = analyze(&anvil_lang_rust::Wanted::all());
     let kept = ["rust:method_call", "rust:crate", "rust:test_only"];
-    let some = analyze(&anvil_rust::Wanted::only(|relation| {
+    let some = analyze(&anvil_lang_rust::Wanted::only(|relation| {
         kept.contains(&relation)
     }));
     assert!(all.facts.get("rust:forwards").iter().any(
@@ -188,7 +188,7 @@ fn what_is_wanted_leaves_out_other_relations_and_changes_none_it_keeps() {
             .filter(|row| row.starts_with("symbol("))
             .count()
     );
-    let of = |analysis: &anvil_rust::Analysis, relation: &str| {
+    let of = |analysis: &anvil_lang_rust::Analysis, relation: &str| {
         facts(analysis)
             .into_iter()
             .filter(|row| row.starts_with(&format!("{relation}(")))

@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use anvil_graph::{FactSet, FactValue};
-use anvil_ts::{Imports, extract};
+use anvil_lang_ts::{Imports, extract};
 
 fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
@@ -19,7 +19,7 @@ fn facts_of(root: &Path, path: &str) -> FactSet {
     let text = std::fs::read_to_string(root.join(path)).unwrap();
     extract(
         &Imports::new(root),
-        anvil_ts::Extraction::default(),
+        anvil_lang_ts::Extraction::default(),
         path,
         &text,
     )
@@ -274,8 +274,8 @@ fn method_calls_are_by_name() {
 /// The syntax facts of a file: what's extracted when a rule reads them.
 fn syntax_of(root: &Path, path: &str) -> FactSet {
     let text = std::fs::read_to_string(root.join(path)).unwrap();
-    let extraction = anvil_ts::Extraction {
-        syntax: anvil_ts::Syntax::Wanted,
+    let extraction = anvil_lang_ts::Extraction {
+        syntax: anvil_lang_ts::Syntax::Wanted,
     };
     extract(&Imports::new(root), extraction, path, &text)
 }
@@ -363,7 +363,7 @@ fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
     )]);
     let without = extract(
         &Imports::new(tmp.path()),
-        anvil_ts::Extraction::default(),
+        anvil_lang_ts::Extraction::default(),
         "src/a.ts",
         &std::fs::read_to_string(tmp.path().join("src/a.ts")).unwrap(),
     );
@@ -373,15 +373,18 @@ fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
         .filter(|(relation, tuples)| !tuples.is_empty() && without.get(relation).is_empty())
         .map(|(relation, _)| relation)
         .collect();
-    let unlisted: Vec<&&str> = only.iter().filter(|r| !anvil_ts::is_syntax(r)).collect();
+    let unlisted: Vec<&&str> = only
+        .iter()
+        .filter(|r| !anvil_lang_ts::is_syntax(r))
+        .collect();
     assert!(unlisted.is_empty(), "not in SYNTAX: {unlisted:?}");
-    let missing: Vec<&&str> = anvil_ts::SYNTAX
+    let missing: Vec<&&str> = anvil_lang_ts::SYNTAX
         .iter()
         .filter(|r| !only.contains(r))
         .collect();
     assert!(missing.is_empty(), "none in the fixture: {missing:?}");
-    let known: Vec<&str> = anvil_ts::RELATIONS.iter().map(|r| r.name).collect();
-    let unknown: Vec<&&str> = anvil_ts::SYNTAX
+    let known: Vec<&str> = anvil_lang_ts::RELATIONS.iter().map(|r| r.name).collect();
+    let unknown: Vec<&&str> = anvil_lang_ts::SYNTAX
         .iter()
         .filter(|r| !known.contains(r))
         .collect();

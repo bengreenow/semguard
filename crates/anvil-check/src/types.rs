@@ -6,7 +6,7 @@ use std::path::{Component, Path};
 
 use anvil_cache::{CacheDir, Digest, Home, Inputs, Look, ProjectId};
 use anvil_graph::{FactSet, FactValue};
-use anvil_rust::MethodCallSite;
+use anvil_lang_rust::MethodCallSite;
 use anvil_scip::{Call, Defined, MethodTarget, Scip, ScipError};
 
 /// The relation type facts are.

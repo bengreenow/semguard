@@ -5,7 +5,7 @@
 
 use anvil_cache::{Digest, FileCache};
 use anvil_graph::FactSet;
-use anvil_rust::resolve::LoadedFile;
+use anvil_lang_rust::resolve::LoadedFile;
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
@@ -45,7 +45,7 @@ impl Summarized for LoadedFile {
     }
 
     fn facts(&self) -> FactSet {
-        anvil_rust::syntax_facts(&self.name, &self.summary)
+        anvil_lang_rust::syntax_facts(&self.name, &self.summary)
     }
 }
 

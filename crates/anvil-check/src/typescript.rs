@@ -11,9 +11,9 @@ use std::path::Path;
 
 use anvil_cache::{Digest, Inputs, Observation, Stat};
 use anvil_graph::{FactSet, FactValue};
-use anvil_rust::FileStats;
+use anvil_lang_rust::FileStats;
+use anvil_lang_ts::{Dep, Extraction, Imports, Walk};
 use anvil_store::{FactDb, SourceRecord, StoreError, Writer};
-use anvil_ts::{Dep, Extraction, Imports, Walk};
 
 use crate::evaluate::EvalError;
 use crate::files::{self, Answer, Checked, FileChecks};
@@ -46,7 +46,7 @@ pub fn in_memory(
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Extracted, EvalError> {
-    let walk = anvil_ts::walk(root, excluded, inputs);
+    let walk = anvil_lang_ts::walk(root, excluded, inputs);
     let imports = Imports::new(root);
     let extraction = checks.extraction();
     let extracted: Vec<Done> = walk
@@ -67,10 +67,10 @@ pub fn in_memory(
     }
     checked.took = checks.took();
     let deps = deps(facts.get("dep"));
-    facts.extend(anvil_ts::directories(
+    facts.extend(anvil_lang_ts::directories(
         walk.sources.iter().map(String::as_str),
     ));
-    facts.extend(anvil_ts::cycles(deps));
+    facts.extend(anvil_lang_ts::cycles(deps));
     Ok(Extracted {
         facts,
         files: FileStats {
@@ -93,7 +93,7 @@ pub fn check_files(
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Checked, EvalError> {
-    let walk = anvil_ts::walk(root, excluded, inputs);
+    let walk = anvil_lang_ts::walk(root, excluded, inputs);
     let imports = Imports::new(root);
     let extraction = checks.extraction();
     let found: Vec<Result<Vec<Vec<Answer>>, EvalError>> = walk
@@ -122,13 +122,13 @@ fn extract_checked(
     path: &str,
     text: &str,
 ) -> Result<(FactSet, Vec<Vec<Answer>>), EvalError> {
-    let mut facts = anvil_ts::extract(imports, extraction, path, text);
+    let mut facts = anvil_lang_ts::extract(imports, extraction, path, text);
     let found = if checks.is_empty() {
         Vec::new()
     } else {
         checks.check(&facts)?
     };
-    facts.retain(|relation| !anvil_ts::is_syntax(relation));
+    facts.retain(|relation| !anvil_lang_ts::is_syntax(relation));
     Ok((facts, found))
 }
 
@@ -181,7 +181,7 @@ impl Plan {
             .iter()
             .map(|c| c.path.as_str())
             .chain(self.removed.iter().map(String::as_str))
-            .any(|path| anvil_ts::is_config(Path::new(path)));
+            .any(|path| anvil_lang_ts::is_config(Path::new(path)));
         added || config || !self.removed.is_empty()
     }
 
@@ -199,7 +199,7 @@ impl Plan {
         let lacking: Vec<String> = db
             .lacking(checks.keys())?
             .into_iter()
-            .filter(|path| anvil_ts::is_source(Path::new(path)))
+            .filter(|path| anvil_lang_ts::is_source(Path::new(path)))
             .filter(|path| !extracting.contains(path.as_str()))
             .collect();
         let seen: Vec<Seen> = lacking
@@ -265,9 +265,9 @@ pub fn sync(
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Synced, SyncError> {
-    let walk = anvil_ts::walk(root, excluded, inputs);
+    let walk = anvil_lang_ts::walk(root, excluded, inputs);
     let extraction = checks.extraction();
-    let extracted = Digest::of_bytes(anvil_ts::extractor_key().as_bytes()).to_string();
+    let extracted = Digest::of_bytes(anvil_lang_ts::extractor_key().as_bytes()).to_string();
     let again = db.meta(EXTRACTED)?.unwrap_or_default() != extracted;
     let known: FxHashMap<String, SourceRecord> = if again {
         FxHashMap::default()
@@ -366,11 +366,11 @@ fn write_plan(
         || !known.contains_key(DIRECTORIES);
     if files_moved {
         let sources = work.walk.sources.iter().map(String::as_str);
-        w.replace(DIRECTORIES, b"", b"", &anvil_ts::directories(sources))?;
+        w.replace(DIRECTORIES, b"", b"", &anvil_lang_ts::directories(sources))?;
     }
     if edges_moved || !plan.removed.is_empty() || !known.contains_key(CYCLES) {
         let deps = deps(&w.rows("dep")?);
-        w.replace(CYCLES, b"", b"", &anvil_ts::cycles(deps))?;
+        w.replace(CYCLES, b"", b"", &anvil_lang_ts::cycles(deps))?;
     }
     if work.again {
         w.set_meta(EXTRACTED, work.extracted)?;
@@ -412,7 +412,7 @@ fn write_extracted(
     std::thread::scope(|scope| {
         scope.spawn(move || {
             files.par_iter().for_each_with(tx, |tx, &(file, purpose)| {
-                let done = if anvil_ts::is_source(Path::new(&file.path)) {
+                let done = if anvil_lang_ts::is_source(Path::new(&file.path)) {
                     let path = &file.path;
                     extract_checked(work.imports, work.extraction, work.checks, path, &file.text)
                 } else {

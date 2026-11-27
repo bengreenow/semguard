@@ -216,10 +216,10 @@ impl Language {
 
     /// Which language's syntax `relation` is, if it's a file's syntax.
     pub(crate) fn of_syntax(relation: &str) -> Option<Self> {
-        if anvil_ts::is_syntax(relation) {
+        if anvil_lang_ts::is_syntax(relation) {
             return Some(Self::TypeScript);
         }
-        if anvil_rust::is_syntax(relation) {
+        if anvil_lang_rust::is_syntax(relation) {
             return Some(Self::Rust);
         }
         anvil_sitter::syntax_of(relation).map(Self::of_sitter)
@@ -229,9 +229,9 @@ impl Language {
     /// `relation`.
     fn of_a_file(self, relation: &str) -> bool {
         match self {
-            Self::TypeScript => anvil_ts::of_a_file(relation),
+            Self::TypeScript => anvil_lang_ts::of_a_file(relation),
             // A Rust file's facts are its syntax alone.
-            Self::Rust => anvil_rust::is_syntax(relation),
+            Self::Rust => anvil_lang_rust::is_syntax(relation),
             Self::Swift => anvil_sitter::of_a_file(anvil_sitter::Language::Swift, relation),
             Self::CSharp => anvil_sitter::of_a_file(anvil_sitter::Language::CSharp, relation),
         }
@@ -261,11 +261,11 @@ impl Rule {
 pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clone {
     anvil_graph::CORE_RELATIONS
         .iter()
-        .chain(anvil_rust::RELATIONS)
+        .chain(anvil_lang_rust::RELATIONS)
         .chain(anvil_scip::RELATIONS)
         .chain(anvil_sitter::facts::SWIFT)
         .chain(anvil_sitter::facts::CSHARP)
-        .chain(anvil_ts::RELATIONS)
+        .chain(anvil_lang_ts::RELATIONS)
 }
 
 /// The relations rules may name, with their arities.

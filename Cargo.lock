@@ -74,9 +74,9 @@ dependencies = [
  "anvil-cache",
  "anvil-check",
  "anvil-graph",
+ "anvil-lang-ts",
  "anvil-server",
  "anvil-store",
- "anvil-ts",
  "clap",
  "datafox",
  "protobuf",
@@ -109,11 +109,11 @@ version = "0.1.0"
 dependencies = [
  "anvil-cache",
  "anvil-graph",
- "anvil-rust",
+ "anvil-lang-rust",
+ "anvil-lang-ts",
  "anvil-scip",
  "anvil-sitter",
  "anvil-store",
- "anvil-ts",
  "async-trait",
  "datafox",
  "globset",
@@ -137,7 +137,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "anvil-rust"
+name = "anvil-lang-rust"
 version = "0.1.0"
 dependencies = [
  "anvil-cache",
@@ -153,6 +153,27 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml",
+]
+
+[[package]]
+name = "anvil-lang-ts"
+version = "0.1.0"
+dependencies = [
+ "anvil-cache",
+ "anvil-graph",
+ "ignore",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_resolver",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_syntax",
+ "rayon",
+ "rustc-hash",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -211,27 +232,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
-]
-
-[[package]]
-name = "anvil-ts"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "ignore",
- "oxc_allocator",
- "oxc_ast",
- "oxc_ast_visit",
- "oxc_parser",
- "oxc_resolver",
- "oxc_semantic",
- "oxc_span",
- "oxc_syntax",
- "rayon",
- "rustc-hash",
- "tempfile",
- "thiserror 2.0.21",
 ]
 
 [[package]]

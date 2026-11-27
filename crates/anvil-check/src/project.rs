@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::{Base, FileCache, Home, Inputs};
 use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
-use anvil_rust::{FileStats, MethodCallSite};
+use anvil_lang_rust::{FileStats, MethodCallSite};
+use anvil_lang_ts::{Extraction, Syntax};
 use anvil_store::{FactDb, StoreError};
-use anvil_ts::{Extraction, Syntax};
 
 use crate::files::{Checked, FileChecks};
 use crate::rules::{Language, Scope};
@@ -29,7 +29,7 @@ pub enum Error {
     #[error(transparent)]
     Rules(#[from] RuleError),
     #[error(transparent)]
-    Workspace(#[from] anvil_rust::workspace::WorkspaceError),
+    Workspace(#[from] anvil_lang_rust::workspace::WorkspaceError),
     #[error(transparent)]
     Eval(#[from] EvalError),
     #[error(transparent)]
@@ -337,7 +337,7 @@ impl Project {
         let running = self.running();
         let mut wanted = self.wanted_for(&running);
         wanted.references = REFERENCE_RELATIONS.to_vec();
-        wanted.rust = anvil_rust::Wanted::all();
+        wanted.rust = anvil_lang_rust::Wanted::all();
         self.analyze_tree(&self.root, cache, inputs, &wanted)
     }
 
@@ -363,7 +363,7 @@ impl Project {
     fn wanted_for(&self, rules: &[&Rule]) -> Wanted<'_> {
         Wanted {
             types: reads(rules, types::RELATION),
-            rust: anvil_rust::Wanted::only(|relation| reads(rules, relation)),
+            rust: anvil_lang_rust::Wanted::only(|relation| reads(rules, relation)),
             references: of_references(|relation| reads(rules, relation)),
             files: FileRules::of(&self.running()),
         }
@@ -408,7 +408,7 @@ impl Project {
         // A rule that reads one file at a time never reads the base: it checks its files.
         let wanted = Wanted {
             types: wants(types::RELATION),
-            rust: anvil_rust::Wanted::only(wants),
+            rust: anvil_lang_rust::Wanted::only(wants),
             references: of_references(wants),
             files: FileRules::of(&alone),
         };
@@ -431,7 +431,8 @@ impl Project {
         wanted: &Wanted,
     ) -> Result<Analysis, Error> {
         let mut stages = Stages::default();
-        let key = anvil_cache::extractor_key(anvil_rust::EXTRACTOR.0, anvil_rust::EXTRACTOR.1);
+        let key =
+            anvil_cache::extractor_key(anvil_lang_rust::EXTRACTOR.0, anvil_lang_rust::EXTRACTOR.1);
         let (files, project) = match cache {
             CacheMode::Home(home) => {
                 let configured = self.config.project_id.as_deref();
@@ -512,7 +513,7 @@ impl Project {
         stages: &mut Stages,
     ) -> Result<RustAnalysis, Error> {
         let excluded = |path: &str| self.config.excludes(path);
-        let rust = anvil_rust::analyze(tree, files, &excluded, inputs, &wanted.rust)?;
+        let rust = anvil_lang_rust::analyze(tree, files, &excluded, inputs, &wanted.rust)?;
         stages.push("rust.workspace", rust.stages.workspace);
         stages.push("rust.load", rust.stages.load);
         stages.push("rust.resolve", rust.stages.resolve);
@@ -772,12 +773,12 @@ impl Project {
             }
             Language::Rust if self.config.languages.rust => {
                 let files = self.file_cache(cache);
-                let sources = anvil_rust::sources(&self.root, &files, &excluded, inputs)?;
+                let sources = anvil_lang_rust::sources(&self.root, &files, &excluded, inputs)?;
                 files.save();
                 // Nothing is kept: a query's answers aren't the project's.
                 let mut answers = Vec::new();
                 for source in &sources {
-                    let facts = anvil_rust::syntax_facts(&source.name, &source.summary);
+                    let facts = anvil_lang_rust::syntax_facts(&source.name, &source.summary);
                     for found in checks.check(&facts)? {
                         answers.extend(found.into_iter().map(|answer| answer.bindings));
                     }
@@ -824,7 +825,7 @@ impl Project {
         let CacheMode::Home(home) = cache else {
             return FileCache::disabled();
         };
-        let key = anvil_rust::extractor_key();
+        let key = anvil_lang_rust::extractor_key();
         let id = home.project_id(&self.root, self.config.project_id.as_deref());
         FileCache::open(home, &id, &self.root, &key)
     }
@@ -851,8 +852,8 @@ impl Project {
                 path: full.clone(),
                 source,
             })?;
-            let summary = anvil_rust::extract::summarize(&text);
-            return Ok(anvil_rust::syntax_facts(path, &summary));
+            let summary = anvil_lang_rust::extract::summarize(&text);
+            return Ok(anvil_lang_rust::syntax_facts(path, &summary));
         }
         let extraction = Extraction {
             syntax: Syntax::Wanted,
@@ -861,8 +862,8 @@ impl Project {
             path: full.clone(),
             source,
         })?;
-        let imports = anvil_ts::Imports::new(&self.root);
-        Ok(anvil_ts::extract(&imports, extraction, path, &text))
+        let imports = anvil_lang_ts::Imports::new(&self.root);
+        Ok(anvil_lang_ts::extract(&imports, extraction, path, &text))
     }
 
     /// Analyzes the project and runs its rules.
@@ -893,7 +894,7 @@ struct Wanted<'r> {
     /// Type facts, from rust-analyzer.
     types: bool,
     /// The Rust relations that are read.
-    rust: anvil_rust::Wanted,
+    rust: anvil_lang_rust::Wanted,
     /// Those of the core relations made of references that are read: deriving all of them
     /// is most of deriving the core facts of a large graph.
     references: Vec<&'static str>,

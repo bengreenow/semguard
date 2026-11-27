@@ -1,5 +1,5 @@
 //! Extracts every source of a project, in parallel, and reports what it found and how
-//! long it took: `cargo run --release -p anvil-ts --example extract -- <root>`.
+//! long it took: `cargo run --release -p anvil-lang-ts --example extract -- <root>`.
 
 use std::path::Path;
 use std::time::Instant;
@@ -10,15 +10,16 @@ fn main() {
     let root = std::env::args().nth(1).expect("a project root");
     let root = Path::new(&root);
     let started = Instant::now();
-    let files = anvil_ts::walk(root, &|_| false, &anvil_cache::Inputs::new()).sources;
+    let files = anvil_lang_ts::walk(root, &|_| false, &anvil_cache::Inputs::new()).sources;
     let walked = started.elapsed();
-    let imports = anvil_ts::Imports::new(root);
+    let imports = anvil_lang_ts::Imports::new(root);
     let started = Instant::now();
     let counts: Vec<(usize, usize, usize)> = files
         .par_iter()
         .map(|path| {
             let text = std::fs::read_to_string(root.join(path)).unwrap_or_default();
-            let facts = anvil_ts::extract(&imports, anvil_ts::Extraction::default(), path, &text);
+            let facts =
+                anvil_lang_ts::extract(&imports, anvil_lang_ts::Extraction::default(), path, &text);
             let errors = facts.get("ts:parse_error").len();
             (facts.len(), text.lines().count(), errors)
         })

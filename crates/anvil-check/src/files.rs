@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::Digest;
 use anvil_graph::FactSet;
-use anvil_ts::{Extraction, Syntax};
+use anvil_lang_ts::{Extraction, Syntax};
 use datafox::{DatafoxEnvironment, PlanningCache};
 use serde::{Deserialize, Serialize};
 
@@ -42,8 +42,8 @@ impl<'a> FileChecks<'a> {
     #[must_use]
     pub fn new(library: &'a Library, rules: &[&'a Rule], language: Language) -> Self {
         let extractor = match language {
-            Language::TypeScript => anvil_ts::extractor_key(),
-            Language::Rust => anvil_rust::extractor_key(),
+            Language::TypeScript => anvil_lang_ts::extractor_key(),
+            Language::Rust => anvil_lang_rust::extractor_key(),
             Language::Swift | Language::CSharp => anvil_sitter::extractor_key(),
         };
         let rules: Vec<&Rule> = rules
