@@ -45,6 +45,11 @@ interface Target {
   anvilToml: string;
   /** Where the defects go: a library file to append to, and its module's directory. */
   place: Place;
+  /**
+   * How the project installs its dependencies, as it documents it: anvil and the linters
+   * read a TypeScript project as TypeScript does, which needs them.
+   */
+  install?: string[];
 }
 
 /**
@@ -90,6 +95,8 @@ const TARGETS: Target[] = [
     rev: "d40c329910436e528d3c26cb1b9179e05abebf05",
     anvilToml: TYPESCRIPT,
     place: { file: "packages/zod/src/v4/core/util.ts", dir: "packages/zod/src/v4/core" },
+    // CONTRIBUTING.md: "Run `nub install --frozen-lockfile` to install dependencies."
+    install: [process.env.NUB ?? "nub", "install", "--frozen-lockfile"],
   },
   {
     name: "n8n",
@@ -98,6 +105,8 @@ const TARGETS: Target[] = [
     rev: "8bef9c8156d0b225672f57da1fc096d7714e2316",
     anvilToml: TYPESCRIPT,
     place: { file: "packages/core/src/constants.ts", dir: "packages/core/src" },
+    // package.json: "packageManager": "pnpm@12.4.2".
+    install: ["pnpm", "install", "--frozen-lockfile"],
   },
   {
     name: "Alamofire",
@@ -682,6 +691,13 @@ function checkout(target: Target): string {
   }
   if (git(["rev-parse", "HEAD"], dir) !== target.rev) throw new Error(`${dir} is not at ${target.rev}`);
   reset(dir, target);
+  if (target.install) {
+    const installed = spawnSync(target.install[0]!, target.install.slice(1), { cwd: dir, encoding: "utf8", maxBuffer: 1 << 30 });
+    if (installed.status !== 0) {
+      throw new Error(`${target.name}: \`${target.install.join(" ")}\` exited ${installed.status}:\n${installed.stderr.slice(-2000)}`);
+    }
+    reset(dir, target);
+  }
   return dir;
 }
 
