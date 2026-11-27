@@ -690,6 +690,11 @@ function reset(dir: string, target: Target) {
   git(["checkout", "-q", "--", "."], dir);
   git(["clean", "-qfd", "--exclude=node_modules", "--exclude=anvil.toml", "--exclude=.anvil"], dir);
   rmSync(join(dir, ".anvil"), { recursive: true, force: true });
+  // Each tool is configured by the harness alone, and Biome would also read a project's
+  // own configurations, nested ones too: n8n's 28 are Biome 1's, which Biome 2 refuses.
+  for (const file of git(["ls-files", "--", "biome.json", "biome.jsonc", "**/biome.json", "**/biome.jsonc"], dir).split("\n")) {
+    if (file !== "") rmSync(join(dir, file), { force: true });
+  }
   writeFileSync(join(dir, "anvil.toml"), target.anvilToml);
   mkdirSync(join(dir, ".anvil", "rules"), { recursive: true });
   for (const [name, rule] of Object.entries(projectRules(target))) writeFileSync(join(dir, ".anvil", "rules", name), rule);
