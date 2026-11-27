@@ -84,7 +84,7 @@ impl Library {
             .iter()
             .filter_map(|name| crate::packs::find(name))
         {
-            for (name, source) in pack.embedded.lib {
+            for (name, source) in pack.lib {
                 library.add(&pack.path("lib", name), source, &relations)?;
             }
         }
@@ -402,8 +402,8 @@ pub fn load(
         .iter()
         .filter_map(|name| crate::packs::find(name))
     {
-        for (rule, source) in pack.embedded.rules {
-            let name = format!("{}/{rule}", pack.name());
+        for (rule, source) in pack.rules {
+            let name = format!("{}/{rule}", pack.name);
             let severity = config
                 .given(&name)
                 .unwrap_or_else(|| pack.manifest.severity(rule));

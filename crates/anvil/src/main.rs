@@ -423,14 +423,10 @@ fn packs_text(root: &Path) -> Result<String> {
     let inputs = Inputs::new();
     let config = anvil_check::config::Config::load(root, &inputs)?;
     let packs = anvil_check::packs::all();
-    let width = packs
-        .iter()
-        .map(|pack| pack.name().len())
-        .max()
-        .unwrap_or(0);
+    let width = packs.iter().map(|pack| pack.name.len()).max().unwrap_or(0);
     let mut out = String::new();
-    for pack in &packs {
-        let on = if config.packs.iter().any(|name| name == pack.name()) {
+    for pack in packs {
+        let on = if config.packs.iter().any(|name| name == pack.name) {
             "on"
         } else {
             "-"
@@ -438,8 +434,8 @@ fn packs_text(root: &Path) -> Result<String> {
         let _ = writeln!(
             out,
             "{on:<3} {:<width$} {:>3} rules  {}",
-            pack.name(),
-            pack.embedded.rules.len(),
+            pack.name,
+            pack.rules.len(),
             pack.manifest.summary
         );
     }

@@ -85,7 +85,10 @@ pub enum Language {
 /// `tsconfig.json` for TypeScript and JavaScript, `Package.swift` or an Xcode project
 /// for Swift, a `.sln`, `.slnx`, `.csproj` or `Directory.Build.props` for C#).
 // A set of languages: each is read or not.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one switch per language anvil reads"
+)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Languages {
     pub rust: bool,
@@ -245,7 +248,7 @@ impl Config {
             .iter()
             .find(|pack| crate::packs::find(pack).is_none())
         {
-            let known: Vec<&str> = crate::packs::PACKS.iter().map(|p| p.name).collect();
+            let known: Vec<&str> = crate::packs::all().iter().map(|p| p.name).collect();
             return Err(ConfigError::UnknownPack {
                 path: path.to_path_buf(),
                 pack: pack.clone(),

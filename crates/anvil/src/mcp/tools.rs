@@ -276,7 +276,7 @@ fn packs(cx: &Context, args: &Rooted) -> Answer {
     let root = cx.root(args.root.as_deref())?;
     let mut out = crate::packs_text(&root)?;
     for pack in anvil_check::packs::all() {
-        let _ = write!(out, "\n{}: ", pack.name());
+        let _ = write!(out, "\n{}: ", pack.name);
         if !pack.manifest.languages.is_empty() {
             let _ = write!(out, "for {}; ", pack.manifest.languages.join(", "));
         }
@@ -324,7 +324,7 @@ fn rule(cx: &Context, args: &Named) -> Answer {
 fn source(root: &Path, name: &str, path: &Path) -> crate::Result<String> {
     if let Some((pack, rule)) = name.split_once('/') {
         let found = anvil_check::packs::find(pack)
-            .and_then(|pack| pack.embedded.rules.iter().find(|(n, _)| *n == rule))
+            .and_then(|pack| pack.rules.iter().find(|(n, _)| *n == rule))
             .map(|(_, source)| (*source).to_owned());
         return found.ok_or_else(|| format!("pack `{pack}` has no rule `{rule}`").into());
     }
