@@ -1,0 +1,7 @@
+% Each `unsafe` block and `unsafe impl` says why it's sound in a `// SAFETY:` comment on
+% the line above.
+%
+% desloppify: "Unsafe block or impl without nearby rationale". leonardomso/rust-skills
+% unsafe-safety-comment. awesome-copilot: "Avoid `unsafe` unless required and fully
+% documented".
+rust:syntax(_, undocumented_unsafe, File, Line)

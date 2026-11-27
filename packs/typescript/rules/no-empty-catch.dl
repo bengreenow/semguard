@@ -1,0 +1,5 @@
+% No empty `catch`: handle the error, or let it propagate.
+%
+% desloppify: "Empty catch blocks", "Catch blocks that only log (swallowed errors)".
+% Slopwatch SW003: "Empty catch blocks that swallow exceptions".
+ts:syntax(_, empty_catch, File, Line)

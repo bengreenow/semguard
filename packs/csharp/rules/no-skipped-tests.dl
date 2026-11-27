@@ -1,0 +1,8 @@
+% No skipped tests: fix them or delete them.
+%
+% Slopwatch SW001: "Disabled tests (`Skip=`, `Ignore`, `#if false`)". dotnet/skills
+% test-anti-patterns.
+skippable("Fact"). skippable("Theory"). skippable("Test"). skippable("TestCase").
+ignoring("[Ignore]"). ignoring("[Explicit]").
+cs:argument(S, Attribute, "Skip", File, Line), skippable(Attribute);
+cs:modifier(S, A), ignoring(A), defined_at(S, File, Line)

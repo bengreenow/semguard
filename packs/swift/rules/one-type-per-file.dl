@@ -1,0 +1,9 @@
+% One type per file.
+%
+% twostraws' SwiftUI Pro: "Each type (struct, class, enum) should be in its own Swift
+% file. Flag files containing multiple type definitions." Extensions, and types inside
+% types, are left alone; so are a file's private helpers.
+typed(class). typed(struct). typed(enum). typed(actor). typed(protocol).
+top(T, File) :- symbol(T, Kind, _), typed(Kind), parent(T, File), defined_at(File, File, _), !swift:modifier(T, "private"), !swift:modifier(T, "fileprivate").
+types(File, count(T)) :- top(T, File).
+types(File, N), N > 1, defined_at(T, File, Line), top(T, File), !swift_test(T)

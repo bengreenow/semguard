@@ -1,0 +1,5 @@
+% No `[SuppressMessage]`: fix what the analyzer found.
+%
+% Slopwatch SW002: "Warning suppression (`#pragma warning disable`, `SuppressMessage`)".
+suppressing("[SuppressMessage]"). suppressing("[System.Diagnostics.CodeAnalysis.SuppressMessage]").
+cs:modifier(S, A), suppressing(A), defined_at(S, File, Line)

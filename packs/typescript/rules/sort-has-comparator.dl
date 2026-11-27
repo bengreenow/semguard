@@ -1,0 +1,5 @@
+% `.sort()` takes a comparator: the default compares strings.
+%
+% `[10, 9, 1].sort()` is `[1, 10, 9]`. desloppify: ".sort() without comparator
+% function".
+ts:expr(Call, _, call, sort, File, Line), !ts:argument(Call, 0, _)

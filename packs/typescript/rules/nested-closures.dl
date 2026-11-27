@@ -1,0 +1,7 @@
+% At most two functions deep: name the third and move it out.
+%
+% desloppify: "Deeply nested closures — extract to module level". Tests, whose
+% `describe` and `it` nest, are left alone.
+fn(F) :- ts:function(F, _, _, _, _).
+ts:function(F, G, _, File, Line), fn(G), ts:function(G, H, _, _, _), fn(H), ts:function(H, I, _, _, _), fn(I),
+notMatchesRegex(File, "(^|/)(__tests__|__mocks__|tests?|spec|e2e)/|[.](test|spec|e2e)[.][cm]?[jt]sx?$")

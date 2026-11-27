@@ -1,5 +1,0 @@
-% No `print`, `debugPrint` or `dump` outside tests: log through `Logger`.
-%
-% A print is lost in a shipped app and can't be filtered by level.
-printing("print"). printing("debugPrint"). printing("dump"). printing("NSLog").
-swift:call(_, Callee, File, Line), printing(Callee), notMatchesRegex(File, "(^|/)Tests/")

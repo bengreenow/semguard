@@ -1,0 +1,5 @@
+% Lock a private object, not `this`.
+%
+% Anyone holding a reference can take the same lock. Microsoft's lock statement
+% guidance: "Avoid using ... `this` ... as lock objects".
+cs:syntax(_, lock_this, File, Line)

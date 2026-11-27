@@ -13,9 +13,9 @@ use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
-use crate::config::Severity;
 use crate::database::Combined;
 use crate::rules::{Library, Rule};
+use crate::severity::Severity;
 use crate::store::{FactIndex, Facts};
 
 #[derive(Debug, thiserror::Error)]

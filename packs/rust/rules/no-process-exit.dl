@@ -1,0 +1,5 @@
+% Only `main` ends the process: return an error instead of `std::process::exit`.
+%
+% `exit` skips every destructor on the way out. desloppify: "Process termination via
+% std::process::exit".
+ref(S, "std::process::exit", call, File, Line), rust_library_code(S)

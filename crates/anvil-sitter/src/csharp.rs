@@ -463,7 +463,7 @@ fn attribute_arguments(x: &mut Extractor<'_>, decl: DeclIx, name: &str, attribut
                 scope: Some(decl),
                 callee: name.to_owned(),
                 label,
-                line: Extractor::line(argument),
+                line: Extractor::line(attribute),
             });
         }
     }
@@ -769,7 +769,8 @@ fn rethrows(x: &mut Extractor<'_>, node: Node<'_>, name: &str) {
     }
 }
 
-/// The named arguments of a call of `callee`: `timeout` in `Run(timeout: 5)`.
+/// The named arguments of a call of `callee`: `timeout` in `Run(timeout: 5)`. Each is on
+/// the call's line, so a rule can join them.
 fn named_arguments(x: &mut Extractor<'_>, callee: &str, node: Node<'_>) {
     let Some(list) = node.child_by_field_name("arguments") else {
         return;
@@ -779,7 +780,7 @@ fn named_arguments(x: &mut Extractor<'_>, callee: &str, node: Node<'_>) {
             && let Some(name) = argument.child_by_field_name("name")
         {
             let name = x.text_of(name).to_owned();
-            x.argument(callee, &name, argument);
+            x.argument(callee, &name, node);
         }
     }
 }

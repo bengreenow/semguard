@@ -1,0 +1,6 @@
+% No force unwraps outside tests: `guard let`, `if let`, or `??`.
+%
+% Each `!` is a crash where the value is missing. twostraws' SwiftUI Pro: "Avoid force
+% unwraps (`!`) and force `try` unless the failure is truly unrecoverable". SwiftLint's
+% `force_unwrapping`.
+swift:syntax(S, force_unwrap, File, Line), !swift_test(S)

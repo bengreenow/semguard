@@ -1,0 +1,3 @@
+[rules]
+packs = ["csharp"]
+warn = ["csharp/single-implementation-interface", "csharp/comment-ai-vocabulary", "csharp/comment-em-dash"]

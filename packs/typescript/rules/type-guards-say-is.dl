@@ -1,0 +1,5 @@
+% A type guard is named `isX` or `hasX`.
+%
+% poteto's ts-best-practices: "Type guards ... Name them `isX` or `hasX`."
+ts:returns(F, T), ts:type(T, predicate, _, _, _), ts:binding(F, _, _, Name, File, Line),
+notMatchesRegex(Name, "^(is|has|can|are|should)[A-Z0-9_]")

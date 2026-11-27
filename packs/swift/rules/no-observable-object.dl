@@ -1,0 +1,8 @@
+% `@Observable`, not `ObservableObject`, `@Published` and `@StateObject`.
+%
+% twostraws' SwiftUI Pro: "Strongly prefer not to use `ObservableObject`, `@Published`,
+% `@StateObject`, `@ObservedObject`, or `@EnvironmentObject` unless they are
+% unavoidable".
+old("@Published"). old("@StateObject"). old("@ObservedObject"). old("@EnvironmentObject").
+swift:inherits(S, "ObservableObject", Line), defined_at(S, File, _);
+swift:modifier(S, M), old(M), defined_at(S, File, Line)

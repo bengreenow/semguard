@@ -1,0 +1,5 @@
+% `Task.detached` needs a reason: structured concurrency, or a plain `Task`.
+%
+% twostraws' SwiftUI Pro: "`Task.detached()` is often a bad idea." AvdLee's Swift
+% Concurrency skill: "Use `Task.detached` only with a clear reason."
+swift:call(_, "Task.detached", File, Line)

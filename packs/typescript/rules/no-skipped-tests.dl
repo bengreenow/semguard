@@ -1,0 +1,9 @@
+% No skipped tests: fix them or delete them.
+%
+% Slopwatch SW001: "Disabled tests (`Skip=`, `Ignore`, `#if false`)". dotnet/skills
+% test-anti-patterns.
+suite(describe). suite(it). suite(test). suite(context).
+skipped(xit). skipped(xdescribe). skipped(xtest).
+ts:expr(Call, _, call, skip, File, Line), ts:operand(Call, 0, Member), ts:operand(Member, 0, Name),
+ts:expr(Name, _, name, Suite, _, _), suite(Suite);
+ts:expr(_, _, call, Skipped, File, Line), skipped(Skipped)

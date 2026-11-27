@@ -1,0 +1,4 @@
+% Code nests at most 4 deep: `guard` early, or name the inner part.
+%
+% SwiftLint's `nesting` and `cyclomatic_complexity`.
+swift:nesting(F, D), D > 4, !swift_test(F), defined_at(F, File, Line)

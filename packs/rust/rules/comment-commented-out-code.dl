@@ -1,0 +1,5 @@
+% No commented-out code.
+%
+% The history keeps it. reth: "Never commit commented-out code." desloppify and
+% anti-slop say the same.
+rust:comment(_, line, Text, File, Line), matchesRegex(Text, "^(let|return|use|pub|fn|impl|match|struct|if|for|while)\b[^.?!]*[;{}),]$|^[a-zA-Z_.]+\(.*\);$")

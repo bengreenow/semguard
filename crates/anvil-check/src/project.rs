@@ -15,9 +15,10 @@ use crate::rules::{Language, Scope};
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
-use crate::config::{Config, ConfigError, Severity};
+use crate::config::{Config, ConfigError};
 use crate::evaluate::{Databases, EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
+use crate::severity::Severity;
 use crate::store::Facts;
 use crate::{syntax_files, types, typescript};
 

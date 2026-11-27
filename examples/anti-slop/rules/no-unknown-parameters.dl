@@ -1,6 +1,0 @@
-% No parameter of type `unknown`, but a `cause` or a type guard's subject.
-%
-% Accept a named domain type; run the schema or parser where the input comes in.
-ts:param(F, _, B), ts:binding_type(B, T), has_unknown(T), ts:binding(B, _, _, Parameter, File, Line),
-Parameter != "cause", !guard_subject(F, B);
-ts:this_param(_, B), ts:binding_type(B, T), has_unknown(T), ts:binding(B, _, _, _, File, Line)

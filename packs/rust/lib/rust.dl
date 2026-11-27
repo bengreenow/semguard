@@ -1,0 +1,14 @@
+% What the Rust pack's rules share. Named after the pack, so they don't meet a
+% project's own.
+
+% Code only tests and benchmarks build: `cfg(test)` items and test targets.
+rust_test_code(S) :- rust:test_only(S).
+rust_test_code(S) :- rust:crate(C, _, test), within(S, C).
+rust_test_code(S) :- rust:crate(C, _, bench), within(S, C).
+rust_test_code(S) :- rust:crate(C, _, example), within(S, C).
+
+% A library's code, not its tests: what other crates call.
+rust_library_code(S) :- rust:crate(C, _, lib), within(S, C), !rust_test_code(S).
+
+% A package that builds a binary: an application, which may print and exit.
+rust_application(P) :- rust:crate(_, P, bin).

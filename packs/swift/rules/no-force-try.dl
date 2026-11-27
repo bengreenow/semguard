@@ -1,0 +1,5 @@
+% No `try!` outside tests: `try` and `throws`, or `do`/`catch`.
+%
+% twostraws' SwiftUI Pro: "Avoid force unwraps (`!`) and force `try`". SwiftLint's
+% `force_try`.
+swift:syntax(S, force_try, File, Line), !swift_test(S)

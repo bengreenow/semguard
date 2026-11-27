@@ -276,4 +276,4 @@ Tests:
   210 ms of opens.
 - Type facts from SourceKit-LSP or Roslyn, for `method` references.
 - Rule packs for each language's agent rules, as `examples/anti-slop` is
-  for TypeScript.
+  for TypeScript (done: RFD0010).

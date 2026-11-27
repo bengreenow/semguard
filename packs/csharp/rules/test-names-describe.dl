@@ -1,0 +1,5 @@
+% A test's name says what it shows: not `Test1` or `TestMethod`.
+%
+% dotnet/skills test-anti-patterns: "Test names like `Test1`, `TestMethod`, or `test`
+% that don't describe the scenario or outcome."
+csharp_test_method(S), symbol(S, _, Name), matchesRegex(Name, "^(Test|TestMethod|Method)\d*$"), defined_at(S, File, Line)

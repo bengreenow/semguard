@@ -1,0 +1,5 @@
+% A lint suppression says why, after `--`.
+%
+% workers-sdk: "Lint-disable comments require a reason after `--`." slopbrake: no silent
+% suppressions. Slopwatch SW002: warning suppression.
+ts:comment(_, _, Text, File, Line), matchesRegex(Text, "^(eslint|oxlint)-disable(-next-line|-line)?\b"), notContains(Text, "--")

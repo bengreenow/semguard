@@ -1,0 +1,5 @@
+% Ignore fields by name (`field: _`), not with `..`.
+%
+% qdrant: "Ignore struct fields explicitly (`field: _`) instead of using `..`." Off by
+% default: one project's taste.
+rust:syntax(S, rest_pattern, File, Line), !rust_test_code(S)

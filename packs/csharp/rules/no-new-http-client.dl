@@ -1,0 +1,6 @@
+% No `new HttpClient()`: inject one from `IHttpClientFactory`.
+%
+% Each new client opens its own connections and exhausts sockets. dotnet/skills and
+% Aaronontheweb's microsoft-extensions-dependency-injection: "HTTP — use typed or named
+% clients via IHttpClientFactory".
+cs:call(S, "new HttpClient", File, Line), !csharp_test(S)

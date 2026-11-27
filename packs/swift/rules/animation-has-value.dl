@@ -1,0 +1,5 @@
+% `.animation(_:value:)`: say what the animation watches.
+%
+% twostraws' SwiftUI Pro: "Never use `animation(_ animation: Animation?)`; always
+% provide a value to watch, such as `.animation(.bouncy, value: score)`."
+swift:call(S, Callee, File, Line), endsWith(Callee, ".animation"), !swift:argument(S, Callee, value, File, Line)

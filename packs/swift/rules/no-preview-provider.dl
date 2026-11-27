@@ -1,0 +1,5 @@
+% `#Preview`, not `PreviewProvider`.
+%
+% twostraws' SwiftUI Pro: "`#Preview` should be used for previews, not the legacy
+% `PreviewProvider` protocol."
+swift:inherits(S, "PreviewProvider", Line), defined_at(S, File, _)

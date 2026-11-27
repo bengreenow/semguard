@@ -1,0 +1,6 @@
+% A module holds at most 15 modules or files: group them by what they're about.
+%
+% deslop-please's wide-directory: "Past fifteen names, a listing is searched rather than
+% read, and its files want directories of their own, by what they are about."
+children(M, count(C)) :- parent(C, M), structure_module(M), structure_module(C).
+children(M, N), N > 15, structure_at(M, File, Line)

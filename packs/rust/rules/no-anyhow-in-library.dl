@@ -1,0 +1,7 @@
+% A library defines its errors; `anyhow` is for applications.
+%
+% Callers of a library match on its errors. microsoft/rust-guidelines M-APP-ERROR:
+% "Applications ... may use anyhow", M-ERRORS-CANONICAL-STRUCTS for libraries.
+% leonardomso/rust-skills err-thiserror-lib, err-anyhow-app.
+cargo:dependency(P, "anyhow", normal, _), rust:crate(C, P, lib), !rust_application(P),
+defined_at(C, File, Line)

@@ -1,4 +1,0 @@
-% No `Console` outside a program's entry point: log through `ILogger`.
-%
-% A console write can't be filtered, structured, or routed.
-ref(_, To, call, File, Line), symbol(To, external, _), startsWith(To, "Console."), notMatchesRegex(File, "(^|/)Program\.cs$")

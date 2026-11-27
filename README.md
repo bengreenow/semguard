@@ -38,6 +38,22 @@ in_layer(S, L) :- layer(M, L), within(S, M).
 ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 ```
 
+anvil ships rule packs too: what the most-used agent skill files and
+de-slop tools ask of Rust, TypeScript, Swift and C#, as 182 rules a
+project turns on in `anvil.toml`. No `unwrap` outside tests, no `catch
+{}`, no `async void`, no force unwraps, no comments that narrate a change
+or restate the code. Each rule says why, and quotes where that comes
+from. `anvil init` turns on the packs for the project's languages, and
+`anvil rules --packs` lists them ([packs](packs),
+[RFD0010](docs/rfds/RFD0010-rule-packs.md)):
+
+```toml
+[rules]
+packs = ["rust", "structure"]
+deny = ["rust/no-unwrap"]
+off = ["structure/long-files"]
+```
+
 A project adopts a rule without fixing everything it finds first:
 `anvil baseline` accepts what a check finds now (in
 `.anvil/baseline.json`), and `anvil check --base main` holds a change
@@ -88,7 +104,7 @@ Rules about how code is written read a file's syntax: `ts:expr`,
 and more. Such a rule is checked one file at a time, as files are
 extracted, and what it finds is kept with the file, so an unchanged file
 isn't checked again ([RFD0005](docs/rfds/RFD0005-syntax-per-file.md)).
-[examples/anti-slop](examples/anti-slop) ports anti-slop's 23 oxlint
+The [anti-slop pack](packs/anti-slop) ports anti-slop's 23 oxlint
 rules this way and finds exactly what they find. On a project of 30,000
 files it takes 15 s, where oxlint takes 29 s, and 3 s from the database:
 
@@ -154,4 +170,5 @@ See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design,
 [RFD0003](docs/rfds/RFD0003-more-rules.md) for programs, the newer
 facts, base revisions and types, and
 [RFD0004](docs/rfds/RFD0004-warm-facts.md) for TypeScript, the fact
-database and the agent plugins.
+database and the agent plugins, and
+[RFD0010](docs/rfds/RFD0010-rule-packs.md) for the rule packs.

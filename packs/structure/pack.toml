@@ -1,0 +1,13 @@
+summary = "Any language: how modules, files and types are laid out, from deslop-please, desloppify and mattpocock's deep modules."
+languages = []
+sources = [
+    "https://github.com/deterministic-machines/deslop-please",
+    "https://github.com/peteromallet/desloppify",
+    "https://github.com/mattpocock/skills (codebase-design, setup-ts-deep-modules)",
+]
+warn = [
+    "large-types",
+    "long-files",
+    "wide-modules",
+]
+off = []

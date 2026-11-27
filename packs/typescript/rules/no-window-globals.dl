@@ -1,0 +1,5 @@
+% No `window.__x`: pass what code needs, don't hang it on the global.
+%
+% desloppify: "Window global escape hatch (window.__*)".
+ts:expr(Member, _, member, Name, File, Line), startsWith(Name, "__"), ts:operand(Member, 0, Window),
+ts:expr(Window, _, name, window, _, _)

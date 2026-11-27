@@ -208,8 +208,8 @@ fn take(counts: &mut BTreeMap<Identity, usize>, identity: &Identity) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Severity;
     use crate::evaluate::Site;
+    use crate::severity::Severity;
 
     fn violation(rule: &str, symbol: &str, line: i64) -> Violation {
         Violation {

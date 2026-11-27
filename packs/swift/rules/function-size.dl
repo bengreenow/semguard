@@ -1,0 +1,5 @@
+% A function fits on a screen: at most 80 lines.
+%
+% Past that it does several things: give each a name.
+function(method). function(function). function(constructor).
+swift:lines(F, N), N > 80, symbol(F, Kind, _), function(Kind), !swift_test(F), defined_at(F, File, Line)

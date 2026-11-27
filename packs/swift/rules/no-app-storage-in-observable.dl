@@ -1,0 +1,6 @@
+% No `@AppStorage` in an `@Observable` class: it won't update views.
+%
+% twostraws' SwiftUI Pro: "Never attempt to use `@AppStorage` inside an `@Observable`
+% class, even if marked `@ObservationIgnored` – it will *not* trigger view updates when
+% a change happens."
+swift:modifier(S, M), startsWith(M, "@AppStorage"), parent(S, C), swift:modifier(C, "@Observable"), defined_at(S, File, Line)

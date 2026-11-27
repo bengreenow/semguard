@@ -1,0 +1,8 @@
+% A library logs through a facade, not `println!`.
+%
+% Its callers decide where output goes. microsoft/rust-guidelines M-LOG-NOT-PRINT:
+% "Console output is reserved for CLIs that intentionally write to stdout".
+% leonardomso/rust-skills obs-library-facade.
+printing("std::println"). printing("std::print"). printing("std::eprintln"). printing("std::eprint").
+library_only(S) :- rust_library_code(S), rust:crate(C, P, lib), within(S, C), !rust_application(P).
+ref(S, Macro, macro, File, Line), printing(Macro), library_only(S)

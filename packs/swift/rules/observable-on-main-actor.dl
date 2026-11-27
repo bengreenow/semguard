@@ -1,0 +1,5 @@
+% An `@Observable` class is `@MainActor`.
+%
+% twostraws' SwiftUI Pro: "`@Observable` classes must be marked `@MainActor` unless the
+% project has Main Actor default actor isolation." Turn it off if the project has.
+swift:modifier(S, "@Observable"), !swift:modifier(S, "@MainActor"), defined_at(S, File, Line)

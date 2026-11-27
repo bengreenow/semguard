@@ -1,0 +1,5 @@
+% Borrow the slice, not the container: `&str` over `&String`, `&[T]` over `&Vec<T>`.
+%
+% awesome-copilot: "Use `&str` instead of `String` for function parameters when you
+% don't need ownership". leonardomso/rust-skills own-slice-over-vec. clippy's `ptr_arg`.
+rust:param(S, _, _, Type), matchesRegex(Type, "^&(mut )?(String|Vec<.*>|Box<.*>|PathBuf)$"), defined_at(S, File, Line)

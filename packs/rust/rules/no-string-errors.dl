@@ -1,0 +1,6 @@
+% An error is a type, not a `String`.
+%
+% A caller can't match on a string. desloppify: "Result with String error type".
+% microsoft/rust-guidelines M-ERRORS-CANONICAL-STRUCTS. leonardomso/rust-skills
+% err-custom-type.
+rust:returns(S, Type), matchesRegex(Type, "Result<.*,(String|&'static str|&str)>$"), !rust_test_code(S), defined_at(S, File, Line)

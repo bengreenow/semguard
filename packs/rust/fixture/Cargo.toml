@@ -1,0 +1,10 @@
+[workspace]
+members = [".", "app"]
+
+[package]
+name = "shop"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"

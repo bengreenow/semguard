@@ -1,0 +1,23 @@
+% No copy of a `reduce`'s accumulator on every step.
+%
+% Growing copies make it quadratic. Mutate an accumulator the reduce owns and return
+% it, or use `flatMap` or an iterator.
+reducer("reduce"). reducer("reduceRight").
+copier("concat"). copier("slice"). copier("toSpliced"). copier("toSorted").
+copier("toReversed"). copier("with").
+% A reduce's callback, given at most an initial value, and its accumulator.
+callback(R, F, Acc) :-
+  anti_slop_method_call(R, M, _), reducer(M), ts:argument(R, 0, F), ts:param(F, 0, Acc),
+  !ts:argument(R, 2, _).
+accumulator(Acc) :- callback(_, _, Acc).
+% An expression that is the accumulator: a name of it, or of a `const` of it.
+is_acc(E, Acc) :- ts:names(E, Acc), accumulator(Acc).
+is_acc(E, Acc) :- anti_slop_local(E, B), anti_slop_stable(B, V), is_acc(V, Acc).
+is_acc(E, Acc) :- ts:expr(E, _, as, _, _, _), ts:operand(E, 0, F), is_acc(F, Acc).
+starts_as_array(Acc) :- callback(R, _, Acc), ts:argument(R, 1, I), anti_slop_array(I).
+copies(C, Acc) :-
+  anti_slop_method_call(C, assign, O), ts:names(O, "Object"), ts:argument(C, 0, T),
+  ts:expr(T, _, object, _, _, _), ts:argument(C, I, A), I > 0, is_acc(A, Acc).
+copies(C, Acc) :- anti_slop_method_call(C, from, O), ts:names(O, "Array"), ts:argument(C, 0, A), is_acc(A, Acc).
+copies(C, Acc) :- anti_slop_method_call(C, M, R), copier(M), is_acc(R, Acc), starts_as_array(Acc).
+callback(_, F, Acc), copies(C, Acc), ts:expr(C, F, _, _, File, Line)

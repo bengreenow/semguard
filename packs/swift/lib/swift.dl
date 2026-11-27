@@ -1,0 +1,11 @@
+% What the Swift pack's rules share. Named after the pack, so they don't meet a
+% project's own.
+
+% A declaration in a test target or file.
+swift_test(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)[^/]*Tests?/|Tests?[.]swift$").
+
+% A script or tool: a `main.swift`, or a file under examples, scripts, benchmarks or dev tools.
+swift_script(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)main[.]swift$|(^|/)(Examples?|Scripts?|Benchmarks?|dev|[Tt]ools?)/").
+
+% A SwiftUI view: a type that conforms to `View`.
+swift_view(T) :- swift:inherits(T, "View", _).

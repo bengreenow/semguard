@@ -1,0 +1,6 @@
+% A `swiftlint:disable` says why.
+%
+% twostraws' SwiftUI Pro: "If SwiftLint is configured, it should return no warnings or
+% errors." Slopwatch SW002: warning suppression. Write the reason after the rule: `//
+% swiftlint:disable:next force_cast - the cell is registered above`.
+swift:comment(_, _, Text, File, Line), matchesRegex(Text, "^swiftlint:disable(:next|:this|:previous)?\s+[\w_ ]+$")

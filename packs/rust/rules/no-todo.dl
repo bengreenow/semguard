@@ -1,0 +1,6 @@
+% No `todo!` or `unimplemented!` left in code.
+%
+% They compile and panic when reached: the work they mark is still to do. desloppify:
+% "todo! macro left in code", "unimplemented! macro left in code".
+left("std::todo"). left("std::unimplemented"). left("core::todo"). left("core::unimplemented").
+ref(S, Macro, macro, File, Line), left(Macro), !rust_test_code(S)

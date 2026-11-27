@@ -1,0 +1,11 @@
+% What the C# pack's rules share. Named after the pack, so they don't meet a
+% project's own.
+
+% A test method: xUnit's, NUnit's or MSTest's.
+csharp_test_attribute("[Fact]"). csharp_test_attribute("[Theory]"). csharp_test_attribute("[Test]").
+csharp_test_attribute("[TestCase]"). csharp_test_attribute("[TestMethod]"). csharp_test_attribute("[DataTestMethod]").
+csharp_test_method(S) :- cs:modifier(S, A), csharp_test_attribute(A).
+
+% Code in a test project or file, or a test method.
+csharp_test(S) :- defined_at(S, File, _), matchesRegex(File, "(?i)(^|/)[^/]*[.]?tests?(/|[.]cs$)|tests?[.]cs$").
+csharp_test(S) :- csharp_test_method(S).

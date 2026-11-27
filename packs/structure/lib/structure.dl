@@ -1,0 +1,22 @@
+% What the structure pack's rules share. Named after the pack, so they don't meet a
+% project's own.
+
+% What holds code: a crate or module (Rust), a directory or file (TypeScript), a module
+% or file (Swift), a project, namespace or file (C#).
+structure_holds(crate). structure_holds(module). structure_holds(directory). structure_holds(file).
+structure_holds(project). structure_holds(namespace).
+structure_module(M) :- symbol(M, Kind, _), structure_holds(Kind).
+% What imports what: a Swift or C# file sees its whole module, so only its module is.
+structure_unit(M) :- structure_module(M), !symbol(M, file, _).
+
+% Where a module is: where it's declared, or a directory's first file by name.
+structure_file_in(M, File) :- symbol(M, directory, _), parent(F, M), defined_at(F, File, _).
+structure_later(M, File) :- structure_file_in(M, File), structure_file_in(M, Other), Other < File.
+structure_at(M, File, Line) :- defined_at(M, File, Line).
+structure_at(M, File, 1) :- structure_file_in(M, File), !structure_later(M, File).
+
+% A type, in any language.
+structure_typed(struct). structure_typed(enum). structure_typed(class). structure_typed(trait).
+structure_typed(interface). structure_typed(protocol). structure_typed(actor). structure_typed(impl).
+structure_typed(extension). structure_typed(record).
+structure_type(T) :- symbol(T, Kind, _), structure_typed(Kind).

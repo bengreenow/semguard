@@ -1,0 +1,5 @@
+% A module with children is `a.rs` beside `a/`, not `a/mod.rs`.
+%
+% Every `mod.rs` tab reads the same. The Rust reference has preferred `a.rs` since 2018;
+% zed: no `mod.rs` files. leonardomso/rust-skills proj-mod-rs-dir.
+symbol(M, module, _), defined_at(M, File, Line), endsWith(File, "/mod.rs"), Line = 1

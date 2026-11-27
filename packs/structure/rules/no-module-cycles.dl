@@ -1,0 +1,7 @@
+% Modules don't depend on each other in a circle.
+%
+% None of a cycle's modules can be read, tested or moved without the others; move what
+% they share into a module they all use. deslop-please's module-cycle: "sibling modules
+% that use each other in a circle, so there is no order to read them in". mattpocock's
+% setup-ts-deep-modules: "No cycles".
+scc(_, Scc, _), scc_member(Scc, Module), structure_unit(Module), structure_at(Module, File, Line)

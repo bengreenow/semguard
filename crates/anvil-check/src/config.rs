@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use anvil_cache::Inputs;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use rustc_hash::FxHashMap;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+
+use crate::severity::Severity;
 
 /// The configuration file's name, at the project root.
 pub const FILE: &str = "anvil.toml";
@@ -37,33 +39,16 @@ pub enum ConfigError {
         glob: String,
         source: globset::Error,
     },
-    #[error("{path}: rule `{rule}` is both in `rules.warn` and `rules.off`")]
+    #[error(
+        "{path}: rule `{rule}` is in more than one of `rules.deny`, `rules.warn` and `rules.off`"
+    )]
     Conflict { path: PathBuf, rule: String },
-}
-
-/// What a rule's violations do to a check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum Severity {
-    /// Fail the check.
-    #[serde(rename = "error")]
-    Deny,
-    /// Are reported, but don't fail the check.
-    #[serde(rename = "warning")]
-    Warn,
-    /// Aren't looked for.
-    #[serde(rename = "off")]
-    Off,
-}
-
-impl Severity {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Deny => "error",
-            Self::Warn => "warning",
-            Self::Off => "off",
-        }
-    }
+    #[error("{path}: anvil has no pack `{pack}` (it has {known})")]
+    UnknownPack {
+        path: PathBuf,
+        pack: String,
+        known: String,
+    },
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -162,6 +147,10 @@ struct RawRules {
     lib: Option<String>,
     baseline: Option<String>,
     #[serde(default)]
+    packs: Vec<String>,
+    #[serde(default)]
+    deny: Vec<String>,
+    #[serde(default)]
     warn: Vec<String>,
     #[serde(default)]
     off: Vec<String>,
@@ -179,7 +168,9 @@ pub struct Config {
     pub lib_dir: PathBuf,
     /// The baseline file, relative to the project root.
     pub baseline: PathBuf,
-    /// Severities other than [`Severity::Deny`], by rule name.
+    /// The packs of rules anvil ships that the project turns on (RFD0010).
+    pub packs: Vec<String>,
+    /// The severities `anvil.toml` gives, by rule name.
     pub severities: FxHashMap<String, Severity>,
     exclude: GlobSet,
     exclude_globs: Vec<String>,
@@ -233,16 +224,33 @@ impl Config {
         })?;
 
         let mut severities = FxHashMap::default();
-        for rule in raw.rules.warn {
-            severities.insert(rule, Severity::Warn);
-        }
-        for rule in raw.rules.off {
-            if severities.insert(rule.clone(), Severity::Off).is_some() {
-                return Err(ConfigError::Conflict {
-                    path: path.to_path_buf(),
-                    rule,
-                });
+        let given = [
+            (raw.rules.deny, Severity::Deny),
+            (raw.rules.warn, Severity::Warn),
+            (raw.rules.off, Severity::Off),
+        ];
+        for (rules, severity) in given {
+            for rule in rules {
+                if severities.insert(rule.clone(), severity).is_some() {
+                    return Err(ConfigError::Conflict {
+                        path: path.to_path_buf(),
+                        rule,
+                    });
+                }
             }
+        }
+        if let Some(pack) = raw
+            .rules
+            .packs
+            .iter()
+            .find(|pack| crate::packs::find(pack).is_none())
+        {
+            let known: Vec<&str> = crate::packs::PACKS.iter().map(|p| p.name).collect();
+            return Err(ConfigError::UnknownPack {
+                path: path.to_path_buf(),
+                pack: pack.clone(),
+                known: known.join(", "),
+            });
         }
         Ok(Self {
             project_id: raw.project.id,
@@ -250,6 +258,7 @@ impl Config {
             rules_dir: PathBuf::from(raw.rules.dir.as_deref().unwrap_or(DEFAULT_RULES_DIR)),
             lib_dir: PathBuf::from(raw.rules.lib.as_deref().unwrap_or(DEFAULT_LIB_DIR)),
             baseline: PathBuf::from(raw.rules.baseline.as_deref().unwrap_or(DEFAULT_BASELINE)),
+            packs: raw.rules.packs,
             severities,
             exclude,
             exclude_globs: raw.files.exclude,
@@ -268,10 +277,16 @@ impl Config {
         &self.exclude_globs
     }
 
-    /// A rule's severity.
+    /// A rule's severity: `anvil.toml`'s, else an error.
     #[must_use]
     pub fn severity(&self, rule: &str) -> Severity {
-        self.severities.get(rule).copied().unwrap_or(Severity::Deny)
+        self.given(rule).unwrap_or(Severity::Deny)
+    }
+
+    /// The severity `anvil.toml` gives a rule, if it names it.
+    #[must_use]
+    pub fn given(&self, rule: &str) -> Option<Severity> {
+        self.severities.get(rule).copied()
     }
 }
 

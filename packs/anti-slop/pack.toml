@@ -1,0 +1,15 @@
+summary = "TypeScript: Dillon Mulroy's anti-slop oxlint rules, and its 5 for Effect (off unless turned on)."
+languages = [
+    "typescript",
+]
+sources = [
+    "https://github.com/dmmulroy/anti-slop (MIT, Dillon Mulroy)",
+]
+warn = []
+off = [
+    "no-manual-effect-error-tag",
+    "no-manual-tag-comparison",
+    "no-manual-tagged-construction",
+    "no-service-constructor-imports",
+    "prefer-effect-match",
+]

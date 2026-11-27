@@ -1,0 +1,4 @@
+% No `Box::leak` outside `main`: own the value, or make it `static`.
+%
+% desloppify: "Box::leak used".
+ref(S, "std::boxed::Box::leak", call, File, Line), rust_library_code(S)

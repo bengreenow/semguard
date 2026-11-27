@@ -1,0 +1,9 @@
+% A public async method takes a `CancellationToken`.
+%
+% awesome-copilot dotnet-best-practices: "Don't forget `CancellationToken` parameters".
+% Aaronontheweb: "Always accept `CancellationToken`". Tests, and event handlers, are
+% left alone.
+cancellable(S) :- cs:param(S, _, _, Type), endsWith(Type, "CancellationToken").
+handler(S) :- cs:param(S, 1, _, Type), contains(Type, "EventArgs").
+cs:modifier(S, "async"), cs:modifier(S, "public"), cs:returns(S, Type), startsWith(Type, "Task"),
+!cancellable(S), !handler(S), !csharp_test(S), defined_at(S, File, Line)

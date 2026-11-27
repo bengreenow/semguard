@@ -1,0 +1,5 @@
+% No `prelude` module for callers to glob-import.
+%
+% microsoft/rust-guidelines M-NO-PRELUDE: "Crates must not define a `prelude` or any
+% namespace intended to be imported as `use foo::*`".
+symbol(M, module, prelude), rust_library_code(M), defined_at(M, File, Line)

@@ -1,0 +1,4 @@
+% No `std::mem::forget`: let `Drop` run.
+%
+% desloppify: "mem::forget used". A leak on purpose is `ManuallyDrop`, which says so.
+ref(S, "std::mem::forget", call, File, Line), !rust_test_code(S)

@@ -1,0 +1,6 @@
+% A function fits on a screen: at most 80 lines.
+%
+% Past that it does several things: give each a name. awesome-copilot: "Break down
+% complex functions into smaller, more manageable functions". desloppify: monster
+% functions.
+rust:lines(F, N), N > 80, !rust_test_code(F), defined_at(F, File, Line)

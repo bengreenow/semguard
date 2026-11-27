@@ -67,9 +67,13 @@ enum Command {
         #[arg(long, value_name = "PATH")]
         file: Vec<String>,
     },
-    /// List the project's rules.
-    Rules,
-    /// Write an anvil.toml and a first rule, if the project has neither.
+    /// List the project's rules: its own and its packs', with what each does.
+    Rules {
+        /// List the packs anvil ships instead, and which the project has on.
+        #[arg(long)]
+        packs: bool,
+    },
+    /// Write an anvil.toml that turns on the packs for the project's languages.
     Init,
     /// Answer an agent's hook on stdin: record the project's violations when a turn
     /// starts, and have the agent fix the ones it introduced before the turn ends.
@@ -148,7 +152,8 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Baseline => baseline(&root, &cache),
         Command::Query { query, format } => query_command(&root, &cache, &query, format),
         Command::Facts { relations, file } => facts(&root, &cache, &relations, &file),
-        Command::Rules => rules(&root),
+        Command::Rules { packs: false } => rules(&root),
+        Command::Rules { packs: true } => packs(&root),
         Command::Init => init::run(&root).map(|()| ExitCode::SUCCESS),
         Command::Hook { agent } => Ok(hook_command(agent, &cache)),
         Command::Server { command } => {
@@ -383,12 +388,45 @@ fn facts(
     Ok(ExitCode::SUCCESS)
 }
 
+/// Every pack anvil ships: whether the project has it on, its name, how many rules it
+/// has, and what it's for.
+fn packs(root: &Path) -> Result<ExitCode> {
+    let inputs = Inputs::new();
+    let config = anvil_check::config::Config::load(root, &inputs)?;
+    let packs = anvil_check::packs::all();
+    let width = packs
+        .iter()
+        .map(|pack| pack.name().len())
+        .max()
+        .unwrap_or(0);
+    for pack in &packs {
+        let on = if config.packs.iter().any(|name| name == pack.name()) {
+            "on"
+        } else {
+            "-"
+        };
+        println!(
+            "{on:<3} {:<width$} {:>3} rules  {}",
+            pack.name(),
+            pack.embedded.rules.len(),
+            pack.manifest.summary
+        );
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
 fn rules(root: &Path) -> Result<ExitCode> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
+    let width = project
+        .rules
+        .iter()
+        .map(|rule| rule.name.len())
+        .max()
+        .unwrap_or(0);
     for rule in &project.rules {
         println!(
-            "{:<8} {:<24} {}",
+            "{:<8} {:<width$} {}",
             rule.severity.as_str(),
             rule.name,
             rule.summary

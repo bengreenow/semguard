@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,6 +300,9 @@ pub enum SyntaxKind {
     GlobImport,
     /// A `static mut`.
     StaticMut,
+    /// An `unsafe` block or `unsafe impl` without a `SAFETY` comment on its line or the
+    /// line above.
+    UndocumentedUnsafe,
 }
 
 impl SyntaxKind {
@@ -317,6 +320,7 @@ impl SyntaxKind {
             Self::RestPattern => "rest_pattern",
             Self::GlobImport => "glob_import",
             Self::StaticMut => "static_mut",
+            Self::UndocumentedUnsafe => "undocumented_unsafe",
         }
     }
 }

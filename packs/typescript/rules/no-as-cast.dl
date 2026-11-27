@@ -1,0 +1,5 @@
+% No `as` casts: validate at the boundary, narrow, or use `satisfies`.
+%
+% poteto's ts-best-practices: "Every `as` is a potential runtime crash. Validate at
+% boundaries, then cast only if earned." `as const` is left alone.
+ts:expr(E, _, as, _, File, Line), ts:expr_type(E, T), !ts:type(T, const, _, _, _)

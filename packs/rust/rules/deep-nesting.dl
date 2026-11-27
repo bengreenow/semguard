@@ -1,0 +1,5 @@
+% Code nests at most 4 deep.
+%
+% awesome-copilot: "Avoid deeply nested logic—refactor with functions or combinators".
+% Return early, or name the inner part.
+rust:nesting(F, D), D > 4, !rust_test_code(F), defined_at(F, File, Line)

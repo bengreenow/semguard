@@ -1,0 +1,6 @@
+% No `static mut`: share state through a type that guards it.
+%
+% Every access is `unsafe` and a data race waits on the second thread. desloppify:
+% "Mutable static item". microsoft/rust-guidelines M-AVOID-STATICS. awesome-copilot:
+% "Don't rely on global mutable state".
+rust:syntax(_, static_mut, File, Line)

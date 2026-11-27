@@ -1,0 +1,3 @@
+[rules]
+packs = ["rust"]
+warn = ["rust/no-default-base", "rust/no-rest-pattern", "rust/comment-ai-vocabulary", "rust/comment-em-dash"]

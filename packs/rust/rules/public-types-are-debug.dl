@@ -1,0 +1,11 @@
+% Every public type of a library implements `Debug`.
+%
+% microsoft/rust-guidelines M-PUBLIC-DEBUG: "All public types exposed by a crate should
+% implement `Debug`". awesome-copilot: "All public types must implement `Debug`". Rust
+% API Guidelines C-DEBUG.
+typed(struct). typed(enum).
+debug(T) :- rust:derive(T, "Debug").
+debug(T) :- rust:trait_impl(_, T, "std::fmt::Debug").
+debug(T) :- rust:trait_impl(_, T, "core::fmt::Debug").
+symbol(T, Kind, _), typed(Kind), rust:visibility(T, pub), rust_library_code(T), !debug(T),
+defined_at(T, File, Line)

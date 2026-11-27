@@ -100,7 +100,7 @@ anvil facts --file src/main.ts ts:expr
 anvil query 'ts:expr(E, _, call, Text, File, Line)'   # file by file, not kept
 ```
 
-`examples/anti-slop` ports dmmulroy's anti-slop this way.
+`examples/anti-slop` (now `packs/anti-slop`, RFD0010) ports dmmulroy's anti-slop this way.
 
 ## Reference-level explanation
 
@@ -239,7 +239,7 @@ datafox:
 anvil: `Scope`, `FileChecks` (`anvil-check/src/files.rs`), the `kept`
 table, `anvil facts --file`, and `anvil query` over syntax.
 
-The anti-slop pack (`examples/anti-slop`), checked with
+The anti-slop pack (`examples/anti-slop`, now `packs/anti-slop`), checked with
 `crates/anvil/tests/anti_slop.rs`:
 
 - 424 of anti-slop's 427 RuleTester cases agree. The other three are

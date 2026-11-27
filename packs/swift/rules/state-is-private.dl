@@ -1,0 +1,8 @@
+% A view's `@State` is `private`.
+%
+% twostraws' SwiftUI Pro: "Always declare view-owned `@State` as `private`." With Xcode
+% 27 a non-private `@State`'s initial value runs again whenever the parent rebuilds the
+% view.
+owned("@State"). owned("@StateObject").
+swift:modifier(S, M), owned(M), !swift:modifier(S, "private"), !swift:modifier(S, "fileprivate"),
+defined_at(S, File, Line)

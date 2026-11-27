@@ -1,0 +1,5 @@
+% No commented-out code.
+%
+% The history keeps it. reth: "Never commit commented-out code." desloppify and
+% anti-slop say the same.
+swift:comment(_, line, Text, File, Line), matchesRegex(Text, "^(let|var)\s+\w+(\s*:\s*[\w<>\[\]?.]+)?\s*=\s*\S[^.?!]*$|^(return|import|if|for|while|func|guard)\b[^.?!]*[{})\]]$|^[a-zA-Z_.]+\(.*\)$")

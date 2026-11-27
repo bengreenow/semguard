@@ -1,0 +1,5 @@
+% A function takes at most 6 parameters.
+%
+% Past that, some travel together: give them a type. clippy's `too_many_arguments` stops
+% at 7; Fowler's data clumps (mattpocock's code-review smells).
+rust:params(F, N), N > 6, !rust_test_code(F), defined_at(F, File, Line)

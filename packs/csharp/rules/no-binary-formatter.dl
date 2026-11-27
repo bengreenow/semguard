@@ -1,0 +1,5 @@
+% No `BinaryFormatter`: it runs whatever the bytes say.
+%
+% Aaronontheweb's serialization skill: "BinaryFormatter ... Terrible - never use". It is
+% removed in .NET 9.
+cs:call(_, "new BinaryFormatter", File, Line)

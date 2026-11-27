@@ -1,5 +1,5 @@
 //! anti-slop's rules, ported to Datalog over the TypeScript syntax facts
-//! (`examples/anti-slop`), find what anti-slop's own tests expect: each of its cases is a
+//! (`packs/anti-slop`), find what anti-slop's own tests expect: each of its cases is a
 //! file of its own, checked with the rule it tests, which should find as many violations
 //! in it as anti-slop does.
 
@@ -61,18 +61,11 @@ impl Case {
                 .collect();
             return Some(format!("variants/{rule}+{letters}.dl"));
         }
-        let effect = Path::new(PACK)
-            .join("effect/rules")
-            .join(format!("{rule}.dl"));
-        Some(if effect.exists() {
-            format!("effect/rules/{rule}.dl")
-        } else {
-            format!("rules/{rule}.dl")
-        })
+        Some(format!("rules/{rule}.dl"))
     }
 }
 
-const PACK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/anti-slop");
+const PACK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packs/anti-slop");
 
 /// The cases of each rule file.
 fn cases() -> BTreeMap<String, Vec<Case>> {
@@ -91,8 +84,8 @@ fn project(rule: &str, cases: &[Case]) -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     write(root, "package.json", "{}\n");
-    let library = std::fs::read_to_string(Path::new(PACK).join("lib/ts.dl")).unwrap();
-    write(root, ".anvil/lib/ts.dl", &library);
+    let library = std::fs::read_to_string(Path::new(PACK).join("lib/anti-slop.dl")).unwrap();
+    write(root, ".anvil/lib/anti-slop.dl", &library);
     let source = std::fs::read_to_string(Path::new(PACK).join(rule)).unwrap();
     let name = Path::new(rule).file_name().unwrap().to_str().unwrap();
     write(root, &format!(".anvil/rules/{name}"), &source);
@@ -145,9 +138,8 @@ fn the_ported_rules_find_what_anti_slop_does() {
             }
         }
     }
-    let rules: Vec<PathBuf> = ["rules", "effect/rules"]
-        .iter()
-        .flat_map(|dir| std::fs::read_dir(Path::new(PACK).join(dir)).unwrap())
+    let rules: Vec<PathBuf> = std::fs::read_dir(Path::new(PACK).join("rules"))
+        .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
     assert_eq!(rules.len(), 23, "anti-slop's 18 rules and 5 of Effect's");

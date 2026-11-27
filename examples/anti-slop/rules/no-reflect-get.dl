@@ -1,4 +1,0 @@
-% No `Reflect.get`.
-%
-% Read the property, or give the dynamic lookup a named interface.
-method_call(C, get, R), ts:names(R, "Reflect"), ts:expr(C, _, _, _, File, Line)

@@ -1,0 +1,8 @@
+% A function that only passes its parameters on is a second name for another: call that
+% one.
+%
+% mattpocock's code-review: "Middle Man: a class or function that mostly just delegates
+% onward. → cut it". desloppify: passthrough functions. Trait methods are left out:
+% implementing a trait by calling an inherent method is how a type gets both.
+in_trait_impl(F) :- parent(F, I), rust:trait_impl(I, _, _).
+rust:forwards(F, G), symbol(G, function, _), !in_trait_impl(F), !rust_test_code(F), defined_at(F, File, Line)

@@ -1,0 +1,91 @@
+% What the anti-slop rules share: how TypeScript's syntax facts read.
+
+% `Receiver.Method(...)`, by its method's name, written or computed (`x["get"]`).
+anti_slop_method_call(C, Method, Receiver) :-
+  ts:expr(C, _, call, Method, _, _), ts:operand(C, 0, Callee),
+  ts:expr(Callee, _, member, Method, _, _), ts:operand(Callee, 0, Receiver).
+
+% A `const`'s value: what a name of it always is.
+anti_slop_stable(B, V) :- ts:binding(B, _, const, _, _, _), ts:binding_init(B, V).
+
+% The binding a name refers to in its own file. anti-slop sees one file at a time,
+% so what another file declares (an import) is nothing it knows: `ts:names` follows
+% imports too.
+anti_slop_local(E, B) :- ts:names(E, B), ts:expr(E, _, _, _, File, _), ts:binding(B, _, _, _, File, _).
+
+% What a type reference stands for: a type alias's type, with a generic one's
+% parameters replaced. Only an alias of its own file, as anti-slop sees one file at
+% a time: dropping the file's join follows imported aliases too.
+anti_slop_stands_for(T, U) :- ts:expands(T, U).
+anti_slop_stands_for(T, U) :-
+  ts:type_names(T, A), ts:alias(A, U), !anti_slop_generic(A),
+  ts:type(T, _, _, File, _), ts:type(U, _, _, File, _).
+anti_slop_generic(A) :- ts:type_param(A, _, _).
+
+% A reference to the global `Name`, not something of the project named so.
+anti_slop_builtin(T, Name) :- ts:type(T, reference, Name, _, _), ts:type_names(T, Name).
+
+% `Readonly<T>`, `Partial<T>`, `Required<T>` and `NonNullable<T>`, which change
+% nothing these rules ask of `T`.
+anti_slop_wrapper("Readonly"). anti_slop_wrapper("Partial"). anti_slop_wrapper("Required"). anti_slop_wrapper("NonNullable").
+
+anti_slop_equality("==="). anti_slop_equality("!=="). anti_slop_equality("=="). anti_slop_equality("!=").
+
+% A type that is `unknown`, or a union with it (aliases aren't followed).
+anti_slop_has_unknown(T) :- ts:type(T, unknown, _, _, _).
+anti_slop_has_unknown(T) :- ts:type(T, union, _, _, _), ts:type_part(T, _, U), anti_slop_has_unknown(U).
+
+% A type guard's subject: the parameter its `x is T` (or `asserts x is T`) names.
+anti_slop_guard_subject(F, B) :-
+  ts:returns(F, R), ts:type(R, predicate, Name, _, _), ts:param(F, _, B),
+  ts:binding(B, _, _, Name, _, _).
+
+% A value type that tells its callers nothing: `unknown`, `any`, `object`, `{}`, or
+% an object type with no members but optional `never`s; a union with one; an
+% intersection with `any`, or of only such types; through aliases and wrappers.
+anti_slop_unsafe(T) :- anti_slop_unsafe_leaf(T).
+anti_slop_unsafe(T) :- ts:type(T, union, _, _, _), ts:type_part(T, _, U), anti_slop_unsafe(U).
+anti_slop_unsafe(T) :- ts:type(T, intersection, _, _, _), ts:type_part(T, _, U), ts:type(U, any, _, _, _).
+anti_slop_unsafe(T) :- ts:type(T, intersection, _, _, _), !anti_slop_safe_member(T).
+anti_slop_unsafe(T) :- ts:type(T, operator, readonly, _, _), ts:type_part(T, 0, U), anti_slop_unsafe(U).
+anti_slop_unsafe(T) :- anti_slop_builtin(T, W), anti_slop_wrapper(W), ts:type_part(T, 0, U), anti_slop_unsafe(U).
+anti_slop_unsafe(T) :- anti_slop_stands_for(T, U), anti_slop_unsafe(U).
+anti_slop_unsafe(T) :- ts:type_names(T, I), ts:binding(I, _, interface, _, _, _), anti_slop_empty(I), !ts:type_extends(I, _).
+anti_slop_unsafe_leaf(T) :- ts:type(T, unknown, _, _, _).
+anti_slop_unsafe_leaf(T) :- ts:type(T, any, _, _, _).
+anti_slop_unsafe_leaf(T) :- ts:type(T, object, _, _, _).
+anti_slop_unsafe_leaf(T) :- ts:type(T, type_literal, _, _, _), anti_slop_empty(T).
+anti_slop_safe_member(T) :- ts:type(T, intersection, _, _, _), ts:type_part(T, _, U), !anti_slop_unsafe_leaf(U).
+
+% An object type or interface with no members but optional `never`s.
+anti_slop_empty(T) :- ts:type(T, type_literal, _, _, _), !anti_slop_member(T).
+anti_slop_empty(I) :- ts:binding(I, _, interface, _, _, _), !anti_slop_member(I).
+anti_slop_member(T) :- ts:type_index(T, _, _).
+anti_slop_member(T) :- ts:type_member(T, _, _, required).
+anti_slop_member(T) :- ts:type_member(T, _, U, optional), !ts:type(U, never, _, _, _).
+
+% What a key type allows: any string, number or symbol.
+anti_slop_broad_key(T) :- ts:type(T, string, _, _, _).
+anti_slop_broad_key(T) :- ts:type(T, number, _, _, _).
+anti_slop_broad_key(T) :- ts:type(T, symbol, _, _, _).
+anti_slop_broad_key(T) :- anti_slop_builtin(T, "PropertyKey").
+anti_slop_broad_key(T) :- ts:type(T, union, _, _, _), ts:type_part(T, _, U), anti_slop_broad_key(U).
+anti_slop_broad_key(T) :- anti_slop_stands_for(T, U), anti_slop_broad_key(U).
+
+% An expression of the array `Array` has: written as one, or a name of a binding
+% declared as one or bound to one, or what an array's copying methods return. A rest
+% parameter's type is its `...`'s, which anti-slop doesn't see.
+anti_slop_array(E) :- ts:expr(E, _, array, _, _, _).
+anti_slop_array(E) :- ts:expr(E, _, as, _, _, _), ts:operand(E, 0, F), anti_slop_array(F).
+anti_slop_array(E) :- ts:expr(E, _, satisfies, _, _, _), ts:operand(E, 0, F), anti_slop_array(F).
+anti_slop_array(E) :- anti_slop_local(E, B), anti_slop_array_binding(B).
+anti_slop_array(E) :- anti_slop_method_call(E, M, R), anti_slop_array_copy(M), anti_slop_array(R).
+anti_slop_array_binding(B) :- ts:binding_type(B, T), anti_slop_array_type(T), !ts:assigned(B, _), !ts:rest_param(_, B).
+anti_slop_array_binding(B) :- anti_slop_stable(B, V), !ts:binding_type(B, _), anti_slop_array(V).
+anti_slop_array_type(T) :- ts:type(T, array, _, _, _).
+anti_slop_array_type(T) :- ts:type(T, tuple, _, _, _).
+anti_slop_array_type(T) :- ts:type(T, operator, readonly, _, _), ts:type_part(T, 0, U), anti_slop_array_type(U).
+anti_slop_array_type(T) :- anti_slop_builtin(T, "Array").
+anti_slop_array_type(T) :- anti_slop_builtin(T, "ReadonlyArray").
+anti_slop_array_copy("map"). anti_slop_array_copy("filter"). anti_slop_array_copy("flatMap"). anti_slop_array_copy("slice").
+anti_slop_array_copy("concat"). anti_slop_array_copy("toSorted"). anti_slop_array_copy("toReversed"). anti_slop_array_copy("toSpliced").

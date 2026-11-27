@@ -1,0 +1,6 @@
+% A public function takes a type that says what it means, not a `bool`.
+%
+% `open(path, true)` reads as nothing. awesome-copilot rust.instructions: "prefer
+% specific types over generic `bool` parameters". leonardomso/rust-skills
+% api-newtype-safety. Use an enum with two variants.
+rust:param(S, _, _, "bool"), rust:visibility(S, pub), rust_library_code(S), defined_at(S, File, Line)

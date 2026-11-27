@@ -1,0 +1,4 @@
+% No `#[ignore]`d tests: fix them or delete them.
+%
+% Slopwatch SW001: "Disabled tests ... Hides failures instead of fixing them".
+rust:attribute(S, "ignore"), defined_at(S, File, Line)

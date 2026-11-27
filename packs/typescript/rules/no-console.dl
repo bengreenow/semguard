@@ -1,0 +1,8 @@
+% No `console.log` left in source: log through the project's logger.
+%
+% desloppify: "Vestigial debug tag in log/print", "console.error without throw/return".
+% Tests, scripts, benchmarks and examples are left alone.
+logging(log). logging(debug). logging(info). logging(trace). logging(dir).
+ts:expr(Call, _, call, Method, File, Line), logging(Method), ts:operand(Call, 0, Member),
+ts:operand(Member, 0, Console), ts:expr(Console, _, name, console, _, _),
+notMatchesRegex(File, "(^|/)(__tests__|__mocks__|tests?|spec|e2e)/|[.](test|spec|e2e)[.][cm]?[jt]sx?$|(^|/)(scripts?|bin|bench(marks?)?|examples?|tools?)/")

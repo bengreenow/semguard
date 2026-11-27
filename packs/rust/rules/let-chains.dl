@@ -1,0 +1,5 @@
+% `if let ... && let ...`, not one `if let` inside another.
+%
+% ruff and uv: "PREFER let chains (`if let` combined with `&&`) over nested `if let`
+% statements". reth says the same. leonardomso/rust-skills pat-if-let-chains.
+rust:syntax(S, nested_if_let, File, Line)

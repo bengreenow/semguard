@@ -1,0 +1,5 @@
+% No commented-out code.
+%
+% The history keeps it. reth: "Never commit commented-out code." desloppify and
+% anti-slop say the same.
+cs:comment(_, line, Text, File, Line), matchesRegex(Text, "^(var|return|using|if|for|foreach|while|public|private|await)\b[^.?!]*[;{}),]$|^[a-zA-Z_.]+\(.*\);$")

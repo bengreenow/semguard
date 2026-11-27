@@ -1,0 +1,7 @@
+% A type has at most 40 members: past that it has several jobs.
+%
+% desloppify's god classes: "entities with too many responsibilities". deslop-please's
+% shallow-module: an interface longer than a reader holds in mind. Split it by what its
+% members are about.
+members(T, count(M)) :- parent(M, T), structure_type(T).
+members(T, N), N > 40, defined_at(T, File, Line)

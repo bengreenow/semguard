@@ -1,8 +1,36 @@
-//! `anvil init`: an `anvil.toml` and a first rule, for a project that has neither.
+//! `anvil init`: an `anvil.toml` that turns on the packs for the project's languages.
 
 use std::path::Path;
 
-const CONFIG: &str = r#"# anvil: rules over this program's graph. See https://github.com/leostera/anvil.
+use anvil_cache::Inputs;
+use anvil_check::config::{Config, Languages};
+
+/// The packs for what `languages` has: each language's own, and `structure`, which
+/// reads any.
+fn packs_for(languages: Languages) -> Vec<&'static str> {
+    let mut packs = Vec::new();
+    for (has, pack) in [
+        (languages.rust, "rust"),
+        (languages.typescript, "typescript"),
+        (languages.swift, "swift"),
+        (languages.csharp, "csharp"),
+    ] {
+        if has {
+            packs.push(pack);
+        }
+    }
+    packs.push("structure");
+    packs
+}
+
+fn config(packs: &[&str]) -> String {
+    let packs = packs
+        .iter()
+        .map(|pack| format!("\"{pack}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        r#"# anvil: rules over this program's graph. See https://github.com/leostera/anvil.
 
 [project]
 # The cache's project id. Default: the Git repository's root commit.
@@ -13,39 +41,34 @@ const CONFIG: &str = r#"# anvil: rules over this program's graph. See https://gi
 exclude = []
 
 [rules]
-# Where the rules are: one <rule>.dl file per rule.
+# The rule packs anvil ships that are checked: `anvil rules --packs` lists them.
+packs = [{packs}]
+# Where the project's own rules are: one <rule>.dl file per rule.
 dir = ".anvil/rules"
-# Rules whose violations are reported, but don't fail `anvil check`.
+# Rules whose violations are reported but don't fail `anvil check`, rules that fail it,
+# and rules that aren't run. A pack's rule is named `<pack>/<rule>`.
 warn = []
-# Rules that aren't run.
+deny = []
 off = []
-"#;
+"#
+    )
+}
 
-const NO_MODULE_CYCLES: &str = r"% Modules must not depend on each other in a cycle.
-%
-% None of a cycle's modules can be understood, tested or moved without the
-% others. Move what they share into a module they all depend on.
-scc(Parent, Scc, _), scc_member(Scc, Module), symbol(Module, module, _),
-defined_at(Module, File, Line)
-";
-
-/// Writes what's missing, and says what it wrote.
+/// Writes an `anvil.toml` if there is none, and says what it wrote.
 pub fn run(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let config = root.join(anvil_check::config::FILE);
-    if config.exists() {
-        println!("{} exists; left as it is.", config.display());
-    } else {
-        std::fs::write(&config, CONFIG)?;
-        println!("Wrote {}.", config.display());
+    let path = root.join(anvil_check::config::FILE);
+    if path.exists() {
+        println!("{} exists; left as it is.", path.display());
+        return Ok(());
     }
-    let rules = root.join(anvil_check::config::DEFAULT_RULES_DIR);
-    let rule = rules.join("no-module-cycles.dl");
-    if rule.exists() {
-        println!("{} exists; left as it is.", rule.display());
-    } else {
-        std::fs::create_dir_all(&rules)?;
-        std::fs::write(&rule, NO_MODULE_CYCLES)?;
-        println!("Wrote {}.", rule.display());
-    }
+    let languages = Config::load(root, &Inputs::new())?.languages;
+    let packs = packs_for(languages);
+    std::fs::write(&path, config(&packs))?;
+    println!(
+        "Wrote {}, with the packs {}.",
+        path.display(),
+        packs.join(", ")
+    );
+    println!("`anvil baseline` accepts what they find now; `anvil check` holds changes to them.");
     Ok(())
 }

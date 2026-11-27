@@ -1,0 +1,6 @@
+% No `thread::sleep`: wait for the event, not for time.
+%
+% A sleep in a test is a race hidden behind a delay; in async code it blocks the
+% executor. desloppify: "Blocking thread::sleep call". Slopwatch SW004: "Arbitrary
+% delays in tests".
+ref(S, "std::thread::sleep", call, File, Line)

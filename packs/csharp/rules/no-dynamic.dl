@@ -1,0 +1,5 @@
+% No `dynamic`: give the value a type.
+%
+% It turns the compiler off for every use. Aaronontheweb's csharp-coding-standards:
+% "Avoid Reflection-Based Metaprogramming".
+cs:syntax(_, dynamic, File, Line)

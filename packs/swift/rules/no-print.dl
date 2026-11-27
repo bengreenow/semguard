@@ -1,0 +1,7 @@
+% No `print`, `debugPrint`, `dump` or `NSLog` outside tests and scripts: log through
+% `Logger`.
+%
+% A print is lost in a shipped app and can't be filtered. twostraws' SwiftUI Pro: errors
+% "swallowed silently, e.g. using `print(error.localizedDescription)`".
+printing("print"). printing("debugPrint"). printing("dump"). printing("NSLog").
+swift:call(S, Callee, File, Line), printing(Callee), !swift_test(S), !swift_script(S)

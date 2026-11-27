@@ -1,0 +1,4 @@
+% Borrow with `&`, not `ref`.
+%
+% reth: "NEVER use `ref` / `ref mut` in patterns as the first resort."
+rust:syntax(S, ref_binding, File, Line)

@@ -27,9 +27,11 @@ pub fn summarize(source: &[u8]) -> FileSummary {
         Ok(file) => {
             let mut extractor = Extractor::default();
             extractor.visit_file(&file);
+            let unsafe_code = std::mem::take(&mut extractor.unsafe_code);
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
             summary.comments = crate::comments::comments(text);
+            undocumented_unsafe(&mut summary, &unsafe_code);
             summary.interface = Some(crate::resolve::interface(&summary));
             summary
         }
@@ -74,6 +76,35 @@ struct Extractor {
     locals: Vec<FxHashSet<String>>,
     /// How many macro calls deep the visit is: their literals aren't recorded.
     in_macro: u32,
+    /// Each `unsafe` block and `unsafe impl`, and its line: a comment may say why it's
+    /// sound.
+    unsafe_code: Vec<(Scope, u32)>,
+}
+
+/// How many lines above `unsafe` a comment that says why it's sound may end: clippy's
+/// `undocumented_unsafe_blocks` reads the line above too.
+const SAFETY_COMMENT_REACH: u32 = 1;
+
+/// Notes each of `unsafe_code` without a `SAFETY` comment on its line or just above it.
+fn undocumented_unsafe(summary: &mut FileSummary, unsafe_code: &[(Scope, u32)]) {
+    let safety: Vec<u32> = summary
+        .comments
+        .iter()
+        .filter(|comment| comment.text.to_ascii_uppercase().contains("SAFETY"))
+        .map(|comment| comment.line + u32::try_from(comment.text.lines().count()).unwrap_or(1) - 1)
+        .collect();
+    for &(scope, at) in unsafe_code {
+        let explained = safety
+            .iter()
+            .any(|&end| end <= at && at - end <= SAFETY_COMMENT_REACH);
+        if !explained {
+            summary.syntax.push(SyntaxSite {
+                scope,
+                kind: SyntaxKind::UndocumentedUnsafe,
+                line: at,
+            });
+        }
+    }
 }
 
 fn path_string(path: &syn::Path) -> String {
@@ -538,6 +569,9 @@ impl<'ast> Visit<'ast> for Extractor {
             is_unsafe: item.unsafety.is_some(),
         };
         let ix = self.add_item(declared, &item.attrs);
+        if let Some(token) = item.unsafety {
+            self.unsafe_code.push((Scope::Item(ix), line(token.span)));
+        }
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
             if let Some(path) = trait_path {
@@ -768,6 +802,8 @@ impl<'ast> Visit<'ast> for Extractor {
 
     fn visit_expr_unsafe(&mut self, expr: &'ast syn::ExprUnsafe) {
         self.summary.unsafe_blocks.push(self.scope());
+        self.unsafe_code
+            .push((self.scope(), line(expr.unsafe_token.span)));
         visit::visit_expr_unsafe(self, expr);
     }
 

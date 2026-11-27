@@ -1,0 +1,7 @@
+% `unwrap` outside tests: return the error, or say with `expect` what must hold.
+%
+% A panic without a reason is a bug report without a bug. microsoft/rust-guidelines
+% M-PANIC-MESSAGE: "Use `expect(\"reason\")` instead of `unwrap()`". awesome-copilot
+% rust.instructions: "Don't use `unwrap()` or `expect()` unless absolutely necessary".
+% leonardomso/rust-skills err-no-unwrap-prod.
+rust:method_call(S, "unwrap", File, Line), !rust_test_code(S)

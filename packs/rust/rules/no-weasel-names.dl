@@ -1,0 +1,8 @@
+% A type is named for what it is: no `Manager`, `Service`, `Factory`, `Helper`, `Util`.
+%
+% microsoft/rust-guidelines M-WEASEL-WORDS: "Common offenders include `Service`,
+% `Manager`, and `Factory`". leonardomso/rust-skills name-weasel-words. All code manages
+% something; `Bookings` over `BookingManager`, `Builder` over `Factory`.
+named(struct). named(enum). named(trait). named(type).
+symbol(S, Kind, Name), named(Kind), matchesRegex(Name, "(Manager|Service|Factory|Helper|Helpers|Util|Utils|Utility|Processor|Handler)$"),
+!rust_test_code(S), defined_at(S, File, Line)

@@ -1,0 +1,4 @@
+% No `as!` outside tests: `as?` and handle the other case.
+%
+% SwiftLint's `force_cast`. A failed `as!` crashes.
+swift:syntax(S, force_cast, File, Line), !swift_test(S)

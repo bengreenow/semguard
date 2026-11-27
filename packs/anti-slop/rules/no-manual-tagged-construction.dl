@@ -1,0 +1,7 @@
+% No object written with a literal `_tag`.
+%
+% Use the tagged constructor that exists: a Schema's `.make`, a tagged class or error,
+% or a `Data.taggedEnum` variant. `Match.when` and `Match.not` patterns are fine.
+pattern("when"). pattern("not").
+match_pattern(O) :- ts:argument(C, _, O), anti_slop_method_call(C, M, R), pattern(M), ts:expr(R, _, name, "Match", _, _).
+ts:property(O, "_tag", V), ts:expr(V, _, string, _, File, Line), !match_pattern(O)

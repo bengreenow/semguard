@@ -1,8 +1,0 @@
-% No parameter of type `object`.
-%
-% Accept a named type its owner gives; parse what comes from outside before calling.
-object_type(T) :- ts:type(T, object, _, _, _).
-object_type(T) :- ts:type(T, union, _, _, _), ts:type_part(T, _, U), object_type(U).
-object_type(T) :- stands_for(T, U), object_type(U).
-ts:param(_, _, B), ts:binding_type(B, T), object_type(T), ts:binding(B, _, _, Parameter, File, Line);
-ts:this_param(_, B), ts:binding_type(B, T), object_type(T), ts:binding(B, _, _, Parameter, File, Line)

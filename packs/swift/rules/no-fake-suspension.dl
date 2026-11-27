@@ -1,0 +1,6 @@
+% No `Task.yield()` to quiet a race: fix the isolation.
+%
+% AvdLee's Swift Concurrency skill: "Never \"fix\" by inserting fake suspension (e.g.
+% `await Task.yield()`). Those mask the real issue and add meaningless suspension
+% points."
+swift:call(_, "Task.yield", File, Line)

@@ -1,0 +1,5 @@
+% No `// Arrange`, `// Act`, `// Assert` comments: a test's blank lines say as much.
+%
+% dotnet/skills writing-mstest-tests: "Do not emit \"Act\", \"Arrange\" or \"Assert\"
+% comments."
+cs:comment(_, line, Text, File, Line), matchesRegex(Text, "(?i)^(arrange|act|assert)( (and|&) (act|assert))?[.:]?$")

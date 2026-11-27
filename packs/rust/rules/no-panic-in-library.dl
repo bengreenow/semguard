@@ -1,0 +1,8 @@
+% A library returns errors; it doesn't `panic!`.
+%
+% A caller can handle an error, not a panic. awesome-copilot rust.instructions: "Avoid
+% panics in library code—return `Result` instead". leonardomso/rust-skills
+% err-result-over-panic. microsoft/rust-guidelines M-PANIC-IS-STOP: panics are for bugs,
+% not errors.
+panicking("std::panic"). panicking("core::panic").
+ref(S, Macro, macro, File, Line), panicking(Macro), rust_library_code(S)

@@ -1,0 +1,3 @@
+[rules]
+packs = ["typescript"]
+warn = ["typescript/comment-ai-vocabulary", "typescript/comment-em-dash"]

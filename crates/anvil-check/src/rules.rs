@@ -13,7 +13,8 @@ use anvil_cache::{Digest, Inputs};
 use datafox::{Clause, Program, Query, Term};
 use rustc_hash::FxHashMap;
 
-use crate::config::{Config, Severity};
+use crate::config::Config;
+use crate::severity::Severity;
 use crate::store::BASE;
 
 #[derive(Debug, thiserror::Error)]
@@ -34,6 +35,14 @@ pub enum RuleError {
     Invalid { path: PathBuf, message: String },
     #[error("anvil.toml names rule `{rule}`, but there is no {dir}/{rule}.dl")]
     Unknown { rule: String, dir: String },
+    #[error(
+        "anvil.toml names rule `{rule}`, but pack `{pack}` has no rule `{name}`, or isn't in `rules.packs`"
+    )]
+    UnknownInPack {
+        rule: String,
+        pack: String,
+        name: String,
+    },
 }
 
 /// The facts and rules of `.anvil/lib/*.dl`, which every rule may use.
@@ -70,6 +79,15 @@ impl Library {
         let dir = root.join(&config.lib_dir);
         let relations = Relations::known();
         let mut library = Self::default();
+        for pack in config
+            .packs
+            .iter()
+            .filter_map(|name| crate::packs::find(name))
+        {
+            for (name, source) in pack.embedded.lib {
+                library.add(&pack.path("lib", name), source, &relations)?;
+            }
+        }
         for path in dl_files(inputs, &dir)? {
             let source = read(inputs, &path)?;
             let relative = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
@@ -373,6 +391,20 @@ pub fn load(
             library,
         )?);
     }
+    for pack in config
+        .packs
+        .iter()
+        .filter_map(|name| crate::packs::find(name))
+    {
+        for (rule, source) in pack.embedded.rules {
+            let name = format!("{}/{rule}", pack.name());
+            let severity = config
+                .given(&name)
+                .unwrap_or_else(|| pack.manifest.severity(rule));
+            let path = pack.path("rules", rule);
+            rules.push(parse(&name, &path, source, severity, &relations, library)?);
+        }
+    }
     unknown_names(config, &rules)?;
     Ok(rules)
 }
@@ -405,12 +437,20 @@ fn unknown_names(config: &Config, rules: &[Rule]) -> Result<(), RuleError> {
     let mut named: Vec<&String> = config.severities.keys().collect();
     named.sort();
     for rule in named {
-        if !rules.iter().any(|known| &known.name == rule) {
-            return Err(RuleError::Unknown {
+        if rules.iter().any(|known| &known.name == rule) {
+            continue;
+        }
+        if let Some((pack, name)) = rule.split_once('/') {
+            return Err(RuleError::UnknownInPack {
                 rule: rule.clone(),
-                dir: config.rules_dir.display().to_string(),
+                pack: pack.to_owned(),
+                name: name.to_owned(),
             });
         }
+        return Err(RuleError::Unknown {
+            rule: rule.clone(),
+            dir: config.rules_dir.display().to_string(),
+        });
     }
     Ok(())
 }

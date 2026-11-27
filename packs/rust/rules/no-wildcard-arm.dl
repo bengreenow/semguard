@@ -1,0 +1,7 @@
+% Match exhaustively, without a `_` arm.
+%
+% A `_` arm swallows the variant added next year. qdrant: "Match enums exhaustively
+% instead of using a `_` arm." uv: "PREFER exhaustive `match` expressions".
+% leonardomso/rust-skills pat-exhaustive-enum. A match on a number or string needs `_`:
+% anvil can't tell them apart, so this warns.
+rust:syntax(S, wildcard_arm, File, Line), !rust_test_code(S)

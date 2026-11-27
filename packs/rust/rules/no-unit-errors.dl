@@ -1,0 +1,5 @@
+% An error says what went wrong: no `Result<T, ()>`.
+%
+% desloppify: "Result with unit error type". Return `Option` if absence is the only
+% failure.
+rust:returns(S, Type), endsWith(Type, ",()>"), startsWith(Type, "Result<"), defined_at(S, File, Line)

@@ -1,6 +1,0 @@
-% No `async void`: its exceptions crash the process, and nothing can await it.
-%
-% Return a `Task`. An event handler, `(object sender, …EventArgs e)`, is the one
-% place C# needs it.
-handler(S) :- cs:param(S, 1, _, Type), endsWith(Type, "EventArgs").
-cs:syntax(S, async_void, File, Line), !handler(S)

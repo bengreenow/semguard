@@ -1,0 +1,7 @@
+% No `dbg!` left in code.
+%
+% desloppify: "dbg! macro left in code". microsoft/rust-guidelines M-LOG-NOT-PRINT:
+% diagnostics go "through the project's telemetry framework rather than via `println!`
+% or `dbg!`".
+debug("std::dbg"). debug("core::dbg").
+ref(_, Macro, macro, File, Line), debug(Macro)

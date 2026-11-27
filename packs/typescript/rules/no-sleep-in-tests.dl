@@ -1,0 +1,5 @@
+% A test waits for what it needs, not for time: no `setTimeout` in tests.
+%
+% A delay hides a race and slows the suite. Slopwatch SW004: "Arbitrary delays in tests
+% (`Task.Delay`, `Thread.Sleep`)". Use fake timers or await the event.
+ts:expr(_, _, call, setTimeout, File, Line), matchesRegex(File, "(^|/)(__tests__|__mocks__|tests?|spec|e2e)/|[.](test|spec|e2e)[.][cm]?[jt]sx?$")

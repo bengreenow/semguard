@@ -1,0 +1,5 @@
+% A view's `body` is at most 40 lines: extract subviews.
+%
+% twostraws' SwiftUI Pro: "Flag `body` properties that are excessively long; they should
+% be broken into extracted subviews."
+swift:lines(B, N), N > 40, symbol(B, _, body), parent(B, V), swift_view(V), defined_at(B, File, Line)

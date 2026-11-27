@@ -1,0 +1,5 @@
+% `Task.sleep(for:)`, not `Task.sleep(nanoseconds:)`.
+%
+% twostraws' SwiftUI Pro: "Never use `Task.sleep(nanoseconds:)`; use `Task.sleep(for:)`
+% instead."
+swift:argument(_, "Task.sleep", nanoseconds, File, Line)

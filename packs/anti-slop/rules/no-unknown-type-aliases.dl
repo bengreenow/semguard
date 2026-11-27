@@ -1,0 +1,7 @@
+% No type alias for `unknown`.
+%
+% Keep `unknown` in sight where it's parsed, or name the type it's parsed into.
+hides(T) :- ts:type(T, unknown, _, _, _).
+hides(T) :- ts:type(T, union, _, _, _), ts:type_part(T, _, U), hides(U).
+hides(T) :- anti_slop_stands_for(T, U), hides(U).
+ts:alias(Alias, T), hides(T), ts:binding(Alias, _, _, _, File, Line)

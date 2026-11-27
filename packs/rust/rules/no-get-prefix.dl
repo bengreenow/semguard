@@ -1,0 +1,8 @@
+% Getters are named for what they get: `name()`, not `get_name()`.
+%
+% Rust API Guidelines C-GETTER: "With a few exceptions, the `get_` prefix is not used
+% for getters". leonardomso/rust-skills name-no-get-prefix. `get_mut`, `get_ref` and
+% `get_unchecked` are the exceptions.
+exception("get_mut"). exception("get_ref"). exception("get_unchecked"). exception("get_unchecked_mut").
+symbol(S, function, Name), startsWith(Name, "get_"), !exception(Name), rust:visibility(S, pub),
+!rust_test_code(S), defined_at(S, File, Line)

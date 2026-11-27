@@ -1,0 +1,8 @@
+% An interface with one implementation is a seam without a choice: use the class.
+%
+% mattpocock's codebase-design: "One adapter means a hypothetical seam. Two adapters
+% means a real one." Off by default: a mock is a second implementation C# often doesn't
+% see.
+implements(I, C) :- ref(C, I, impl, _, _), symbol(I, interface, _), symbol(C, class, _).
+implementations(I, count(C)) :- implements(I, C).
+implementations(I, 1), defined_at(I, File, Line)

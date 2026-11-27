@@ -1,0 +1,8 @@
+% No `async void`: its exceptions crash the process, and nothing can await it.
+%
+% Return a `Task`. dotnet/skills and awesome-copilot csharp-async: "Avoid returning
+% `void` for async methods except for event handlers". Aaronontheweb's
+% csharp-concurrency-patterns says the same. An event handler, `(object sender,
+% …EventArgs e)`, is left alone.
+handler(S) :- cs:param(S, 1, _, Type), contains(Type, "EventArgs").
+cs:syntax(S, async_void, File, Line), !handler(S)

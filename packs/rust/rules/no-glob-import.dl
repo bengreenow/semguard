@@ -1,0 +1,6 @@
+% Name what you import: no `use a::*` outside tests.
+%
+% A glob hides where a name comes from and breaks when the module grows.
+% microsoft/rust-guidelines M-NO-GLOB-REEXPORTS, M-NO-PRELUDE. desloppify: "Public glob
+% re-export". `use super::*` in a test module is left alone.
+rust:syntax(S, glob_import, File, Line), !rust_test_code(S)

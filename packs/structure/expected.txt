@@ -1,0 +1,5 @@
+structure/large-types src/large.ts:1
+structure/long-files src/long.ts:2001
+structure/no-module-cycles src/a/a.ts:1
+structure/no-module-cycles src/b/b.ts:1
+structure/wide-modules src/wide/w1.ts:1

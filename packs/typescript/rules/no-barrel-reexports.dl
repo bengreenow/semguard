@@ -1,0 +1,6 @@
+% No `export * from`: import from the module that defines the name.
+%
+% mattpocock's setup-ts-deep-modules: "Barrel files that re-export a whole subtree are
+% discouraged; keep entry points small". poteto's react-best-practices
+% bundle-barrel-imports: barrels make every importer load the subtree.
+ts:reexport(F, "*", _, "*"), defined_at(F, File, Line)

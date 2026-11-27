@@ -1,0 +1,6 @@
+% Import a package through its entry points, not its `src/` or `lib/`.
+%
+% mattpocock's setup-ts-deep-modules: "code outside a package ... may import only that
+% package's entry points (its root files), never anything in its subfolders". slopbrake:
+% "import a package's entry points only".
+ts:import(File, _, Specifier, _, Line), matchesRegex(Specifier, "^(@[^/.]+/)?[^./][^/]*/(src|lib|dist|internal|build)/")

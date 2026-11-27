@@ -471,10 +471,12 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
     let Some(&(_, callee)) = parts.first() else {
         return;
     };
+    // A chained call is where its name is: `.animation` on its own line.
+    let at = callee.child_by_field_name("suffix").unwrap_or(node);
     let written = if let Some(chain) = chain(x, callee) {
         let written = chain.written();
-        x.callee(written.clone(), node);
-        named_call(x, chain, node);
+        x.callee(written.clone(), at);
+        named_call(x, chain, at);
         Some(written)
     } else if let Some(name) = callee
         .child_by_field_name("suffix")
@@ -483,8 +485,8 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
     {
         // `make().save()`: a method of a value that isn't a name.
         let name = x.text_of(name);
-        x.callee(format!(".{name}"), node);
-        x.member_call(name, node);
+        x.callee(format!(".{name}"), at);
+        x.member_call(name, at);
         if let Some(target) = callee.child_by_field_name("target") {
             visit(x, target);
         }
@@ -500,10 +502,10 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
         return;
     };
     if written == "Task" && x.is_inside_call(&[".onAppear", "onAppear"]) {
-        x.site("task_in_on_appear", node);
+        x.site("task_in_on_appear", at);
     }
     for (_, suffix) in parts.iter().skip(1) {
-        labels(x, &written, *suffix);
+        labels(x, &written, *suffix, at);
     }
     x.inside_calls.push(written);
     for (_, child) in parts.into_iter().skip(1) {
@@ -512,8 +514,9 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
     x.inside_calls.pop();
 }
 
-/// The labels of a call's arguments: `nanoseconds` in `Task.sleep(nanoseconds: 1)`.
-fn labels(x: &mut Extractor<'_>, callee: &str, suffix: Node<'_>) {
+/// The labels of a call's arguments: `nanoseconds` in `Task.sleep(nanoseconds: 1)`. Each
+/// is on the call's line, `at`, so a rule can join them.
+fn labels(x: &mut Extractor<'_>, callee: &str, suffix: Node<'_>, at: Node<'_>) {
     let arguments = children(suffix)
         .into_iter()
         .filter(|child| child.kind() == "value_arguments")
@@ -522,7 +525,7 @@ fn labels(x: &mut Extractor<'_>, callee: &str, suffix: Node<'_>) {
     for argument in arguments {
         if let Some(label) = argument.child_by_field_name("name") {
             let label = x.text_of(label).trim_end_matches(':').trim().to_owned();
-            x.argument(callee, &label, argument);
+            x.argument(callee, &label, at);
         }
     }
 }

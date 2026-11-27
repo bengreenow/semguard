@@ -1,0 +1,6 @@
+% No labels that say nothing: `// Helpers`, `// Constructor`, `// Step 1`.
+%
+% anti-slop: "generic labels with no information behind them". goose: "Never: Comment
+% self-evident operations (`// Initialize`, `// Return result`)". sccache: no "// Step
+% 1: ..." scaffolding.
+rust:comment(_, line, Text, File, Line), matchesRegex(Text, "(?i)^((main|core|business|helper) (logic|function|functions|methods?)|helpers?|utils?|entry point|constructor|getters?( and setters)?|setters?|imports?|types?|constants?|initiali[sz]e|init|return( the)? result|step \d+\b.*|end of .*|start of .*)[.:]?$")

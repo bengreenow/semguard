@@ -1,0 +1,6 @@
+% `#[expect]`, not `#[allow]`: an expectation that stops holding is reported.
+%
+% microsoft/rust-guidelines M-LINT-OVERRIDE-EXPECT: "you should do so via `#[expect]`,
+% not `#[allow]`". leonardomso/rust-skills lint-expect-over-allow. desloppify: "Allow
+% attribute in production code". ruff and uv say the same.
+rust:attribute(S, "allow"), !rust_test_code(S), defined_at(S, File, Line)

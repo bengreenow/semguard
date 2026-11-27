@@ -1,0 +1,6 @@
+% Read the time through `TimeProvider`, not `DateTime.Now`.
+%
+% A test can't move a static clock. dotnet/skills detect-static-dependencies: "Time ...
+% Use `TimeProvider`". Aaronontheweb: "Never use `DateTime.Now` directly".
+clock("DateTime.Now"). clock("DateTime.UtcNow"). clock("DateTimeOffset.Now"). clock("DateTimeOffset.UtcNow").
+ref(_, Clock, value, File, Line), clock(Clock), notMatchesRegex(File, "(?i)(^|/)[^/]*[.]?tests?(/|[.]cs$)|tests?[.]cs$")

@@ -1,0 +1,7 @@
+% A test waits for what it needs, not for time: no `Task.Delay` or `Thread.Sleep` in
+% tests.
+%
+% Slopwatch SW004: "Arbitrary delays in tests (`Task.Delay`, `Thread.Sleep`) ... Masks
+% race conditions, makes tests slow". Use `FakeTimeProvider`, or await the event.
+delay("Task.Delay"). delay("Thread.Sleep").
+cs:call(S, Callee, File, Line), delay(Callee), csharp_test(S)

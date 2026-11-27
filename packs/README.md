@@ -1,0 +1,44 @@
+# Rule packs
+
+The rules anvil ships, compiled into the binary. A project turns a pack on in
+`anvil.toml`, and its rules are checked with the project's own
+([RFD0010](../docs/rfds/RFD0010-rule-packs.md)):
+
+```toml
+[rules]
+packs = ["swift", "structure"]
+deny = ["swift/no-print"]             # a warning in the pack; an error here
+off = ["swift/one-type-per-file"]
+```
+
+| pack | rules | what it checks |
+| --- | --- | --- |
+| [rust](rust) | 47 | What Microsoft's Rust guidelines, the Rust skills and agent rules ask that `rustc` and clippy's defaults don't check: `unwrap` and panics outside tests, string errors, `_` arms, glob imports, `unsafe` without `SAFETY`, `&String` parameters. |
+| [typescript](typescript) | 31 | What the TypeScript skills and de-slop tools ask that `tsc` doesn't check: `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
+| [swift](swift) | 38 | What the Swift, SwiftUI and Swift Concurrency skills ask: `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`, deprecated modifiers. |
+| [csharp](csharp) | 39 | What the .NET skills and slopwatch ask: `async void`, `.Result`, `catch {}`, `throw ex;`, `#pragma warning disable`, `== null`, skipped tests, `DateTime.Now`, `new HttpClient()`. |
+| [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
+| [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
+
+Each language pack also has 11 rules about comments: change narration, vague TODOs,
+banners, emoji, empty labels, tracker links, commented-out code, comments that restate
+the code, legacy scaffolding, AI vocabulary and em dashes (the last two off).
+
+`anvil rules --packs` lists the packs, and `anvil rules` lists a project's rules with
+what each does. Each rule's file says why it exists and where that comes from.
+
+## A pack
+
+```
+<pack>/
+  pack.toml        summary, languages, sources, and which rules warn or are off
+  rules/<rule>.dl  a rule, as a project's .anvil/rules/<rule>.dl
+  lib/<pack>.dl    the relations its rules share, named after the pack
+  fixture/         a project that breaks each rule, and keeps some ways each leaves alone
+  expected.txt     every `rule file:line` a check of the fixture finds
+```
+
+A rule is an error unless `pack.toml` says it warns (a heuristic, or a direction a
+project adopts over time) or is off (one project's taste). `crates/anvil/tests/packs.rs`
+checks that each fixture finds exactly `expected.txt`, and that every rule finds
+something; `ANVIL_BLESS=1 cargo test -p anvil --test packs` rewrites `expected.txt`.

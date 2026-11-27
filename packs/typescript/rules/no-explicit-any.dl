@@ -1,0 +1,6 @@
+% `unknown`, not `any`: take what you don't know, then narrow it.
+%
+% `any` turns the checker off for everything it touches. poteto's ts-best-practices:
+% "`unknown` over `any`. `any` disables type checking for everything it touches.
+% External data is always `unknown`." desloppify: explicit `any` types, `as any` casts.
+ts:type(_, any, _, File, Line)

@@ -1,0 +1,11 @@
+% Swift's own APIs over Foundation's older ones: `replacing(_:with:)`,
+% `String(localized:)`, `Date.now`, `FormatStyle`.
+%
+% twostraws' SwiftUI Pro: "use `replacing(\"a\", with: \"b\")` not
+% `replacingOccurrences(of:with:)`", "create localized strings with `String(localized:)`
+% rather than `NSLocalizedString()`", "Never use C-style number formatting like
+% `String(format:)`", "Prefer `Date.now` over `Date()`".
+swift:call(_, Callee, File, Line), endsWith(Callee, ".replacingOccurrences");
+swift:call(_, "NSLocalizedString", File, Line);
+swift:argument(_, "String", format, File, Line);
+swift:call(S, "Date", File, Line), !swift:argument(S, "Date", _, File, Line), !swift_test(S)

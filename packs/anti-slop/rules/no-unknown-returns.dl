@@ -1,0 +1,9 @@
+% No function that returns `unknown`, or a promise of it.
+%
+% Parse the value where it comes in, and return a named domain type.
+promise("Promise"). promise("PromiseLike").
+unknown_type(T) :- ts:type(T, unknown, _, _, _).
+unknown_type(T) :- ts:type(T, union, _, _, _), ts:type_part(T, _, U), unknown_type(U).
+unknown_type(T) :- anti_slop_stands_for(T, U), unknown_type(U).
+unknown_type(T) :- ts:type(T, reference, P, _, _), promise(P), ts:type_part(T, 0, U), unknown_type(U).
+ts:returns(_, T), unknown_type(T), ts:type(T, _, _, File, Line)
