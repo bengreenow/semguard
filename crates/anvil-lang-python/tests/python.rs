@@ -309,3 +309,33 @@ fn a_python_file_is_a_module_and_two_that_import_each_other_are_a_cycle() {
         ["0 src/app/orders.py", "0 src/app/prices.py"]
     );
 }
+
+#[test]
+fn a_name_resolves_through_what_a_package_re_exports() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(
+        root,
+        "src/app/__init__.py",
+        "from ._client import Client\nfrom ._models import *\n",
+    );
+    write(
+        root,
+        "src/app/_client.py",
+        "class Client:\n    def send(self): ...\n",
+    );
+    write(root, "src/app/_models.py", "class Request: ...\n");
+    write(
+        root,
+        "src/main.py",
+        "import app\nfrom app import Client, Request\n\ndef run():\n    Client().send()\n    Request()\n    app.Client.send\n",
+    );
+    let refs = refs(&load(root));
+    for expected in [
+        "src/main.py#run src/app/_client.py#Client call src/main.py 5",
+        "src/main.py#run src/app/_models.py#Request call src/main.py 6",
+        "src/main.py#run src/app/_client.py#Client.send value src/main.py 7",
+    ] {
+        assert!(refs.contains(&expected.to_owned()), "{expected}\n{refs:#?}");
+    }
+}

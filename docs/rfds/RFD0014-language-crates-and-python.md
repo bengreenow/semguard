@@ -93,9 +93,16 @@ An import stands for its absolute path:
 - `import numpy as np` makes `np.array` stand for `numpy.array`.
 
 That path names the project's module with the longest prefix of it, then
-that module's members. What isn't the project's is recorded by the same path
-(`os.getcwd`, `numpy.array`). A name in a class body doesn't name the class's
+that module's members, or what that module imports by that name: a
+re-export, as a package's `__init__.py` makes (`from httpx import Client` is
+`httpx._client.Client`), followed through `*` imports too and at most 4
+deep. What isn't the project's is recorded by the same path (`os.getcwd`,
+`numpy.array`). A name in a class body doesn't name the class's
 members, unlike in Swift and C#.
+
+A file is a `module` symbol, not a `file` as in Swift and C#, where a file
+sees its whole module: a Python module sees what it imports, so two that
+import each other are a cycle (`structure/no-module-cycles`).
 
 `py:*` has the relations every summarized language has (`lines`, `nesting`,
 `params`, `param`, `returns`, `modifier`, `syntax`, `call`, `argument`,
@@ -278,10 +285,22 @@ violations didn't change.
 
 | project | rev | files | first check | warm | violations | errors |
 | --- | --- | --- | --- | --- | --- | --- |
-| requests | `3c7baaa` | 37 | 1.31 s | 0.15 s | 113 | 1 |
-| httpx | `e347fb5` | 60 | 0.07 s | 0.02 s | 127 | 3 |
-| fastapi | `05e6df7` | 1,233 | 0.36 s | 0.14 s | 454 | 12 |
-| django | `c896b3e` | 2,941 | 1.70 s | 0.80 s | 1,318 | 63 |
+| requests | `3c7baaa` | 37 | 1.31 s | 0.15 s | 121 | 9 |
+| httpx | `e347fb5` | 60 | 0.07 s | 0.02 s | 144 | 20 |
+| fastapi | `05e6df7` | 1,233 | 0.36 s | 0.14 s | 468 | 26 |
+| django | `c896b3e` | 2,941 | 1.70 s | 0.80 s | 1,568 | 313 |
+
+Most errors are cycles: 8, 17, 14 and 250 of them, mostly through `if
+TYPE_CHECKING:` imports and package re-exports. Those modules are still
+coupled, and a project accepts the ones it has with `anvil baseline`, as in
+the other languages.
+
+**Re-exports.** Following re-exports changed what calls resolve to. A call
+that resolved to a module, which is what a re-exported name used to resolve
+to, went from 885 to 0 on httpx, 25,645 to 24 on Django, 352 to 71 on
+requests and 3,616 to 1,389 on fastapi. No violation counts moved. The
+calls left are re-exports of names that aren't the project's: fastapi's
+`testclient.py` is `from starlette.testclient import TestClient`.
 
 On Django, hyperfine gives these medians:
 
@@ -358,4 +377,6 @@ and AST.
   warm check reads only the files that changed.
 - One cache file per tree instead of one per summary.
 - Packages as symbols between a source root and its modules.
+- A re-export of a name that isn't the project's recorded by its own path
+  (`starlette.testclient.TestClient`), not as its re-exporting module.
 - A defect benchmark with a Python target against Ruff (`bench/defects.ts`).
