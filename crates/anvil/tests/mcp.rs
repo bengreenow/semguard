@@ -1,5 +1,6 @@
-//! `anvil mcp` (RFD0011): an agent asks about a project's rules, the packs, the relations
-//! and the rule language, runs draft rules, and checks, over MCP on stdin and stdout.
+//! `anvil mcp` (RFD0011, RFD0012): an agent asks about a project's rules, the packs, the
+//! relations and the rule language, runs draft rules, and checks, with scripts its one
+//! tool runs, over MCP on stdin and stdout.
 
 #[allow(dead_code)]
 mod common;
@@ -60,15 +61,19 @@ fn text(response: &Value) -> (String, bool) {
     (text, result["isError"].as_bool().unwrap())
 }
 
-/// One tool's answer, in a session of its own.
-fn ask(root: &Path, tool: &str, arguments: &Value) -> (String, bool) {
+fn execute(id: u64, code: &str) -> Value {
+    call(id, "execute", &json!({ "code": code }))
+}
+
+/// What a script says, and whether it failed, in a session of its own.
+fn run(root: &Path, code: &str) -> (String, bool) {
     let home = tempfile::tempdir().unwrap();
-    let responses = session(root, home.path(), false, &[call(1, tool, arguments)]);
+    let responses = session(root, home.path(), false, &[execute(1, code)]);
     text(&responses[0])
 }
 
 #[test]
-fn it_answers_initialize_in_the_clients_version_and_lists_its_tools() {
+fn it_answers_initialize_in_the_clients_version_and_has_one_tool_in_code_mode() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();
     let responses = session(
@@ -86,25 +91,17 @@ fn it_answers_initialize_in_the_clients_version_and_lists_its_tools() {
     assert_eq!(responses.len(), 4, "a notification has no response");
     assert_eq!(responses[0]["result"]["protocolVersion"], "2025-03-26");
     assert!(responses[0]["result"]["capabilities"]["tools"].is_object());
-    let tools: Vec<&str> = responses[1]["result"]["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|tool| tool["name"].as_str().unwrap())
-        .collect();
-    assert_eq!(
-        tools,
-        [
-            "check",
-            "rules",
-            "rule",
-            "packs",
-            "relations",
-            "language",
-            "query",
-            "facts",
-            "server_status"
-        ]
+    let tools = responses[1]["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "execute");
+    let description = tools[0]["description"].as_str().unwrap();
+    assert!(
+        description.contains("declare const anvil: {"),
+        "{description}"
+    );
+    assert!(
+        description.contains("query(source: string): Answer[];"),
+        "{description}"
     );
     assert_eq!(responses[2]["result"], json!({}));
     assert_eq!(responses[3]["error"]["code"], -32601);
@@ -121,68 +118,60 @@ fn a_version_it_doesnt_speak_is_answered_in_its_newest() {
 #[test]
 fn relations_say_each_ones_arguments_scope_and_kinds() {
     let tmp = project();
-    let (all, _) = ask(tmp.path(), "relations", &json!({}));
+    let (names, _) = run(
+        tmp.path(),
+        "return anvil.relations().map((r) => `${r.name}(${r.args.join(', ')})`).join('\\n')",
+    );
     for relation in anvil_check::rules::produced() {
         assert!(
-            all.contains(&relation.signature()),
+            names.lines().any(|line| line == relation.signature()),
             "{} missing",
             relation.name
         );
     }
-    let (swift, _) = ask(
+    let (swift, failed) = run(
         tmp.path(),
-        "relations",
-        &json!({ "prefix": "swift:syntax" }),
+        "const r = anvil.relations().find((r) => r.name === 'swift:syntax');\n\
+         return [r.syntax, r.kinds.includes('force_unwrap'), anvil.relations().find((r) => r.name === 'ref').syntax].join()",
     );
-    assert!(
-        swift.starts_with("swift:syntax(S, Kind, File, Line)  [a Swift file's syntax]"),
-        "{swift}"
-    );
-    assert!(swift.contains("force_unwrap, force_try"), "{swift}");
-    let (core, _) = ask(tmp.path(), "relations", &json!({ "prefix": "core" }));
-    assert!(
-        core.contains("ref(From, To, Kind, File, Line)  [the project's]"),
-        "{core}"
-    );
-    assert!(!core.contains("rust:"), "{core}");
-    let (found, _) = ask(
-        tmp.path(),
-        "relations",
-        &json!({ "search": "STRONGLY CONNECTED" }),
-    );
-    assert!(found.starts_with("scc(Parent, Scc, Size)"), "{found}");
+    assert!(!failed, "{swift}");
+    assert_eq!(swift, "swift,true,\n");
 }
 
 #[test]
-fn a_rule_says_why_and_shows_its_source_a_projects_or_a_packs() {
+fn a_rule_says_why_and_has_its_source_a_projects_or_a_packs() {
     let tmp = project();
     write(
         tmp.path(),
         "anvil.toml",
         "[rules]\npacks = [\"rust\"]\nwarn = [\"env-chokepoint\"]\n",
     );
-    let (own, failed) = ask(tmp.path(), "rule", &json!({ "name": "env-chokepoint" }));
-    assert!(!failed);
-    assert!(
-        own.starts_with("env-chokepoint (warning, checked over the project)"),
-        "{own}"
+    let (own, failed) = run(
+        tmp.path(),
+        "const r = anvil.rule('env-chokepoint');\n\
+         return [r.severity, r.scope, r.path, r.reads.join(' '), r.source.split('\\n')[0]].join('|')",
     );
-    assert!(
-        own.contains(".anvil/rules/env-chokepoint.dl:\n```prolog\n% Only `config`"),
-        "{own}"
+    assert!(!failed, "{own}");
+    assert_eq!(
+        own,
+        "warning|project|.anvil/rules/env-chokepoint.dl|ref within|% Only `config` reads the environment.\n"
     );
-    let (packed, _) = ask(tmp.path(), "rule", &json!({ "name": "rust/no-dbg" }));
-    assert!(
-        packed.starts_with("rust/no-dbg (error, checked over the project)"),
-        "{packed}"
+    let (packed, _) = run(
+        tmp.path(),
+        "const r = anvil.rule('rust/no-dbg'); return `${r.severity} ${r.path}`",
     );
-    assert!(
-        packed.contains("<anvil>/packs/rust/rules/no-dbg.dl:"),
-        "{packed}"
+    assert_eq!(packed, "error <anvil>/packs/rust/rules/no-dbg.dl\n");
+    let (count, _) = run(
+        tmp.path(),
+        "return anvil.rules().filter((r) => r.name.startsWith('rust/')).length > 40",
     );
-    let (missing, failed) = ask(tmp.path(), "rule", &json!({ "name": "nope" }));
+    assert_eq!(count, "true\n");
+    let (missing, failed) = run(tmp.path(), "anvil.rule('nope')");
     assert!(failed, "{missing}");
-    assert!(missing.contains("no rule `nope`"), "{missing}");
+    assert!(
+        missing.starts_with("Error: the project has no rule `nope`"),
+        "{missing}"
+    );
 }
 
 #[test]
@@ -193,28 +182,30 @@ fn packs_say_which_are_on_and_where_their_rules_come_from() {
         "anvil.toml",
         "[rules]\npacks = [\"structure\"]\n",
     );
-    let (packs, _) = ask(tmp.path(), "packs", &json!({}));
-    assert!(packs.contains("on  structure"), "{packs}");
-    assert!(packs.contains("-   swift"), "{packs}");
-    assert!(
-        packs.contains("swift: for swift; from https://github.com/twostraws"),
-        "{packs}"
+    let (packs, failed) = run(
+        tmp.path(),
+        "const packs = anvil.packs();\n\
+         const swift = packs.find((p) => p.name === 'swift');\n\
+         return [packs.filter((p) => p.on).map((p) => p.name), swift.languages, swift.sources[0].startsWith('https://github.com/twostraws')]",
     );
+    assert!(!failed, "{packs}");
+    let packs: Value = serde_json::from_str(&packs).unwrap();
+    assert_eq!(packs, json!([["structure"], ["swift"], true]));
 }
 
 #[test]
 fn a_draft_rule_is_run_without_writing_it() {
     let tmp = project();
-    let draft = "% Who reads the environment.\n\
-                 reader(From) :- ref(From, To, _, _, _), startsWith(To, \"std::env::var\").\n\
-                 reader(From)";
-    let (answers, failed) = ask(tmp.path(), "query", &json!({ "query": draft }));
+    let (answers, failed) = run(
+        tmp.path(),
+        "const draft = `% Who reads the environment.\n\
+         reader(From) :- ref(From, To, _, _, _), startsWith(To, \"std::env::var\").\n\
+         reader(From)`;\n\
+         return anvil.query(draft).map((a) => a.From).sort().join(' ')",
+    );
     assert!(!failed, "{answers}");
-    assert!(answers.contains("From = demo::port"), "{answers}");
-    assert!(answers.contains("2 answers."), "{answers}");
-    let (limited, _) = ask(tmp.path(), "query", &json!({ "query": draft, "limit": 1 }));
-    assert!(limited.ends_with("Showing 1 of 2.\n"), "{limited}");
-    let (broken, failed) = ask(tmp.path(), "query", &json!({ "query": "nope(X)" }));
+    assert_eq!(answers, "demo::config::load demo::port\n");
+    let (broken, failed) = run(tmp.path(), "anvil.query('nope(X)')");
     assert!(failed, "{broken}");
 }
 
@@ -226,26 +217,38 @@ fn a_files_facts_are_its_syntax_too() {
         "src/a.rs",
         "// Calls g.\npub fn f() {\n    crate::b::g();\n}\n",
     );
-    let (facts, _) = ask(
+    let (facts, failed) = run(
         tmp.path(),
-        "facts",
-        &json!({ "file": "src/a.rs", "relations": ["rust:comment"] }),
+        "return anvil.facts('src/a.rs', ['rust:comment'])",
     );
+    assert!(!failed, "{facts}");
+    let facts: Value = serde_json::from_str(&facts).unwrap();
     assert_eq!(
         facts,
-        "rust:comment(\"src/a.rs~c0\", \"line\", \"Calls g.\", \"src/a.rs\", 1).\n"
+        json!([{ "relation": "rust:comment", "args": ["src/a.rs~c0", "line", "Calls g.", "src/a.rs", 1] }])
     );
 }
 
 #[test]
 fn the_language_guide_is_the_rule_language() {
     let tmp = project();
-    let (guide, _) = ask(tmp.path(), "language", &json!({}));
-    assert!(guide.starts_with("# anvil's rule language"));
+    let (guide, _) = run(tmp.path(), "return anvil.language().split('\\n')[0]");
+    assert_eq!(guide, "# anvil's rule language\n");
 }
 
 #[test]
-fn arguments_a_tool_doesnt_take_are_refused() {
+fn a_failing_script_keeps_what_it_said_and_says_why() {
+    let tmp = project();
+    let (said, failed) = run(tmp.path(), "text('first'); null.x");
+    assert!(failed);
+    assert!(said.starts_with("first\nError: "), "{said}");
+    let (quiet, failed) = run(tmp.path(), "anvil.rules()");
+    assert!(!failed);
+    assert!(quiet.starts_with("The script said nothing"), "{quiet}");
+}
+
+#[test]
+fn arguments_the_tool_doesnt_take_are_refused() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();
     let responses = session(
@@ -253,8 +256,8 @@ fn arguments_a_tool_doesnt_take_are_refused() {
         home.path(),
         false,
         &[
-            call(1, "rules", &json!({ "rooot": "." })),
-            call(2, "nope", &json!({})),
+            call(1, "execute", &json!({ "code": "1", "rooot": "." })),
+            call(2, "rules", &json!({})),
         ],
     );
     assert_eq!(responses[0]["error"]["code"], -32602, "{}", responses[0]);
@@ -262,12 +265,12 @@ fn arguments_a_tool_doesnt_take_are_refused() {
         responses[1]["error"]["message"]
             .as_str()
             .unwrap()
-            .contains("no tool `nope`")
+            .contains("no tool `rules`; it has `execute`")
     );
 }
 
 #[test]
-fn a_check_is_the_servers_and_says_why_each_rule_exists() {
+fn a_check_is_the_servers_and_a_script_keeps_what_it_needs_of_it() {
     let tmp = project();
     write(
         tmp.path(),
@@ -281,20 +284,28 @@ fn a_check_is_the_servers_and_says_why_each_rule_exists() {
         home.path(),
         true,
         &[
-            call(1, "check", &json!({})),
-            call(2, "server_status", &json!({})),
+            execute(
+                1,
+                "const report = anvil.check();\n\
+                 const why = Object.fromEntries(report.rules.map((r) => [r.name, r.help]));\n\
+                 return report.violations.filter((v) => v.severity === 'error')\n\
+                   .map((v) => `${v.rule} ${v.file}:${v.line} ${why[v.rule]}`).join('\\n')",
+            ),
+            execute(2, "return anvil.server().projects.map((p) => p.root)"),
         ],
     );
     let (report, failed) = text(&responses[0]);
     assert!(!failed, "{report}");
-    assert!(report.contains("error[no-module-cycles]"), "{report}");
-    assert!(report.contains("warning[env-chokepoint]"), "{report}");
-    assert!(
-        report.contains("\nWhy no-module-cycles: None of them can be moved alone.\n"),
-        "{report}"
+    assert_eq!(
+        report,
+        "no-module-cycles src/a.rs:1 None of them can be moved alone.\n\
+         no-module-cycles src/b.rs:1 None of them can be moved alone.\n"
     );
-    let (status, _) = text(&responses[1]);
-    assert!(status.contains(tmp.path().to_str().unwrap()), "{status}");
+    let (roots, _) = text(&responses[1]);
+    assert!(
+        roots.contains(tmp.path().file_name().unwrap().to_str().unwrap()),
+        "{roots}"
+    );
     let stop = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(["server", "stop"])
         .env("ANVIL_HOME", home.path())

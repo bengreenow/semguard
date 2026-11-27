@@ -156,13 +156,22 @@ with why each rule exists, at most three times a turn. They all run
   `opencode.json` ([packages/opencode-anvil](packages/opencode-anvil)).
 - pi: `pi install ./packages/pi-anvil` ([packages/pi-anvil](packages/pi-anvil)).
 
-`anvil mcp` is anvil as an MCP server, so an agent can ask, as it works,
-what the project's rules are and why, which packs there are, which
-relations a rule reads (with their arguments, and each `*:syntax`'s
-kinds), how a rule is written, what a file's facts are and what a draft
-rule finds, and run a check, which `anvil server` answers
-([RFD0011](docs/rfds/RFD0011-anvil-mcp.md)). The Claude Code plugin
-brings it; elsewhere, add it:
+`anvil mcp` is anvil as an MCP server in code mode: its one tool,
+`execute`, runs the agent's JavaScript against `anvil.check()`,
+`anvil.rules()`, `anvil.relations()`, `anvil.query(source)` and the rest,
+and only what the script says reaches the model. So an agent asks what
+the project's rules are and why, which relations a rule reads, how a rule
+is written and what a draft rule finds, and keeps of a check only the
+violations of the file it edited
+([RFD0011](docs/rfds/RFD0011-anvil-mcp.md),
+[RFD0012](docs/rfds/RFD0012-mcp-code-mode.md)):
+
+```js
+const report = anvil.check();
+return report.violations.filter((v) => v.file === "src/lib.rs");
+```
+
+The Claude Code plugin brings it; elsewhere, add it:
 
 ```sh
 claude mcp add anvil -- anvil mcp
@@ -186,4 +195,5 @@ facts, base revisions and types, and
 [RFD0004](docs/rfds/RFD0004-warm-facts.md) for TypeScript, the fact
 database and the agent plugins, and
 [RFD0010](docs/rfds/RFD0010-rule-packs.md) for the rule packs, and
-[RFD0011](docs/rfds/RFD0011-anvil-mcp.md) for `anvil mcp`.
+[RFD0011](docs/rfds/RFD0011-anvil-mcp.md) and
+[RFD0012](docs/rfds/RFD0012-mcp-code-mode.md) for `anvil mcp`.

@@ -203,6 +203,17 @@ impl Language {
         }
     }
 
+    /// Its name, as a program says it: `typescript`, `rust`, `swift`, `csharp`.
+    #[must_use]
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::TypeScript => "typescript",
+            Self::Rust => "rust",
+            Self::Swift => "swift",
+            Self::CSharp => "csharp",
+        }
+    }
+
     /// Which language's syntax `relation` is, if it's a file's syntax.
     pub(crate) fn of_syntax(relation: &str) -> Option<Self> {
         if anvil_ts::is_syntax(relation) {

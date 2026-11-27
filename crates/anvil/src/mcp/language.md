@@ -1,8 +1,9 @@
 # anvil's rule language
 
 A rule is a Datalog program (datafox's dialect) in `.anvil/rules/<rule>.dl`. Every answer
-to its query is a violation. The `relations` tool lists the facts a rule can read. `query`
-runs a draft rule without writing it, and `facts` shows a file's facts.
+to its query is a violation. `anvil.relations()` lists the facts a rule can read.
+`anvil.query(source)` runs a draft rule without writing it, and `anvil.facts(file)` shows a
+file's facts.
 
 ## A rule file
 
@@ -75,7 +76,7 @@ has no queries. A pack's library names its relations after the pack (`rust_test_
 ## One file, or the project
 
 A rule that reads a language's syntax (`ts:expr`, `swift:syntax`, `rust:comment`, ...: the
-`relations` tool says which are) is checked one file at a time, and only files that
+`syntax` of `anvil.relations()` says which are) is checked one file at a time, and only files that
 changed are checked again. It can read only that language's syntax, and of the core
 relations only the ones a file has of itself: `symbol`, `parent`, `module_of`,
 `defined_at`. A rule that reads `ref`, `dep` or `within` is checked over the project, and

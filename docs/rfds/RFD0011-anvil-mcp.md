@@ -5,6 +5,7 @@
 - Author: `leostera`
 - Start Date: `2026-11-27`
 - Updated: `2026-11-27`
+- Superseded in part by: [RFD0012](RFD0012-mcp-code-mode.md), which makes the tools functions of one `execute` tool
 - Discussion PR: `TBD`
 - Tracking Issue: `TBD`
 
