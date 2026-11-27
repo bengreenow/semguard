@@ -89,7 +89,7 @@ pub struct Project {
     /// The facts and rules every rule may use.
     pub library: Library,
     pub rules: Vec<Rule>,
-    /// The violations it accepts for now.
+    /// The violations it accepts: its baseline.
     pub baseline: Baseline,
 }
 

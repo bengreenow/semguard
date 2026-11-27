@@ -482,35 +482,46 @@ impl Loader<'_> {
                 if let Some(declared_by) = p.declared_by {
                     tree.children.insert(declared_by, instance);
                 }
-                let summary = Arc::clone(&self.files[file].summary);
-                for (ix, item) in summary.items.iter().enumerate() {
-                    let ItemKind::FileModule { path: attr } = &item.kind else {
-                        continue;
-                    };
-                    let ix = ItemIx::try_from(ix).expect("fewer than 2^32 items");
-                    let candidates = module_candidates(&p.path, p.is_mod_rs, &summary, ix);
-                    let found = candidates
-                        .into_iter()
-                        .find(|candidate| self.includes(candidate));
-                    match found {
-                        Some(path) => {
-                            let is_mod_rs = attr.is_some()
-                                || path.file_name().is_some_and(|name| name == "mod.rs");
-                            next.push(Pending {
-                                declared_by: Some((instance, ix)),
-                                krate: p.krate,
-                                path,
-                                is_mod_rs,
-                            });
-                        }
-                        None => tree.missing.push((instance, ix)),
-                    }
-                }
+                self.declared_modules(&p, file, instance, &mut tree, &mut next);
             }
             pending = next;
         }
         tree.files = std::mem::take(&mut self.files);
         tree
+    }
+
+    /// Queues the files that the `mod a;` items of `file`, loaded as `instance` from
+    /// `p`, declare, or notes that they're missing.
+    fn declared_modules(
+        &self,
+        p: &Pending,
+        file: usize,
+        instance: usize,
+        tree: &mut Tree,
+        next: &mut Vec<Pending>,
+    ) {
+        let summary = Arc::clone(&self.files[file].summary);
+        for (ix, item) in summary.items.iter().enumerate() {
+            let ItemKind::FileModule { path: attr } = &item.kind else {
+                continue;
+            };
+            let ix = ItemIx::try_from(ix).expect("fewer than 2^32 items");
+            let candidates = module_candidates(&p.path, p.is_mod_rs, &summary, ix);
+            let Some(path) = candidates
+                .into_iter()
+                .find(|candidate| self.includes(candidate))
+            else {
+                tree.missing.push((instance, ix));
+                continue;
+            };
+            let is_mod_rs = attr.is_some() || path.file_name().is_some_and(|name| name == "mod.rs");
+            next.push(Pending {
+                declared_by: Some((instance, ix)),
+                krate: p.krate,
+                path,
+                is_mod_rs,
+            });
+        }
     }
 
     fn relative(&self, path: &Path) -> Option<String> {

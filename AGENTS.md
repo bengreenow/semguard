@@ -8,7 +8,8 @@ Commits are [Conventional Commits](https://www.conventionalcommits.org):
 before committing.
 
 - `cargo test` runs every crate's tests, including `anvil check` on anvil
-  itself with the rules in `.anvil/rules/`.
+  itself: the `rust` and `structure` packs, and the rules about anvil's own
+  shape in `.anvil/rules/`. An error fails it; clear a warning you touch.
 - `cargo clippy --all-targets` is clean.
 - `packs/<pack>/` are the rule packs anvil ships (RFD0010). A rule added to a
   pack is broken by its `fixture/`; `ANVIL_BLESS=1 cargo test -p anvil --test

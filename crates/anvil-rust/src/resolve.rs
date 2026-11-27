@@ -993,16 +993,13 @@ impl<'a> Builder<'a> {
                 continue;
             };
             let found = self.resolve_path(site, &path.path, ns_of(path.kind));
-            let kind = ref_kind(path.kind);
-            self.reference(
-                &mut recording,
+            let written = Written {
                 site,
-                found,
-                kind,
-                &path.path,
-                file,
-                path.line,
-            );
+                kind: ref_kind(path.kind),
+                path: &path.path,
+                line: path.line,
+            };
+            self.reference(&mut recording, found, &written, file);
         }
         for call in &summary.method_calls {
             let Some(site) = self.scope_symbol(instance, call.scope) else {
@@ -1020,52 +1017,50 @@ impl<'a> Builder<'a> {
                 for to in candidates {
                     let found = Some(Target::Symbol(to));
                     let path = RustPath::default();
-                    self.reference(
-                        &mut recording,
+                    let written = Written {
                         site,
-                        found,
-                        RefKind::Method,
-                        &path,
-                        file,
-                        call.line,
-                    );
+                        kind: RefKind::Method,
+                        path: &path,
+                        line: call.line,
+                    };
+                    self.reference(&mut recording, found, &written, file);
                 }
             }
         }
         for &at in uses {
             let UseAt { index, scope, .. } = self.uses[at];
-            let written = &summary.uses[index];
-            let ns = match written.kind {
+            let use_item = &summary.uses[index];
+            let ns = match use_item.kind {
                 UseKind::Named { .. } => Ns::Any,
                 UseKind::Glob => Ns::Type,
             };
-            let found = self.resolve_path(scope, &written.path, ns);
-            self.reference(
-                &mut recording,
-                scope,
-                found,
-                RefKind::Use,
-                &written.path,
-                file,
-                written.line,
-            );
+            let found = self.resolve_path(scope, &use_item.path, ns);
+            let written = Written {
+                site: scope,
+                kind: RefKind::Use,
+                path: &use_item.path,
+                line: use_item.line,
+            };
+            self.reference(&mut recording, found, &written, file);
         }
         recording.finish()
     }
 
-    /// Adds a reference from `site` to what `path` resolved to, or that it didn't
-    /// resolve, and records it.
-    #[allow(clippy::too_many_arguments)]
+    /// Adds a reference from where `written` is to what its path resolved to, or that it
+    /// didn't resolve, and records it.
     fn reference(
         &mut self,
         recording: &mut Recording,
-        site: SymbolIx,
         found: Option<Target>,
-        kind: RefKind,
-        path: &RustPath,
+        written: &Written<'_>,
         file: &Arc<str>,
-        line: u32,
     ) {
+        let &Written {
+            site,
+            kind,
+            path,
+            line,
+        } = written;
         let Some(found) = found else {
             if path.segments.len() > 1 && !is_unknowable(path) {
                 let written = path.display();
@@ -1219,6 +1214,14 @@ fn prelude(name: &str, ns: Ns) -> Option<Target> {
     Some(Target::External(
         path.iter().map(|&segment| segment.to_owned()).collect(),
     ))
+}
+
+/// A path written in a file: where, as what kind of reference, and on which line.
+struct Written<'p> {
+    site: SymbolIx,
+    kind: RefKind,
+    path: &'p RustPath,
+    line: u32,
 }
 
 /// Paths that can't be resolved without types or generics, and aren't worth reporting:

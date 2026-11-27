@@ -52,7 +52,7 @@ pub enum BaselineError {
 /// The baseline file's format version.
 const VERSION: u32 = 1;
 
-/// Violations a project accepts for now, by identity, with how many of each.
+/// Violations a project accepts, by identity, with how many of each.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Baseline(BTreeMap<Identity, usize>);
 
@@ -76,7 +76,10 @@ const fn one() -> usize {
     1
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref)] // serde's `skip_serializing_if` passes a reference
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` passes a reference"
+)]
 const fn is_one(count: &usize) -> bool {
     *count == 1
 }

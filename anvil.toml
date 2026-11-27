@@ -1,7 +1,13 @@
-# anvil checks itself with the rules in .anvil/rules.
+# anvil checks itself with its Rust and structure packs, and with the rules about its own
+# shape in .anvil/rules.
 
 [files]
-exclude = []
+exclude = ["packs/*/fixture/**"]
 
 [rules]
-warn = ["forwarding", "function-size", "module-size", "single-impl-trait", "tuple-returns", "unwrap"]
+packs = ["rust", "structure"]
+# anvil matches on syn's, oxc's and tree-sitter's enums: foreign, large and non-exhaustive.
+off = ["rust/no-wildcard-arm"]
+# Where anvil's code is heading, not where it is: named records over tuples, smaller
+# modules. The server exits when it's idle, which is a program's to do.
+warn = ["tuple-returns", "module-size", "rust/no-process-exit"]

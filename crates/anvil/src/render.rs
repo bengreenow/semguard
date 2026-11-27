@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use anvil_check::{Binding, Report, Severity, Status, Violation};
+use anvil_check::{Binding, Report, RuleInfo, Severity, Stages, Status, Violation};
 use anvil_graph::FactValue;
 use anvil_server::Answer;
 use serde_json::{Value, json};
@@ -146,24 +146,9 @@ fn bindings_json(bindings: &[(String, Binding)]) -> Value {
 /// A report as one JSON object: `server` says how the server answered, or is `null` if it
 /// was checked in this process.
 pub fn json(report: &Report, served: Option<&Served>) -> Value {
-    let violations: Vec<Value> = report
-        .violations
-        .iter()
-        .map(|violation| {
-            json!({
-                "rule": violation.rule,
-                "severity": violation.severity.as_str(),
-                "summary": violation.summary,
-                "file": violation.site.as_ref().map(|site| &site.file),
-                "line": violation.site.as_ref().map(|site| site.line),
-                "bindings": bindings_json(&violation.bindings),
-                "status": violation.status.as_str(),
-            })
-        })
-        .collect();
     json!({
         "passed": report.passed(),
-        "violations": violations,
+        "violations": report.violations.iter().map(violation_json).collect::<Vec<_>>(),
         "counts": {
             "errors": report.count(Severity::Deny),
             "warnings": report.count(Severity::Warn),
@@ -184,17 +169,7 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
                 "count": gone.count,
             }))
             .collect::<Vec<_>>(),
-        "rules": report
-            .rules
-            .iter()
-            .map(|rule| json!({
-                "name": rule.name,
-                "severity": rule.severity.as_str(),
-                "summary": rule.summary,
-                "help": rule.help,
-                "path": rule.path.to_string_lossy(),
-            }))
-            .collect::<Vec<_>>(),
+        "rules": report.rules.iter().map(rule_json).collect::<Vec<_>>(),
         "files": {
             "total": report.files.total(),
             "by_stat": report.files.by_stat,
@@ -203,34 +178,58 @@ pub fn json(report: &Report, served: Option<&Served>) -> Value {
         },
         "symbols": report.symbols,
         "facts": report.facts,
-        "timings_ms": {
-            "extract": millis(report.extract()),
-            "derive": millis(report.derive()),
-            "types": millis(report.types()),
-            "evaluate": millis(report.evaluate()),
-            "base": millis(report.base()),
-            "total": millis(report.total()),
-        },
-        "stages_ms": Value::Object(
-            report
-                .stages
-                .iter()
-                .map(|(stage, took)| (stage.to_owned(), json!(millis(took))))
-                .collect()
-        ),
-        "rules_ms": Value::Object(
-            report
-                .by_rule
-                .iter()
-                .map(|(rule, took)| (rule.to_owned(), json!(millis(took))))
-                .collect()
-        ),
+        "timings_ms": timings_json(report),
+        "stages_ms": millis_json(&report.stages),
+        "rules_ms": millis_json(&report.by_rule),
         "server": served.map(|served| json!({
             "answer": served.answer.as_str(),
             "waited_ms": millis(served.waited),
             "took_ms": millis(served.took),
         })),
     })
+}
+
+fn violation_json(violation: &Violation) -> Value {
+    json!({
+        "rule": violation.rule,
+        "severity": violation.severity.as_str(),
+        "summary": violation.summary,
+        "file": violation.site.as_ref().map(|site| &site.file),
+        "line": violation.site.as_ref().map(|site| site.line),
+        "bindings": bindings_json(&violation.bindings),
+        "status": violation.status.as_str(),
+    })
+}
+
+fn rule_json(rule: &RuleInfo) -> Value {
+    json!({
+        "name": rule.name,
+        "severity": rule.severity.as_str(),
+        "summary": rule.summary,
+        "help": rule.help,
+        "path": rule.path.to_string_lossy(),
+    })
+}
+
+fn timings_json(report: &Report) -> Value {
+    json!({
+        "extract": millis(report.extract()),
+        "derive": millis(report.derive()),
+        "types": millis(report.types()),
+        "evaluate": millis(report.evaluate()),
+        "base": millis(report.base()),
+        "total": millis(report.total()),
+    })
+}
+
+/// Durations by name, in milliseconds.
+fn millis_json(stages: &Stages) -> Value {
+    Value::Object(
+        stages
+            .iter()
+            .map(|(stage, took)| (stage.to_owned(), json!(millis(took))))
+            .collect(),
+    )
 }
 
 /// Answers to a query, one per line.
