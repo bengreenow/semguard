@@ -6,6 +6,8 @@ mod mcp;
 mod render;
 mod server;
 
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -40,8 +42,8 @@ enum Command {
     /// Asks `anvil server`, starting it if none runs, unless `--no-server`, `--no-cache`,
     /// `ANVIL_SERVER=off`, or `CI` is set.
     Check {
-        #[arg(long, value_enum, default_value_t = Format::Human)]
-        format: Format,
+        #[arg(long, value_enum, default_value_t = CheckFormat::Human)]
+        format: CheckFormat,
         /// Check in this process.
         #[arg(long)]
         no_server: bool,
@@ -104,6 +106,18 @@ pub enum ServerCommand {
 enum Format {
     Human,
     Json,
+}
+
+/// How `anvil check` prints its report.
+#[derive(Clone, Copy, ValueEnum)]
+enum CheckFormat {
+    /// As a compiler would.
+    Human,
+    /// One JSON object.
+    Json,
+    /// GitHub Actions annotations, on the lines of a pull request's diff, and a job
+    /// summary when `GITHUB_STEP_SUMMARY` is set.
+    Github,
 }
 
 fn main() -> ExitCode {
@@ -178,11 +192,26 @@ enum Place<'a> {
     Against(String),
 }
 
-fn check(root: &Path, cache: &CacheMode, place: &Place<'_>, format: Format) -> Result<ExitCode> {
+fn check(
+    root: &Path,
+    cache: &CacheMode,
+    place: &Place<'_>,
+    format: CheckFormat,
+) -> Result<ExitCode> {
     let (report, served) = checked(root, cache, place)?;
     match format {
-        Format::Human => print!("{}", render::human(&report, served.as_ref())),
-        Format::Json => println!("{}", render::json(&report, served.as_ref())),
+        CheckFormat::Human => print!("{}", render::human(&report, served.as_ref())),
+        CheckFormat::Json => println!("{}", render::json(&report, served.as_ref())),
+        CheckFormat::Github => {
+            print!("{}", render::github(&report, served.as_ref()));
+            if let Some(path) = anvil_cache::github_step_summary() {
+                let mut summary = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)?;
+                summary.write_all(render::github_summary(&report).as_bytes())?;
+            }
+        }
     }
     Ok(if report.passed() {
         ExitCode::SUCCESS
@@ -419,7 +448,6 @@ fn packs(root: &Path) -> Result<ExitCode> {
 /// Every pack anvil ships, a line each: whether the project has it on, its name, how many
 /// rules it has, and what it's for.
 fn packs_text(root: &Path) -> Result<String> {
-    use std::fmt::Write as _;
     let inputs = Inputs::new();
     let config = anvil_check::config::Config::load(root, &inputs)?;
     let packs = anvil_check::packs::all();
@@ -449,7 +477,6 @@ fn rules(root: &Path) -> Result<ExitCode> {
 
 /// The project's rules, a line each: what each does to a check, its name, and its summary.
 fn rules_text(root: &Path) -> Result<String> {
-    use std::fmt::Write as _;
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let width = project

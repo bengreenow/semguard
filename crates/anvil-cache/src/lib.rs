@@ -24,7 +24,7 @@ pub use base::{Base, BaseError, checkout};
 pub use digest::Digest;
 pub use dir::CacheDir;
 pub use files::{FileCache, Found, Loaded, extractor_key};
-pub use home::{Home, ServerMode, rust_analyzer_from_env};
+pub use home::{Home, ServerMode, github_step_summary, rust_analyzer_from_env};
 pub use inputs::{Inputs, Kind, Look};
 pub use project::ProjectId;
 pub use stat::{Observation, Stat, Timestamp};

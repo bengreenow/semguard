@@ -27,14 +27,16 @@ pub struct Served {
 /// if it answered.
 pub fn human(report: &Report, served: Option<&Served>) -> String {
     let mut out = String::new();
-    let new: Vec<&Violation> = report
-        .violations
-        .iter()
-        .filter(|violation| violation.status == Status::New)
-        .collect();
-    for violation in &new {
+    for violation in new_violations(report) {
         self::violation(&mut out, violation);
     }
+    footer(&mut out, report, served);
+    out
+}
+
+/// What a check found, in a line, and what it didn't hold against the change.
+fn footer(out: &mut String, report: &Report, served: Option<&Served>) {
+    let new = report.count_status(Status::New);
     let errors = report.count(Severity::Deny);
     let warnings = report.count(Severity::Warn);
     let rules = plural(report.rules.len(), "rule", "rules");
@@ -46,7 +48,7 @@ pub fn human(report: &Report, served: Option<&Served>) -> String {
     } else {
         ("violation", "violations")
     };
-    if new.is_empty() {
+    if new == 0 {
         let _ = writeln!(
             out,
             "No {many} from {rules}, in {took} ({}).",
@@ -56,13 +58,120 @@ pub fn human(report: &Report, served: Option<&Served>) -> String {
         let _ = writeln!(
             out,
             "{} ({}, {}) from {rules}, in {took}.",
-            plural(new.len(), one, many),
+            plural(new, one, many),
             plural(errors, "error", "errors"),
             plural(warnings, "warning", "warnings"),
         );
     }
-    human_accepted(&mut out, report);
+    human_accepted(out, report);
+}
+
+/// A report as GitHub Actions workflow commands: an annotation for each new violation, on
+/// its file and line, then the footer `human` ends with.
+pub fn github(report: &Report, served: Option<&Served>) -> String {
+    let mut out = String::new();
+    for violation in new_violations(report) {
+        let level = match violation.severity {
+            Severity::Deny => "error",
+            Severity::Warn | Severity::Off => "warning",
+        };
+        let mut properties = Vec::new();
+        if let Some(site) = &violation.site {
+            properties.push(format!("file={}", escape_property(&site.file)));
+            properties.push(format!("line={}", site.line));
+        }
+        properties.push(format!("title={}", escape_property(&violation.rule)));
+        let mut message = violation.summary.clone();
+        let shown = shown_bindings(violation);
+        if !shown.is_empty() {
+            let _ = write!(message, "\n{}", shown.join(", "));
+        }
+        let _ = writeln!(
+            out,
+            "::{level} {}::{}",
+            properties.join(","),
+            escape_data(&message)
+        );
+    }
+    footer(&mut out, report, served);
     out
+}
+
+/// A report as a GitHub Actions job summary, in Markdown: what it found, and a row for
+/// each new violation, up to [`SUMMARY_ROWS`].
+pub fn github_summary(report: &Report) -> String {
+    let new: Vec<&Violation> = new_violations(report).collect();
+    let mut out = String::from("### anvil\n\n");
+    let mut footer_text = String::new();
+    footer(&mut footer_text, report, None);
+    let _ = writeln!(out, "{}", footer_text.trim_end().replace('\n', "  \n"));
+    if new.is_empty() {
+        return out;
+    }
+    out.push_str("\n| | rule | where | what |\n| --- | --- | --- | --- |\n");
+    for violation in new.iter().take(SUMMARY_ROWS) {
+        let mark = if violation.severity == Severity::Deny {
+            "❌"
+        } else {
+            "⚠️"
+        };
+        let place = violation
+            .site
+            .as_ref()
+            .map_or_else(String::new, |site| format!("`{}:{}`", site.file, site.line));
+        let mut what = violation.summary.clone();
+        let shown = shown_bindings(violation);
+        if !shown.is_empty() {
+            let _ = write!(what, "<br>{}", shown.join(", "));
+        }
+        let _ = writeln!(
+            out,
+            "| {mark} | `{}` | {place} | {} |",
+            violation.rule,
+            escape_cell(&what)
+        );
+    }
+    if new.len() > SUMMARY_ROWS {
+        let _ = writeln!(out, "\n{} more not shown.", new.len() - SUMMARY_ROWS);
+    }
+    out
+}
+
+/// The most violations a job summary lists: GitHub keeps a summary to 1 MiB.
+const SUMMARY_ROWS: usize = 200;
+
+fn new_violations(report: &Report) -> impl Iterator<Item = &Violation> {
+    report
+        .violations
+        .iter()
+        .filter(|violation| violation.status == Status::New)
+}
+
+/// What a violation bound, but where it is: `F: app::f, N: 87`.
+fn shown_bindings(violation: &Violation) -> Vec<String> {
+    violation
+        .bindings
+        .iter()
+        .filter(|(name, _)| name != "File" && name != "Line")
+        .map(|(name, value)| format!("{name}: {value}"))
+        .collect()
+}
+
+/// A workflow command's message, as GitHub reads it back.
+fn escape_data(text: &str) -> String {
+    text.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
+/// A workflow command's property, which can't hold `:` or `,` either.
+fn escape_property(text: &str) -> String {
+    escape_data(text).replace(':', "%3A").replace(',', "%2C")
+}
+
+/// A Markdown table cell, on one line.
+fn escape_cell(text: &str) -> String {
+    text.replace('|', "\\|").replace('\n', " ")
 }
 
 /// What a check didn't hold against the change: violations the base or the baseline has,
@@ -115,12 +224,7 @@ pub fn violation(out: &mut String, violation: &Violation) {
     if let Some(site) = &violation.site {
         let _ = writeln!(out, "  --> {}:{}", site.file, site.line);
     }
-    let shown: Vec<String> = violation
-        .bindings
-        .iter()
-        .filter(|(name, _)| name != "File" && name != "Line")
-        .map(|(name, value)| format!("{name}: {value}"))
-        .collect();
+    let shown = shown_bindings(violation);
     if !shown.is_empty() {
         let _ = writeln!(out, "   = {}", shown.join(", "));
     }

@@ -1,0 +1,54 @@
+name: setup-anvil
+description: >-
+  Install anvil, which checks a project's rules (Datalog over its program graph and
+  syntax), and keep what it computes between runs.
+author: leostera
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  version:
+    description: A release tag of anvil (`v0.1.0`), or `latest`.
+    default: latest
+  cache:
+    description: >-
+      Keep anvil's home (each file's facts, each base revision's analysis) between runs
+      with actions/cache, so a check reads only the files that changed.
+    default: "true"
+  token:
+    description: A token that can read anvil's releases.
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: The version installed, as `anvil --version` says it.
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Where `anvil` is.
+    value: ${{ steps.install.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        ANVIL_VERSION: ${{ inputs.version }}
+        ANVIL_INSTALL_DIR: ${{ runner.temp }}/anvil/bin
+      run: |
+        "$GITHUB_ACTION_PATH/scripts/install.sh"
+        echo "$ANVIL_INSTALL_DIR" >> "$GITHUB_PATH"
+        echo "ANVIL_HOME=$RUNNER_TEMP/anvil/home" >> "$GITHUB_ENV"
+        version="$("$ANVIL_INSTALL_DIR/anvil" --version | cut -d ' ' -f 2)"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "path=$ANVIL_INSTALL_DIR/anvil" >> "$GITHUB_OUTPUT"
+    - if: inputs.cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/anvil/home
+        # A run saves what it computed under its commit; the next restores the newest.
+        key: anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
+        restore-keys: |
+          anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-

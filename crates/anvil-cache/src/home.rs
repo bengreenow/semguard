@@ -57,6 +57,15 @@ pub fn rust_analyzer_from_env() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
+/// Where a GitHub Actions step writes its job summary: `GITHUB_STEP_SUMMARY`, if the
+/// check runs in one.
+#[must_use]
+pub fn github_step_summary() -> Option<PathBuf> {
+    std::env::var_os("GITHUB_STEP_SUMMARY")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+}
+
 impl Home {
     /// `$ANVIL_HOME`, or `~/.anvil`; `None` if neither it nor `HOME` is set.
     #[must_use]

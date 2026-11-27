@@ -81,6 +81,49 @@ fn a_second_check_reuses_every_file() {
 }
 
 #[test]
+fn on_github_each_violation_is_an_annotation_and_the_job_has_a_summary() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let summary = home.path().join("summary.md");
+    let output = Command::new(env!("CARGO_BIN_EXE_anvil"))
+        .args(["--root", tmp.path().to_str().unwrap()])
+        .args(["check", "--format", "github"])
+        .env("ANVIL_HOME", home.path())
+        .env("ANVIL_SERVER", "off")
+        .env("GITHUB_STEP_SUMMARY", &summary)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains(
+            "::error file=src/a.rs,line=1,title=no-module-cycles::Modules must not depend on each other in a cycle.%0A"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "::warning file=src/lib.rs,line=6,title=env-chokepoint::Only `config` reads the environment.%0AFrom: demo::port, To: std::env::var\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
+        "{text}"
+    );
+    assert!(!text.contains("  --> "), "no compiler-style report: {text}");
+    let summary = std::fs::read_to_string(summary).unwrap();
+    assert!(
+        summary.starts_with("### anvil\n\n3 violations"),
+        "{summary}"
+    );
+    assert!(
+        summary.contains("| ⚠️ | `env-chokepoint` | `src/lib.rs:6` | Only `config` reads the environment.<br>From: demo::port, To: std::env::var |"),
+        "{summary}"
+    );
+}
+
+#[test]
 fn the_human_report_reads_like_a_compiler() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();

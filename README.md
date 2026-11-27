@@ -179,6 +179,21 @@ codex mcp add anvil -- anvil mcp
 pi mcp add anvil -- anvil mcp
 ```
 
+In GitHub Actions, `setup-anvil` installs a release and keeps anvil's
+home between runs, and `--format github` puts each new violation on its
+line of the pull request's diff, with a table of them in the job's summary
+([RFD0013](docs/rfds/RFD0013-setup-anvil.md)):
+
+```yaml
+- uses: actions/checkout@v5
+  with:
+    fetch-depth: 0 # --base reads the base commit
+- uses: leostera/anvil@v0
+- run: anvil check --format github --base ${{ github.event.pull_request.base.sha }}
+```
+
+Elsewhere, `scripts/install.sh [VERSION] [DIR]` installs a release.
+
 `anvil check` asks `anvil server`, starting it if none runs: one daemon
 per anvil home that keeps each project's last report and everything it
 was computed from. A check of a project that hasn't changed is answered
@@ -196,4 +211,6 @@ facts, base revisions and types, and
 database and the agent plugins, and
 [RFD0010](docs/rfds/RFD0010-rule-packs.md) for the rule packs, and
 [RFD0011](docs/rfds/RFD0011-anvil-mcp.md) and
-[RFD0012](docs/rfds/RFD0012-mcp-code-mode.md) for `anvil mcp`.
+[RFD0012](docs/rfds/RFD0012-mcp-code-mode.md) for `anvil mcp`, and
+[RFD0013](docs/rfds/RFD0013-setup-anvil.md) for releases and GitHub
+Actions.
