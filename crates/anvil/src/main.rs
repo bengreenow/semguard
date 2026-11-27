@@ -2,6 +2,7 @@
 
 mod hook;
 mod init;
+mod mcp;
 mod render;
 mod server;
 
@@ -75,6 +76,9 @@ enum Command {
     },
     /// Write an anvil.toml that turns on the packs for the project's languages.
     Init,
+    /// Answer an agent over MCP on stdin and stdout: the project's rules, the packs, the
+    /// relations rules read, the rule language, queries, and checks (by `anvil server`).
+    Mcp,
     /// Answer an agent's hook on stdin: record the project's violations when a turn
     /// starts, and have the agent fix the ones it introduced before the turn ends.
     Hook {
@@ -155,6 +159,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Rules { packs: false } => rules(&root),
         Command::Rules { packs: true } => packs(&root),
         Command::Init => init::run(&root).map(|()| ExitCode::SUCCESS),
+        Command::Mcp => mcp::run(root, cache),
         Command::Hook { agent } => Ok(hook_command(agent, &cache)),
         Command::Server { command } => {
             let home = Home::from_env().ok_or("no anvil home: set ANVIL_HOME, or HOME")?;
@@ -300,6 +305,13 @@ fn baseline(root: &Path, cache: &CacheMode) -> Result<ExitCode> {
 }
 
 fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) -> Result<ExitCode> {
+    let answers = query_answers(root, cache, query)?;
+    Ok(print_answers(&answers, format))
+}
+
+/// The answers to `query` (queries, or a whole rule: its facts and rules, then queries)
+/// over the project's facts.
+fn query_answers(root: &Path, cache: &CacheMode, query: &str) -> Result<Vec<Answer>> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let rule = parse(
@@ -311,8 +323,7 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         &project.library,
     )?;
     if let Scope::File(_) = rule.scope {
-        let answers = project.query_files(&rule, cache, &inputs)?;
-        return Ok(print_answers(&answers, format));
+        return Ok(project.query_files(&rule, cache, &inputs)?);
     }
     let analysis = project.analyze_for(cache, &inputs, &[&rule])?;
     let mut store = Store::new(
@@ -321,9 +332,11 @@ fn query_command(root: &Path, cache: &CacheMode, query: &str, format: Format) ->
         analysis.databases(None),
     );
     store.evaluate_library(&project.library, &[&rule])?;
-    let answers = store.answers(&rule)?;
-    Ok(print_answers(&answers, format))
+    Ok(store.answers(&rule)?)
 }
+
+/// An answer to a query: each variable and its value.
+type Answer = Vec<(String, anvil_check::Binding)>;
 
 /// Adds to `out` each of `facts` whose relation is `wanted`, a line each.
 fn render_facts(facts: &anvil_graph::FactSet, wanted: &dyn Fn(&str) -> bool, out: &mut String) {
@@ -338,7 +351,7 @@ fn render_facts(facts: &anvil_graph::FactSet, wanted: &dyn Fn(&str) -> bool, out
     }
 }
 
-fn print_answers(answers: &[Vec<(String, anvil_check::Binding)>], format: Format) -> ExitCode {
+fn print_answers(answers: &[Answer], format: Format) -> ExitCode {
     match format {
         Format::Human => print!("{}", render::answers(answers)),
         Format::Json => println!("{}", render::answers_json(answers)),
@@ -352,6 +365,18 @@ fn facts(
     relations: &[String],
     files: &[String],
 ) -> Result<ExitCode> {
+    print!("{}", facts_text(root, cache, relations, files)?);
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The facts rules see, a line each: every relation's, or those `relations` names; of
+/// `files` only, with their syntax, if any are named.
+fn facts_text(
+    root: &Path,
+    cache: &CacheMode,
+    relations: &[String],
+    files: &[String],
+) -> Result<String> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let wanted = |relation: &str| relations.is_empty() || relations.iter().any(|w| w == relation);
@@ -360,8 +385,7 @@ fn facts(
         for file in files {
             render_facts(&project.file_facts(file, &inputs)?, &wanted, &mut out);
         }
-        print!("{out}");
-        return Ok(ExitCode::SUCCESS);
+        return Ok(out);
     }
     if let Some(syntax) = relations.iter().find(|r| anvil_check::rules::is_syntax(r)) {
         return Err(format!(
@@ -384,13 +408,18 @@ fn facts(
             }
         }
     }
-    print!("{out}");
+    Ok(out)
+}
+
+fn packs(root: &Path) -> Result<ExitCode> {
+    print!("{}", packs_text(root)?);
     Ok(ExitCode::SUCCESS)
 }
 
-/// Every pack anvil ships: whether the project has it on, its name, how many rules it
-/// has, and what it's for.
-fn packs(root: &Path) -> Result<ExitCode> {
+/// Every pack anvil ships, a line each: whether the project has it on, its name, how many
+/// rules it has, and what it's for.
+fn packs_text(root: &Path) -> Result<String> {
+    use std::fmt::Write as _;
     let inputs = Inputs::new();
     let config = anvil_check::config::Config::load(root, &inputs)?;
     let packs = anvil_check::packs::all();
@@ -399,23 +428,32 @@ fn packs(root: &Path) -> Result<ExitCode> {
         .map(|pack| pack.name().len())
         .max()
         .unwrap_or(0);
+    let mut out = String::new();
     for pack in &packs {
         let on = if config.packs.iter().any(|name| name == pack.name()) {
             "on"
         } else {
             "-"
         };
-        println!(
+        let _ = writeln!(
+            out,
             "{on:<3} {:<width$} {:>3} rules  {}",
             pack.name(),
             pack.embedded.rules.len(),
             pack.manifest.summary
         );
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(out)
 }
 
 fn rules(root: &Path) -> Result<ExitCode> {
+    print!("{}", rules_text(root)?);
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The project's rules, a line each: what each does to a check, its name, and its summary.
+fn rules_text(root: &Path) -> Result<String> {
+    use std::fmt::Write as _;
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let width = project
@@ -424,13 +462,15 @@ fn rules(root: &Path) -> Result<ExitCode> {
         .map(|rule| rule.name.len())
         .max()
         .unwrap_or(0);
+    let mut out = String::new();
     for rule in &project.rules {
-        println!(
+        let _ = writeln!(
+            out,
             "{:<8} {:<width$} {}",
             rule.severity.as_str(),
             rule.name,
             rule.summary
         );
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(out)
 }

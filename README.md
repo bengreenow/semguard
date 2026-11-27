@@ -156,6 +156,20 @@ with why each rule exists, at most three times a turn. They all run
   `opencode.json` ([packages/opencode-anvil](packages/opencode-anvil)).
 - pi: `pi install ./packages/pi-anvil` ([packages/pi-anvil](packages/pi-anvil)).
 
+`anvil mcp` is anvil as an MCP server, so an agent can ask, as it works,
+what the project's rules are and why, which packs there are, which
+relations a rule reads (with their arguments, and each `*:syntax`'s
+kinds), how a rule is written, what a file's facts are and what a draft
+rule finds, and run a check, which `anvil server` answers
+([RFD0011](docs/rfds/RFD0011-anvil-mcp.md)). The Claude Code plugin
+brings it; elsewhere, add it:
+
+```sh
+claude mcp add anvil -- anvil mcp
+codex mcp add anvil -- anvil mcp
+pi mcp add anvil -- anvil mcp
+```
+
 `anvil check` asks `anvil server`, starting it if none runs: one daemon
 per anvil home that keeps each project's last report and everything it
 was computed from. A check of a project that hasn't changed is answered
@@ -171,4 +185,5 @@ See [RFD0001](docs/rfds/RFD0001-anvil.md) for the design,
 facts, base revisions and types, and
 [RFD0004](docs/rfds/RFD0004-warm-facts.md) for TypeScript, the fact
 database and the agent plugins, and
-[RFD0010](docs/rfds/RFD0010-rule-packs.md) for the rule packs.
+[RFD0010](docs/rfds/RFD0010-rule-packs.md) for the rule packs, and
+[RFD0011](docs/rfds/RFD0011-anvil-mcp.md) for `anvil mcp`.

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "anvil": {
+      "command": "${ANVIL_BIN:-anvil}",
+      "args": ["mcp"]
+    }
+  }
+}

@@ -23,7 +23,9 @@ what broke.
 
 The plugin is two hooks (`UserPromptSubmit` and `Stop`) that run
 `anvil hook claude`, which does the work and answers in Claude Code's
-hook protocol.
+hook protocol. It also gives Claude anvil's MCP server (`anvil mcp`), so
+it can ask what the project's rules are and why, which relations a rule
+reads, and what a draft rule finds.
 
 ## Install
 

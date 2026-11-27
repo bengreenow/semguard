@@ -43,7 +43,7 @@ pub fn run(home: &Home, command: Option<ServerCommand>) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn status(status: &Status) -> String {
+pub fn status(status: &Status) -> String {
     use std::fmt::Write as _;
     let about = &status.about;
     let mut out = format!(
