@@ -25,6 +25,16 @@ pub const SITES: &[&str] = &[
     "dynamic",
     // `goto`
     "goto",
+    // `throw ex;` in `catch (Exception ex)`, which loses where it was thrown
+    "rethrow_variable",
+    // `x == null`, `x != null`, where `is null` can't be overloaded
+    "null_equality",
+    // `#region`
+    "region",
+    // `#if false`
+    "if_false",
+    // `lock (this)`
+    "lock_this",
 ];
 
 /// The summary of the C# file `text`.
@@ -167,6 +177,27 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
                 x.site("pragma_warning_disable", node);
             }
         }
+        "binary_expression" => {
+            let operator = node.child_by_field_name("operator").map(|op| x.text_of(op));
+            let null = ["left", "right"].iter().any(|side| {
+                node.child_by_field_name(side)
+                    .is_some_and(|side| side.kind() == "null_literal")
+            });
+            if null && matches!(operator, Some("==" | "!=")) {
+                x.site("null_equality", node);
+            }
+            walk(x, node);
+        }
+        "preproc_region" => x.site("region", node),
+        "preproc_if" => {
+            let never = node
+                .child_by_field_name("condition")
+                .is_some_and(|condition| x.text_of(condition) == "false");
+            if never {
+                x.site("if_false", node);
+            }
+            walk(x, node);
+        }
         "preproc_nullable" => {
             if x.text_of(node).contains("disable") {
                 x.site("nullable_disable", node);
@@ -183,6 +214,10 @@ fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
         "catch_clause" => {
             catch_sites(x, node);
             walk(x, node);
+        }
+        "lock_statement" if is_lock_this(x.text_of(node)) => {
+            x.site("lock_this", node);
+            x.nested(|x| walk(x, node));
         }
         "goto_statement" => {
             x.site("goto", node);
@@ -401,7 +436,9 @@ fn modifiers(x: &mut Extractor<'_>, decl: DeclIx, node: Node<'_>) {
             "attribute_list" => {
                 for (_, attribute) in fields(child) {
                     if let Some(name) = attribute.child_by_field_name("name") {
-                        written.push(format!("[{}]", squash(x.text_of(name))));
+                        let name = squash(x.text_of(name));
+                        attribute_arguments(x, decl, &name, attribute);
+                        written.push(format!("[{name}]"));
                     }
                 }
             }
@@ -409,6 +446,27 @@ fn modifiers(x: &mut Extractor<'_>, decl: DeclIx, node: Node<'_>) {
         }
     }
     x.decl_mut(decl).modifiers.extend(written);
+}
+
+/// The named arguments of the attribute `name` of `decl`: `Skip` in
+/// `[Fact(Skip = "…")]`.
+fn attribute_arguments(x: &mut Extractor<'_>, decl: DeclIx, name: &str, attribute: Node<'_>) {
+    let arguments = children(attribute)
+        .into_iter()
+        .filter(|child| child.kind() == "attribute_argument_list")
+        .flat_map(children)
+        .filter(|argument| argument.kind() == "attribute_argument");
+    for argument in arguments {
+        if let Some(label) = argument.child_by_field_name("name") {
+            let label = x.text_of(label).to_owned();
+            x.summary.arguments.push(crate::summary::Argument {
+                scope: Some(decl),
+                callee: name.to_owned(),
+                label,
+                line: Extractor::line(argument),
+            });
+        }
+    }
 }
 
 /// The names a type is written with: `System.Collections.Generic.List` in
@@ -534,7 +592,9 @@ fn invocation(x: &mut Extractor<'_>, node: Node<'_>) {
         ) {
             x.site("sync_over_async", node);
         }
-        x.callee(chain.written(), node);
+        let written = chain.written();
+        named_arguments(x, &written, node);
+        x.callee(written, node);
         named_call(x, chain, node);
         type_arguments(x, function);
     } else if let Some(name) = (function.kind() == "member_access_expression")
@@ -546,6 +606,7 @@ fn invocation(x: &mut Extractor<'_>, node: Node<'_>) {
         if matches!(name.as_str(), "Wait" | "GetResult") {
             x.site("sync_over_async", node);
         }
+        named_arguments(x, &format!(".{name}"), node);
         x.callee(format!(".{name}"), node);
         x.member_call(&name, node);
         for (field, child) in fields(function) {
@@ -671,5 +732,54 @@ fn catch_sites(x: &mut Extractor<'_>, node: Node<'_>) {
     let all = matches!(caught, None | Some("Exception" | "System.Exception"));
     if all && !filtered {
         x.site("catch_all", node);
+    }
+    let name = declaration
+        .and_then(|(_, declaration)| declaration.child_by_field_name("name"))
+        .map(|name| x.text_of(name));
+    if let (Some(name), Some(body)) = (name, node.child_by_field_name("body")) {
+        rethrows(x, body, name);
+    }
+}
+
+/// Whether the lock statement `text` locks `this`.
+fn is_lock_this(text: &str) -> bool {
+    let written: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    written.starts_with("lock(this)")
+}
+
+/// Notes each `throw name;` in `node`: a catch's variable thrown again.
+fn rethrows(x: &mut Extractor<'_>, node: Node<'_>, name: &str) {
+    for child in children(node) {
+        if child.kind() == "throw_statement" {
+            let thrown = fields(child)
+                .into_iter()
+                .map(|(_, thrown)| thrown)
+                .find(Node::is_named);
+            if thrown
+                .is_some_and(|thrown| thrown.kind() == "identifier" && x.text_of(thrown) == name)
+            {
+                x.site("rethrow_variable", child);
+            }
+        } else if !matches!(
+            child.kind(),
+            "lambda_expression" | "local_function_statement"
+        ) {
+            rethrows(x, child, name);
+        }
+    }
+}
+
+/// The named arguments of a call of `callee`: `timeout` in `Run(timeout: 5)`.
+fn named_arguments(x: &mut Extractor<'_>, callee: &str, node: Node<'_>) {
+    let Some(list) = node.child_by_field_name("arguments") else {
+        return;
+    };
+    for argument in children(list) {
+        if argument.kind() == "argument"
+            && let Some(name) = argument.child_by_field_name("name")
+        {
+            let name = x.text_of(name).to_owned();
+            x.argument(callee, &name, argument);
+        }
     }
 }

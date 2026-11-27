@@ -352,6 +352,7 @@ fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
          \x20 // SAFETY: it's a number.\n\
          \x20 const b: Box<string> = { v: n as unknown as string };\n\
          \x20 const { v } = b;\n\
+         \x20 try { v!.trim(); } catch {}\n\
          \x20 switch (typeof o) {\n\
          \x20   case 'x': {\n\
          \x20     return z.string().parse(`${n}`);\n\

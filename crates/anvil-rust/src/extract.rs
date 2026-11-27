@@ -340,6 +340,7 @@ impl Extractor {
                 }
             }
             syn::UseTree::Glob(glob) => {
+                self.site(SyntaxKind::GlobImport, glob.star_token.span);
                 push(self, prefix.clone(), UseKind::Glob, glob.star_token.span);
             }
             syn::UseTree::Group(group) => {
@@ -583,6 +584,11 @@ impl<'ast> Visit<'ast> for Extractor {
             declared(&item.ident, ItemKind::Static, &item.vis),
             &item.attrs,
         );
+        if let syn::StaticMutability::Mut(token) = &item.mutability {
+            self.inside(ix, FxHashSet::default(), |this| {
+                this.site(SyntaxKind::StaticMut, token.span);
+            });
+        }
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_type(&item.ty);
             this.visit_expr(&item.expr);

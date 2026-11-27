@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,6 +296,10 @@ pub enum SyntaxKind {
     LetElse,
     /// A struct pattern that ignores the rest of the fields: `S { a, .. }`.
     RestPattern,
+    /// A `use` of every name in a path: `use a::*`.
+    GlobImport,
+    /// A `static mut`.
+    StaticMut,
 }
 
 impl SyntaxKind {
@@ -311,6 +315,8 @@ impl SyntaxKind {
             Self::LetType => "let_type",
             Self::LetElse => "let_else",
             Self::RestPattern => "rest_pattern",
+            Self::GlobImport => "glob_import",
+            Self::StaticMut => "static_mut",
         }
     }
 }

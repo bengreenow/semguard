@@ -20,6 +20,7 @@ const SYNTAX: &[&str] = &[
     "modifier",
     "syntax",
     "call",
+    "argument",
     "import",
     "inherits",
     "comment",
@@ -38,6 +39,7 @@ pub const SWIFT: &[(&str, usize)] = &[
     ("swift:modifier", 2),
     ("swift:syntax", 4),
     ("swift:call", 4),
+    ("swift:argument", 5),
     ("swift:import", 3),
     ("swift:inherits", 3),
     ("swift:comment", 5),
@@ -56,6 +58,7 @@ pub const CSHARP: &[(&str, usize)] = &[
     ("cs:modifier", 2),
     ("cs:syntax", 4),
     ("cs:call", 4),
+    ("cs:argument", 5),
     ("cs:import", 3),
     ("cs:inherits", 3),
     ("cs:comment", 5),
@@ -207,6 +210,16 @@ impl<'s> Out<'s> {
                 call.line.into(),
             ];
             self.insert("call", row);
+        }
+        for argument in &summary.arguments {
+            let row = vec![
+                self.scope(argument.scope),
+                self.atoms.get(&argument.callee),
+                self.atoms.get(&argument.label),
+                self.file(),
+                argument.line.into(),
+            ];
+            self.insert("argument", row);
         }
         for import in &summary.imports {
             let row = vec![

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: summaries of another are extracted again.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// A declaration's index in its file's [`FileSummary::decls`].
 pub type DeclIx = u32;
@@ -21,6 +21,9 @@ pub struct FileSummary {
     pub calls: Vec<MemberCall>,
     /// Every call, as its callee is written.
     pub callees: Vec<Callee>,
+    /// Every labeled argument of a call (Swift's `sleep(nanoseconds:)`), and every named
+    /// one (C#'s `Run(timeout: 5)`, `[Fact(Skip = "…")]`).
+    pub arguments: Vec<Argument>,
     /// How code is written where a rule may care: `try!`, `async void`.
     pub sites: Vec<Site>,
     pub comments: Vec<Comment>,
@@ -195,6 +198,16 @@ pub struct Callee {
     pub scope: Option<DeclIx>,
     /// `print`, `Greeter.shared.say`, `self.save`, or `.save` on a value that isn't a name.
     pub callee: String,
+    pub line: u32,
+}
+
+/// A call's argument, by its label or name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Argument {
+    pub scope: Option<DeclIx>,
+    /// The call's callee as [`Callee`] has it; an attribute's name.
+    pub callee: String,
+    pub label: String,
     pub line: u32,
 }
 

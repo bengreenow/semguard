@@ -50,6 +50,8 @@ pub struct Extractor<'t> {
     frames: Vec<Frame>,
     /// The C# namespace the walk is in.
     pub namespace: Option<String>,
+    /// The callees of the calls whose arguments the walk is in, innermost last.
+    pub inside_calls: Vec<String>,
     depth: u32,
 }
 
@@ -65,6 +67,7 @@ impl<'t> Extractor<'t> {
                 locals: FxHashSet::default(),
             }],
             namespace: None,
+            inside_calls: Vec::new(),
             depth: 0,
         }
     }
@@ -219,6 +222,23 @@ impl<'t> Extractor<'t> {
             callee,
             line: Self::line(node),
         });
+    }
+
+    /// An argument of a call of `callee` labeled or named `label`.
+    pub fn argument(&mut self, callee: &str, label: &str, node: Node<'_>) {
+        self.summary.arguments.push(crate::summary::Argument {
+            scope: self.scope(),
+            callee: callee.to_owned(),
+            label: label.to_owned(),
+            line: Self::line(node),
+        });
+    }
+
+    /// Whether the walk is in the arguments of a call of one of `callees`.
+    pub fn is_inside_call(&self, callees: &[&str]) -> bool {
+        self.inside_calls
+            .iter()
+            .any(|callee| callees.contains(&callee.as_str()))
     }
 
     pub fn site(&mut self, kind: &str, node: Node<'_>) {

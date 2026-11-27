@@ -17,6 +17,10 @@ pub const SITES: &[&str] = &[
     "implicitly_unwrapped_optional",
     // `catch {}`
     "empty_catch",
+    // `class C: @unchecked Sendable`
+    "unchecked_sendable",
+    // `.onAppear { Task { … } }`, where `.task { … }` would cancel it
+    "task_in_on_appear",
 ];
 
 /// The summary of the Swift file `text`.
@@ -224,7 +228,14 @@ fn type_decl(x: &mut Extractor<'_>, node: Node<'_>, kind: DeclKind) {
             type_ref(x, name_node, NameUse::Inherit);
         }
         for (field, child) in fields(node) {
-            if field != Some("name") {
+            if child.kind() == "attribute" && x.text_of(child) == "@unchecked" {
+                let sendable = child
+                    .next_named_sibling()
+                    .is_some_and(|next| x.text_of(next) == "Sendable");
+                if sendable {
+                    x.site("unchecked_sendable", child);
+                }
+            } else if field != Some("name") {
                 visit(x, child);
             }
         }
@@ -460,9 +471,11 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
     let Some(&(_, callee)) = parts.first() else {
         return;
     };
-    if let Some(chain) = chain(x, callee) {
-        x.callee(chain.written(), node);
+    let written = if let Some(chain) = chain(x, callee) {
+        let written = chain.written();
+        x.callee(written.clone(), node);
         named_call(x, chain, node);
+        Some(written)
     } else if let Some(name) = callee
         .child_by_field_name("suffix")
         .and_then(|suffix| suffix.child_by_field_name("suffix"))
@@ -475,11 +488,42 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
         if let Some(target) = callee.child_by_field_name("target") {
             visit(x, target);
         }
+        Some(format!(".{name}"))
     } else {
         visit(x, callee);
+        None
+    };
+    let Some(written) = written else {
+        for (_, child) in parts.into_iter().skip(1) {
+            visit(x, child);
+        }
+        return;
+    };
+    if written == "Task" && x.is_inside_call(&[".onAppear", "onAppear"]) {
+        x.site("task_in_on_appear", node);
     }
+    for (_, suffix) in parts.iter().skip(1) {
+        labels(x, &written, *suffix);
+    }
+    x.inside_calls.push(written);
     for (_, child) in parts.into_iter().skip(1) {
         visit(x, child);
+    }
+    x.inside_calls.pop();
+}
+
+/// The labels of a call's arguments: `nanoseconds` in `Task.sleep(nanoseconds: 1)`.
+fn labels(x: &mut Extractor<'_>, callee: &str, suffix: Node<'_>) {
+    let arguments = children(suffix)
+        .into_iter()
+        .filter(|child| child.kind() == "value_arguments")
+        .flat_map(children)
+        .filter(|argument| argument.kind() == "value_argument");
+    for argument in arguments {
+        if let Some(label) = argument.child_by_field_name("name") {
+            let label = x.text_of(label).trim_end_matches(':').trim().to_owned();
+            x.argument(callee, &label, argument);
+        }
     }
 }
 

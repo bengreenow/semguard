@@ -8,6 +8,8 @@
 //!   its last `ts:param`), `ts:this_param(F, B)` (its `this: T`, a binding of kind
 //!   `this`), `ts:returns(F, T)` (its declared type) and `ts:return(F, E)` (what it
 //!   returns).
+//! - `ts:syntax(S, Kind, File, Line)`: `non_null_assertion` (`x!`) and `empty_catch`
+//!   (`catch {}`), in the innermost function or the file `S`.
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -76,9 +78,27 @@ pub(crate) fn node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {
             let on = cx.expression(&statement.discriminant);
             cx.put("ts:switch", &[&on]);
         }
+        AstKind::TSNonNullExpression(expression) => {
+            syntax(
+                cx,
+                expression.node_id(),
+                "non_null_assertion",
+                expression.span,
+            );
+        }
+        AstKind::CatchClause(clause) if clause.body.body.is_empty() => {
+            syntax(cx, clause.node_id(), "empty_catch", clause.span);
+        }
         AstKind::TSThisParameter(this) => this_parameter(cx, this),
         kind => function_node(cx, kind),
     }
+}
+
+/// `ts:syntax(S, Kind, File, Line)`: a pattern of how code is written that no other fact
+/// has, in the innermost function or the file `S`.
+fn syntax(cx: &mut Cx<'_, '_>, node: NodeId, kind: &str, span: Span) {
+    let within = cx.within(node);
+    cx.put_at("ts:syntax", &[&within, kind], span);
 }
 
 fn function_node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {
