@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { handle } from '../src/worker.ts';
 import { paint, SESSIONS } from '../src/sessions.ts';
 import { BENCHMARK } from '../src/benchmark.ts';
-import { capabilityTable, speedTable, type Benchmark } from '../src/results.ts';
+import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
 test('the page names anvil, shows every session, and onboards from llms.txt', async () => {
   const page = await handle(new Request('https://x/'))!.text();
@@ -39,6 +39,28 @@ test('the page has both tables, from the benchmark, with where they came from', 
   for (const tool of Object.values(BENCHMARK.tools)) expect(page).toContain(`>${tool}<small>`);
   expect(page).toContain(BENCHMARK.provenance.commits[0]!.slice(0, 7));
   expect(page).toContain('- uses: leostera/anvil@v0');
+});
+
+test('the forge says how long anvil took on the benchmark\'s TypeScript project', async () => {
+  const page = await handle(new Request('https://x/'))!.text();
+  const ts = BENCHMARK.speed.find((row) => row.language === 'typescript')!;
+  expect(page).toContain(`data-took="${Math.round(ts.warm.anvil!)}ms"`);
+  expect(page).toContain('<canvas content="drawable"');
+  expect(page).toContain('<script src="/forge.js" defer></script>');
+});
+
+test('the page leads with the largest speedups, one per tool, rounded down', () => {
+  const b: Benchmark = {
+    ...BENCHMARK,
+    tools: { anvil: 'anvil', clippy: 'clippy', ruff: 'Ruff' },
+    speed: [
+      { target: 'ripgrep', language: 'rust', files: 1, warm: { anvil: 74, clippy: 554 }, cold: {} },
+      { target: 'uv', language: 'rust', files: 1, warm: { anvil: 382, clippy: 3760 }, cold: {} },
+      { target: 'httpx', language: 'python', files: 1, warm: { anvil: 25, ruff: 15 }, cold: {} },
+    ],
+  };
+  expect(speedups(b, 3).map((s) => [s.target, s.tool])).toEqual([['uv', 'clippy']]);
+  expect(speedupList(b, 3)).toContain('<b>9.8×</b><span>faster than clippy on uv</span><small>382 ms against 3.76 s</small>');
 });
 
 test('a cell says what it means to a screen reader, and a time reads as ms or s', () => {

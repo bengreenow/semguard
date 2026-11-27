@@ -41,6 +41,68 @@ code { font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; }
 .page { max-width: 680px; margin: auto; padding: 0 28px; }
 
 .hero { text-align: center; padding: 48px 0 28px; }
+/*
+ * The forge: a dark stage wider than the column, its size set before forge.js draws it (so
+ * nothing moves when it does), with the mark on it until then.
+ */
+.forge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(880px, calc(100vw - 32px));
+  aspect-ratio: 760 / 400;
+  margin: 0 0 18px 50%;
+  transform: translateX(-50%);
+  border-radius: 18px;
+  background: #0d0a09;
+  box-shadow: 0 30px 70px -30px #2b211d80, 0 2px 10px #2b211d1f;
+  overflow: hidden;
+}
+@media (max-width: 651px) { .forge { aspect-ratio: 560 / 400; } }
+.forge canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.forge.live canvas { visibility: visible; }
+.forge .mark { margin: 0; }
+.forge.live .mark { visibility: hidden; }
+/* Drawn into the forge's canvas, never hit: the canvas is the image. */
+.billet, .verdict { pointer-events: none; user-select: none; }
+.billet {
+  box-sizing: border-box;
+  width: 336px;
+  height: 110px;
+  margin: 0;
+  padding: 10px 14px;
+  font: 12px/18px 'SFMono-Regular', ui-monospace, Menlo, monospace;
+  color: #ffe6cc;
+  text-align: left;
+  white-space: pre;
+}
+.billet .k { color: #ffab66; }
+.billet .s { color: #ffd68a; }
+.billet .c { color: #d7ab8f; font-style: italic; }
+.billet .n { color: #ffcf8a; }
+.billet .bad {
+  background: #ff3c1e2e;
+  text-decoration: underline wavy #ff5a3c;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.verdict {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 486px;
+  padding: 9px 12px;
+  border: 1px solid #ffbe9629;
+  border-radius: 10px;
+  background: #120e0ce6;
+  font: 11px/16px 'SFMono-Regular', ui-monospace, Menlo, monospace;
+  color: #d8cbc2;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.verdict .v-p, .verdict .v-d { color: #9a8d85; }
+.verdict .v-e b { color: #ff6b4a; }
+.verdict .v-w b { color: #f0b050; }
+.verdict .v-ok { color: #9fd08a; }
 .mark { display: block; width: 88px; height: 88px; margin: 0 auto 6px; border-radius: 22px; }
 h1 {
   font: 800 72px/1.05 'Bricolage', ui-sans-serif, system-ui, sans-serif;
@@ -50,17 +112,59 @@ h1 {
 h1.small-title { font-size: 40px; letter-spacing: -1.5px; margin: 8px 0 20px; }
 .tagline {
   font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace;
-  font-size: 16px;
-  color: var(--ink-2);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
   margin: 0 0 10px;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.6px;
 }
+@media (max-width: 520px) { .tagline { font-size: 17px; } }
 .description {
   max-width: 520px;
   margin: 0 auto 22px;
   font-size: 15px;
   line-height: 1.55;
   color: var(--ink-2);
+}
+.speedups {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px auto 20px;
+  padding: 0;
+  list-style: none;
+}
+.speedups li {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 190px;
+  padding: 12px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--card);
+}
+.speedups b {
+  font: 800 34px/1.05 'Bricolage', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -1px;
+  color: var(--ember);
+  font-variant-numeric: tabular-nums;
+}
+.speedups span { font-size: 14px; line-height: 1.35; }
+.speedups small { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .speedups { flex-direction: column; align-items: stretch; gap: 8px; }
+  .speedups li {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    column-gap: 12px;
+    align-items: center;
+    max-width: none;
+    padding: 8px 14px;
+    text-align: left;
+  }
+  .speedups b { grid-row: span 2; font-size: 30px; }
 }
 .actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .onboard-action { position: relative; display: inline-block; max-width: 100%; }

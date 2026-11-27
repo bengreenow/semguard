@@ -128,6 +128,51 @@ ${rows}
 </table></div>`;
 }
 
+/** How much faster anvil was than one tool on one project, between edits. */
+export interface Speedup {
+  target: string;
+  tool: string;
+  anvil: number;
+  other: number;
+  /** `other / anvil`. */
+  times: number;
+}
+
+/**
+ * anvil's largest speedups between edits, at most one per tool (so they span languages), the
+ * largest first, and only where anvil was at least 1.5 times as fast: what the page leads
+ * with, from the same runs as the table.
+ */
+export function speedups(b: Benchmark, count: number): Speedup[] {
+  const best = new Map<string, Speedup>();
+  for (const row of b.speed) {
+    const anvil = row.warm.anvil;
+    if (!anvil) continue;
+    for (const [tool, other] of Object.entries(row.warm)) {
+      const times = other / anvil;
+      if (tool === 'anvil' || times < 1.5) continue;
+      if (times > (best.get(tool)?.times ?? 0)) best.set(tool, { target: row.target, tool, anvil, other, times });
+    }
+  }
+  return [...best.values()].sort((a, b) => b.times - a.times).slice(0, count);
+}
+
+/** A speedup as the page says it: rounded down, so it never says more than was measured. */
+function times(n: number): string {
+  return `${(Math.floor(n * 10) / 10).toFixed(1)}×`;
+}
+
+/** The speedups the page leads with. */
+export function speedupList(b: Benchmark, count: number): string {
+  const items = speedups(b, count)
+    .map(
+      (s) =>
+        `<li><b>${times(s.times)}</b><span>faster than ${esc(b.tools[s.tool]!)} on ${esc(s.target)}</span><small>${seconds(s.anvil)} against ${seconds(s.other)}</small></li>`,
+    )
+    .join('');
+  return `<ul class="speedups">${items}</ul>`;
+}
+
 /** Where the numbers come from, in a sentence. */
 export function provenance(b: Benchmark): string {
   const p = b.provenance;
