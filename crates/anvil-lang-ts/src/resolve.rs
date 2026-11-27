@@ -30,6 +30,10 @@ impl Target {
 pub struct Imports {
     root: PathBuf,
     resolver: Resolver,
+    /// The same, without `tsconfig.json`: for a relative import where the nearest one
+    /// can't be read, as when it extends a package that isn't installed (n8n's do, in a
+    /// checkout before `pnpm install`). A relative path doesn't need its `paths`.
+    plain: Resolver,
 }
 
 impl Imports {
@@ -60,9 +64,15 @@ impl Imports {
                 .collect(),
             ..ResolveOptions::default()
         };
+        let resolver = Resolver::new(options);
+        let plain = resolver.clone_with_options(ResolveOptions {
+            tsconfig: None,
+            ..resolver.options().clone()
+        });
         Self {
             root: root.canonicalize().unwrap_or_else(|_| root.to_path_buf()),
-            resolver: Resolver::new(options),
+            resolver,
+            plain,
         }
     }
 
@@ -70,24 +80,29 @@ impl Imports {
     /// `tsconfig.json` or `package.json` changed.
     pub fn forget(&self) {
         self.resolver.clear_cache();
+        self.plain.clear_cache();
     }
 
     /// Where `specifier`, imported by the project file `file`, leads.
     pub fn resolve(&self, file: &str, specifier: &str) -> Target {
         let importer = self.root.join(file);
-        let resolved = self
-            .resolver
-            .resolve_file(&importer, specifier)
-            .or_else(|err| {
+        let resolve = |resolver: &Resolver| {
+            resolver.resolve_file(&importer, specifier).or_else(|err| {
                 // TypeScript lets `./x.js` name `./x.d.ts`, which the extension aliases don't
                 // reach: the specifier without its extension does.
                 match script_stem(specifier) {
-                    Some(stem) if is_relative(specifier) => {
-                        self.resolver.resolve_file(&importer, stem)
-                    }
+                    Some(stem) if is_relative(specifier) => resolver.resolve_file(&importer, stem),
                     _ => Err(err),
                 }
-            });
+            })
+        };
+        let resolved = resolve(&self.resolver).or_else(|err| {
+            if is_relative(specifier) {
+                resolve(&self.plain)
+            } else {
+                Err(err)
+            }
+        });
         match resolved {
             Ok(resolution) => match self.project_path(resolution.path()) {
                 Some(path) => Target::Project(path),

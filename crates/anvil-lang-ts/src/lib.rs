@@ -126,7 +126,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 5);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 6);
 
 /// What `ts:syntax` has.
 pub const SYNTAX_KINDS: &[&str] = &[bindings::NON_NULL_ASSERTION, bindings::EMPTY_CATCH];

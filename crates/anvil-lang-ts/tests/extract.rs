@@ -173,6 +173,35 @@ fn imports_name_what_another_file_declares_without_reading_it() {
 }
 
 #[test]
+fn a_relative_import_resolves_where_the_tsconfig_extends_a_package_that_isn_t_installed() {
+    // As in a monorepo before its install: n8n's every tsconfig extends
+    // `@n8n/typescript-config`, and none of its relative imports resolved.
+    let tmp = project(&[
+        (
+            "packages/core/tsconfig.json",
+            r#"{ "extends": "@acme/typescript-config/base.json", "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }"#,
+        ),
+        (
+            "packages/core/src/b.ts",
+            "export function b(): number { return 1; }\n",
+        ),
+        (
+            "packages/core/src/a.ts",
+            "import { b } from './b.js';\nimport { c } from './c';\nb();\n",
+        ),
+        ("packages/core/src/c.ts", "export const c = 1;\n"),
+    ]);
+    let facts = facts_of(tmp.path(), "packages/core/src/a.ts");
+    assert_eq!(
+        rows(&facts, "ts:resolved"),
+        [
+            "packages/core/src/a.ts ./b.js packages/core/src/b.ts",
+            "packages/core/src/a.ts ./c packages/core/src/c.ts",
+        ]
+    );
+}
+
+#[test]
 fn a_js_specifier_names_a_declaration_file() {
     let tmp = project(&[
         ("src/api.d.ts", "export declare function f(): void;\n"),
