@@ -123,6 +123,9 @@ impl<'a> Builder<'a> {
         let id: FactValue = Arc::clone(&self.graph.symbol(symbol).id).into();
         let count = u32::try_from(function.params.len()).unwrap_or(u32::MAX);
         self.fact("rust:lines", || vec![id.clone(), function.lines.into()]);
+        self.fact("rust:code_lines", || {
+            vec![id.clone(), function.code_lines.into()]
+        });
         self.fact("rust:params", || vec![id.clone(), count.into()]);
         if self.wanted.wants("rust:param") {
             for (index, param) in (0u32..).zip(&function.params) {
@@ -266,8 +269,9 @@ const ITEM_RELATIONS: [&str; 6] = [
 ];
 
 /// The relations [`Builder::function_facts`] writes.
-const FUNCTION_RELATIONS: [&str; 9] = [
+const FUNCTION_RELATIONS: [&str; 10] = [
     "rust:lines",
+    "rust:code_lines",
     "rust:params",
     "rust:param",
     "rust:returns",

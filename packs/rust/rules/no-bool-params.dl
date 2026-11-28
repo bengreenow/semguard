@@ -1,6 +1,12 @@
-% A public function takes a type that says what it means, not a `bool`.
+% A public function takes a type that says what it means, not a `bool` among its other
+% arguments.
 %
 % `open(path, true)` reads as nothing. awesome-copilot rust.instructions: "prefer
 % specific types over generic `bool` parameters". leonardomso/rust-skills
-% api-newtype-safety. Use an enum with two variants.
-rust:param(S, _, _, "bool"), rust:visibility(S, pub), rust_library_code(S), defined_at(S, File, Line)
+% api-newtype-safety. Use an enum with two variants. A setter whose one argument is the
+% flag it's named for (`builder.case_insensitive(true)`) says what it means, as
+% ripgrep's builders do.
+takes_self(S) :- rust:param(S, 0, "self", _).
+among_others(S) :- rust:params(S, N), takes_self(S), N >= 3.
+among_others(S) :- rust:params(S, N), !takes_self(S), N >= 2.
+rust:param(S, _, _, "bool"), among_others(S), rust:visibility(S, pub), rust_library_code(S), defined_at(S, File, Line)

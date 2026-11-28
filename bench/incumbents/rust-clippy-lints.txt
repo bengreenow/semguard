@@ -1,0 +1,23 @@
+no-dbg clippy::dbg_macro
+no-unwrap clippy::unwrap_used
+no-todo clippy::todo clippy::unimplemented
+no-panic-in-library clippy::panic
+no-print-in-library clippy::print_stdout clippy::print_stderr
+no-mem-forget clippy::mem_forget
+no-process-exit clippy::exit
+undocumented-unsafe clippy::undocumented_unsafe_blocks
+no-wildcard-arm clippy::wildcard_enum_match_arm clippy::match_wildcard_for_single_variants
+no-glob-import clippy::wildcard_imports clippy::enum_glob_use
+too-many-params clippy::too_many_arguments
+function-size clippy::too_many_lines
+expect-over-allow clippy::allow_attributes
+no-ref-binding clippy::ref_patterns
+no-mod-rs clippy::mod_module_files
+borrowed-params clippy::ptr_arg clippy::borrowed_box
+no-unit-errors clippy::result_unit_err
+public-types-are-debug missing_debug_implementations
+no-rest-pattern clippy::rest_pat_in_fully_bound_structs
+no-ignored-tests clippy::ignore_without_reason
+no-bool-params clippy::fn_params_excessive_bools
+no-static-mut static_mut_refs
+deep-nesting clippy::excessive_nesting

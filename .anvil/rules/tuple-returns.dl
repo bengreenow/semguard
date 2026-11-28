@@ -1,5 +1,0 @@
-% A function returns a named result, not a pair.
-%
-% A caller reads `.0` and `.1`, or names them again at every call; a struct
-% names them once.
-rust:returns(F, T), matchesRegex(T, "^((Result|Option)<)?\([^)]"), !test_code(F)

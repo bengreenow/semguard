@@ -13,7 +13,7 @@ off = ["swift/one-type-per-file"]
 
 | pack | rules | what it checks |
 | --- | --- | --- |
-| [rust](rust) | 47 | What Microsoft's Rust guidelines, the Rust skills and agent rules ask that `rustc` and clippy's defaults don't check: `unwrap` and panics outside tests, string errors, `_` arms, glob imports, `unsafe` without `SAFETY`, `&String` parameters. |
+| [rust](rust) | 50 | What Microsoft's Rust guidelines, the Rust skills and agent rules ask that `rustc` and clippy's defaults don't check: `unwrap` and panics outside tests, string errors, `_` arms, glob imports, `unsafe` without `SAFETY`, `&String` parameters, unnamed tuples, free functions that want to be methods, swappable primitive arguments, string-typed kinds. |
 | [typescript](typescript) | 31 | What the TypeScript skills and de-slop tools ask that `tsc` doesn't check: `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
 | [swift](swift) | 38 | What the Swift, SwiftUI and Swift Concurrency skills ask: `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`, deprecated modifiers. |
 | [csharp](csharp) | 39 | What the .NET skills and slopwatch ask: `async void`, `.Result`, `catch {}`, `throw ex;`, `#pragma warning disable`, `== null`, skipped tests, `DateTime.Now`, `new HttpClient()`. |

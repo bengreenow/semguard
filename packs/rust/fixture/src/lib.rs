@@ -105,6 +105,33 @@ pub fn is_east(direction: std::cmp::Ordering) -> bool {
     }
 }
 
+pub fn is_west(direction: std::cmp::Ordering) -> bool {
+    match direction {
+        std::cmp::Ordering::Less => true,
+        other => other.is_eq(),
+    }
+}
+
+#[derive(Debug)]
+pub struct Report {
+    verbose: bool,
+}
+
+impl Report {
+    /// fine: a setter's one argument is the flag it's named for.
+    pub fn verbose(&mut self, yes: bool) -> &mut Self {
+        self.verbose = yes;
+        self
+    }
+}
+
+/// fine: what makes it sound is said in the comment over the lines above it.
+pub fn orders_documented() -> u32 {
+    // SAFETY: ORDERS is only written before any thread starts, so a read
+    // here never races with a write.
+    unsafe { ORDERS }
+}
+
 pub fn nested(a: Option<u64>, b: Option<u64>) -> u64 {
     if let Some(a) = a {
         if let Some(b) = b {
@@ -196,4 +223,66 @@ mod tests {
         assert_eq!(first(&lines), 3);
         let _ = lines.first().unwrap();
     }
+}
+
+#[derive(Debug, Default)]
+pub struct Cart {
+    items: Vec<u32>,
+}
+
+pub fn add_item(cart: &mut Cart, item: u32) {
+    cart.items.push(item);
+}
+
+pub fn remove_item(cart: &mut Cart, item: u32) {
+    cart.items.retain(|i| *i != item);
+}
+
+pub fn clear_items(cart: &mut Cart) {
+    cart.items.clear();
+}
+
+#[derive(Debug, Default)]
+pub struct Basket {
+    items: Vec<u32>,
+}
+
+// fine: two functions on a type are two, not its behaviour kept apart from it.
+pub fn fill(basket: &mut Basket) {
+    basket.items.push(1);
+}
+
+pub fn empty(basket: &mut Basket) {
+    basket.items.clear();
+}
+
+pub fn bounds(items: &[u32]) -> (u32, u32) {
+    (items[0], items[items.len() - 1])
+}
+
+#[derive(Debug)]
+pub struct Span(pub u32, pub u32);
+
+/// fine: a newtype names its one part, and a closure's parameters are its own.
+#[derive(Debug)]
+pub struct Meters(pub f64);
+
+pub fn apply(f: &dyn Fn(u32, u32) -> u32) -> u32 {
+    f(1, 2)
+}
+
+pub fn resize(width: u32, height: u32) -> u32 {
+    width * height
+}
+
+/// fine: two primitives, but not of one type.
+pub fn scaled(width: u32, factor: f64) -> f64 {
+    f64::from(width) * factor
+}
+
+#[derive(Debug)]
+pub struct Shipment {
+    pub status: String,
+    /// fine: a name is any text.
+    pub name: String,
 }

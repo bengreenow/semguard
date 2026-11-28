@@ -1,0 +1,14 @@
+% A record has named fields: a struct, not a tuple.
+%
+% `(Vec<CachedDist>, Vec<InstalledDist>)` says nothing about which part is which: every
+% caller reads `.0` and `.1`, or names them again. A struct names them once, where
+% they're built and where they're read; one part with a meaning of its own is a newtype
+% (`struct Meters(f64)`). leostera: "i also hate it when we do unnamed tuples and prefer
+% us to name our tuples as structs". A tuple struct or variant of two or more fields is
+% one too. A trait impl's signature is the trait's, and is left alone.
+positional(S) :- rust:field(S, 1, "1", _).
+tuple_in(S) :- rust:field(S, _, _, T), rust_tuple_type(T).
+tuple_in(F) :- rust:param(F, _, _, T), rust_tuple_type(T), !rust_in_trait_impl(F).
+tuple_in(F) :- rust:returns(F, T), rust_tuple_type(T), !rust_in_trait_impl(F).
+tuple_in(S) :- positional(S).
+tuple_in(S), !rust_test_code(S), defined_at(S, File, Line)

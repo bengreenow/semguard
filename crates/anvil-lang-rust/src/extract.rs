@@ -81,22 +81,25 @@ struct Extractor {
     unsafe_code: Vec<(Scope, u32)>,
 }
 
-/// How many lines above `unsafe` a comment that says why it's sound may end: clippy's
-/// `undocumented_unsafe_blocks` reads the line above too.
-const SAFETY_COMMENT_REACH: u32 = 1;
-
-/// Notes each of `unsafe_code` without a `SAFETY` comment on its line or just above it.
+/// Notes each of `unsafe_code` without a `SAFETY` comment on its line or in the comments
+/// just above it, as clippy's `undocumented_unsafe_blocks` reads them: the lines of
+/// comment right above, however many, up to the first that isn't one.
 fn undocumented_unsafe(summary: &mut FileSummary, unsafe_code: &[(Scope, u32)]) {
-    let safety: Vec<u32> = summary
-        .comments
-        .iter()
-        .filter(|comment| comment.text.to_ascii_uppercase().contains("SAFETY"))
-        .map(|comment| comment.line + u32::try_from(comment.text.lines().count()).unwrap_or(1) - 1)
-        .collect();
+    let mut commented: rustc_hash::FxHashMap<u32, bool> = rustc_hash::FxHashMap::default();
+    for comment in &summary.comments {
+        let says = comment.text.to_ascii_uppercase().contains("SAFETY");
+        let lines = u32::try_from(comment.text.lines().count().max(1)).unwrap_or(1);
+        for line in comment.line..comment.line + lines {
+            *commented.entry(line).or_default() |= says;
+        }
+    }
     for &(scope, at) in unsafe_code {
-        let explained = safety
-            .iter()
-            .any(|&end| end <= at && at - end <= SAFETY_COMMENT_REACH);
+        let on_its_line = commented.get(&at).copied().unwrap_or(false);
+        let explained = on_its_line
+            || (1..at)
+                .rev()
+                .map_while(|line| commented.get(&line).copied())
+                .any(|says| says);
         if !explained {
             summary.syntax.push(SyntaxSite {
                 scope,
@@ -734,10 +737,35 @@ impl<'ast> Visit<'ast> for Extractor {
     fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
         // A match on a value with literals for patterns, a string or a number, needs its
         // `_`; so does one whose `_` is guarded.
-        if !expr.arms.iter().any(|arm| is_literal(&arm.pat)) {
-            for arm in &expr.arms {
-                if let (syn::Pat::Wild(wild), None) = (&arm.pat, &arm.guard) {
-                    self.site(SyntaxKind::WildcardArm, wild.underscore_token.span);
+        // A binding that takes the rest (`err => err`) is a wildcard that names it, as
+        // clippy's `wildcard_enum_match_arm` has it: a lowercase name, as a binding is,
+        // not a unit variant or a constant.
+        // A match on a tuple's or a slice's `_` is of its combinations or lengths, not of
+        // one enum's variants.
+        let needs_rest = expr.arms.iter().any(|arm| {
+            let pat = match &arm.pat {
+                syn::Pat::Reference(reference) => &*reference.pat,
+                pat => pat,
+            };
+            matches!(pat, syn::Pat::Tuple(_) | syn::Pat::Slice(_))
+        });
+        if !needs_rest && !expr.arms.iter().any(|arm| is_literal(&arm.pat)) {
+            for arm in expr.arms.iter().filter(|arm| arm.guard.is_none()) {
+                match &arm.pat {
+                    syn::Pat::Wild(wild) => {
+                        self.site(SyntaxKind::WildcardArm, wild.underscore_token.span);
+                    }
+                    syn::Pat::Ident(binding)
+                        if binding.subpat.is_none()
+                            && binding.by_ref.is_none()
+                            && binding
+                                .ident
+                                .to_string()
+                                .starts_with(|c: char| c.is_lowercase() || c == '_') =>
+                    {
+                        self.site(SyntaxKind::WildcardArm, binding.ident.span());
+                    }
+                    _ => {}
                 }
             }
         }
@@ -932,6 +960,9 @@ fn is_literal(pat: &syn::Pat) -> bool {
         syn::Pat::Reference(reference) => is_literal(&reference.pat),
         syn::Pat::Tuple(tuple) => tuple.elems.iter().any(is_literal),
         syn::Pat::Slice(slice) => slice.elems.iter().any(is_literal),
+        // `Some(b'/')`, `Token { kind: '!', .. }`: a literal inside a variant's fields.
+        syn::Pat::TupleStruct(tuple) => tuple.elems.iter().any(is_literal),
+        syn::Pat::Struct(fields) => fields.fields.iter().any(|field| is_literal(&field.pat)),
         syn::Pat::Ident(ident) => ident
             .subpat
             .as_ref()
@@ -1000,12 +1031,40 @@ mod tests {
              match s { \"a\" => {}, _ => {} }\n\
              match (o, n) { (Ordering::Less, 0) => {}, _ => {} }\n\
              match o { Ordering::Less => {}, _ if n > 1 => {}, _ => {} }\n\
+             match o { Ordering::Less => {}, other => drop(other) }\n\
+             match s.chars().next() { Some('a') => {}, _ => {} }\n\
+             match (o, o) { (Ordering::Less, Ordering::Less) => {}, _ => {} }\n\
+             match o { Ordering::Less if n > 1 => {}, _ => {} }\n\
+             match &[n][..] { &[a] => {}, _ => {} }\n\
+             match o { Ordering::Less => {}, Greater => {}, ref other => {} }\n\
              }",
         );
         assert_eq!(
             found,
-            [(SyntaxKind::WildcardArm, 2), (SyntaxKind::WildcardArm, 6)]
+            [
+                (SyntaxKind::WildcardArm, 2),
+                (SyntaxKind::WildcardArm, 6),
+                (SyntaxKind::WildcardArm, 7),
+                (SyntaxKind::WildcardArm, 10),
+                (SyntaxKind::RefBinding, 12)
+            ]
         );
+    }
+
+    #[test]
+    fn unsafe_is_documented_by_a_safety_comment_in_the_comments_right_above() {
+        let found = syntax(
+            "fn f() {\n\
+             // SAFETY: the pointer is\n\
+             // valid for the call.\n\
+             let a = unsafe { g() };\n\
+             // Something else.\n\
+             \n\
+             let b = unsafe { g() };\n\
+             let c = unsafe { g() }; // SAFETY: as above.\n\
+             }",
+        );
+        assert_eq!(found, [(SyntaxKind::UndocumentedUnsafe, 7)]);
     }
 
     #[test]

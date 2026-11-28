@@ -1,0 +1,10 @@
+% A kind is an enum, not a string: `kind: OrderKind`, not `kind: String`.
+%
+% A `kind`, `status`, `state`, `mode`, `level`, `role` or `category` held as a string
+% takes any text: a typo is a new kind, and a `match` on it needs a `_` that hides the
+% next one. An enum lists them, and serde reads and writes it as the same strings.
+% leonardomso/rust-skills type-enum-states.
+kind_name("kind"). kind_name("status"). kind_name("state"). kind_name("mode").
+kind_name("level"). kind_name("role"). kind_name("category").
+text("String"). text("&str"). text("&'static str"). text("&'a str").
+rust:field(S, _, Name, T), kind_name(Name), text(T), !rust_test_code(S), defined_at(S, File, Line)

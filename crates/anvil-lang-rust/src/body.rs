@@ -16,9 +16,15 @@ pub fn function(item: ItemIx, sig: &syn::Signature, body: Option<&syn::Block>) -
         || line_end(sig.paren_token.span.close()),
         |body| line_end(body.brace_token.span.close()),
     );
+    let mut code = rustc_hash::FxHashSet::default();
+    code_lines(sig.to_token_stream(), &mut code);
+    if let Some(body) = body {
+        code_lines(body.to_token_stream(), &mut code);
+    }
     Function {
         item,
         lines: end.saturating_sub(start) + 1,
+        code_lines: u32::try_from(code.len()).unwrap_or(u32::MAX),
         params: sig.inputs.iter().map(param).collect(),
         returns: match &sig.output {
             syn::ReturnType::Default => "()".to_owned(),
@@ -30,6 +36,25 @@ pub fn function(item: ItemIx, sig: &syn::Signature, body: Option<&syn::Block>) -
             shape: digest(body, Tokens::Shape),
             forwards: forwards(sig, body),
         }),
+    }
+}
+
+/// Adds the lines `tokens` are written on to `lines`: each token's, from its first line to
+/// its last (a string over lines), and each group's delimiters'. A comment isn't a token,
+/// so a line with only a comment, or nothing, isn't one of them.
+fn code_lines(tokens: TokenStream, lines: &mut rustc_hash::FxHashSet<usize>) {
+    for tree in tokens {
+        match tree {
+            TokenTree::Group(group) => {
+                lines.insert(group.span_open().start().line);
+                lines.insert(group.span_close().end().line);
+                code_lines(group.stream(), lines);
+            }
+            other => {
+                let span = other.span();
+                lines.extend(span.start().line..=span.end().line);
+            }
+        }
     }
 }
 

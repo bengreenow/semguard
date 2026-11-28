@@ -1,0 +1,12 @@
+% Functions that all take `&mut T` are `T`'s methods: write them in `impl T`.
+%
+% Three or more free functions in one module that take `&mut` of one of their crate's
+% types are its behaviour, kept apart from it. As methods they're found where the type
+% is, called as `t.f()`, and the type's fields can stay private. leostera: "this to me
+% indicates that we want to move them to become methods of the struct with impl Str { }
+% block instead of loose functions". A type of another crate can't have inherent methods
+% there, so it's left alone.
+struct_like(struct). struct_like(enum). holds_functions(module). holds_functions(crate).
+takes_mut(M, T, F) :- symbol(F, function, _), parent(F, M), symbol(M, Holds, _), holds_functions(Holds), rust:param(F, _, _, Type), startsWith(Type, "&mut "), notMatchesRegex(Type, "[<\[(]"), ref(F, T, type, _, _), symbol(T, Kind, Name), struct_like(Kind), endsWith(Type, Name), symbol(C, crate, _), within(F, C), within(T, C), !rust_test_code(F).
+how_many(M, T, count(F)) :- takes_mut(M, T, F).
+takes_mut(M, T, F), how_many(M, T, N), N >= 3, defined_at(F, File, Line)

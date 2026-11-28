@@ -1,6 +1,7 @@
-% A function fits on a screen: at most 80 lines.
+% A function fits on a screen: at most 80 lines of code.
 %
 % Past that it does several things: give each a name. awesome-copilot: "Break down
 % complex functions into smaller, more manageable functions". desloppify: monster
-% functions.
-rust:lines(F, N), N > 80, !rust_test_code(F), defined_at(F, File, Line)
+% functions. Lines of code, not comments or blank lines, as clippy's `too_many_lines`
+% counts them.
+rust:code_lines(F, N), N > 80, !rust_test_code(F), defined_at(F, File, Line)

@@ -8,7 +8,7 @@ clippy, ESLint and SwiftLint after an edit, and its rules see what a
 linter's can't: which layer calls which, import cycles, what a handler
 reaches through everything it calls.
 
-It ships 254 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
+It ships 257 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
 Go and Java, and your project's own take a few lines.
 
 ```console
@@ -163,7 +163,7 @@ ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 
 | pack | rules | what it checks |
 | --- | --: | --- |
-| rust | 47 | `unwrap` and panics outside tests, string errors, `_` arms, glob imports, `unsafe` without `SAFETY`. |
+| rust | 50 | `unwrap` and panics outside tests, string errors, `_` arms, `unsafe` without `SAFETY`, unnamed tuples, free functions that want to be methods, swappable primitive arguments. |
 | typescript | 31 | `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
 | swift | 38 | `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`. |
 | csharp | 39 | `async void`, `.Result`, `catch {}`, `throw ex;`, `== null`, `DateTime.Now`, `new HttpClient()`. |

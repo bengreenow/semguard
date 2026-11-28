@@ -10,4 +10,4 @@ packs = ["rust", "structure"]
 off = ["rust/no-wildcard-arm"]
 # Where anvil's code is heading, not where it is: named records over tuples, smaller
 # modules. The server exits when it's idle, which is a program's to do.
-warn = ["tuple-returns", "module-size", "rust/no-process-exit"]
+warn = ["module-size", "rust/no-process-exit"]

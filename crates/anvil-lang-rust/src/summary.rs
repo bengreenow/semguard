@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +192,8 @@ pub struct Function {
     pub item: ItemIx,
     /// From `fn` to the closing brace (to the parameters' `)` without a body).
     pub lines: u32,
+    /// Those of its lines with code on them: not blank, nor only a comment.
+    pub code_lines: u32,
     /// `self` first, if it takes it.
     pub params: Vec<Param>,
     /// The return type as written; `()` when none is.
@@ -301,8 +303,8 @@ pub enum SyntaxKind {
     GlobImport,
     /// A `static mut`.
     StaticMut,
-    /// An `unsafe` block or `unsafe impl` without a `SAFETY` comment on its line or the
-    /// line above.
+    /// An `unsafe` block or `unsafe impl` without a `SAFETY` comment on its line or in
+    /// the lines of comment right above it.
     UndocumentedUnsafe,
 }
 

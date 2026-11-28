@@ -5,7 +5,7 @@
 export const LANGUAGES = ['Rust', 'TypeScript', 'Swift', 'C#', 'Python', 'Go', 'Java'];
 
 /** Every rule of every pack anvil ships. */
-export const RULES = 254;
+export const RULES = 257;
 
 /** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */
 export function languageList(last: 'and' | 'or' = 'and'): string {

@@ -12,3 +12,13 @@ rust_library_code(S) :- rust:crate(C, _, lib), within(S, C), !rust_test_code(S).
 
 % A package that builds a binary: an application, which may print and exit.
 rust_application(P) :- rust:crate(_, P, bin).
+
+% A function written in a trait impl: its signature is the trait's.
+rust_in_trait_impl(F) :- parent(F, I), rust:trait_impl(I, _, _).
+
+% A type that names a tuple of two or more: `(u32, String)`, `Vec<(K, V)>`, but not a
+% closure's or a function pointer's parameters (`Fn(A, B)`).
+rust_tuple_type(T) :- rust_written_type(T), matchesRegex(T, "(^|[^\w])\([^()]*,").
+rust_written_type(T) :- rust:field(_, _, _, T).
+rust_written_type(T) :- rust:param(_, _, _, T).
+rust_written_type(T) :- rust:returns(_, T).

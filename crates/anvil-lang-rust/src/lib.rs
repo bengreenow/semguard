@@ -181,6 +181,11 @@ pub const RELATIONS: &[Relation] = &[
         "Function `F` spans `N` lines, from its signature to its closing brace.",
     ),
     Relation::new(
+        "rust:code_lines",
+        &["F", "N"],
+        "Of those, the `N` lines with code on them: not blank, nor only a comment, as clippy's `too_many_lines` counts.",
+    ),
+    Relation::new(
         "rust:params",
         &["F", "N"],
         "Function `F` has `N` parameters, `self` included.",

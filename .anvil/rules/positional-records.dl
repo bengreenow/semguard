@@ -1,7 +1,0 @@
-% A record of three or more parts has named fields, not a tuple.
-%
-% `(u32, u32, u8, u32)` says nothing about which part is which; a struct
-% names each one where it's built and where it's read.
-record(S, T) :- rust:field(S, _, _, T), !test_code(S).
-record(F, T) :- rust:returns(F, T), !test_code(F).
-record(S, T), matchesRegex(T, "\([^()]*,[^()]*,[^()]*\)")
