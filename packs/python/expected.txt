@@ -1,12 +1,12 @@
-python/comment-ai-vocabulary src/shop/legacy.py:12
+python/comment-ai-vocabulary src/shop/legacy.py:17
 python/comment-banner src/shop/legacy.py:4
 python/comment-change-narration src/shop/legacy.py:6
 python/comment-commented-out-code src/shop/legacy.py:7
-python/comment-em-dash src/shop/legacy.py:13
+python/comment-em-dash src/shop/legacy.py:18
 python/comment-emoji src/shop/legacy.py:10
-python/comment-empty-label src/shop/legacy.py:11
+python/comment-empty-label src/shop/legacy.py:12
 python/comment-legacy src/shop/legacy.py:9
-python/comment-restates-code src/shop/legacy.py:19
+python/comment-restates-code src/shop/legacy.py:24
 python/comment-tracker-reference src/shop/legacy.py:8
 python/comment-vague-todo src/shop/legacy.py:5
 python/comment-vague-todo src/shop/orders.py:36

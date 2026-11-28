@@ -8,7 +8,12 @@
 # See https://github.com/shop/shop/pull/12
 # Kept for backwards compatibility with legacy callers.
 # Shipping 🚚
+
 # Helpers
+
+# The total of an order, in cents: tax is added at checkout, and the
+# start of the next order resets it.
+
 # We leverage a robust pipeline.
 # Fast — and cheap.
 

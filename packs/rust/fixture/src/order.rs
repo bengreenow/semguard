@@ -10,7 +10,12 @@ pub struct Order {
     pub lines: Vec<u64>,
 }
 
+
 // Helpers
+
+// The total of an order, in cents: tax is added at checkout, and the
+// start of the next order resets it.
+
 // A robust, seamless way through.
 // ==========
 // TODO: fix later

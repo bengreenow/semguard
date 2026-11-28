@@ -1,12 +1,12 @@
-typescript/comment-ai-vocabulary src/util/legacy.ts:13
+typescript/comment-ai-vocabulary src/util/legacy.ts:18
 typescript/comment-banner src/util/legacy.ts:5
 typescript/comment-change-narration src/util/legacy.ts:7
 typescript/comment-commented-out-code src/util/legacy.ts:8
-typescript/comment-em-dash src/util/legacy.ts:14
+typescript/comment-em-dash src/util/legacy.ts:19
 typescript/comment-emoji src/util/legacy.ts:11
-typescript/comment-empty-label src/util/legacy.ts:12
+typescript/comment-empty-label src/util/legacy.ts:13
 typescript/comment-legacy src/util/legacy.ts:10
-typescript/comment-restates-code src/util/legacy.ts:20
+typescript/comment-restates-code src/util/legacy.ts:25
 typescript/comment-tracker-reference src/util/legacy.ts:9
 typescript/comment-vague-todo src/util/legacy.ts:6
 typescript/lint-disable-says-why src/order.ts:67
