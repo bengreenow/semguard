@@ -32,6 +32,9 @@ A body says why. Run `cargo fmt` before committing.
 - `cargo test` runs every crate's tests, including `anvil check` on anvil
   itself: the `rust` and `structure` packs, and the rules about anvil's own
   shape in `.anvil/rules/`. An error fails it; clear a warning you touch.
+- Run Cargo through cargo gc (https://cargo-gc.leostera.dev): `cargo gc
+  build`, `cargo gc test`, `cargo gc clippy`, and so on, so `target/` stays
+  near a clean build's size instead of filling the disk.
 - `cargo clippy --all-targets` is clean.
 - `packs/<pack>/` are the rule packs anvil ships (RFD0010). A rule added to a
   pack is broken by its `fixture/`; `ANVIL_BLESS=1 cargo test -p anvil --test
