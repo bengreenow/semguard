@@ -19,20 +19,22 @@ const ACTION = `- uses: leostera/anvil@v0`;
 const FORGE_RULES = 33;
 
 /**
- * The forge: Claude hammers code on the anvil, and anvil checks each strike (`forge.js`). Its
- * `anvil check` takes as long as anvil took after an edit on the benchmark's TypeScript
- * project, on as many files.
+ * The forge, the whole first screen: Claude hammers code on the anvil, and anvil checks each
+ * strike (`forge.js`), with what anvil does for a person over it. Its `anvil check` takes as
+ * long as anvil took after an edit on the benchmark's TypeScript project, on as many files.
  */
-function forge(): string {
+function scene(copy: string): string {
   const ts = BENCHMARK.speed.find((row) => row.language === 'typescript');
   const took = ts?.warm.anvil ? `${Math.round(ts.warm.anvil)}ms` : '';
-  return `<div class="forge" data-took="${took}" data-files="${ts?.files?.toLocaleString('en-US') ?? ''}" data-rules="${FORGE_RULES}">
-      <canvas content="drawable" role="img" aria-label="Claude hammers a function on an anvil. At the first strike anvil check finds what's wrong with it; at the next the code is fixed and the check passes.">
-        <pre class="billet" drawable aria-hidden="true"></pre>
-        <div class="verdict" drawable aria-hidden="true"></div>
-      </canvas>
-      <img class="mark" src="/anvil.png" width="96" height="96" alt="">
-    </div>`;
+  return `<header class="scene" data-took="${took}" data-files="${ts?.files?.toLocaleString('en-US') ?? ''}" data-rules="${FORGE_RULES}">
+  <canvas content="drawable" role="img" aria-label="Claude hammers a function on an anvil in a forge. At the first strike anvil check finds what's wrong with it; at the next the flagged line burns away, the code is fixed and the check passes.">
+    <pre class="billet" drawable aria-hidden="true"></pre>
+    <div class="verdict" drawable aria-hidden="true"></div>
+  </canvas>
+  <div class="scene-copy">
+${copy}
+  </div>
+</header>`;
 }
 
 /** Any agent that runs commands can be onboarded; Pi also gets pi-anvil. */
@@ -59,25 +61,23 @@ export function landing(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fbf8f4">
+<meta name="theme-color" content="#0b0908">
 <meta name="description" content="Faster lints for every agent turn: anvil checks the whole project between your agent's edits, with 211 rules for Rust, TypeScript, Swift, C# and Python and your project's own, so the agent fixes what it broke before its next turn.">
 <meta property="og:title" content="anvil: faster lints for every agent turn">
 <meta property="og:description" content="The whole project checked between your agent's edits, faster than clippy, ESLint and SwiftLint, with rules that see what linters can't.">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
+<link rel="preload" as="image" href="/forge/anvil.webp" type="image/webp">
+<link rel="preload" as="image" href="/forge/hammer.webp" type="image/webp">
 <script src="/forge.js" defer></script>
 <title>anvil: faster lints for every agent turn</title>
 </head>
 <body>
-<div class="page">
-<main>
-  <section class="hero" aria-labelledby="title">
-    ${forge()}
+${scene(`    <img class="mark" src="/anvil.png" width="96" height="96" alt="">
     <h1 id="title">anvil</h1>
     <p class="tagline">faster lints for every agent turn</p>
 ${speedupList(BENCHMARK, 3)}
-    <p class="description">Your agent edits; anvil checks the whole project and hands it what broke before its next turn, so it's fixed now, not in review. Its rules see what a linter's can't: which layer calls which, import cycles, what a handler reaches through everything it calls. 211 of them for Rust, TypeScript, Swift, C# and Python, and your project's own in a few lines.</p>
     <div class="actions">
       <div class="onboard-action">
         <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}">
@@ -86,7 +86,11 @@ ${speedupList(BENCHMARK, 3)}
         <p class="copy-toast" role="status" hidden></p>
       </div>
       <p class="small">Rust · TypeScript · Swift · C# · Python · MCP, hooks and one line of CI</p>
-    </div>
+    </div>`)}
+<div class="page">
+<main>
+  <section class="intro" aria-label="What anvil does">
+    <p class="description">Your agent edits; anvil checks the whole project and hands it what broke before its next turn, so it's fixed now, not in review. Its rules see what a linter's can't: which layer calls which, import cycles, what a handler reaches through everything it calls. 211 of them for Rust, TypeScript, Swift, C# and Python, and your project's own in a few lines.</p>
   </section>
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">How fast, after every edit</h2>

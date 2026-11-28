@@ -42,36 +42,67 @@ code { font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; }
 
 .hero { text-align: center; padding: 48px 0 28px; }
 /*
- * The forge: a dark stage wider than the column, its size set before forge.js draws it (so
- * nothing moves when it does), with the mark on it until then.
+ * The forge: the whole first screen, drawn by forge.js (WebGL over live HTML), with what
+ * anvil does over it. Until it's drawn, and where it can't be, an ember glow and the mark.
  */
-.forge {
+.scene {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: min(880px, calc(100vw - 32px));
-  aspect-ratio: 760 / 400;
-  margin: 0 0 18px 50%;
-  transform: translateX(-50%);
-  border-radius: 18px;
-  background: #0d0a09;
-  box-shadow: 0 30px 70px -30px #2b211d80, 0 2px 10px #2b211d1f;
+  height: 100svh;
+  min-height: 600px;
   overflow: hidden;
+  background: radial-gradient(ellipse at 66% 58%, #3a1a0c 0%, #140c08 42%, #050606 100%);
+  color: #f4ede8;
 }
-@media (max-width: 651px) { .forge { aspect-ratio: 560 / 400; } }
-.forge canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
-.forge.live canvas { visibility: visible; }
-.forge .mark { margin: 0; }
-.forge.live .mark { visibility: hidden; }
+.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; visibility: hidden; }
+.scene.live canvas { visibility: visible; }
+.scene.live .mark { display: none; }
+.scene-copy {
+  position: absolute;
+  z-index: 1;
+  left: clamp(24px, 6vw, 104px);
+  bottom: clamp(28px, 7vh, 96px);
+  max-width: 600px;
+  text-align: left;
+}
+.scene h1 {
+  margin: 0 0 4px -4px;
+  font-size: clamp(68px, 9vw, 136px);
+  letter-spacing: -0.045em;
+  color: #f7efe9;
+  text-shadow: 0 0 calc(34px * var(--fire, 0.8)) rgb(255 120 40 / calc(0.4 * var(--fire, 0.8))), 0 2px 18px rgb(0 0 0 / 0.5);
+}
+.scene .mark { margin: 0 0 10px; }
+.scene .tagline { margin: 0 0 4px; font-size: clamp(17px, 1.7vw, 23px); color: #f3e4d8; text-shadow: 0 1px 12px rgb(0 0 0 / 0.6); }
+.scene .speedups { justify-content: flex-start; margin: 22px 0 24px; }
+.scene .speedups li {
+  border-color: #ffbe9629;
+  background: rgb(16 12 10 / 0.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  text-align: left;
+}
+.scene .speedups span { color: #efe3da; }
+.scene .speedups small { color: #a89a91; }
+.scene .actions { align-items: flex-start; }
+.scene .onboard { border-color: transparent; background: #f6eee8; color: #1b1412; box-shadow: 0 10px 40px -10px rgb(255 120 40 / 0.45); }
+.scene .onboard:hover { background: #fff; }
+.scene .marks img { filter: none !important; }
+.scene .small { color: #a89a91; }
+@media (max-width: 640px) {
+  .scene-copy { left: 20px; right: 20px; bottom: 22px; }
+  .scene h1 { font-size: 64px; }
+  .scene .speedups { margin: 14px 0 16px; }
+}
+.intro { padding: 44px 0 0; text-align: center; }
 /* Drawn into the forge's canvas, never hit: the canvas is the image. */
 .billet, .verdict { pointer-events: none; user-select: none; }
 .billet {
   box-sizing: border-box;
-  width: 336px;
-  height: 110px;
+  width: 300px;
+  height: 124px;
   margin: 0;
-  padding: 10px 14px;
-  font: 12px/18px 'SFMono-Regular', ui-monospace, Menlo, monospace;
+  padding: 16px 16px;
+  font: 11px/17px 'SFMono-Regular', ui-monospace, Menlo, monospace;
   color: #ffe6cc;
   text-align: left;
   white-space: pre;
@@ -94,7 +125,7 @@ code { font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; }
   border: 1px solid #ffbe9629;
   border-radius: 10px;
   background: #120e0ce6;
-  font: 11px/16px 'SFMono-Regular', ui-monospace, Menlo, monospace;
+  font: 12px/18px 'SFMono-Regular', ui-monospace, Menlo, monospace;
   color: #d8cbc2;
   text-align: left;
   white-space: pre-wrap;
