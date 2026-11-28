@@ -1,0 +1,3 @@
+[rules]
+packs = ["java"]
+warn = ["java/comment-ai-vocabulary", "java/comment-em-dash"]

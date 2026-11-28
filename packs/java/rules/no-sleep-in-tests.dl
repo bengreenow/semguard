@@ -1,0 +1,5 @@
+% No `Thread.sleep` in tests: wait for what the test waits for.
+%
+% A sleep is a guess at how long something takes: slow when it's long enough, flaky when
+% it isn't. Awaitility, or a latch the code under test counts down.
+java:syntax(_, sleep, File, Line), java_test_file(File)

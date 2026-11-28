@@ -33,7 +33,7 @@ CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --git https://github.com/leoster
 ## Set up
 
 In the project's root (the directory with its Cargo.toml, package.json or tsconfig.json,
-Package.swift, .sln or .csproj, pyproject.toml or setup.py, go.mod):
+Package.swift, .sln or .csproj, pyproject.toml or setup.py, go.mod, pom.xml or build.gradle):
 
 \`\`\`sh
 anvil init    # anvil.toml, with the packs for the project's languages and structure

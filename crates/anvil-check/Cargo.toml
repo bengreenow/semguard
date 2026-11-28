@@ -7,9 +7,10 @@ publish.workspace = true
 repository.workspace = true
 
 [features]
-default = ["lang-go"]
+default = ["lang-go", "lang-java"]
 # Each language read with its tree-sitter grammar (RFD0016).
 lang-go = ["dep:anvil-lang-go"]
+lang-java = ["dep:anvil-lang-java"]
 
 [dependencies]
 anvil-cache.workspace = true
@@ -17,6 +18,7 @@ anvil-graph.workspace = true
 anvil-lang.workspace = true
 anvil-lang-csharp.workspace = true
 anvil-lang-go = { workspace = true, optional = true }
+anvil-lang-java = { workspace = true, optional = true }
 anvil-lang-python.workspace = true
 anvil-lang-rust.workspace = true
 anvil-lang-swift.workspace = true

@@ -1,0 +1,5 @@
+% No `printStackTrace()`: log the exception, or rethrow it.
+%
+% PMD's AvoidPrintStackTrace: it writes to stderr, where no one reads it, and the program
+% goes on as though nothing happened.
+java:syntax(_, print_stack_trace, File, Line)

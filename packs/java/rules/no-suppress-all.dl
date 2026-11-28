@@ -1,0 +1,5 @@
+% No `@SuppressWarnings("all")`: name the warning it silences, and say why.
+%
+% Checkstyle's SuppressWarnings check: suppressing everything silences the warning about
+% the next mistake too.
+java:syntax(_, suppress_all, File, Line)

@@ -1,0 +1,5 @@
+% No empty `catch`: handle the exception, or let it propagate.
+%
+% Effective Java, Item 77: "Don't ignore exceptions. An empty catch block defeats the
+% purpose of exceptions". PMD's EmptyCatchBlock.
+java:syntax(_, empty_catch, File, Line)

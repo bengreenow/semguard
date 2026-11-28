@@ -8,8 +8,8 @@ clippy, ESLint and SwiftLint after an edit, and its rules see what a
 linter's can't: which layer calls which, import cycles, what a handler
 reaches through everything it calls.
 
-It ships 232 rules for Rust, TypeScript and JavaScript, Swift, C#, Python
-and Go, and your project's own take a few lines.
+It ships 254 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
+Go and Java, and your project's own take a few lines.
 
 ```console
 $ anvil check
@@ -169,6 +169,7 @@ ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 | csharp | 39 | `async void`, `.Result`, `catch {}`, `throw ex;`, `== null`, `DateTime.Now`, `new HttpClient()`. |
 | python | 29 | bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `print`, `requests` without `timeout`. |
 | go | 21 | `panic` and `os.Exit` in libraries, `fmt.Println` left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
+| java | 22 | empty and broad `catch`es, `throws Exception`, `printStackTrace()`, `System.out` and `System.exit` in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings("all")`. |
 | structure | 4 | Any language: module cycles, wide modules, long files, large types. |
 | anti-slop | 23 | Dillon Mulroy's anti-slop rules for TypeScript. |
 

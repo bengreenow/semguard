@@ -1,0 +1,5 @@
+% No placeholder bodies: `throw new UnsupportedOperationException("Not implemented")`.
+%
+% anti-slop: "stubs and placeholders presented as finished work". The method compiles
+% and fails when it's called.
+java:syntax(_, placeholder, File, Line)

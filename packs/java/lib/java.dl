@@ -1,0 +1,11 @@
+% What the Java pack's rules share. Named after the pack, so they don't meet a project's
+% own.
+
+% A test file: under a `src/test` source root, or named as JUnit's and Failsafe's are.
+java_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "(^|/)src/test[^/]*/|Tests?[.]java$|IT[.]java$").
+
+% A declaration in a test file.
+java_test(S) :- defined_at(S, File, _), java_test_file(File).
+
+% A file with a `static void main`: a program, where printing and exiting are its job.
+java_main_file(File) :- java:syntax(_, main_method, File, _).

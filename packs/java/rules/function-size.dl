@@ -1,0 +1,6 @@
+% A method fits in 150 lines.
+%
+% Checkstyle's MethodLength, at its default: past that it does several things; give each
+% a name.
+function(method). function(constructor).
+java:lines(F, N), N > 150, symbol(F, Kind, _), function(Kind), !java_test(F), defined_at(F, File, Line)

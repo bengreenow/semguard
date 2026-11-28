@@ -14,9 +14,10 @@ anvil-check = { path = "crates/anvil-check", default-features = false }
 anvil-graph = { path = "crates/anvil-graph" }
 anvil-lang = { path = "crates/anvil-lang" }
 anvil-lang-csharp = { path = "crates/anvil-lang-csharp" }
+anvil-lang-go = { path = "crates/anvil-lang-go" }
+anvil-lang-java = { path = "crates/anvil-lang-java" }
 anvil-lang-python = { path = "crates/anvil-lang-python" }
 anvil-lang-rust = { path = "crates/anvil-lang-rust" }
-anvil-lang-go = { path = "crates/anvil-lang-go" }
 anvil-lang-swift = { path = "crates/anvil-lang-swift" }
 anvil-lang-ts = { path = "crates/anvil-lang-ts" }
 anvil-scip = { path = "crates/anvil-scip" }

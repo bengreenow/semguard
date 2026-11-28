@@ -1,0 +1,5 @@
+% Catch what can go wrong, not `Exception`, `RuntimeException`, `Throwable` or `Error`.
+%
+% PMD's AvoidCatchingGenericException and AvoidCatchingThrowable: a broad catch hides
+% the bugs it wasn't written for, and catches `Error`s no program recovers from.
+java:syntax(S, catch_generic, File, Line), !java_test(S)

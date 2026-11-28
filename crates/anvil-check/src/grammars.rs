@@ -12,6 +12,7 @@ macro_rules! each_grammar {
     ($then:ident) => {
         $then! {
             Go: anvil_lang_go::Frontend, "go", "Go", "lang-go", ["go.mod", "go.work"];
+            Java: anvil_lang_java::Frontend, "java", "Java", "lang-java", ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
         }
     };
 }

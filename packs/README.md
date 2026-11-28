@@ -19,6 +19,7 @@ off = ["swift/one-type-per-file"]
 | [csharp](csharp) | 39 | What the .NET skills and slopwatch ask: `async void`, `.Result`, `catch {}`, `throw ex;`, `#pragma warning disable`, `== null`, skipped tests, `DateTime.Now`, `new HttpClient()`. |
 | [python](python) | 29 | What Ruff's rules ask that matters most when an agent writes the code: bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `breakpoint()`, `print`, `requests` without `timeout`, blanket `type: ignore` and `noqa`. |
 | [go](go) | 21 | What Effective Go, Uber's Go style guide and golangci-lint ask that the compiler doesn't check: `panic` and exits in libraries, prints left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
+| [java](java) | 22 | What Effective Java, PMD, Checkstyle and Sonar ask that the compiler doesn't check: empty and broad `catch`es, `throws Exception`, `printStackTrace()`, `System.out` and `System.exit` in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings("all")`. |
 | [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 

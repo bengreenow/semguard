@@ -2,12 +2,12 @@
  * What anvil reads and ships, said once for the page and llms.txt: its languages, and how
  * many rules its packs have. A test counts the rules in `packs/<pack>/rules` and keeps the count true.
  */
-export const LANGUAGES = ['Rust', 'TypeScript', 'Swift', 'C#', 'Python', 'Go'];
+export const LANGUAGES = ['Rust', 'TypeScript', 'Swift', 'C#', 'Python', 'Go', 'Java'];
 
 /** Every rule of every pack anvil ships. */
-export const RULES = 232;
+export const RULES = 254;
 
-/** `Rust, TypeScript, Swift, C#, Python and Go`, with `and` or `or` before the last. */
+/** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */
 export function languageList(last: 'and' | 'or' = 'and'): string {
   return `${LANGUAGES.slice(0, -1).join(', ')} ${last} ${LANGUAGES.at(-1)}`;
 }
