@@ -2,4 +2,4 @@
 %
 % Slopwatch SW003: "Empty catch blocks that swallow exceptions". awesome-copilot: "Avoid
 % swallowing exceptions in async methods".
-cs:syntax(_, empty_catch, File, Line)
+cs:syntax(_, _, empty_catch, File, Line)

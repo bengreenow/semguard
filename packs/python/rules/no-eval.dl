@@ -1,4 +1,4 @@
 % No `eval` or `exec`: parse what's needed (`ast.literal_eval`, `json.loads`).
 %
 % It runs whatever the string says. Ruff's `S307` and `S102`.
-py:call(_, Callee, File, Line), matchesRegex(Callee, "^(builtins[.])?(eval|exec)$")
+py:call(_, Callee, _, File, Line), matchesRegex(Callee, "^(builtins[.])?(eval|exec)$")

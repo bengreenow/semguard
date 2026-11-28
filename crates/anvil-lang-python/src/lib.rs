@@ -40,7 +40,7 @@ impl Frontend for Python {
     ];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 3;
+    const VERSION: u32 = 4;
 
     type Scopes = scopes::PythonScopes;
 

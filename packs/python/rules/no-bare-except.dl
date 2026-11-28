@@ -2,4 +2,4 @@
 %
 % It catches `KeyboardInterrupt` and `SystemExit` too, and hides the bug it was written
 % around. Ruff's `E722`.
-py:syntax(_, bare_except, File, Line)
+py:syntax(_, _, bare_except, File, Line)

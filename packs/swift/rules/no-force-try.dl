@@ -2,4 +2,4 @@
 %
 % twostraws' SwiftUI Pro: "Avoid force unwraps (`!`) and force `try`". SwiftLint's
 % `force_try`.
-swift:syntax(S, force_try, File, Line), !swift_test(S)
+swift:syntax(_, S, force_try, File, Line), !swift_test(S)

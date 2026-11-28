@@ -1,4 +1,4 @@
 % No `fmt.Print*`, `print` or `println` in a library: log, or return what it found.
 %
 % Output left from debugging. A command prints; a package hands its caller what it has.
-go:syntax(S, print, File, Line), !go_test(S), !go_main_file(File)
+go:call(S, Callee, _, File, Line), go_print(Callee), !go_test(S), !go_main_file(File)

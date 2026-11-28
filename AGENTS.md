@@ -17,6 +17,13 @@ A body says why. Run `cargo fmt` before committing.
   in `anvil-check` (RFD0016); `anvil-lang` is what they share. Bump a frontend's
   `VERSION` whenever what it extracts changes.
 
+- Extraction records what the code is; rules judge it (RFD0018). A frontend
+  emits facts of the code's structure, names and types: a construct and its
+  parts as written (`catch` with its `type`, `name` and `body`), never a
+  verdict about it (`empty_catch`, `broad_except`, `undocumented_unsafe`).
+  Every threshold, list of names, exemption and "should" is in a `.dl` file.
+  A `sites.scm` constrains a tree's shape, never its text: no `#eq?`,
+  `#match?` or `#any-of?` (a test checks it).
 - A rule in a language's pack ships only if anvil does that job as well as or
   better than the language's incumbent tool (golangci-lint, PMD, Clippy,
   ESLint, SwiftLint, Ruff), measured on a real project with the incumbent's

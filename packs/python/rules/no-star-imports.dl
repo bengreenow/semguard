@@ -2,4 +2,4 @@
 %
 % A reader can't tell where a name comes from, and every name of the module leaks in.
 % Ruff's `F403`.
-py:syntax(_, star_import, File, Line), notEndsWith(File, "__init__.py")
+py:syntax(_, _, star_import, File, Line), notEndsWith(File, "__init__.py")

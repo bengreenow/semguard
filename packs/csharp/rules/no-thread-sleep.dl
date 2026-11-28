@@ -3,4 +3,4 @@
 % It blocks a thread the pool needs. Aaronontheweb's csharp-concurrency-patterns:
 % "`await` every async operation. Never use `.Result`, `.Wait()`, `Task.Run`,
 % `ContinueWith`, `Thread.Start`."
-cs:call(S, "Thread.Sleep", File, Line), !csharp_test(S)
+cs:call(S, "Thread.Sleep", _, File, Line), !csharp_test(S)

@@ -3,4 +3,4 @@
 % AvdLee's Swift Concurrency skill: "Never use semaphores or ad hoc locking in async
 % contexts when actor isolation or `Mutex` would express ownership more safely."
 waiting("DispatchSemaphore"). waiting("DispatchGroup").
-swift:call(_, Callee, File, Line), waiting(Callee)
+swift:call(_, Callee, _, File, Line), waiting(Callee)

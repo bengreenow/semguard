@@ -2,4 +2,4 @@
 %
 % `python -O` removes every `assert`, and the check with it. Ruff's `S101`. Tests are
 % and scripts are left alone.
-py:syntax(S, assert, File, Line), !py_test(S), !py_script(S)
+py:syntax(_, S, assert, File, Line), !py_test(S), !py_script(S)

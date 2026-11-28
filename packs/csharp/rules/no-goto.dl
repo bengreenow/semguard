@@ -1,4 +1,4 @@
 % No `goto`: a loop, a `return`, or a method of its own.
 %
 % Each `goto` is a jump a reader has to follow.
-cs:syntax(_, goto, File, Line)
+cs:syntax(_, _, goto, File, Line)

@@ -2,4 +2,4 @@
 %
 % A sleep is a guess at how long something takes: slow when it's long enough, flaky when
 % it isn't.
-go:syntax(_, sleep, File, Line), go_test_file(File)
+go:call(_, "time.Sleep", _, File, Line), go_test_file(File)

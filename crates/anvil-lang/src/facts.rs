@@ -20,6 +20,7 @@ pub const SYNTAX: &[&str] = &[
     "returns",
     "modifier",
     "syntax",
+    "syntax_part",
     "call",
     "argument",
     "import",
@@ -67,13 +68,18 @@ macro_rules! syntax_relations {
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":syntax"),
-                &["S", "Kind", "File", "Line"],
-                "A pattern of how code is written that rules name, in declaration `S`.",
+                &["Site", "S", "Kind", "File", "Line"],
+                "A construct of the language, in declaration `S`: what's written, by its kind (each language's list is its `SITES`), never a verdict on it.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":syntax_part"),
+                &["Site", "Role", "Node", "Text", "Children"],
+                "A part of construct `Site` by its role (`type`, `name`, `body`): its node's kind in the tree, its text if on one line (else empty), and how many named nodes it holds, comments with them.",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":call"),
-                &["S", "Callee", "File", "Line"],
-                "A call in `S`, by its callee as written: `print`, `self.save`, `new User`, `.save` (on an expression), `Task.Delay`.",
+                &["S", "Callee", "Arguments", "File", "Line"],
+                "A call in `S`, by its callee as written (`print`, `self.save`, `new User`, `.save` on an expression, `Task.Delay`), and how many arguments it's given, a trailing closure with them.",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":argument"),
@@ -250,19 +256,32 @@ impl<'s> Out<'s> {
     /// What the file's code says where a rule may care: its patterns, calls, imports and
     /// bases.
     fn sites(&mut self, summary: &'s FileSummary) {
-        for site in &summary.sites {
+        for (n, site) in summary.sites.iter().enumerate() {
+            let id = FactValue::Str(format!("{}~s{n}", self.file).into());
             let row = vec![
+                id.clone(),
                 self.scope(site.scope),
                 self.atoms.get(&site.kind),
                 self.file(),
                 site.line.into(),
             ];
             self.insert("syntax", row);
+            for part in &site.parts {
+                let row = vec![
+                    id.clone(),
+                    self.atoms.get(&part.role),
+                    self.atoms.get(&part.node),
+                    self.atoms.get(&part.text),
+                    part.children.into(),
+                ];
+                self.insert("syntax_part", row);
+            }
         }
         for call in &summary.callees {
             let row = vec![
                 self.scope(call.scope),
                 self.atoms.get(&call.callee),
+                call.arguments.into(),
                 self.file(),
                 call.line.into(),
             ];

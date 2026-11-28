@@ -21,3 +21,6 @@ tree-sitter = { workspace = true, optional = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tree-sitter-java = "0.23"

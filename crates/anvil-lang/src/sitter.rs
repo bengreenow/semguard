@@ -107,6 +107,20 @@ fn kind_of(comment: &str) -> CommentKind {
     }
 }
 
+/// How many arguments the call `call` is given: the named nodes of its `arguments`, but
+/// comments.
+pub fn arguments(call: Node<'_>) -> u32 {
+    let Some(list) = call.child_by_field_name("arguments") else {
+        return 0;
+    };
+    let mut cursor = list.walk();
+    let given = list
+        .named_children(&mut cursor)
+        .filter(|child| !child.is_extra())
+        .count();
+    u32::try_from(given).unwrap_or(u32::MAX)
+}
+
 /// Each named child of `node`, with the field it's in.
 pub fn fields(node: Node<'_>) -> Vec<(Option<&'static str>, Node<'_>)> {
     let mut cursor = node.walk();

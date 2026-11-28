@@ -1,4 +1,4 @@
 % `throw;`, not `throw ex;`: rethrowing the variable loses where it was thrown.
 %
 % CA2200. dotnet/skills csharp-expert. Wrap it in a new exception if you add context.
-cs:syntax(_, rethrow_variable, File, Line)
+cs:syntax(_, _, rethrow_variable, File, Line)

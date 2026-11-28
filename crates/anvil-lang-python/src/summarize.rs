@@ -193,11 +193,11 @@ impl<'t> Walker<'t, '_> {
                 self.block(&attempt.finalbody);
             }
             Stmt::Assert(_) => {
-                self.x.site("assert", self.span(stmt.range()));
+                self.x.site("assert", self.span(stmt.range()), Vec::new());
                 visitor::walk_stmt(self, stmt);
             }
-            Stmt::Global(_) => self.x.site("global", self.span(stmt.range())),
-            Stmt::Nonlocal(_) => self.x.site("nonlocal", self.span(stmt.range())),
+            Stmt::Global(_) => self.x.site("global", self.span(stmt.range()), Vec::new()),
+            Stmt::Nonlocal(_) => self.x.site("nonlocal", self.span(stmt.range()), Vec::new()),
             Stmt::Return(_) | Stmt::Delete(_) | Stmt::Raise(_) | Stmt::Expr(_) => {
                 visitor::walk_stmt(self, stmt);
             }
@@ -323,8 +323,11 @@ impl<'t> Walker<'t, '_> {
                 self.visit_annotation(annotation);
             }
             if param.default.is_some_and(is_mutable) {
-                self.x
-                    .site("mutable_default", self.span(param.parameter.range));
+                self.x.site(
+                    "mutable_default",
+                    self.span(param.parameter.range),
+                    Vec::new(),
+                );
             }
         }
         if let Some(returns) = &function.returns {
@@ -332,7 +335,8 @@ impl<'t> Walker<'t, '_> {
         }
         let body = self.docstring(&function.body);
         if let Some(placeholder) = placeholder(body) {
-            self.x.site(placeholder, self.span(function.name.range));
+            self.x
+                .site(placeholder, self.span(function.name.range), Vec::new());
         }
         self.visit_body(body);
         self.x.leave();
@@ -397,7 +401,7 @@ impl<'t> Walker<'t, '_> {
         for alias in &import.names {
             let name = alias.name.as_str();
             if name == "*" {
-                self.x.site("star_import", span);
+                self.x.site("star_import", span, Vec::new());
                 self.x.import(Import {
                     path: module.clone(),
                     alias: None,
@@ -425,16 +429,16 @@ impl<'t> Walker<'t, '_> {
         self.x.deepen();
         let span = self.span(handler.range);
         match &handler.type_ {
-            None => self.x.site("bare_except", span),
+            None => self.x.site("bare_except", span, Vec::new()),
             Some(caught) => {
                 if is_broad(caught) {
-                    self.x.site("broad_except", span);
+                    self.x.site("broad_except", span, Vec::new());
                 }
                 self.visit_expr(caught);
             }
         }
         if handler.body.iter().all(is_nothing) {
-            self.x.site("empty_except", span);
+            self.x.site("empty_except", span, Vec::new());
         }
         if let Some(name) = &handler.name {
             self.store(name.as_str(), name.range);
@@ -596,7 +600,9 @@ impl<'t> Walker<'t, '_> {
                     self.x.argument(&callee, label.as_str(), span);
                 }
             }
-            self.x.callee(callee, span);
+            let given = call.arguments.args.len() + call.arguments.keywords.len();
+            self.x
+                .callee(callee, u32::try_from(given).unwrap_or(u32::MAX), span);
         }
         match (&*call.func, chain(&call.func)) {
             (_, Some(path)) => {

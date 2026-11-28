@@ -3,4 +3,4 @@
 % A catch-all hides the bug you didn't expect. Aaronontheweb's csharp-coding-standards;
 % dotnet/skills: "`catch { throw; }` — use `when` guard or let exceptions propagate". A
 % filter (`when`) is left alone.
-cs:syntax(S, catch_all, File, Line), !csharp_test(S)
+cs:syntax(_, S, catch_all, File, Line), !csharp_test(S)

@@ -2,4 +2,4 @@
 %
 % `==` can be overloaded; `is` can't. awesome-copilot csharp.instructions: "Always use
 % `is null` or `is not null` instead of `== null` or `!= null`."
-cs:syntax(_, null_equality, File, Line)
+cs:syntax(_, _, null_equality, File, Line)

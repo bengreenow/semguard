@@ -5,7 +5,7 @@
 % `replacingOccurrences(of:with:)`", "create localized strings with `String(localized:)`
 % rather than `NSLocalizedString()`", "Never use C-style number formatting like
 % `String(format:)`", "Prefer `Date.now` over `Date()`".
-swift:call(_, Callee, File, Line), endsWith(Callee, ".replacingOccurrences");
-swift:call(_, "NSLocalizedString", File, Line);
+swift:call(_, Callee, _, File, Line), endsWith(Callee, ".replacingOccurrences");
+swift:call(_, "NSLocalizedString", _, File, Line);
 swift:argument(_, "String", format, File, Line);
-swift:call(S, "Date", File, Line), !swift:argument(S, "Date", _, File, Line), !swift_test(S)
+swift:call(S, "Date", _, File, Line), !swift:argument(S, "Date", _, File, Line), !swift_test(S)

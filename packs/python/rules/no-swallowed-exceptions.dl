@@ -4,6 +4,6 @@
 % A silent `except:` or `except Exception:` turns every bug into nothing happening.
 % Ruff's `S110` (`try`-`except`-`pass`), for what it catches by name: `except KeyError:
 % pass` says which failure is expected. Slopwatch's SW003 in C#.
-everything(File, Line) :- py:syntax(_, bare_except, File, Line).
-everything(File, Line) :- py:syntax(_, broad_except, File, Line).
-py:syntax(_, empty_except, File, Line), everything(File, Line)
+everything(File, Line) :- py:syntax(_, _, bare_except, File, Line).
+everything(File, Line) :- py:syntax(_, _, broad_except, File, Line).
+py:syntax(_, _, empty_except, File, Line), everything(File, Line)

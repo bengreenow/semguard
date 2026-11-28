@@ -207,6 +207,8 @@ pub struct Callee {
     pub scope: Option<DeclIx>,
     /// `print`, `Greeter.shared.say`, `self.save`, or `.save` on a value that isn't a name.
     pub callee: String,
+    /// How many arguments it's given, a trailing closure with them.
+    pub arguments: u32,
     pub line: u32,
 }
 
@@ -220,13 +222,31 @@ pub struct Argument {
     pub line: u32,
 }
 
-/// A pattern of how code is written, as a language's `syntax` relation has it.
+/// A construct of the language, as a language's `syntax` relation has it: what's
+/// written, never a verdict on it (RFD0018). A `catch` with its parts, not an "empty
+/// catch".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Site {
     pub scope: Option<DeclIx>,
-    /// `force_unwrap`, `async_void`: each language's list is in its module.
+    /// `catch`, `force_unwrap`, `package`: each language's list is in its module.
     pub kind: String,
     pub line: u32,
+    pub parts: Vec<Part>,
+}
+
+/// A part of a construct, as written: a `catch`'s `type`, `name` or `body`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Part {
+    /// What it is of its construct: `type`, `name`, `body`.
+    pub role: String,
+    /// Its node's kind in the language's tree: `type_identifier`, `block`.
+    pub node: String,
+    /// Its text, with its runs of whitespace one space, if it's written on one line;
+    /// empty if it spans lines (a body is known by its size).
+    pub text: String,
+    /// How many named nodes it holds, comments with them: 0 for `{}`, 1 for
+    /// `{ // why }`.
+    pub children: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

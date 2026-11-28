@@ -25,19 +25,7 @@ pub type Frontend = Sitter<Java>;
 pub const SYNTAX: &[Relation] = syntax_relations!("java");
 
 /// The kinds of `java:syntax`: what `queries/sites.scm` captures.
-pub const SITES: &[&str] = &[
-    "main_method",
-    "print",
-    "print_stack_trace",
-    "empty_catch",
-    "catch_generic",
-    "throws_generic",
-    "override",
-    "exit",
-    "sleep",
-    "placeholder",
-    "suppress_all",
-];
+pub const SITES: &[&str] = &["method", "catch", "throws", "annotation", "throw"];
 
 /// A Java package: its classes see one another's without an import.
 impl Units for Java {
@@ -51,7 +39,7 @@ impl Grammar for Java {
     const SKIPPED: &'static [&'static str] = &["target", "build", "out", ".gradle", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");

@@ -9,7 +9,8 @@
 //! - the names it writes are the `@reference.*` captures: a call of a member of a value
 //!   (`user.save()`) is of a method by its name;
 //! - its imports are `imports.scm`'s `@import.path` captures, with an `@import.alias`;
-//! - its sites, the patterns its pack names, are `sites.scm`'s `@site.<kind>` captures;
+//! - its constructs are `sites.scm`'s `@site.<kind>` captures, with their parts
+//!   (`@<kind>.<role>`): what's written, which its pack's rules judge (RFD0018);
 //! - its comments are the nodes of [`Grammar::COMMENT_NODES`], read with
 //!   [`Grammar::COMMENTS`]' markers, and its nesting is how deep the nodes of
 //!   [`Grammar::NESTS`] go in a declaration.
@@ -30,6 +31,7 @@ use rustc_hash::FxHashMap;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Language, Node, Query, QueryCursor, Tree};
 
+use crate::constructs::{self, Construct, constructs};
 use crate::extract::Span;
 use crate::frontend::Frontend;
 use crate::sitter::parse;
@@ -53,9 +55,13 @@ impl Queries {
     ///
     /// # Panics
     ///
-    /// If a query doesn't compile: a crate's tests compile its queries.
+    /// If a query doesn't compile, or `sites.scm` judges text ([`constructs::check`]): a
+    /// crate's tests compile its queries.
     #[must_use]
     pub fn new(language: &Language, tags: &str, imports: &str, sites: &str) -> Self {
+        if let Err(judges) = constructs::check(sites) {
+            panic!("sites.scm judges what it reads: {judges}");
+        }
         let compile = |name: &str, source: &str| {
             Query::new(language, source).unwrap_or_else(|e| panic!("{name} doesn't compile: {e}"))
         };
@@ -209,7 +215,7 @@ struct Def<'t> {
 }
 
 /// Something written at a place whose declaration is wanted.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Item<'t> {
     /// A call of `name`, in `callee`, on `receiver` where tags.scm captures what it's
     /// called on (Java's `user.save()`, whose call node is the whole call).
@@ -222,10 +228,7 @@ enum Item<'t> {
         name: Node<'t>,
         kind: NameUse,
     },
-    Site {
-        kind: &'t str,
-        node: Node<'t>,
-    },
+    Site(Construct<'t>),
 }
 
 /// The summary of `text` in `G`.
@@ -478,23 +481,10 @@ fn scope_of(defs: &[Def<'_>], places: impl Iterator<Item = usize>) -> Vec<Option
         .collect()
 }
 
-/// `sites.scm`'s captures, each a site of its kind.
+/// `sites.scm`'s constructs.
 fn sites<'t>(query: &'t Query, tree: &'t Tree, text: &'t str, items: &mut Vec<(usize, Item<'t>)>) {
-    let names = query.capture_names();
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, tree.root_node(), text.as_bytes());
-    while let Some(found) = matches.next() {
-        for capture in found.captures {
-            if let Some(kind) = names[capture.index as usize].strip_prefix("site.") {
-                items.push((
-                    capture.node.start_byte(),
-                    Item::Site {
-                        kind,
-                        node: capture.node,
-                    },
-                ));
-            }
-        }
+    for construct in constructs(query, tree, text) {
+        items.push((construct.node.start_byte(), Item::Site(construct)));
     }
 }
 
@@ -533,6 +523,7 @@ fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<D
             summary.callees.push(Callee {
                 scope,
                 callee: written,
+                arguments: crate::sitter::arguments(callee),
                 line,
             });
             if !path.is_empty() && path.iter().all(|name| is_identifier(name)) {
@@ -561,10 +552,11 @@ fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<D
                 });
             }
         }
-        Item::Site { kind, node } => summary.sites.push(Site {
+        Item::Site(construct) => summary.sites.push(Site {
             scope,
-            kind: kind.to_owned(),
-            line: Span::from(node).line,
+            kind: construct.kind.to_owned(),
+            line: Span::from(construct.node).line,
+            parts: construct.parts,
         }),
     }
 }

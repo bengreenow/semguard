@@ -4,4 +4,4 @@
 % Slopwatch SW004: "Arbitrary delays in tests (`Task.Delay`, `Thread.Sleep`) ... Masks
 % race conditions, makes tests slow". Use `FakeTimeProvider`, or await the event.
 delay("Task.Delay"). delay("Thread.Sleep").
-cs:call(S, Callee, File, Line), delay(Callee), csharp_test(S)
+cs:call(S, Callee, _, File, Line), delay(Callee), csharp_test(S)

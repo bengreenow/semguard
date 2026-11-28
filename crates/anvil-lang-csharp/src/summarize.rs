@@ -151,7 +151,11 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
             for (field, child) in fields(node) {
                 if field == Some("type") {
                     type_ref(x, child, NameUse::Call);
-                    x.callee(format!("new {}", squash(x.text_of(child))), node);
+                    x.callee(
+                        format!("new {}", squash(x.text_of(child))),
+                        sitter::arguments(node),
+                        node,
+                    );
                 } else {
                     visit(x, child);
                 }
@@ -169,13 +173,13 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
         }
         "postfix_unary_expression" => {
             if x.text_of(node).trim_end().ends_with('!') {
-                x.site("null_forgiving", node);
+                x.site("null_forgiving", node, Vec::new());
             }
             walk(x, node);
         }
         "preproc_pragma" => {
             if squash(x.text_of(node)).contains("warning disable") {
-                x.site("pragma_warning_disable", node);
+                x.site("pragma_warning_disable", node, Vec::new());
             }
         }
         "binary_expression" => {
@@ -185,23 +189,23 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
                     .is_some_and(|side| side.kind() == "null_literal")
             });
             if null && matches!(operator, Some("==" | "!=")) {
-                x.site("null_equality", node);
+                x.site("null_equality", node, Vec::new());
             }
             walk(x, node);
         }
-        "preproc_region" => x.site("region", node),
+        "preproc_region" => x.site("region", node, Vec::new()),
         "preproc_if" => {
             let never = node
                 .child_by_field_name("condition")
                 .is_some_and(|condition| x.text_of(condition) == "false");
             if never {
-                x.site("if_false", node);
+                x.site("if_false", node, Vec::new());
             }
             walk(x, node);
         }
         "preproc_nullable" => {
             if x.text_of(node).contains("disable") {
-                x.site("nullable_disable", node);
+                x.site("nullable_disable", node, Vec::new());
             }
         }
         _ => return false,
@@ -217,11 +221,11 @@ fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
             walk(x, node);
         }
         "lock_statement" if is_lock_this(x.text_of(node)) => {
-            x.site("lock_this", node);
+            x.site("lock_this", node, Vec::new());
             x.nested(|x| walk(x, node));
         }
         "goto_statement" => {
-            x.site("goto", node);
+            x.site("goto", node, Vec::new());
             walk(x, node);
         }
         "if_statement" if node.parent().is_some_and(|p| p.kind() == "if_statement") => {
@@ -361,7 +365,7 @@ fn function(x: &mut Extractor<'_>, node: Node<'_>, kind: DeclKind, name: Option<
         kind == DeclKind::Method && is_async && returns.is_some_and(|r| x.text_of(r) == "void");
     x.inside(decl, Binds::Locals, |x| {
         if async_void {
-            x.site("async_void", node);
+            x.site("async_void", node, Vec::new());
         }
         for (field, child) in fields(node) {
             match (field, child.kind()) {
@@ -503,7 +507,7 @@ fn type_ref(x: &mut Extractor<'_>, node: Node<'_>, kind: NameUse) {
         "identifier" | "qualified_name" | "generic_name" | "alias_qualified_name" => {
             let path = type_path(x, node);
             if path.len() == 1 && path[0] == "dynamic" {
-                x.site("dynamic", node);
+                x.site("dynamic", node, Vec::new());
             } else if !(path.len() == 1 && x.is_local(&path[0])) {
                 x.name_ref(path, kind, Unknown::Outside, node);
             }
@@ -592,11 +596,11 @@ fn invocation(x: &mut Extractor<'_>, node: Node<'_>) {
             chain.path.last().map(String::as_str),
             Some("Wait" | "GetResult")
         ) {
-            x.site("sync_over_async", node);
+            x.site("sync_over_async", node, Vec::new());
         }
         let written = chain.written();
         named_arguments(x, &written, node);
-        x.callee(written, node);
+        x.callee(written, sitter::arguments(node), node);
         named_call(x, chain, node);
         type_arguments(x, function);
     } else if let Some(name) = (function.kind() == "member_access_expression")
@@ -606,10 +610,10 @@ fn invocation(x: &mut Extractor<'_>, node: Node<'_>) {
         // `Make().Save()`: a method of a value that isn't a name.
         let name = type_path(x, name).pop().unwrap_or_default();
         if matches!(name.as_str(), "Wait" | "GetResult") {
-            x.site("sync_over_async", node);
+            x.site("sync_over_async", node, Vec::new());
         }
         named_arguments(x, &format!(".{name}"), node);
-        x.callee(format!(".{name}"), node);
+        x.callee(format!(".{name}"), sitter::arguments(node), node);
         x.member_call(&name, node);
         for (field, child) in fields(function) {
             if field == Some("expression") {
@@ -693,7 +697,7 @@ fn member_access(x: &mut Extractor<'_>, node: Node<'_>) {
         .child_by_field_name("expression")
         .is_some_and(|on| on.kind() == "invocation_expression");
     if is_result && on_call {
-        x.site("sync_over_async", node);
+        x.site("sync_over_async", node, Vec::new());
     }
     match chain(x, node) {
         Some(Chain {
@@ -720,7 +724,7 @@ fn catch_sites(x: &mut Extractor<'_>, node: Node<'_>) {
             .all(|(_, child)| child.kind() == "comment")
     });
     if empty {
-        x.site("empty_catch", node);
+        x.site("empty_catch", node, Vec::new());
     }
     let declaration = fields(node)
         .into_iter()
@@ -733,7 +737,7 @@ fn catch_sites(x: &mut Extractor<'_>, node: Node<'_>) {
         .map(|ty| x.text_of(ty));
     let all = matches!(caught, None | Some("Exception" | "System.Exception"));
     if all && !filtered {
-        x.site("catch_all", node);
+        x.site("catch_all", node, Vec::new());
     }
     let name = declaration
         .and_then(|(_, declaration)| declaration.child_by_field_name("name"))
@@ -760,7 +764,7 @@ fn rethrows(x: &mut Extractor<'_>, node: Node<'_>, name: &str) {
             if thrown
                 .is_some_and(|thrown| thrown.kind() == "identifier" && x.text_of(thrown) == name)
             {
-                x.site("rethrow_variable", child);
+                x.site("rethrow_variable", child, Vec::new());
             }
         } else if !matches!(
             child.kind(),

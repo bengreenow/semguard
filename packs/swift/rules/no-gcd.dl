@@ -3,4 +3,4 @@
 % twostraws' SwiftUI Pro: "Never use Grand Central Dispatch
 % (`DispatchQueue.main.async()`, `DispatchQueue.global()`, etc.). Always use modern
 % Swift concurrency".
-swift:call(_, Callee, File, Line), matchesRegex(Callee, "^DispatchQueue([.]|$)")
+swift:call(_, Callee, _, File, Line), matchesRegex(Callee, "^DispatchQueue([.]|$)")

@@ -1,4 +1,4 @@
 % No `#if false`: delete the code; the history keeps it.
 %
 % Slopwatch SW001: "Disabled tests (`Skip=`, `Ignore`, `#if false`)".
-cs:syntax(_, if_false, File, Line)
+cs:syntax(_, _, if_false, File, Line)

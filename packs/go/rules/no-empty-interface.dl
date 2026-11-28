@@ -2,4 +2,4 @@
 %
 % Effective Go and the generics guidance: a concrete type or a constraint says what a
 % value is; `any` defers the question to a type assertion.
-go:syntax(_, empty_interface, File, Line)
+go_empty_interface(File, Line)

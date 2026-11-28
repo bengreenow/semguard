@@ -2,5 +2,5 @@
 %
 % Aaronontheweb's csharp-concurrency-patterns: "`await` every async operation. Never use
 % `.Result`, `.Wait()`, `Task.Run`, `ContinueWith`, `Thread.Start`."
-cs:call(_, Callee, File, Line), endsWith(Callee, ".ContinueWith");
-cs:call(_, "new Thread", File, Line)
+cs:call(_, Callee, _, File, Line), endsWith(Callee, ".ContinueWith");
+cs:call(_, "new Thread", _, File, Line)

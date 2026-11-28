@@ -5,4 +5,4 @@
 % main()": exiting elsewhere skips deferred calls and makes the code impossible to test.
 % revive's `deep-exit` allows `main()` and `init()`, as this does.
 may_exit(S) :- symbol(S, function, Name), matchesRegex(Name, "^(main|init)$"), defined_at(S, File, _), go_main_file(File).
-go:syntax(S, exit, File, Line), !may_exit(S), !go_test_file(File)
+go:call(S, Callee, _, File, Line), go_exit(Callee), !may_exit(S), !go_test_file(File)

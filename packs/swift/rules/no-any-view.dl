@@ -1,4 +1,4 @@
 % No `AnyView`: generics, `@ViewBuilder`, or a view of its own.
 %
 % twostraws' SwiftUI Pro: "Avoid `AnyView` unless absolutely required."
-swift:call(_, "AnyView", File, Line)
+swift:call(_, "AnyView", _, File, Line)

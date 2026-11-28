@@ -149,7 +149,7 @@ fn a_java_summary_has_its_imports_calls_inheritance_and_comments() {
 }
 
 #[test]
-fn a_java_summary_has_the_patterns_its_pack_names() {
+fn a_java_summary_has_its_constructs_as_written_and_its_calls_arguments() {
     let summary = summarize::<Java>(
         r#"package app;
 
@@ -180,31 +180,50 @@ class App {
 }
 "#,
     );
-    let sites: Vec<(&str, u32)> = summary
-        .sites
-        .iter()
-        .map(|s| (s.kind.as_str(), s.line))
-        .collect();
+    let sites: Vec<String> = summary.sites.iter().map(written).collect();
     assert_eq!(
         sites,
         [
-            ("suppress_all", 3),
-            ("throws_generic", 5),
-            ("catch_generic", 8),
-            ("empty_catch", 8),
-            ("catch_generic", 9),
-            ("print_stack_trace", 10),
-            ("catch_generic", 11),
-            ("print", 13),
-            ("sleep", 14),
-            ("exit", 15),
-            ("placeholder", 16),
-            ("main_method", 19),
-            ("exit", 20),
-            ("override", 23),
-            ("throws_generic", 24),
+            r#"annotation@3 name=identifier:SuppressWarnings/0 arguments=annotation_argument_list:("all")/1"#,
+            "method@5 name=identifier:run/0",
+            "throws@5 type=type_identifier:Exception/0",
+            "catch@8 type=type_identifier:Exception/0 name=identifier:e/0 body=block:/0",
+            "catch@9 type=type_identifier:IllegalStateException/0 name=identifier:t/0 body=block:/1 type=type_identifier:Throwable/0",
+            "catch@11 type=type_identifier:NullPointerException/0 name=identifier:ignored/0 body=block:/0",
+            r#"throw@16 type=type_identifier:UnsupportedOperationException/0 message=string_literal:"Not implemented yet"/1"#,
+            "method@19 modifier=public:public/0 modifier=static:static/0 name=identifier:main/0",
+            "method@23 modifier=marker_annotation:@Override/1 modifier=public:public/0 name=identifier:clone/0",
+            "annotation@23 name=identifier:Override/0",
+            "throws@24 type=type_identifier:Exception/0",
         ]
     );
+    let calls: Vec<(&str, u32, u32)> = summary
+        .callees
+        .iter()
+        .map(|c| (c.callee.as_str(), c.arguments, c.line))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            ("go", 0, 7),
+            ("t.printStackTrace", 0, 10),
+            ("System.out.println", 1, 13),
+            ("Thread.sleep", 1, 14),
+            ("Runtime.getRuntime", 0, 15),
+            ("Runtime.getRuntime().halt", 1, 15),
+            ("System.exit", 1, 20),
+        ]
+    );
+}
+
+/// A construct as `kind@line role=node:text/children ...`.
+fn written(site: &anvil_lang::summary::Site) -> String {
+    let parts: Vec<String> = site
+        .parts
+        .iter()
+        .map(|p| format!("{}={}:{}/{}", p.role, p.node, p.text, p.children))
+        .collect();
+    format!("{}@{} {}", site.kind, site.line, parts.join(" "))
 }
 
 #[test]

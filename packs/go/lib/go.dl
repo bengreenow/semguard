@@ -2,7 +2,9 @@
 % own.
 
 % A file Go marks generated: `// Code generated ... DO NOT EDIT.`.
-go_generated(File) :- go:syntax(_, generated, File, _).
+% It's a line comment before the package clause (https://go.dev/s/generatedcode).
+go_generated(File) :- go:comment(_, line, Text, File, Line), matchesRegex(Text, "^Code generated .* DO NOT EDIT[.]$"),
+  go:syntax(_, _, package, File, Package), Line < Package.
 
 % A declaration in a test file, or in code a person didn't write: test data, or a
 % generated file, which golangci-lint doesn't check either.
@@ -13,4 +15,14 @@ go_test(S) :- defined_at(S, File, _), go_generated(File).
 go_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "_test[.]go$").
 
 % A file of `package main`: a command, where exiting and printing are its job.
-go_main_file(File) :- go:syntax(_, package_main, File, _).
+go_main_file(File) :- go:syntax(P, _, package, File, _), go:syntax_part(P, name, _, main, _).
+
+% A call that prints: `fmt.Print*`, and the builtins `print` and `println`.
+go_print(Callee) :- go:call(_, Callee, _, _, _), matchesRegex(Callee, "^(fmt[.]Print.*|print|println)$").
+
+% A call that ends the program: `os.Exit` and `log.Fatal*`.
+go_exit(Callee) :- go:call(_, Callee, _, _, _), matchesRegex(Callee, "^(os[.]Exit|log[.]Fatal.*)$").
+
+% `interface{}` and `any`: a type that says nothing of what it holds.
+go_empty_interface(File, Line) :- go:syntax(I, _, interface, File, Line), go:syntax_part(I, body, _, _, 0).
+go_empty_interface(File, Line) :- go:syntax(T, _, type_name, File, Line), go:syntax_part(T, name, _, any, _).

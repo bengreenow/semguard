@@ -4,4 +4,4 @@
 verb("requests.get"). verb("requests.post"). verb("requests.put").
 verb("requests.patch"). verb("requests.delete"). verb("requests.head").
 verb("requests.options"). verb("requests.request").
-py:call(S, Callee, File, Line), verb(Callee), !py:argument(S, Callee, "timeout", File, Line), !py_test(S)
+py:call(S, Callee, _, File, Line), verb(Callee), !py:argument(S, Callee, "timeout", File, Line), !py_test(S)

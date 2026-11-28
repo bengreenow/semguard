@@ -3,4 +3,4 @@
 % SwiftLint's `implicitly_unwrapped_optional`. An `@IBOutlet` is the one place Swift
 % needs it.
 outlet(S) :- swift:modifier(S, M), startsWith(M, "@IBOutlet").
-swift:syntax(S, implicitly_unwrapped_optional, File, Line), !outlet(S), !swift_test(S)
+swift:syntax(_, S, implicitly_unwrapped_optional, File, Line), !outlet(S), !swift_test(S)

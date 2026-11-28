@@ -6,7 +6,7 @@ use rustc_hash::FxHashSet;
 
 use crate::summary::{
     Comment, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef, NameUse, Param,
-    Site, Unknown,
+    Part, Site, Unknown,
 };
 
 /// Past this depth a file's tree isn't looked in: generated code can nest an expression
@@ -233,10 +233,11 @@ impl<'t> Extractor<'t> {
 
     /// A call of `callee`, as written: `print`, `Greeter.shared.say`, `self.save`, or
     /// `.save` on a value that isn't a name.
-    pub fn callee(&mut self, callee: String, at: impl Into<Span>) {
+    pub fn callee(&mut self, callee: String, arguments: u32, at: impl Into<Span>) {
         self.summary.callees.push(crate::summary::Callee {
             scope: self.scope(),
             callee,
+            arguments,
             line: at.into().line,
         });
     }
@@ -258,11 +259,13 @@ impl<'t> Extractor<'t> {
             .any(|callee| callees.contains(&callee.as_str()))
     }
 
-    pub fn site(&mut self, kind: &str, at: impl Into<Span>) {
+    /// The construct `kind` written `at`, with its `parts` (RFD0018).
+    pub fn site(&mut self, kind: &str, at: impl Into<Span>, parts: Vec<Part>) {
         self.summary.sites.push(Site {
             scope: self.scope(),
             kind: kind.to_owned(),
             line: at.into().line,
+            parts,
         });
     }
 

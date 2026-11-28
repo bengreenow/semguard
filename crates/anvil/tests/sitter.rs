@@ -123,7 +123,7 @@ fn a_rule_that_reads_swifts_syntax_checks_each_file_and_keeps_what_it_finds() {
     write(
         root,
         ".anvil/rules/no-force.dl",
-        "% No force unwraps.\nswift:syntax(_, force_unwrap, File, Line)\n",
+        "% No force unwraps.\nswift:syntax(_, _, force_unwrap, File, Line)\n",
     );
     assert_eq!(
         found(root, home.path(), "no-force"),
@@ -157,14 +157,14 @@ fn a_rule_that_reads_swifts_syntax_checks_each_file_and_keeps_what_it_finds() {
     );
     let facts = String::from_utf8_lossy(&facts.stdout);
     assert!(
-        facts.contains("swift:syntax(\"Sources/Models/User.swift#User.first\", \"force_unwrap\", \"Sources/Models/User.swift\", 3)."),
+        facts.contains("\"Sources/Models/User.swift#User.first\", \"force_unwrap\", \"Sources/Models/User.swift\", 3)."),
         "{facts}"
     );
 
     write(
         root,
         ".anvil/rules/mixed.dl",
-        "% Mixed.\nswift:syntax(S, _, File, Line), ref(S, _, _, File, Line)\n",
+        "% Mixed.\nswift:syntax(_, S, _, File, Line), ref(S, _, _, File, Line)\n",
     );
     let mixed = anvil(root, home.path(), &["check"]);
     assert!(
@@ -248,12 +248,12 @@ fn a_rule_that_reads_csharps_syntax_checks_each_file() {
     write(
         root,
         ".anvil/rules/async-void.dl",
-        "% Return a Task.\ncs:syntax(_, async_void, File, Line)\n",
+        "% Return a Task.\ncs:syntax(_, _, async_void, File, Line)\n",
     );
     write(
         root,
         ".anvil/rules/swallowed.dl",
-        "% Don't swallow exceptions.\ncs:syntax(_, empty_catch, File, Line)\n",
+        "% Don't swallow exceptions.\ncs:syntax(_, _, empty_catch, File, Line)\n",
     );
     write(
         root,
@@ -283,7 +283,7 @@ fn languages_named_in_anvil_toml_are_read_where_none_is_detected() {
     write(
         root,
         ".anvil/rules/async-void.dl",
-        "% Return a Task.\ncs:syntax(_, async_void, File, Line)\n",
+        "% Return a Task.\ncs:syntax(_, _, async_void, File, Line)\n",
     );
     assert_eq!(found(root, home.path(), "async-void"), Vec::<String>::new());
     write(root, "anvil.toml", "[project]\nlanguages = [\"csharp\"]\n");

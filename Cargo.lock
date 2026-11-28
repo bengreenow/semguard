@@ -152,6 +152,7 @@ dependencies = [
  "serde",
  "streaming-iterator",
  "tree-sitter",
+ "tree-sitter-java",
 ]
 
 [[package]]

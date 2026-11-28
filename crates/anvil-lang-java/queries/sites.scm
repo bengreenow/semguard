@@ -1,96 +1,43 @@
-; The patterns the Java pack's rules name, each a kind of `java:syntax` (RFD0016).
+; Java's constructs, each a kind of `java:syntax` with its parts in `java:syntax_part`
+; (RFD0018): what's written, never a verdict on it. A pattern constrains the tree's
+; shape, never its text; the Java pack's rules judge it. Calls are `java:call`'s.
 
-; `public static void main(String[] args)`: a program, where printing and exiting are
-; its job.
+; A method: its name, and each of its modifiers (`public`, `static`, its annotations).
 (method_declaration
-  (modifiers) @_modifiers
-  name: (identifier) @_name
-  (#eq? @_name "main")
-  (#match? @_modifiers "static")) @site.main_method
+  name: (identifier) @method.name) @site.method
 
-; `System.out.println(...)`, `System.err.print(...)`.
-(method_invocation
-  object: (field_access
-    object: (identifier) @_system
-    field: (identifier) @_stream)
-  name: (identifier) @_print
-  (#eq? @_system "System")
-  (#match? @_stream "^(out|err)$")
-  (#match? @_print "^print")) @site.print
+(method_declaration
+  (modifiers
+    _ @method.modifier)) @site.method
 
-; `e.printStackTrace()`.
-(method_invocation
-  name: (identifier) @_name
-  arguments: (argument_list) @_args
-  (#eq? @_name "printStackTrace")
-  (#eq? @_args "()")) @site.print_stack_trace
-
-; `catch (E e) {}`: an exception caught and dropped, without a word of why, or a
-; variable named `ignored` or `expected` that says so (PMD's EmptyCatchBlock allows
-; those names too).
-(catch_clause
-  (catch_formal_parameter
-    name: (identifier) @_name)
-  body: (block) @_body
-  (#match? @_body "^\\{\\s*\\}$")
-  (#not-match? @_name "^(ignored|expected)$")) @site.empty_catch
-
-; `catch (Exception e)`, `Throwable`, `RuntimeException`, `Error` and
-; `NullPointerException` (PMD's AvoidCatchingGenericException and
-; AvoidCatchingThrowable), also among a multi-catch's.
+; `catch (IOException | Error e) { ... }`: each type it catches, its variable, and its
+; body by its size.
 (catch_clause
   (catch_formal_parameter
     (catch_type
-      (type_identifier) @_type))
-  (#match? @_type "^(Exception|Throwable|RuntimeException|Error|NullPointerException)$")) @site.catch_generic
+      (_) @catch.type)
+    name: (identifier) @catch.name)
+  body: (block) @catch.body) @site.catch
 
-; `throws Exception`, `throws Throwable`, at the `throws`.
-(method_declaration
-  (throws (type_identifier) @_type) @site.throws_generic
-  (#match? @_type "^(Exception|Throwable)$"))
+; `throws Exception, IOException`: each type a method says it throws.
+(throws
+  (_) @throws.type) @site.throws
 
-; `@Override`: a method whose signature, and what it throws, its supertype says.
-(method_declaration
-  (modifiers
-    (marker_annotation
-      name: (identifier) @_name) @site.override)
-  (#eq? @_name "Override"))
+; `@Override`, `@SuppressWarnings("all")`: its name, and its arguments as written.
+(marker_annotation
+  name: (_) @annotation.name) @site.annotation
 
-; `System.exit(...)` and `Runtime.getRuntime().halt(...)`.
-(method_invocation
-  object: (identifier) @_system
-  name: (identifier) @_exit
-  (#eq? @_system "System")
-  (#eq? @_exit "exit")) @site.exit
+(annotation
+  name: (_) @annotation.name
+  arguments: (annotation_argument_list) @annotation.arguments) @site.annotation
 
-(method_invocation
-  object: (method_invocation
-    object: (identifier) @_runtime
-    name: (identifier) @_get)
-  name: (identifier) @_halt
-  (#eq? @_runtime "Runtime")
-  (#eq? @_get "getRuntime")
-  (#match? @_halt "^(halt|exit)$")) @site.exit
-
-; `Thread.sleep(...)`.
-(method_invocation
-  object: (identifier) @_thread
-  name: (identifier) @_sleep
-  (#eq? @_thread "Thread")
-  (#eq? @_sleep "sleep")) @site.sleep
-
-; `throw new UnsupportedOperationException("Not implemented")`: a body left to write.
+; `throw new UnsupportedOperationException("Not implemented")`: the type it makes, and
+; each string it's given.
 (throw_statement
   (object_creation_expression
-    type: (type_identifier) @_type
-    arguments: (argument_list (string_literal) @_message))
-  (#match? @_type "^(UnsupportedOperationException|RuntimeException|IllegalStateException)$")
-  (#match? @_message "(?i)(not (yet )?implemented|todo|implement me)")) @site.placeholder
+    type: (_) @throw.type)) @site.throw
 
-; `@SuppressWarnings("all")`: every warning, including the next one, silenced.
-(annotation
-  name: (identifier) @_name
-  arguments: (annotation_argument_list
-    (string_literal) @_what)
-  (#eq? @_name "SuppressWarnings")
-  (#eq? @_what "\"all\"")) @site.suppress_all
+(throw_statement
+  (object_creation_expression
+    arguments: (argument_list
+      (string_literal) @throw.message))) @site.throw

@@ -2,4 +2,4 @@
 %
 % A function that rebinds a module's name changes what every other one sees. Ruff's
 % `PLW0603`.
-py:syntax(S, global, File, Line), !py_script(S)
+py:syntax(_, S, global, File, Line), !py_script(S)

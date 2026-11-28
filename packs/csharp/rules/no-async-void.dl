@@ -5,4 +5,4 @@
 % csharp-concurrency-patterns says the same. An event handler, `(object sender,
 % …EventArgs e)`, is left alone.
 handler(S) :- cs:param(S, 1, _, Type), contains(Type, "EventArgs").
-cs:syntax(S, async_void, File, Line), !handler(S)
+cs:syntax(_, S, async_void, File, Line), !handler(S)

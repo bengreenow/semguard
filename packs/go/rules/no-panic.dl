@@ -3,4 +3,4 @@
 % Effective Go: "real library functions should avoid panic. If the problem can be masked
 % or worked around, it's always better to let things continue to run". Uber's Go style
 % guide: "Don't Panic".
-go:syntax(S, panic, File, Line), !go_test(S), !go_main_file(File)
+go:call(S, "panic", _, File, Line), !go_test(S), !go_main_file(File)

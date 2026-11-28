@@ -3,4 +3,5 @@
 % Effective Java, Item 74: "Always declare checked exceptions individually". PMD's
 % SignatureDeclareThrowsException; Sonar's S112. An `@Override` says what its supertype
 % does, as PMD leaves it.
-java:syntax(S, throws_generic, File, Line), !java:syntax(S, override, _, _), !java_test(S)
+java:syntax(T, S, throws, File, Line), java:syntax_part(T, type, _, Type, _),
+matchesRegex(Type, "^(Exception|Throwable)$"), !java_override(S), !java_test(S)

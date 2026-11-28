@@ -109,15 +109,15 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
                 .child_by_field_name("operation")
                 .is_some_and(|op| op.kind() == "bang");
             if bang {
-                x.site("force_unwrap", node);
+                x.site("force_unwrap", node, Vec::new());
             }
             walk(x, node);
         }
-        "try_operator" if x.text_of(node) == "try!" => x.site("force_try", node),
-        "as_operator" if x.text_of(node) == "as!" => x.site("force_cast", node),
+        "try_operator" if x.text_of(node) == "try!" => x.site("force_try", node, Vec::new()),
+        "as_operator" if x.text_of(node) == "as!" => x.site("force_cast", node, Vec::new()),
         "type_annotation" => {
             if x.text_of(node).trim_end().ends_with('!') {
-                x.site("implicitly_unwrapped_optional", node);
+                x.site("implicitly_unwrapped_optional", node, Vec::new());
             }
             walk(x, node);
         }
@@ -134,7 +134,7 @@ fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
                 .iter()
                 .any(|(_, child)| child.kind() == "statements");
             if empty {
-                x.site("empty_catch", node);
+                x.site("empty_catch", node, Vec::new());
             }
             walk(x, node);
         }
@@ -235,7 +235,7 @@ fn type_decl(x: &mut Extractor<'_>, node: Node<'_>, kind: DeclKind) {
                     .next_named_sibling()
                     .is_some_and(|next| x.text_of(next) == "Sendable");
                 if sendable {
-                    x.site("unchecked_sendable", child);
+                    x.site("unchecked_sendable", child, Vec::new());
                 }
             } else if field != Some("name") {
                 visit(x, child);
@@ -477,7 +477,7 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
     let at = callee.child_by_field_name("suffix").unwrap_or(node);
     let written = if let Some(chain) = chain(x, callee) {
         let written = chain.written();
-        x.callee(written.clone(), at);
+        x.callee(written.clone(), arguments(node), at);
         named_call(x, chain, at);
         Some(written)
     } else if let Some(name) = callee
@@ -487,7 +487,7 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
     {
         // `make().save()`: a method of a value that isn't a name.
         let name = x.text_of(name);
-        x.callee(format!(".{name}"), at);
+        x.callee(format!(".{name}"), arguments(node), at);
         x.member_call(name, at);
         if let Some(target) = callee.child_by_field_name("target") {
             visit(x, target);
@@ -504,7 +504,7 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
         return;
     };
     if written == "Task" && x.is_inside_call(&[".onAppear", "onAppear"]) {
-        x.site("task_in_on_appear", at);
+        x.site("task_in_on_appear", at, Vec::new());
     }
     for (_, suffix) in parts.iter().skip(1) {
         labels(x, &written, *suffix, at);
@@ -572,4 +572,27 @@ fn navigation(x: &mut Extractor<'_>, node: Node<'_>) {
         Some(_) => {}
         None => walk(x, node),
     }
+}
+
+/// How many arguments the call `node` is given: those in its parentheses, and its
+/// trailing closures.
+fn arguments(node: Node<'_>) -> u32 {
+    let Some(suffix) = children(node)
+        .into_iter()
+        .find(|c| c.kind() == "call_suffix")
+    else {
+        return 0;
+    };
+    let given: usize = fields(suffix)
+        .into_iter()
+        .map(|(_, part)| match part.kind() {
+            "value_arguments" => fields(part)
+                .iter()
+                .filter(|(_, argument)| argument.kind() == "value_argument")
+                .count(),
+            _ if part.is_extra() => 0,
+            _ => 1,
+        })
+        .sum();
+    u32::try_from(given).unwrap_or(u32::MAX)
 }

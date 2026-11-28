@@ -2,4 +2,4 @@
 %
 % twostraws' SwiftUI Pro: "Flag instances where errors triggered by a user action are
 % swallowed silently". Slopwatch SW003.
-swift:syntax(_, empty_catch, File, Line)
+swift:syntax(_, _, empty_catch, File, Line)

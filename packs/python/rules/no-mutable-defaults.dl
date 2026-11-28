@@ -2,4 +2,4 @@
 %
 % A default is made once, when the function is defined, and shared by every call that
 % mutates it. Ruff's `B006`.
-py:syntax(_, mutable_default, File, Line)
+py:syntax(_, _, mutable_default, File, Line)

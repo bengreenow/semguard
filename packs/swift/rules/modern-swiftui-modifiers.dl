@@ -6,4 +6,4 @@
 % `cornerRadius()`", "Always use the `Tab` API instead of `tabItem()`".
 replaced(".foregroundColor"). replaced(".cornerRadius"). replaced(".tabItem"). replaced(".accentColor").
 replaced(".navigationBarHidden"). replaced(".autocapitalization"). replaced(".disableAutocorrection").
-swift:call(_, Callee, File, Line), replaced(Method), endsWith(Callee, Method)
+swift:call(_, Callee, _, File, Line), replaced(Method), endsWith(Callee, Method)

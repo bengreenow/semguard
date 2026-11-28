@@ -33,7 +33,7 @@ impl Frontend for Swift {
     const SKIPPED: &'static [&'static str] = &["node_modules", "Pods", "Carthage", "DerivedData"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
     type Scopes = UnitScopes<Self>;
 

@@ -19,6 +19,8 @@ use anvil_cache::{Digest, FileCache, Found, Inputs};
 use anvil_graph::{FactSet, Graph};
 use rayon::prelude::*;
 
+#[cfg(feature = "tree-sitter")]
+pub mod constructs;
 pub mod extract;
 pub mod facts;
 mod frontend;
