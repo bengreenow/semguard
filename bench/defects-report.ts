@@ -302,39 +302,44 @@ function provenanceOf(results: Results[], sources: string[]): Provenance {
   };
 }
 
+/**
+ * The README's tables: how fast, then what each tool sees. The README is for people
+ * deciding to use anvil, so it says where the numbers come from in a line and links no raw
+ * data; the harness and the results are in `bench/`.
+ */
 function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
   const tools = Object.keys(TOOLS);
   const row = (c: Capability) =>
     `| ${c.check} | ${c.example} | ${tools.map((t) => [MARK[c.cells[t]!.cell], c.cells[t]!.how].filter(Boolean).join(", ")).join(" | ")} |`;
+  const others = (times: Record<string, number>) =>
+    Object.entries(times)
+      .filter(([t]) => t !== "anvil")
+      .map(([t, ms]) => `${TOOLS[t]} ${seconds(ms)}`)
+      .join(", ");
   const lines = [
-    "### What each tool can check",
+    "## How fast, after every edit",
+    "",
+    "The time from an edit to the report, with the whole project checked.",
+    "",
+    "| project | files | anvil | its language's linters |",
+    "| --- | --: | --: | --- |",
+    ...speed.map(
+      (s) =>
+        `| ${s.target} (${LANGUAGES[s.language]}) | ${s.files?.toLocaleString("en-US") ?? ""} | ${s.warm.anvil ? seconds(s.warm.anvil) : ""} | ${others(s.warm)} |`,
+    ),
+    "",
+    `Medians of ${p.runs} runs on an ${p.machine.cpu}, ${p.generatedAt.slice(0, 10)}.`,
+    "",
+    "## What it sees that linters can't",
     "",
     `| check | example | ${tools.map((t) => TOOLS[t]).join(" | ")} |`,
     `| --- | --- | ${tools.map(() => ":-:").join(" | ")} |`,
-    `| **What a rule can see** | from each tool's documentation | ${tools.map(() => "").join(" | ")} |`,
+    `| **What a rule can see** | | ${tools.map(() => "").join(" | ")} |`,
     ...SEES.map(row),
-    `| **Defects planted in real projects** | measured | ${tools.map(() => "").join(" | ")} |`,
+    `| **Defects planted in real projects** | | ${tools.map(() => "").join(" | ")} |`,
     ...caps.map(row),
     "",
     ...NOTES.map((note) => `- ${note}`),
-    "",
-    "### How fast each finds a defect after an edit",
-    "",
-    "| project | files | anvil | other tools | first run (cold): anvil | other tools |",
-    "| --- | --: | --: | --- | --: | --- |",
-    ...speed.map((s) => {
-      const others = (times: Record<string, number>) =>
-        Object.entries(times)
-          .filter(([t]) => t !== "anvil")
-          .map(([t, ms]) => `${TOOLS[t]} ${seconds(ms)}`)
-          .join(", ");
-      return `| ${s.target} (${LANGUAGES[s.language]}) | ${s.files?.toLocaleString("en-US") ?? ""} | ${s.warm.anvil ? seconds(s.warm.anvil) : ""} | ${others(s.warm)} | ${s.cold.anvil ? seconds(s.cold.anvil) : ""} | ${others(s.cold)} |`;
-    }),
-    "",
-    `Medians of ${p.runs} runs (3 cold), each one edit and then the whole project checked, on an ${p.machine.cpu} ` +
-      `(${p.machine.cpus} cores, ${Math.round(p.machine.memoryBytes / 2 ** 30)} GB) at load ${p.loadAvg.map((n) => n.toFixed(1)).join(" to ")}, ` +
-      `${p.generatedAt.slice(0, 10)}, anvil at ${p.commits.map((c) => `\`${c.slice(0, 7)}\``).join(", ")}${p.dirty ? " (with changes)" : ""}. ` +
-      `${Object.values(p.tools).join(", ")}. Each run's raw data: ${p.sources.map((s) => `[${s}](bench/results/${s})`).join(", ")}.`,
   ];
   return lines.join("\n");
 }

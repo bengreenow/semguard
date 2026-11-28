@@ -28,3 +28,8 @@ A body says why. Run `cargo fmt` before committing.
 - `packages/pi-anvil` is the pi extension; it has no build step.
 - `sites/anvil.leostera.dev` is the website, a Worker: `bun test`, `bun run
   typecheck`, `bun run dev`, and `bun run deploy` from `main`.
+- The top-level `README.md` and the website are for people deciding to use
+  anvil: what it does for them and how to get started. No links to raw
+  measurements, RFDs or internals there; those live in `bench/`, `docs/` and
+  the crates. `node bench/defects-report.ts ... --site ... --readme README.md`
+  regenerates both from `bench/results/`.
