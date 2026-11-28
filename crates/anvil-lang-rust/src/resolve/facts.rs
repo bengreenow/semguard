@@ -183,27 +183,47 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// How code is written (`rust:syntax`).
+    /// Rust's constructs and their parts (`rust:syntax`, `rust:syntax_part`,
+    /// `rust:syntax_in`).
     pub(super) fn syntax_facts(&mut self) {
-        if !self.wanted.wants("rust:syntax") {
+        if !self
+            .wanted
+            .any(&["rust:syntax", "rust:syntax_part", "rust:syntax_in"])
+        {
             return;
         }
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
             let file = self.file(instance);
-            for site in &summary.syntax {
+            let id = |n: usize| -> FactValue { FactValue::Str(format!("{file}~s{n}").into()) };
+            for (n, site) in summary.syntax.iter().enumerate() {
                 let Some(symbol) = self.scope_symbol(instance, site.scope) else {
                     continue;
                 };
-                self.facts.insert(
-                    "rust:syntax",
+                let scope: FactValue = Arc::clone(&self.graph.symbol(symbol).id).into();
+                self.fact("rust:syntax", || {
                     vec![
-                        Arc::clone(&self.graph.symbol(symbol).id).into(),
+                        id(n),
+                        scope,
                         site.kind.as_str().into(),
                         Arc::clone(&file).into(),
                         site.line.into(),
-                    ],
-                );
+                    ]
+                });
+                for part in &site.parts {
+                    self.fact("rust:syntax_part", || {
+                        vec![
+                            id(n),
+                            part.role.as_str().into(),
+                            part.node.as_str().into(),
+                            part.text.as_str().into(),
+                            part.children.into(),
+                        ]
+                    });
+                }
+                if let Some(outer) = site.outer {
+                    self.fact("rust:syntax_in", || vec![id(n), id(outer as usize)]);
+                }
             }
         }
     }

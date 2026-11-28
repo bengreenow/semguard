@@ -45,6 +45,7 @@ pub const SYNTAX: &[&str] = &[
     "ts:return",
     "ts:switch",
     "ts:syntax",
+    "ts:syntax_part",
     "ts:binding",
     "ts:binding_type",
     "ts:binding_init",
@@ -126,10 +127,10 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 5);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 6);
 
 /// What `ts:syntax` has.
-pub const SYNTAX_KINDS: &[&str] = &[bindings::NON_NULL_ASSERTION, bindings::EMPTY_CATCH];
+pub const SYNTAX_KINDS: &[&str] = &[bindings::NON_NULL_ASSERTION, bindings::CATCH];
 
 /// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
 /// that reads it.
@@ -237,8 +238,13 @@ pub const RELATIONS: &[Relation] = &[
     Relation::new("ts:switch", &["E"], "`E` is what a `switch` switches on."),
     Relation::new(
         "ts:syntax",
-        &["S", "Kind", "File", "Line"],
-        "A pattern of how code is written that no other fact has, in the innermost function or the file `S`: `non_null_assertion` (`x!`), `empty_catch` (`catch {}`).",
+        &["Site", "S", "Kind", "File", "Line"],
+        "A construct no other fact has, in the innermost function or the file `S`: `non_null_assertion` (`x!`), `catch`. What's written, never a verdict on it.",
+    ),
+    Relation::new(
+        "ts:syntax_part",
+        &["Site", "Role", "Node", "Text", "Children"],
+        "A part of construct `Site` by its role (a `catch`'s `body`): its kind of node, its text if on one line (else empty), and how many it holds (a block's statements).",
     ),
     Relation::new(
         "ts:binding",

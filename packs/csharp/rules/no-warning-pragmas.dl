@@ -3,4 +3,5 @@
 % Slopwatch SW002: "Warning suppression (`#pragma warning disable`, `SuppressMessage`)".
 % dotnet/skills: "Fix the design or add attributes rather than suppressing with `!` or
 % `#pragma warning disable`."
-cs:syntax(_, _, pragma_warning_disable, File, Line)
+found(File, Line) :- cs:syntax(P, _, pragma, File, Line), cs:syntax_part(P, directive, _, Directive, _), contains(Directive, "warning disable").
+found(File, Line)

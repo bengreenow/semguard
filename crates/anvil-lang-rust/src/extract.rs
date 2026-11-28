@@ -6,12 +6,14 @@ use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
+use syn::spanned::Spanned;
+
+use crate::body;
 use crate::summary::{
-    FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, PathKind,
-    PathRef, RustPath, Scope, SyntaxKind, SyntaxSite, Use, UseKind, Visibility,
+    FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, Part,
+    PathKind, PathRef, RustPath, Scope, SyntaxKind, SyntaxSite, Use, UseKind, Visibility,
 };
 use crate::syntax::{line, rust_path};
-use crate::{body, style};
 
 /// Summarizes a file. Never fails: a file that isn't UTF-8 or doesn't parse is a summary
 /// with only an [`FileSummary::error`].
@@ -25,13 +27,13 @@ pub fn summarize(source: &[u8]) -> FileSummary {
     };
     match syn::parse_file(text) {
         Ok(file) => {
-            let mut extractor = Extractor::default();
+            let mut extractor = Extractor::new(text);
             extractor.visit_file(&file);
             let unsafe_code = std::mem::take(&mut extractor.unsafe_code);
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
             summary.comments = crate::comments::comments(text);
-            undocumented_unsafe(&mut summary, &unsafe_code);
+            leading_comments(&mut summary, &unsafe_code);
             summary.interface = Some(crate::resolve::interface(&summary));
             summary
         }
@@ -66,8 +68,8 @@ fn byte_columns(text: &str, calls: &mut [MethodCall]) {
     }
 }
 
-#[derive(Default)]
-struct Extractor {
+struct Extractor<'t> {
+    text: &'t str,
     summary: FileSummary,
     /// The items being visited, innermost last.
     scopes: Vec<ItemIx>,
@@ -76,38 +78,48 @@ struct Extractor {
     locals: Vec<FxHashSet<String>>,
     /// How many macro calls deep the visit is: their literals aren't recorded.
     in_macro: u32,
-    /// Each `unsafe` block and `unsafe impl`, and its line: a comment may say why it's
-    /// sound.
-    unsafe_code: Vec<(Scope, u32)>,
+    /// The constructs being visited, innermost last: what one written in them is in.
+    open: Vec<u32>,
+    /// Each `unsafe` block's and `unsafe impl`'s construct, and its line: the comments
+    /// that lead it are its parts.
+    unsafe_code: Vec<(u32, u32)>,
 }
 
-/// Notes each of `unsafe_code` without a `SAFETY` comment on its line or in the comments
-/// just above it, as clippy's `undocumented_unsafe_blocks` reads them: the lines of
-/// comment right above, however many, up to the first that isn't one.
-fn undocumented_unsafe(summary: &mut FileSummary, unsafe_code: &[(Scope, u32)]) {
-    let mut commented: rustc_hash::FxHashMap<u32, bool> = rustc_hash::FxHashMap::default();
+/// Gives each of `unsafe_code` the lines of comment that lead it: those on its line, and
+/// the comments right above it, however many, up to the first line that isn't one (as
+/// clippy's `undocumented_unsafe_blocks` reads them).
+fn leading_comments(summary: &mut FileSummary, unsafe_code: &[(u32, u32)]) {
+    let mut said: rustc_hash::FxHashMap<u32, Vec<String>> = rustc_hash::FxHashMap::default();
     for comment in &summary.comments {
-        let says = comment.text.to_ascii_uppercase().contains("SAFETY");
-        let lines = u32::try_from(comment.text.lines().count().max(1)).unwrap_or(1);
-        for line in comment.line..comment.line + lines {
-            *commented.entry(line).or_default() |= says;
+        said.entry(comment.line).or_default();
+        for (line, text) in (comment.line..).zip(comment.text.lines()) {
+            said.entry(line).or_default().push(squash(text));
         }
     }
-    for &(scope, at) in unsafe_code {
-        let on_its_line = commented.get(&at).copied().unwrap_or(false);
-        let explained = on_its_line
-            || (1..at)
-                .rev()
-                .map_while(|line| commented.get(&line).copied())
-                .any(|says| says);
-        if !explained {
-            summary.syntax.push(SyntaxSite {
-                scope,
-                kind: SyntaxKind::UndocumentedUnsafe,
-                line: at,
+    for &(site, at) in unsafe_code {
+        let above = (1..at).rev().map_while(|line| said.get(&line));
+        let lines: Vec<String> = said
+            .get(&at)
+            .into_iter()
+            .chain(above)
+            .flatten()
+            .cloned()
+            .collect();
+        let parts = &mut summary.syntax[site as usize].parts;
+        for text in lines {
+            parts.push(Part {
+                role: "comment".to_owned(),
+                node: "comment".to_owned(),
+                text,
+                children: 0,
             });
         }
     }
+}
+
+/// `text` with its runs of whitespace one space.
+fn squash(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn path_string(path: &syn::Path) -> String {
@@ -223,21 +235,70 @@ struct Declared<'a> {
     is_unsafe: bool,
 }
 
-impl Extractor {
+impl<'t> Extractor<'t> {
+    fn new(text: &'t str) -> Self {
+        Self {
+            text,
+            summary: FileSummary::default(),
+            scopes: Vec::new(),
+            locals: Vec::new(),
+            in_macro: 0,
+            open: Vec::new(),
+            unsafe_code: Vec::new(),
+        }
+    }
+
     fn scope(&self) -> Scope {
         self.scopes
             .last()
             .map_or(Scope::File, |&ix| Scope::Item(ix))
     }
 
-    /// Notes code written as `kind` at `span`'s line.
-    fn site(&mut self, kind: SyntaxKind, span: Span) {
-        let scope = self.scope();
+    /// The construct `kind` written at `span`'s line, with its `parts`, in the innermost
+    /// one being visited; its index.
+    fn site(&mut self, kind: SyntaxKind, span: Span, parts: Vec<Part>) -> u32 {
+        let ix = u32::try_from(self.summary.syntax.len()).expect("fewer than 2^32 constructs");
         self.summary.syntax.push(SyntaxSite {
-            scope,
+            scope: self.scope(),
             kind,
             line: line(span),
+            parts,
+            outer: self.open.last().copied(),
         });
+        ix
+    }
+
+    /// Visits what `visit` visits inside the construct `site`.
+    fn within(&mut self, site: u32, visit: impl FnOnce(&mut Self)) {
+        self.open.push(site);
+        visit(self);
+        self.open.pop();
+    }
+
+    /// `node`, written as the part `role` of a construct: of the kind `kind`, holding
+    /// `children`.
+    fn part(&self, role: &str, kind: &str, node: &impl Spanned, children: usize) -> Part {
+        let span = node.span();
+        let one_line = span.start().line == span.end().line;
+        let text = if one_line {
+            self.text
+                .get(span.byte_range())
+                .map_or_else(String::new, squash)
+        } else {
+            String::new()
+        };
+        Part {
+            role: role.to_owned(),
+            node: kind.to_owned(),
+            text,
+            children: u32::try_from(children).unwrap_or(u32::MAX),
+        }
+    }
+
+    /// A pattern as the part `role`.
+    fn pattern(&self, role: &str, pat: &syn::Pat) -> Part {
+        let (kind, children) = pattern_kind(pat);
+        self.part(role, kind, pat, children)
     }
 
     /// Whether the innermost item being visited is a function.
@@ -374,10 +435,13 @@ impl Extractor {
                 }
             }
             syn::UseTree::Glob(glob) => {
-                // A crate's `prelude` is made to be imported so.
-                if prefix.last().is_none_or(|last| last != "prelude") {
-                    self.site(SyntaxKind::GlobImport, glob.star_token.span);
-                }
+                let path = Part {
+                    role: "path".to_owned(),
+                    node: "path".to_owned(),
+                    text: prefix.join("::"),
+                    children: u32::try_from(prefix.len()).unwrap_or(u32::MAX),
+                };
+                self.site(SyntaxKind::GlobUse, glob.star_token.span, vec![path]);
                 push(self, prefix.clone(), UseKind::Glob, glob.star_token.span);
             }
             syn::UseTree::Group(group) => {
@@ -458,7 +522,7 @@ fn declared<'a>(
     }
 }
 
-impl<'ast> Visit<'ast> for Extractor {
+impl<'ast> Visit<'ast> for Extractor<'_> {
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
         let kind = if item.content.is_some() {
             ItemKind::InlineModule
@@ -576,7 +640,11 @@ impl<'ast> Visit<'ast> for Extractor {
         };
         let ix = self.add_item(declared, &item.attrs);
         if let Some(token) = item.unsafety {
-            self.unsafe_code.push((Scope::Item(ix), line(token.span)));
+            let of = self.part("of", "impl", &token, 0);
+            self.scopes.push(ix);
+            let site = self.site(SyntaxKind::Unsafe, token.span, vec![of]);
+            self.scopes.pop();
+            self.unsafe_code.push((site, line(token.span)));
         }
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
@@ -626,7 +694,7 @@ impl<'ast> Visit<'ast> for Extractor {
         );
         if let syn::StaticMutability::Mut(token) = &item.mutability {
             self.inside(ix, FxHashSet::default(), |this| {
-                this.site(SyntaxKind::StaticMut, token.span);
+                this.site(SyntaxKind::StaticMut, token.span, Vec::new());
             });
         }
         self.inside(ix, FxHashSet::default(), |this| {
@@ -649,7 +717,7 @@ impl<'ast> Visit<'ast> for Extractor {
 
     fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
         if self.in_function() {
-            self.site(SyntaxKind::LocalUse, item.use_token.span);
+            self.site(SyntaxKind::LocalUse, item.use_token.span, Vec::new());
         }
         let vis = visibility(&item.vis);
         self.use_tree(
@@ -729,73 +797,54 @@ impl<'ast> Visit<'ast> for Extractor {
             self.visit_expr(&field.expr);
         }
         if let Some(rest) = &expr.rest {
-            self.site(style::base(rest), expr.brace_token.span.open());
+            let base = self.part("base", expr_kind(rest), &**rest, 0);
+            self.site(
+                SyntaxKind::StructBase,
+                expr.brace_token.span.open(),
+                vec![base],
+            );
             self.visit_expr(rest);
         }
     }
 
     fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
-        // A match on a value with literals for patterns, a string or a number, needs its
-        // `_`; so does one whose `_` is guarded.
-        // A binding that takes the rest (`err => err`) is a wildcard that names it, as
-        // clippy's `wildcard_enum_match_arm` has it: a lowercase name, as a binding is,
-        // not a unit variant or a constant.
-        // A match on a tuple's or a slice's `_` is of its combinations or lengths, not of
-        // one enum's variants.
-        let needs_rest = expr.arms.iter().any(|arm| {
-            let pat = match &arm.pat {
-                syn::Pat::Reference(reference) => &*reference.pat,
-                pat => pat,
-            };
-            matches!(pat, syn::Pat::Tuple(_) | syn::Pat::Slice(_))
-        });
-        if !needs_rest && !expr.arms.iter().any(|arm| is_literal(&arm.pat)) {
-            for arm in expr.arms.iter().filter(|arm| arm.guard.is_none()) {
-                match &arm.pat {
-                    syn::Pat::Wild(wild) => {
-                        self.site(SyntaxKind::WildcardArm, wild.underscore_token.span);
-                    }
-                    syn::Pat::Ident(binding)
-                        if binding.subpat.is_none()
-                            && binding.by_ref.is_none()
-                            && binding
-                                .ident
-                                .to_string()
-                                .starts_with(|c: char| c.is_lowercase() || c == '_') =>
-                    {
-                        self.site(SyntaxKind::WildcardArm, binding.ident.span());
-                    }
-                    _ => {}
+        let site = self.site(SyntaxKind::Match, expr.match_token.span, Vec::new());
+        self.within(site, |this| {
+            this.visit_expr(&expr.expr);
+            for arm in &expr.arms {
+                let mut parts = vec![this.pattern("pattern", &arm.pat)];
+                if let syn::Pat::Reference(reference) = &arm.pat {
+                    parts.push(this.pattern("deref", dereferenced(&reference.pat)));
                 }
+                if let Some((_, guard)) = &arm.guard {
+                    parts.push(this.part("guard", expr_kind(guard), &**guard, 0));
+                }
+                let mut literals = Vec::new();
+                literals_of(&arm.pat, &mut literals);
+                for literal in literals {
+                    parts.push(this.pattern("literal", literal));
+                }
+                let arm_site = this.site(SyntaxKind::MatchArm, arm.pat.span(), parts);
+                this.within(arm_site, |this| this.visit_arm(arm));
             }
-        }
-        visit::visit_expr_match(self, expr);
-    }
-
-    fn visit_expr_if(&mut self, expr: &'ast syn::ExprIf) {
-        if style::nested_if_let(expr) {
-            self.site(SyntaxKind::NestedIfLet, expr.if_token.span);
-        }
-        visit::visit_expr_if(self, expr);
-    }
-
-    fn visit_local(&mut self, local: &'ast syn::Local) {
-        for kind in style::local(local) {
-            self.site(kind, local.let_token.span);
-        }
-        visit::visit_local(self, local);
+        });
     }
 
     fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
         if let Some(by_ref) = &pat.by_ref {
-            self.site(SyntaxKind::RefBinding, by_ref.span);
+            let binding = self.part("binding", "ident", pat, 0);
+            self.site(SyntaxKind::RefBinding, by_ref.span, vec![binding]);
         }
         visit::visit_pat_ident(self, pat);
     }
 
     fn visit_pat_struct(&mut self, pat: &'ast syn::PatStruct) {
         if let Some(rest) = &pat.rest {
-            self.site(SyntaxKind::RestPattern, rest.dot2_token.spans[0]);
+            self.site(
+                SyntaxKind::RestPattern,
+                rest.dot2_token.spans[0],
+                Vec::new(),
+            );
         }
         self.qualified(pat.qself.as_ref(), &pat.path, PathKind::Value);
         for field in &pat.fields {
@@ -839,9 +888,10 @@ impl<'ast> Visit<'ast> for Extractor {
 
     fn visit_expr_unsafe(&mut self, expr: &'ast syn::ExprUnsafe) {
         self.summary.unsafe_blocks.push(self.scope());
-        self.unsafe_code
-            .push((self.scope(), line(expr.unsafe_token.span)));
-        visit::visit_expr_unsafe(self, expr);
+        let of = self.part("of", "block", &expr.block, expr.block.stmts.len());
+        let site = self.site(SyntaxKind::Unsafe, expr.unsafe_token.span, vec![of]);
+        self.unsafe_code.push((site, line(expr.unsafe_token.span)));
+        self.within(site, |this| visit::visit_expr_unsafe(this, expr));
     }
 
     fn visit_lit(&mut self, lit: &'ast syn::Lit) {
@@ -872,7 +922,7 @@ impl<'ast> Visit<'ast> for Extractor {
     }
 }
 
-impl Extractor {
+impl Extractor<'_> {
     fn macro_arguments(&mut self, mac: &syn::Macro) {
         self.record(&mac.path, PathKind::Macro);
         match Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
@@ -886,7 +936,7 @@ impl Extractor {
     }
 }
 
-impl Extractor {
+impl Extractor<'_> {
     fn trait_item(&mut self, item: &syn::TraitItem, vis: &syn::Visibility) {
         match item {
             syn::TraitItem::Fn(function) => {
@@ -952,22 +1002,77 @@ impl Extractor {
 }
 
 /// Whether `pat` is, or holds, a literal: `"a"`, `1..=9`, `'a' | 'b'`, `(0, _)`.
-fn is_literal(pat: &syn::Pat) -> bool {
+/// The literals `pat` holds, also inside a variant's fields (`Some(b'/')`,
+/// `Token { kind: '!', .. }`), a tuple's, a slice's, and an or-pattern's cases.
+fn literals_of<'p>(pat: &'p syn::Pat, found: &mut Vec<&'p syn::Pat>) {
     match pat {
-        syn::Pat::Lit(_) | syn::Pat::Range(_) => true,
-        syn::Pat::Or(or) => or.cases.iter().any(is_literal),
-        syn::Pat::Paren(paren) => is_literal(&paren.pat),
-        syn::Pat::Reference(reference) => is_literal(&reference.pat),
-        syn::Pat::Tuple(tuple) => tuple.elems.iter().any(is_literal),
-        syn::Pat::Slice(slice) => slice.elems.iter().any(is_literal),
-        // `Some(b'/')`, `Token { kind: '!', .. }`: a literal inside a variant's fields.
-        syn::Pat::TupleStruct(tuple) => tuple.elems.iter().any(is_literal),
-        syn::Pat::Struct(fields) => fields.fields.iter().any(|field| is_literal(&field.pat)),
-        syn::Pat::Ident(ident) => ident
-            .subpat
-            .as_ref()
-            .is_some_and(|(_, subpat)| is_literal(subpat)),
-        _ => false,
+        syn::Pat::Lit(_) | syn::Pat::Range(_) => found.push(pat),
+        syn::Pat::Or(or) => or.cases.iter().for_each(|p| literals_of(p, found)),
+        syn::Pat::Paren(paren) => literals_of(&paren.pat, found),
+        syn::Pat::Reference(reference) => literals_of(&reference.pat, found),
+        syn::Pat::Tuple(tuple) => tuple.elems.iter().for_each(|p| literals_of(p, found)),
+        syn::Pat::Slice(slice) => slice.elems.iter().for_each(|p| literals_of(p, found)),
+        syn::Pat::TupleStruct(tuple) => tuple.elems.iter().for_each(|p| literals_of(p, found)),
+        syn::Pat::Struct(fields) => fields
+            .fields
+            .iter()
+            .for_each(|field| literals_of(&field.pat, found)),
+        syn::Pat::Ident(ident) => {
+            if let Some((_, subpat)) = &ident.subpat {
+                literals_of(subpat, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What a `&` pattern refers to, past every `&`.
+fn dereferenced(pat: &syn::Pat) -> &syn::Pat {
+    match pat {
+        syn::Pat::Reference(reference) => dereferenced(&reference.pat),
+        pat => pat,
+    }
+}
+
+/// A pattern's kind, and how many subpatterns it holds.
+fn pattern_kind(pat: &syn::Pat) -> (&'static str, usize) {
+    match pat {
+        syn::Pat::Wild(_) => ("wild", 0),
+        syn::Pat::Ident(ident) => ("ident", usize::from(ident.subpat.is_some())),
+        syn::Pat::Lit(_) => ("lit", 0),
+        syn::Pat::Range(_) => ("range", 0),
+        syn::Pat::Path(_) => ("path", 0),
+        syn::Pat::Tuple(tuple) => ("tuple", tuple.elems.len()),
+        syn::Pat::TupleStruct(tuple) => ("tuple_struct", tuple.elems.len()),
+        syn::Pat::Struct(fields) => ("struct", fields.fields.len()),
+        syn::Pat::Slice(slice) => ("slice", slice.elems.len()),
+        syn::Pat::Or(or) => ("or", or.cases.len()),
+        syn::Pat::Reference(_) => ("reference", 1),
+        syn::Pat::Paren(_) => ("paren", 1),
+        syn::Pat::Rest(_) => ("rest", 0),
+        syn::Pat::Macro(_) => ("macro", 0),
+        syn::Pat::Type(_) => ("type", 1),
+        syn::Pat::Const(_) => ("const", 0),
+        _ => ("other", 0),
+    }
+}
+
+/// An expression's kind: `call`, `path`, `method_call`.
+fn expr_kind(expr: &syn::Expr) -> &'static str {
+    match expr {
+        syn::Expr::Call(_) => "call",
+        syn::Expr::MethodCall(_) => "method_call",
+        syn::Expr::Path(_) => "path",
+        syn::Expr::Field(_) => "field",
+        syn::Expr::Struct(_) => "struct",
+        syn::Expr::Macro(_) => "macro",
+        syn::Expr::Lit(_) => "lit",
+        syn::Expr::Binary(_) => "binary",
+        syn::Expr::Unary(_) => "unary",
+        syn::Expr::Reference(_) => "reference",
+        syn::Expr::Paren(_) => "paren",
+        syn::Expr::Let(_) => "let",
+        _ => "other",
     }
 }
 
@@ -1014,45 +1119,60 @@ mod tests {
         assert_eq!(s.items[4].line, 3);
     }
 
-    fn syntax(source: &str) -> Vec<(SyntaxKind, u32)> {
+    /// Each construct as `kind@line role=node:text/children ... in <outer>`.
+    fn syntax(source: &str) -> Vec<String> {
         summary(source)
             .syntax
             .iter()
-            .map(|site| (site.kind, site.line))
+            .map(|site| {
+                let parts: Vec<String> = site
+                    .parts
+                    .iter()
+                    .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
+                    .collect();
+                let outer = site.outer.map_or_else(String::new, |o| format!(" in {o}"));
+                format!(
+                    "{}@{}{}{outer}",
+                    site.kind.as_str(),
+                    site.line,
+                    parts.concat()
+                )
+            })
             .collect()
     }
 
     #[test]
-    fn a_wildcard_arm_is_one_that_could_name_a_variant() {
+    fn a_match_arm_has_its_pattern_guard_and_literals_in_its_match() {
         let found = syntax(
-            "fn f(o: Ordering, n: u8, s: &str) {\n\
+            "fn f(o: Ordering, n: u8) {\n\
              match o { Ordering::Less => {}, _ => {} }\n\
-             match n { 0 | 1 => {}, _ => {} }\n\
-             match s { \"a\" => {}, _ => {} }\n\
-             match (o, n) { (Ordering::Less, 0) => {}, _ => {} }\n\
-             match o { Ordering::Less => {}, _ if n > 1 => {}, _ => {} }\n\
-             match o { Ordering::Less => {}, other => drop(other) }\n\
-             match s.chars().next() { Some('a') => {}, _ => {} }\n\
-             match (o, o) { (Ordering::Less, Ordering::Less) => {}, _ => {} }\n\
-             match o { Ordering::Less if n > 1 => {}, _ => {} }\n\
-             match &[n][..] { &[a] => {}, _ => {} }\n\
-             match o { Ordering::Less => {}, Greater => {}, ref other => {} }\n\
+             match n { 0 | 1 if n > 0 => {}, other => {} }\n\
+             match &[n][..] { &[a] => {}, ref all => {} }\n\
+             match o { Some(b'/') => {}, Greater => {} }\n\
              }",
         );
         assert_eq!(
             found,
             [
-                (SyntaxKind::WildcardArm, 2),
-                (SyntaxKind::WildcardArm, 6),
-                (SyntaxKind::WildcardArm, 7),
-                (SyntaxKind::WildcardArm, 10),
-                (SyntaxKind::RefBinding, 12)
+                "match@2",
+                "match_arm@2 pattern=path:Ordering::Less/0 in 0",
+                "match_arm@2 pattern=wild:_/0 in 0",
+                "match@3",
+                "match_arm@3 pattern=or:0 | 1/2 guard=binary:n > 0/0 literal=lit:0/0 literal=lit:1/0 in 3",
+                "match_arm@3 pattern=ident:other/0 in 3",
+                "match@4",
+                "match_arm@4 pattern=reference:&[a]/1 deref=slice:[a]/1 in 6",
+                "match_arm@4 pattern=ident:ref all/0 in 6",
+                "ref_binding@4 binding=ident:ref all/0 in 8",
+                "match@5",
+                "match_arm@5 pattern=tuple_struct:Some(b'/')/1 literal=lit:b'/'/0 in 10",
+                "match_arm@5 pattern=ident:Greater/0 in 10",
             ]
         );
     }
 
     #[test]
-    fn unsafe_is_documented_by_a_safety_comment_in_the_comments_right_above() {
+    fn unsafe_has_the_comments_on_its_line_and_right_above_it() {
         let found = syntax(
             "fn f() {\n\
              // SAFETY: the pointer is\n\
@@ -1064,15 +1184,27 @@ mod tests {
              let c = unsafe { g() }; // SAFETY: as above.\n\
              }",
         );
-        assert_eq!(found, [(SyntaxKind::UndocumentedUnsafe, 7)]);
+        assert_eq!(
+            found,
+            [
+                "unsafe@4 of=block:{ g() }/1 comment=comment:valid for the call./0 comment=comment:SAFETY: the pointer is/0",
+                "unsafe@7 of=block:{ g() }/1",
+                "unsafe@8 of=block:{ g() }/1 comment=comment:SAFETY: as above./0",
+            ]
+        );
     }
 
     #[test]
-    fn a_glob_import_is_one_of_anything_but_a_prelude() {
+    fn a_glob_use_has_its_path() {
         let found = syntax("use a::*;\nuse rayon::prelude::*;\nuse b::{c::*, prelude::*};");
         assert_eq!(
             found,
-            [(SyntaxKind::GlobImport, 1), (SyntaxKind::GlobImport, 3)]
+            [
+                "glob_use@1 path=path:a/1",
+                "glob_use@2 path=path:rayon::prelude/2",
+                "glob_use@3 path=path:b::c/2",
+                "glob_use@3 path=path:b::prelude/2",
+            ]
         );
     }
 

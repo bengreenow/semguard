@@ -3,5 +3,6 @@
 % anti-slop: "stubs and placeholders presented as finished work". The method compiles
 % and fails when it's called.
 unwritten("UnsupportedOperationException"). unwritten("RuntimeException"). unwritten("IllegalStateException").
-java:syntax(T, _, throw, File, Line), java:syntax_part(T, type, _, Type, _), unwritten(Type),
-java:syntax_part(T, message, _, Message, _), matchesRegex(Message, "(?i)(not (yet )?implemented|todo|implement me)")
+found(File, Line) :- java:syntax(T, _, throw, File, Line), java:syntax_part(T, type, _, Type, _), unwritten(Type),
+  java:syntax_part(T, message, _, Message, _), matchesRegex(Message, "(?i)(not (yet )?implemented|todo|implement me)").
+found(File, Line)

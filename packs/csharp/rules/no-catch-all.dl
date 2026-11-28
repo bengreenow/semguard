@@ -3,4 +3,10 @@
 % A catch-all hides the bug you didn't expect. Aaronontheweb's csharp-coding-standards;
 % dotnet/skills: "`catch { throw; }` — use `when` guard or let exceptions propagate". A
 % filter (`when`) is left alone.
-cs:syntax(_, S, catch_all, File, Line), !csharp_test(S)
+typed(C) :- cs:syntax_part(C, type, _, _, _).
+filtered(C) :- cs:syntax_part(C, filter, _, _, _).
+everything(C) :- cs:syntax(C, _, catch, _, _), !typed(C).
+everything(C) :- cs:syntax_part(C, type, _, "Exception", _).
+everything(C) :- cs:syntax_part(C, type, _, "System.Exception", _).
+found(S, File, Line) :- cs:syntax(C, S, catch, File, Line), everything(C), !filtered(C), !csharp_test(S).
+found(S, File, Line)

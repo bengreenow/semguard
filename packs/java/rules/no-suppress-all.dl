@@ -2,5 +2,6 @@
 %
 % Checkstyle's SuppressWarnings check: suppressing everything silences the warning about
 % the next mistake too.
-java:syntax(A, _, annotation, File, Line), java:syntax_part(A, name, _, "SuppressWarnings", _),
-java:syntax_part(A, arguments, _, "(\"all\")", _)
+found(File, Line) :- java:syntax_part(A, name, _, "SuppressWarnings", _), java:syntax(A, _, annotation, File, Line),
+  java:syntax_part(A, arguments, _, "(\"all\")", _).
+found(File, Line)

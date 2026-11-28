@@ -232,6 +232,8 @@ pub struct Site {
     pub kind: String,
     pub line: u32,
     pub parts: Vec<Part>,
+    /// The innermost construct it's written in, by its index in [`FileSummary::sites`].
+    pub outer: Option<u32>,
 }
 
 /// A part of a construct, as written: a `catch`'s `type`, `name` or `body`.
@@ -244,8 +246,7 @@ pub struct Part {
     /// Its text, with its runs of whitespace one space, if it's written on one line;
     /// empty if it spans lines (a body is known by its size).
     pub text: String,
-    /// How many named nodes it holds, comments with them: 0 for `{}`, 1 for
-    /// `{ // why }`.
+    /// How many named nodes it holds, but comments: 0 for `{}` and `{ // why }`.
     pub children: u32,
 }
 

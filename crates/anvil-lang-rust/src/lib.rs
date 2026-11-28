@@ -13,7 +13,6 @@ pub mod comments;
 pub mod extract;
 pub mod resolve;
 pub use resolve::MethodCallSite;
-mod style;
 pub mod summary;
 mod syntax;
 pub mod workspace;
@@ -237,8 +236,18 @@ pub const RELATIONS: &[Relation] = &[
     ),
     Relation::new(
         "rust:syntax",
-        &["S", "Kind", "File", "Line"],
-        "How code is written in `S` (a function or module), where a rule about style asks (`wildcard_arm`, `glob_import`, ...).",
+        &["Site", "S", "Kind", "File", "Line"],
+        "A construct of Rust written in `S` (a function or module), by its kind (`match_arm`, `glob_use`, `unsafe`, ...): what's written, never a verdict on it.",
+    ),
+    Relation::new(
+        "rust:syntax_part",
+        &["Site", "Role", "Node", "Text", "Children"],
+        "A part of construct `Site` by its role (`pattern`, `guard`, `literal`, `path`, `base`, `comment`): its kind of node (`wild`, `ident`, `call`), its text if on one line (else empty), and how many nodes it holds.",
+    ),
+    Relation::new(
+        "rust:syntax_in",
+        &["Site", "Outer"],
+        "Construct `Site` is written in construct `Outer`, the innermost around it: a `match_arm` in its `match`.",
     ),
     Relation::new(
         "rust:comment",

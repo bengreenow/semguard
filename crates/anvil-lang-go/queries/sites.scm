@@ -6,13 +6,20 @@
 (package_clause
   (package_identifier) @package.name) @site.package
 
-; `if err != nil { ... }`: its condition, and its body by its size.
+; `if err != nil { ... }`: its condition, its body by its size, and each comment in it.
 (if_statement
   condition: (_) @if.condition
   consequence: (block) @if.body) @site.if
 
-; `interface{ ... }`: its body by its size.
+(if_statement
+  consequence: (block
+    (comment) @if.comment)) @site.if
+
+; `interface{ ... }`: its body by its size, and each comment in it.
 (interface_type) @site.interface @interface.body
+
+(interface_type
+  (comment) @interface.comment) @site.interface
 
 ; A type named: `any`, `Store`, but not a package's (`http.Client`).
 (type_identifier) @site.type_name @type_name.name

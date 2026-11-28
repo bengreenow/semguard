@@ -10,14 +10,18 @@
   (modifiers
     _ @method.modifier)) @site.method
 
-; `catch (IOException | Error e) { ... }`: each type it catches, its variable, and its
-; body by its size.
+; `catch (IOException | Error e) { ... }`: each type it catches, its variable, its body
+; by its size, and each comment in it.
 (catch_clause
   (catch_formal_parameter
     (catch_type
       (_) @catch.type)
     name: (identifier) @catch.name)
   body: (block) @catch.body) @site.catch
+
+(catch_clause
+  body: (block
+    [(line_comment) (block_comment)] @catch.comment)) @site.catch
 
 ; `throws Exception, IOException`: each type a method says it throws.
 (throws

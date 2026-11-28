@@ -136,20 +136,29 @@ fn a_python_summary_has_its_declarations_and_patterns() {
     assert_eq!(save.modifiers, ["async"]);
     assert_eq!(save.params[1].name, "*args");
     assert_eq!(save.nesting, 3, "a `for` in an `if` in a `try`");
-    let sites: Vec<(&str, u32)> = summary
+    let sites: Vec<String> = summary
         .sites
         .iter()
-        .map(|s| (s.kind.as_str(), s.line))
+        .map(|site| {
+            let parts: Vec<String> = site
+                .parts
+                .iter()
+                .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
+                .collect();
+            format!("{}@{}{}", site.kind, site.line, parts.concat())
+        })
         .collect();
     assert_eq!(
         sites,
         [
-            ("star_import", 4),
-            ("mutable_default", 15),
-            ("broad_except", 24),
-            ("empty_except", 24),
-            ("not_implemented", 29),
-            ("assert", 37),
+            "star_import@4 module=module:helpers/0",
+            "default@15 value=list:[]/0",
+            "function_body@15 body=block:/2 first=assign:self.path = path/0",
+            "function_body@19 body=block:/3 first=try:/0",
+            "except@24 type=name:Exception/0 statement=pass:pass/0",
+            "function_body@29 body=block:/1 first=raise:raise NotImplementedError/0",
+            r#"function_body@33 body=block:/3 first=assign:store = Store("x")/0"#,
+            "assert@37",
         ]
     );
     let imports: Vec<(String, Option<&str>, bool, u32)> = summary

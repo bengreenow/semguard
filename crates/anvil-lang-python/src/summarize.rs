@@ -12,7 +12,7 @@ use std::ops::Range;
 use anvil_graph::comments::{self, Lines};
 use anvil_lang::extract::{Binds, Extractor, Span, squash};
 use anvil_lang::summary::{
-    Comment, CommentKind, DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown,
+    Comment, CommentKind, DeclIx, DeclKind, FileSummary, Import, NameUse, Part, Unknown,
 };
 use ruff_python_ast::token::{TokenKind, Tokens};
 use ruff_python_ast::visitor::{self, Visitor};
@@ -23,28 +23,20 @@ use ruff_python_parser::{Mode, ParseOptions, parse_unchecked};
 use ruff_text_size::{Ranged, TextRange};
 use rustc_hash::FxHashSet;
 
-/// What `py:syntax` has: how Python is written where a rule may care.
+/// What `py:syntax` has: Python's constructs, with their parts (RFD0018).
 pub const SITES: &[&str] = &[
-    // `except:`
-    "bare_except",
-    // `except Exception:`, `except BaseException:`
-    "broad_except",
-    // an `except` whose body is only `pass` or `...`
-    "empty_except",
-    // `def f(items=[])`: a default of a list, dict or set, shared by every call
-    "mutable_default",
-    // `from x import *`
+    // `except E:`: each `type` it catches, and each `statement` of its body
+    "except",
+    // a parameter's default: its `value`
+    "default",
+    // a function's body, past its docstring: its `body` by its size, and its `first`
+    // statement
+    "function_body",
+    // `from x import *`: its `module`
     "star_import",
-    // `global x`
     "global",
-    // `nonlocal x`
     "nonlocal",
-    // `assert x`, which `python -O` removes
     "assert",
-    // a function whose body (past its docstring) is only `pass` or `...`, or nothing
-    "placeholder_body",
-    // a function whose body (past its docstring) is only `raise NotImplementedError`
-    "not_implemented",
 ];
 
 /// The summary of the Python file `text`.
@@ -123,12 +115,29 @@ impl<'a> Visitor<'a> for Walker<'_, '_> {
 }
 
 impl<'t> Walker<'t, '_> {
+    /// The source at `range`, as the part `role` of a construct: of the kind `kind`,
+    /// holding `children`.
+    fn part(&self, role: &str, kind: &str, range: TextRange, children: u32) -> Part {
+        let written = self.text_of(range).trim_end();
+        Part {
+            role: role.to_owned(),
+            node: kind.to_owned(),
+            text: if written.contains('\n') {
+                String::new()
+            } else {
+                squash(written)
+            },
+            children,
+        }
+    }
+
     fn span(&self, range: TextRange) -> Span {
         let line = self.lines.line_of(range.start().to_usize());
         let last = self.lines.line_of(range.end().to_usize());
         Span {
             line,
             lines: last.saturating_sub(line) + 1,
+            bytes: (range.start().to_u32(), range.end().to_u32()),
         }
     }
 
@@ -193,11 +202,18 @@ impl<'t> Walker<'t, '_> {
                 self.block(&attempt.finalbody);
             }
             Stmt::Assert(_) => {
-                self.x.site("assert", self.span(stmt.range()), Vec::new());
+                self.x
+                    .site("assert", self.span(stmt.range()), Vec::new(), None);
                 visitor::walk_stmt(self, stmt);
             }
-            Stmt::Global(_) => self.x.site("global", self.span(stmt.range()), Vec::new()),
-            Stmt::Nonlocal(_) => self.x.site("nonlocal", self.span(stmt.range()), Vec::new()),
+            Stmt::Global(_) => {
+                self.x
+                    .site("global", self.span(stmt.range()), Vec::new(), None);
+            }
+            Stmt::Nonlocal(_) => {
+                self.x
+                    .site("nonlocal", self.span(stmt.range()), Vec::new(), None);
+            }
             Stmt::Return(_) | Stmt::Delete(_) | Stmt::Raise(_) | Stmt::Expr(_) => {
                 visitor::walk_stmt(self, stmt);
             }
@@ -322,11 +338,13 @@ impl<'t> Walker<'t, '_> {
             if let Some(annotation) = &param.parameter.annotation {
                 self.visit_annotation(annotation);
             }
-            if param.default.is_some_and(is_mutable) {
+            if let Some(default) = &param.default {
+                let value = self.part("value", expr_kind(default), default.range(), 0);
                 self.x.site(
-                    "mutable_default",
+                    "default",
                     self.span(param.parameter.range),
-                    Vec::new(),
+                    vec![value],
+                    None,
                 );
             }
         }
@@ -334,10 +352,17 @@ impl<'t> Walker<'t, '_> {
             self.visit_annotation(returns);
         }
         let body = self.docstring(&function.body);
-        if let Some(placeholder) = placeholder(body) {
-            self.x
-                .site(placeholder, self.span(function.name.range), Vec::new());
+        let mut parts = vec![Part {
+            role: "body".to_owned(),
+            node: "block".to_owned(),
+            text: String::new(),
+            children: u32::try_from(body.len()).unwrap_or(u32::MAX),
+        }];
+        if let Some(first) = body.first() {
+            parts.push(self.part("first", stmt_kind(first), first.range(), 0));
         }
+        self.x
+            .site("function_body", self.span(function.name.range), parts, None);
         self.visit_body(body);
         self.x.leave();
     }
@@ -401,7 +426,13 @@ impl<'t> Walker<'t, '_> {
         for alias in &import.names {
             let name = alias.name.as_str();
             if name == "*" {
-                self.x.site("star_import", span, Vec::new());
+                let from = Part {
+                    role: "module".to_owned(),
+                    node: "module".to_owned(),
+                    text: format!("{}{}", ".".repeat(import.level as usize), module.join(".")),
+                    children: 0,
+                };
+                self.x.site("star_import", span, vec![from], None);
                 self.x.import(Import {
                     path: module.clone(),
                     alias: None,
@@ -428,17 +459,22 @@ impl<'t> Walker<'t, '_> {
         let ExceptHandler::ExceptHandler(handler) = handler;
         self.x.deepen();
         let span = self.span(handler.range);
-        match &handler.type_ {
-            None => self.x.site("bare_except", span, Vec::new()),
-            Some(caught) => {
-                if is_broad(caught) {
-                    self.x.site("broad_except", span, Vec::new());
-                }
-                self.visit_expr(caught);
+        let mut parts = Vec::new();
+        if let Some(caught) = &handler.type_ {
+            let types = match &**caught {
+                Expr::Tuple(tuple) => tuple.elts.iter().collect(),
+                caught => vec![caught],
+            };
+            for ty in types {
+                parts.push(self.part("type", expr_kind(ty), ty.range(), 0));
             }
         }
-        if handler.body.iter().all(is_nothing) {
-            self.x.site("empty_except", span, Vec::new());
+        for statement in &handler.body {
+            parts.push(self.part("statement", stmt_kind(statement), statement.range(), 0));
+        }
+        self.x.site("except", span, parts, None);
+        if let Some(caught) = &handler.type_ {
+            self.visit_expr(caught);
         }
         if let Some(name) = &handler.name {
             self.store(name.as_str(), name.range);
@@ -725,60 +761,46 @@ fn dotted(name: &str) -> Vec<String> {
     name.split('.').map(str::to_owned).collect()
 }
 
-/// Whether a default of `expr` is made once and shared by every call that mutates it.
-fn is_mutable(expr: &Expr) -> bool {
+/// An expression's kind, as Ruff names it: `name`, `call`, `list`, `list_comp`.
+fn expr_kind(expr: &Expr) -> &'static str {
     match expr {
-        Expr::List(_)
-        | Expr::Dict(_)
-        | Expr::Set(_)
-        | Expr::ListComp(_)
-        | Expr::DictComp(_)
-        | Expr::SetComp(_) => true,
-        Expr::Call(call) => matches!(
-            &*call.func,
-            Expr::Name(name) if matches!(name.id.as_str(), "list" | "dict" | "set" | "defaultdict")
-        ),
-        _ => false,
+        Expr::Name(_) => "name",
+        Expr::Attribute(_) => "attribute",
+        Expr::Call(_) => "call",
+        Expr::List(_) => "list",
+        Expr::Dict(_) => "dict",
+        Expr::Set(_) => "set",
+        Expr::Tuple(_) => "tuple",
+        Expr::ListComp(_) => "list_comp",
+        Expr::DictComp(_) => "dict_comp",
+        Expr::SetComp(_) => "set_comp",
+        Expr::Generator(_) => "generator",
+        Expr::StringLiteral(_) => "string",
+        Expr::NumberLiteral(_) => "number",
+        Expr::BooleanLiteral(_) => "boolean",
+        Expr::NoneLiteral(_) => "none",
+        Expr::EllipsisLiteral(_) => "ellipsis",
+        Expr::Lambda(_) => "lambda",
+        _ => "other",
     }
 }
 
-/// Whether `caught` catches every exception: `Exception`, `BaseException`, or a tuple
-/// with one.
-fn is_broad(caught: &Expr) -> bool {
-    match caught {
-        Expr::Tuple(tuple) => tuple.elts.iter().any(is_broad),
-        _ => chain(caught).is_some_and(|path| {
-            path.last()
-                .is_some_and(|last| matches!(last.as_str(), "Exception" | "BaseException"))
-        }),
-    }
-}
-
-/// Whether `stmt` does nothing: `pass`, `...`.
-fn is_nothing(stmt: &Stmt) -> bool {
+/// A statement's kind, as Ruff names it: `pass`, `expr`, `raise`, `return`.
+fn stmt_kind(stmt: &Stmt) -> &'static str {
     match stmt {
-        Stmt::Pass(_) => true,
-        Stmt::Expr(statement) => statement.value.is_ellipsis_literal_expr(),
-        _ => false,
-    }
-}
-
-/// The site of a function's `body` (past its docstring) if it only stands in for one:
-/// `placeholder_body` for nothing, `pass` or `...`; `not_implemented` for
-/// `raise NotImplementedError`.
-fn placeholder(body: &[Stmt]) -> Option<&'static str> {
-    match body {
-        [] => Some("placeholder_body"),
-        [Stmt::Raise(raise)] => {
-            let raised = match raise.exc.as_deref()? {
-                Expr::Call(call) => &*call.func,
-                other => other,
-            };
-            let not_implemented =
-                matches!(raised, Expr::Name(name) if name.id.as_str() == "NotImplementedError");
-            not_implemented.then_some("not_implemented")
-        }
-        [only] => is_nothing(only).then_some("placeholder_body"),
-        _ => None,
+        Stmt::Pass(_) => "pass",
+        Stmt::Expr(_) => "expr",
+        Stmt::Raise(_) => "raise",
+        Stmt::Return(_) => "return",
+        Stmt::Assign(_) | Stmt::AugAssign(_) | Stmt::AnnAssign(_) => "assign",
+        Stmt::If(_) => "if",
+        Stmt::For(_) => "for",
+        Stmt::While(_) => "while",
+        Stmt::Try(_) => "try",
+        Stmt::With(_) => "with",
+        Stmt::FunctionDef(_) => "function",
+        Stmt::ClassDef(_) => "class",
+        Stmt::Import(_) | Stmt::ImportFrom(_) => "import",
+        _ => "other",
     }
 }

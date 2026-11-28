@@ -9,3 +9,13 @@ py_test(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)tests?/|(^|/)test
 % or `noxfile.py`, or a file under scripts, examples, benchmarks, tools, bin, docs or
 % docs_src.
 py_script(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)(__main__|manage|setup|noxfile)[.]py$|(^|/)(scripts?|examples?|benchmarks?|tools?|bin|docs|docs_src)/").
+
+% An `except:` that names no type, which catches `KeyboardInterrupt` and `SystemExit`.
+py_bare_except(E) :- py:syntax(E, _, except, _, _), !py_typed_except(E).
+py_typed_except(E) :- py:syntax_part(E, type, _, _, _).
+
+% `except Exception:`, `except BaseException:`, also among a tuple's.
+py_broad_except(E) :- py:syntax_part(E, type, _, Type, _), matchesRegex(Type, "(^|[.])(Exception|BaseException)$").
+
+% An `except` whose body does something: a statement but `pass` and `...`.
+py_handles(E) :- py:syntax_part(E, statement, Kind, Text, _), Kind != "pass", Text != "...".

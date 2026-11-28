@@ -3,4 +3,9 @@
 % twostraws' Swift Concurrency Pro: "Never create a `Task` inside a SwiftUI
 % `onAppear()`. Use the `.task()` modifier instead, because it handles cancellation on
 % disappear automatically." AvdLee says the same.
-swift:syntax(_, _, task_in_on_appear, File, Line)
+% Up from each `Task { }`, through what it's in.
+up(T, O) :- swift:syntax_part(T, name, _, "Task", _), swift:syntax_in(T, O).
+up(T, O) :- up(T, M), swift:syntax_in(M, O).
+in_on_appear(T) :- up(T, O), swift:syntax_part(O, name, _, "onAppear", _).
+found(File, Line) :- in_on_appear(T), swift:syntax(T, _, call, File, Line).
+found(File, Line)

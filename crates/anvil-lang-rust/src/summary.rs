@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -270,76 +270,83 @@ impl LiteralKind {
     }
 }
 
-/// Where code is written a way some rule about style asks about.
+/// A construct of Rust, as `rust:syntax` has it: what's written, never a verdict on it
+/// (RFD0018). A `match_arm` with its pattern, not a "wildcard arm".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyntaxSite {
     pub scope: Scope,
     pub kind: SyntaxKind,
     pub line: u32,
+    pub parts: Vec<Part>,
+    /// The innermost construct it's written in, by its index in [`FileSummary::syntax`]:
+    /// a `match_arm`'s `match`.
+    pub outer: Option<u32>,
+}
+
+/// A part of a construct, as written: a `match_arm`'s `pattern` or `guard`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Part {
+    /// What it is of its construct: `pattern`, `guard`, `comment`.
+    pub role: String,
+    /// Its kind of node: `wild`, `ident`, `tuple_struct`, `call`.
+    pub node: String,
+    /// Its text, with its runs of whitespace one space, if it's written on one line;
+    /// empty if it spans lines.
+    pub text: String,
+    /// How many nodes it holds: a pattern's subpatterns, a block's statements.
+    pub children: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SyntaxKind {
-    /// A `match` arm whose pattern is `_`, unguarded, in a match whose other arms
-    /// match no literal: a match on an enum that could name every variant.
-    WildcardArm,
+    /// A `match`; its arms are `match_arm`s in it.
+    Match,
+    /// A `match` arm: its `pattern` (and `deref`, what a `&` pattern refers to), its
+    /// `guard`, and each `literal` its pattern holds (`Some(b'/')`).
+    MatchArm,
     /// A `use` inside a function.
     LocalUse,
-    /// A struct expression filled from another value: `S { a, ..base }`.
+    /// A `use` of every name in its `path`: `use a::*`.
+    GlobUse,
+    /// A struct expression filled from its `base`: `S { a, ..base }`.
     StructBase,
-    /// One filled from its type's default: `..Default::default()`, `..S::default()`.
-    DefaultBase,
-    /// An `if let` whose body is only another `if let`, neither with an `else`.
-    NestedIfLet,
-    /// A `ref` or `ref mut` binding.
+    /// A `ref` or `ref mut` binding, by its `binding`.
     RefBinding,
-    /// A `let` with a type annotation.
-    LetType,
-    /// A `let ... else`.
-    LetElse,
     /// A struct pattern that ignores the rest of the fields: `S { a, .. }`.
     RestPattern,
-    /// A `use` of every name in a path: `use a::*`, but not `use a::prelude::*`.
-    GlobImport,
     /// A `static mut`.
     StaticMut,
-    /// An `unsafe` block or `unsafe impl` without a `SAFETY` comment on its line or in
-    /// the lines of comment right above it.
-    UndocumentedUnsafe,
+    /// An `unsafe` block or `unsafe impl` (`of`), with each line of `comment` on its
+    /// line and in the comments right above it.
+    Unsafe,
 }
 
 impl SyntaxKind {
     /// Every kind.
-    pub const ALL: [Self; 12] = [
-        Self::WildcardArm,
+    pub const ALL: [Self; 9] = [
+        Self::Match,
+        Self::MatchArm,
         Self::LocalUse,
+        Self::GlobUse,
         Self::StructBase,
-        Self::DefaultBase,
-        Self::NestedIfLet,
         Self::RefBinding,
-        Self::LetType,
-        Self::LetElse,
         Self::RestPattern,
-        Self::GlobImport,
         Self::StaticMut,
-        Self::UndocumentedUnsafe,
+        Self::Unsafe,
     ];
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::WildcardArm => "wildcard_arm",
+            Self::Match => "match",
+            Self::MatchArm => "match_arm",
             Self::LocalUse => "local_use",
+            Self::GlobUse => "glob_use",
             Self::StructBase => "struct_base",
-            Self::DefaultBase => "default_base",
-            Self::NestedIfLet => "nested_if_let",
             Self::RefBinding => "ref_binding",
-            Self::LetType => "let_type",
-            Self::LetElse => "let_else",
             Self::RestPattern => "rest_pattern",
-            Self::GlobImport => "glob_import",
             Self::StaticMut => "static_mut",
-            Self::UndocumentedUnsafe => "undocumented_unsafe",
+            Self::Unsafe => "unsafe",
         }
     }
 }

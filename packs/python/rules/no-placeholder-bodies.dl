@@ -10,6 +10,11 @@
 abstract(F) :- py:modifier(F, M), matchesRegex(M, "^@(abc[.])?abstract(method|property|classmethod|staticmethod)$|^@(typing[.])?overload$").
 in_interface(F) :- parent(F, C), py:inherits(C, Name, _), matchesRegex(Name, "^(typing[.]|typing_extensions[.])?Protocol$|^(abc[.])?ABC$").
 explained(F) :- defined_at(F, File, Start), py:lines(F, N), py:comment(_, _, Text, File, At), At >= Start, At < (Start + N), notMatchesRegex(Text, "(?i)^(todo|fixme|xxx|tbd)\b|\bimplement").
-placeholder(F, File, Line) :- py:syntax(_, F, placeholder_body, File, Line).
-placeholder(F, File, Line) :- py:syntax(_, F, not_implemented, File, Line), symbol(F, function, _).
+placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 0).
+placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 1),
+  py:syntax_part(B, first, pass, _, _).
+placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 1),
+  py:syntax_part(B, first, expr, "...", _).
+placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 1),
+  py:syntax_part(B, first, raise, Raise, _), matchesRegex(Raise, "^raise NotImplementedError([(].*[)])?$"), symbol(F, function, _).
 placeholder(F, File, Line), !abstract(F), !in_interface(F), !explained(F), !py_test(F)

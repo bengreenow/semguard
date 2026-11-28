@@ -2,4 +2,5 @@
 %
 % It turns the compiler off for every use. Aaronontheweb's csharp-coding-standards:
 % "Avoid Reflection-Based Metaprogramming".
-cs:syntax(_, _, dynamic, File, Line)
+found(File, Line) :- cs:syntax_part(T, name, _, "dynamic", _), cs:syntax(T, _, type_name, File, Line).
+found(File, Line)

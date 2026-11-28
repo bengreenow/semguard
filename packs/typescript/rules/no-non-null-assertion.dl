@@ -3,4 +3,4 @@
 % A non-null assertion is an `as` that crashes later. poteto's ts-best-practices, on the
 % narrowing hierarchy: casts are the last resort. desloppify: "Non-null assertions
 % (!.)".
-ts:syntax(_, non_null_assertion, File, Line)
+ts:syntax(_, _, non_null_assertion, File, Line)

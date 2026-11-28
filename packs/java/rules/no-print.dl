@@ -2,4 +2,5 @@
 % found.
 %
 % PMD's SystemPrintln. Output left from debugging; a library hands its caller what it has.
-java:call(S, Callee, _, File, Line), java_print(Callee), !java_test(S), !java_main_file(File)
+found(S, File, Line) :- java:call(S, Callee, _, File, Line), java_print(Callee), !java_test(S), !java_main_file(File).
+found(S, File, Line)

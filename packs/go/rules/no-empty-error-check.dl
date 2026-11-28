@@ -2,5 +2,7 @@
 %
 % Effective Go: errors are values to handle. An empty check reads as handled and drops
 % it.
-go:syntax(If, _, if, File, Line), go:syntax_part(If, condition, binary_expression, Condition, _),
-matchesRegex(Condition, "^[A-Za-z_][A-Za-z_0-9]* [!=]= nil$"), go:syntax_part(If, body, _, _, 0)
+said(S) :- go:syntax_part(S, comment, _, _, _).
+found(File, Line) :- go:syntax(If, _, if, File, Line), go:syntax_part(If, condition, binary_expression, Condition, _),
+  matchesRegex(Condition, "^[A-Za-z_][A-Za-z_0-9]* [!=]= nil$"), go:syntax_part(If, body, _, _, 0), !said(If).
+found(File, Line)

@@ -20,6 +20,8 @@ pub struct Span {
     pub line: u32,
     /// How many.
     pub lines: u32,
+    /// Where it starts and ends in the file's text, in bytes.
+    pub bytes: (u32, u32),
 }
 
 /// What the names a declaration's body binds are.
@@ -45,11 +47,11 @@ struct Frame {
 pub struct Extractor<'t> {
     pub text: &'t str,
     pub summary: FileSummary,
+    /// Where each declaration starts and ends, in bytes: what a construct is in.
+    pub decl_bytes: Vec<(u32, u32)>,
     frames: Vec<Frame>,
     /// The C# namespace the walk is in.
     pub namespace: Option<String>,
-    /// The callees of the calls whose arguments the walk is in, innermost last.
-    pub inside_calls: Vec<String>,
     depth: u32,
 }
 
@@ -58,6 +60,7 @@ impl<'t> Extractor<'t> {
         Self {
             text,
             summary: FileSummary::default(),
+            decl_bytes: Vec::new(),
             frames: vec![Frame {
                 decl: None,
                 depth: 0,
@@ -65,7 +68,6 @@ impl<'t> Extractor<'t> {
                 locals: FxHashSet::default(),
             }],
             namespace: None,
-            inside_calls: Vec::new(),
             depth: 0,
         }
     }
@@ -101,6 +103,7 @@ impl<'t> Extractor<'t> {
         let at = at.into();
         let ix = DeclIx::try_from(self.summary.decls.len()).unwrap_or(DeclIx::MAX);
         let top = self.scope().is_none();
+        self.decl_bytes.push(at.bytes);
         self.summary.decls.push(Decl {
             kind,
             name: name.to_owned(),
@@ -252,21 +255,24 @@ impl<'t> Extractor<'t> {
         });
     }
 
-    /// Whether the walk is in the arguments of a call of one of `callees`.
-    pub fn is_inside_call(&self, callees: &[&str]) -> bool {
-        self.inside_calls
-            .iter()
-            .any(|callee| callees.contains(&callee.as_str()))
-    }
-
     /// The construct `kind` written `at`, with its `parts` (RFD0018).
-    pub fn site(&mut self, kind: &str, at: impl Into<Span>, parts: Vec<Part>) {
+    /// Its index in the summary's sites.
+    pub fn site(
+        &mut self,
+        kind: &str,
+        at: impl Into<Span>,
+        parts: Vec<Part>,
+        outer: Option<u32>,
+    ) -> u32 {
+        let ix = u32::try_from(self.summary.sites.len()).unwrap_or(u32::MAX);
         self.summary.sites.push(Site {
             scope: self.scope(),
             kind: kind.to_owned(),
             line: at.into().line,
             parts,
+            outer,
         });
+        ix
     }
 
     pub fn import(&mut self, import: Import) {

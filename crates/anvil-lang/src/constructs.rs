@@ -17,6 +17,8 @@ pub struct Construct<'t> {
     pub kind: &'t str,
     pub node: Node<'t>,
     pub parts: Vec<Part>,
+    /// The innermost construct around it, by its index among them.
+    pub outer: Option<usize>,
 }
 
 /// Where a `sites.scm` judges what it reads: a line with a predicate.
@@ -84,6 +86,7 @@ pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Const
                     kind,
                     node: site.node,
                     parts: Vec::new(),
+                    outer: None,
                 });
                 found.len() - 1
             });
@@ -95,24 +98,60 @@ pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Const
             }
         }
     }
-    found.sort_by_key(|c| c.node.start_byte());
+    // Outer before inner: by where they start, then the longest first.
+    found.sort_by_key(|c| (c.node.start_byte(), std::cmp::Reverse(c.node.end_byte())));
+    let mut open: Vec<usize> = Vec::new();
+    for at in 0..found.len() {
+        let range = found[at].node.byte_range();
+        while let Some(&top) = open.last() {
+            let around = found[top].node.byte_range();
+            if around.start <= range.start && range.end <= around.end {
+                break;
+            }
+            open.pop();
+        }
+        found[at].outer = open.last().copied();
+        open.push(at);
+    }
     found
+}
+
+/// The query `source` of `language`, which only describes ([`check`]).
+///
+/// # Panics
+///
+/// If it doesn't compile or judges text: a crate's tests compile its queries.
+#[must_use]
+pub fn compile(language: &tree_sitter::Language, source: &str) -> Query {
+    if let Err(judges) = check(source) {
+        panic!("sites.scm judges what it reads: {judges}");
+    }
+    Query::new(language, source).unwrap_or_else(|e| panic!("sites.scm doesn't compile: {e}"))
 }
 
 /// `node` as the part `role` of a construct.
 #[must_use]
 pub fn part(role: &str, node: Node<'_>, text: &str) -> Part {
-    let one_line = node.start_position().row == node.end_position().row;
+    // A directive's node ends with its line's end: it's still on one line.
+    let written = text[node.byte_range()].trim_end();
     Part {
         role: role.to_owned(),
         node: node.kind().to_owned(),
-        text: if one_line {
-            squash(&text[node.byte_range()])
-        } else {
+        text: if written.contains('\n') {
             String::new()
+        } else {
+            squash(written)
         },
-        children: u32::try_from(node.named_child_count()).unwrap_or(u32::MAX),
+        children: u32::try_from(held(node)).unwrap_or(u32::MAX),
     }
+}
+
+/// How many named nodes `node` holds, but comments.
+fn held(node: Node<'_>) -> usize {
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
+        .filter(|child| !child.is_extra())
+        .count()
 }
 
 fn squash(text: &str) -> String {
@@ -145,7 +184,9 @@ mod tests {
         )
         .expect("compiles");
         let text = "class A { void f() { try { g(); } catch (IOException | Error e) {\n} } }";
-        let tree = crate::sitter::parse(text, &java()).expect("parses");
+        let mut parser = tree_sitter::Parser::new();
+        parser.set_language(&java()).expect("a grammar");
+        let tree = parser.parse(text, None).expect("parses");
         let found = constructs(&query, &tree, text);
         assert_eq!(found.len(), 1);
         let parts: Vec<_> = found[0]

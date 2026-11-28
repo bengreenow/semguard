@@ -6,23 +6,27 @@ use anvil_lang::extract::{Binds, Extractor, is_capitalized, squash};
 use anvil_lang::sitter::{self, children, fields};
 use anvil_lang::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
 
-/// What `swift:syntax` has: how Swift is written where a rule may care.
+/// What `swift:syntax` has: the constructs `queries/sites.scm` captures (RFD0018).
 pub const SITES: &[&str] = &[
-    // `x!`
     "force_unwrap",
-    // `try!`
-    "force_try",
-    // `as!`
-    "force_cast",
-    // `var x: T!`
-    "implicitly_unwrapped_optional",
-    // `catch {}`
-    "empty_catch",
-    // `class C: @unchecked Sendable`
-    "unchecked_sendable",
-    // `.onAppear { Task { … } }`, where `.task { … }` would cancel it
-    "task_in_on_appear",
+    "try",
+    "cast",
+    "type_annotation",
+    "catch",
+    "conformance",
+    "call",
 ];
+
+/// `queries/sites.scm`, compiled once.
+fn sites() -> &'static tree_sitter::Query {
+    static QUERY: std::sync::OnceLock<tree_sitter::Query> = std::sync::OnceLock::new();
+    QUERY.get_or_init(|| {
+        anvil_lang::constructs::compile(
+            &tree_sitter_swift::LANGUAGE.into(),
+            include_str!("../queries/sites.scm"),
+        )
+    })
+}
 
 /// The summary of the Swift file `text`.
 #[must_use]
@@ -36,6 +40,7 @@ pub fn summarize(text: &str) -> FileSummary {
     };
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
+    x.constructs(sites(), &tree);
     x.finish_tree(&tree, &["comment", "multiline_comment"])
 }
 
@@ -104,23 +109,8 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
         "user_type" => type_ref(x, node, NameUse::Type),
         "call_expression" => call(x, node),
         "navigation_expression" => navigation(x, node),
-        "postfix_expression" => {
-            let bang = node
-                .child_by_field_name("operation")
-                .is_some_and(|op| op.kind() == "bang");
-            if bang {
-                x.site("force_unwrap", node, Vec::new());
-            }
-            walk(x, node);
-        }
-        "try_operator" if x.text_of(node) == "try!" => x.site("force_try", node, Vec::new()),
-        "as_operator" if x.text_of(node) == "as!" => x.site("force_cast", node, Vec::new()),
-        "type_annotation" => {
-            if x.text_of(node).trim_end().ends_with('!') {
-                x.site("implicitly_unwrapped_optional", node, Vec::new());
-            }
-            walk(x, node);
-        }
+        "postfix_expression" | "type_annotation" => walk(x, node),
+        "try_operator" | "as_operator" => {}
         _ => return false,
     }
     true
@@ -129,15 +119,7 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
 /// Walks the control flow at `node`, if it's control flow: one level deeper.
 fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
     match node.kind() {
-        "catch_block" => {
-            let empty = !fields(node)
-                .iter()
-                .any(|(_, child)| child.kind() == "statements");
-            if empty {
-                x.site("empty_catch", node, Vec::new());
-            }
-            walk(x, node);
-        }
+        "catch_block" => walk(x, node),
         "if_statement" if node.parent().is_some_and(|p| p.kind() == "if_statement") => {
             // `else if` continues its `if`: it nests no deeper.
             walk(x, node);
@@ -230,14 +212,9 @@ fn type_decl(x: &mut Extractor<'_>, node: Node<'_>, kind: DeclKind) {
             type_ref(x, name_node, NameUse::Inherit);
         }
         for (field, child) in fields(node) {
-            if child.kind() == "attribute" && x.text_of(child) == "@unchecked" {
-                let sendable = child
-                    .next_named_sibling()
-                    .is_some_and(|next| x.text_of(next) == "Sendable");
-                if sendable {
-                    x.site("unchecked_sendable", child, Vec::new());
-                }
-            } else if field != Some("name") {
+            // `@unchecked` names no type: its conformance is `sites.scm`'s.
+            let unchecked = child.kind() == "attribute" && x.text_of(child) == "@unchecked";
+            if !unchecked && field != Some("name") {
                 visit(x, child);
             }
         }
@@ -503,17 +480,12 @@ fn call(x: &mut Extractor<'_>, node: Node<'_>) {
         }
         return;
     };
-    if written == "Task" && x.is_inside_call(&[".onAppear", "onAppear"]) {
-        x.site("task_in_on_appear", at, Vec::new());
-    }
     for (_, suffix) in parts.iter().skip(1) {
         labels(x, &written, *suffix, at);
     }
-    x.inside_calls.push(written);
     for (_, child) in parts.into_iter().skip(1) {
         visit(x, child);
     }
-    x.inside_calls.pop();
 }
 
 /// The labels of a call's arguments: `nanoseconds` in `Task.sleep(nanoseconds: 1)`. Each

@@ -2,6 +2,18 @@
 %
 % A `_` arm swallows the variant added next year. qdrant: "Match enums exhaustively
 % instead of using a `_` arm." uv: "PREFER exhaustive `match` expressions".
-% leonardomso/rust-skills pat-exhaustive-enum. A match on a number or string needs `_`:
-% anvil can't tell them apart, so this warns.
-rust:syntax(S, wildcard_arm, File, Line), !rust_test_code(S)
+% leonardomso/rust-skills pat-exhaustive-enum. A `_` is one, unguarded, and so is a
+% binding that takes the rest (`err => err`), as clippy's `wildcard_enum_match_arm` has
+% it: a lowercase name, not a unit variant or a constant. A match on literals (`0`,
+% `"a"`, `Some(b'/')`) needs its `_`, and so does a tuple's or a slice's, whose `_` is
+% of combinations or lengths, not of one enum's variants.
+arm(A, M) :- rust:syntax(A, _, match_arm, _, _), rust:syntax_in(A, M).
+needs_rest(M) :- arm(A, M), rust:syntax_part(A, literal, _, _, _).
+needs_rest(M) :- arm(A, M), rust:syntax_part(A, pattern, Kind, _, _), combination(Kind).
+needs_rest(M) :- arm(A, M), rust:syntax_part(A, deref, Kind, _, _), combination(Kind).
+combination(tuple). combination(slice).
+catch_all(A) :- rust:syntax_part(A, pattern, wild, _, _).
+catch_all(A) :- rust:syntax_part(A, pattern, ident, Binding, 0), matchesRegex(Binding, "^(mut )?[a-z_][A-Za-z0-9_]*$").
+guarded(A) :- rust:syntax_part(A, guard, _, _, _).
+found(S, File, Line) :- rust:syntax(A, S, match_arm, File, Line), arm(A, M), catch_all(A), !guarded(A), !needs_rest(M), !rust_test_code(S).
+found(S, File, Line)

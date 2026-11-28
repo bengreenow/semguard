@@ -87,7 +87,10 @@ fn a_csharp_summary_has_its_declarations_names_and_patterns() {
     assert_eq!(summary.decls[0].namespace.as_deref(), Some("App.Services"));
     assert_eq!(summary.decls[0].modifiers, ["public", "partial"]);
     let sites: Vec<&str> = summary.sites.iter().map(|s| s.kind.as_str()).collect();
-    assert_eq!(sites, ["async_void", "sync_over_async"]);
+    assert_eq!(
+        sites,
+        ["type_name", "type_name", "type_name", "member_of_call"]
+    );
     assert_eq!(summary.imports.len(), 2);
     assert!(summary.imports[1].is_static);
     assert_eq!(summary.comments[0].text, "TODO: retry");
@@ -133,4 +136,59 @@ fn names_resolve_through_namespaces_and_usings() {
     for row in expected {
         assert!(refs.contains(&row.to_owned()), "{row} not in {refs:#?}");
     }
+}
+
+#[test]
+fn a_csharp_summary_has_its_constructs_as_written() {
+    let summary = csharp::summarize(
+        r"#nullable disable
+#pragma warning disable CS0168
+#region X
+class A {
+  async void M(dynamic d, List<dynamic> l) {
+    var x = y!;
+    if (x == null) {}
+    lock (this) { goto end; }
+    try { } catch (Exception e) when (e != null) { throw e; } catch { }
+    var r = F().Result;
+#if false
+#endif
+  }
+}
+#endregion
+",
+    );
+    let sites: Vec<String> = summary
+        .sites
+        .iter()
+        .map(|site| {
+            let parts: Vec<String> = site
+                .parts
+                .iter()
+                .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
+                .collect();
+            let outer = site.outer.map_or_else(String::new, |o| format!(" in {o}"));
+            format!("{}@{}{}{outer}", site.kind, site.line, parts.concat())
+        })
+        .collect();
+    assert_eq!(
+        sites,
+        [
+            "nullable@1 directive=preproc_nullable:#nullable disable/0",
+            "pragma@2 directive=preproc_pragma:#pragma warning disable CS0168/1",
+            "type_name@5 name=identifier:dynamic/0",
+            "type_name@5 name=identifier:dynamic/0",
+            "postfix_unary@6 expression=postfix_unary_expression:y!/1",
+            "null_comparison@7 subject=identifier:x/0 operator===:==/0",
+            "lock@8 expression=this:this/0",
+            "goto@8 in 6",
+            "catch@9 type=identifier:Exception/0 name=identifier:e/0 filter=catch_filter_clause:when (e != null)/1 body=block:{ throw e; }/1",
+            "type_name@9 name=identifier:Exception/0 in 8",
+            "null_comparison@9 subject=identifier:e/0 operator=!=:!=/0 in 8",
+            "throw@9 expression=identifier:e/0 in 8",
+            "catch@9 body=block:{ }/0",
+            "member_of_call@10 name=identifier:Result/0",
+            "preproc_if@11 condition=boolean_literal:false/0",
+        ]
+    );
 }

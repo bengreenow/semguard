@@ -2,4 +2,5 @@
 %
 % dotnet/skills csharp-expert: "Do **not** use `!` as a general fix for warnings. Prefer
 % refactoring control flow, adding attributes, or proper member initialization."
-cs:syntax(_, S, null_forgiving, File, Line), !csharp_test(S)
+found(S, File, Line) :- cs:syntax(P, S, postfix_unary, File, Line), cs:syntax_part(P, expression, _, Written, _), endsWith(Written, "!"), !csharp_test(S).
+found(S, File, Line)

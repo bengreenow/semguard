@@ -507,16 +507,29 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
     assert_eq!(
         rows(&facts, "rust:syntax"),
         [
-            "app::get_value local_use src/lib.rs 6",
-            "app::get_value let_type src/lib.rs 7",
-            "app::get_value let_else src/lib.rs 8",
-            "app::get_value nested_if_let src/lib.rs 9",
-            "app::get_value rest_pattern src/lib.rs 14",
-            "app::get_value ref_binding src/lib.rs 15",
-            "app::get_value default_base src/lib.rs 16",
-            "app::get_value struct_base src/lib.rs 17",
-            "app::get_value wildcard_arm src/lib.rs 20",
+            "src/lib.rs~s0 app::get_value local_use src/lib.rs 6",
+            "src/lib.rs~s1 app::get_value rest_pattern src/lib.rs 14",
+            "src/lib.rs~s2 app::get_value ref_binding src/lib.rs 15",
+            "src/lib.rs~s3 app::get_value struct_base src/lib.rs 16",
+            "src/lib.rs~s4 app::get_value struct_base src/lib.rs 17",
+            "src/lib.rs~s5 app::get_value match src/lib.rs 18",
+            "src/lib.rs~s6 app::get_value match_arm src/lib.rs 19",
+            "src/lib.rs~s7 app::get_value match_arm src/lib.rs 20",
         ]
+    );
+    assert_eq!(
+        rows(&facts, "rust:syntax_part"),
+        [
+            "src/lib.rs~s2 binding ident ref r 0",
+            "src/lib.rs~s3 base call Default::default() 0",
+            "src/lib.rs~s4 base struct S { a: 2, b: *r } 0",
+            "src/lib.rs~s6 pattern tuple_struct Some(_) 1",
+            "src/lib.rs~s7 pattern wild _ 0",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "rust:syntax_in"),
+        ["src/lib.rs~s6 src/lib.rs~s5", "src/lib.rs~s7 src/lib.rs~s5"]
     );
     assert!(
         facts.get("rust:comment").is_empty(),

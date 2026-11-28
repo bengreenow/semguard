@@ -21,6 +21,7 @@ pub const SYNTAX: &[&str] = &[
     "modifier",
     "syntax",
     "syntax_part",
+    "syntax_in",
     "call",
     "argument",
     "import",
@@ -74,7 +75,12 @@ macro_rules! syntax_relations {
             $crate::facts::__Relation::new(
                 concat!($prefix, ":syntax_part"),
                 &["Site", "Role", "Node", "Text", "Children"],
-                "A part of construct `Site` by its role (`type`, `name`, `body`): its node's kind in the tree, its text if on one line (else empty), and how many named nodes it holds, comments with them.",
+                "A part of construct `Site` by its role (`type`, `name`, `body`): its node's kind in the tree, its text if on one line (else empty), and how many named nodes it holds, but comments.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":syntax_in"),
+                &["Site", "Outer"],
+                "Construct `Site` is written in construct `Outer`, the innermost around it: a `throw` in its `catch`.",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":call"),
@@ -256,8 +262,13 @@ impl<'s> Out<'s> {
     /// What the file's code says where a rule may care: its patterns, calls, imports and
     /// bases.
     fn sites(&mut self, summary: &'s FileSummary) {
+        let file = Arc::clone(&self.file);
+        let id = |n: usize| FactValue::Str(format!("{file}~s{n}").into());
         for (n, site) in summary.sites.iter().enumerate() {
-            let id = FactValue::Str(format!("{}~s{n}", self.file).into());
+            if let Some(outer) = site.outer {
+                self.insert("syntax_in", vec![id(n), id(outer as usize)]);
+            }
+            let id = id(n);
             let row = vec![
                 id.clone(),
                 self.scope(site.scope),

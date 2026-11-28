@@ -2,4 +2,5 @@
 %
 % dotnet/skills migrate-nullable-references: "Avoid disabling nullability except around
 % unavoidable legacy code, scoped as narrowly as possible."
-cs:syntax(_, _, nullable_disable, File, Line)
+found(File, Line) :- cs:syntax(N, _, nullable, File, Line), cs:syntax_part(N, directive, _, Directive, _), contains(Directive, "disable").
+found(File, Line)

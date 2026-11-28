@@ -2,4 +2,6 @@
 %
 % qdrant: "Don't fill structs with `..Default::default()`. Set every field so new fields
 % don't get defaults silently." Off by default: one project's taste.
-rust:syntax(S, default_base, File, Line), !rust_test_code(S)
+found(S, File, Line) :- rust:syntax(B, S, struct_base, File, Line), rust:syntax_part(B, base, call, Base, _),
+  matchesRegex(Base, "(^|::)default[(][)]$"), !rust_test_code(S).
+found(S, File, Line)

@@ -8,11 +8,11 @@ java_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "(^|/)src/tes
 java_test(S) :- defined_at(S, File, _), java_test_file(File).
 
 % A file with a `static void main`: a program, where printing and exiting are its job.
-java_main_file(File) :- java:syntax(M, _, method, File, _), java:syntax_part(M, name, _, "main", _),
+java_main_file(File) :- java:syntax_part(M, name, _, "main", _), java:syntax(M, _, method, File, _),
   java:syntax_part(M, modifier, _, "static", _).
 
 % A method that overrides one of its supertype's, whose signature that one says.
-java_override(S) :- java:syntax(A, S, annotation, _, _), java:syntax_part(A, name, _, "Override", _).
+java_override(S) :- java:syntax_part(A, name, _, "Override", _), java:syntax(A, S, annotation, _, _).
 
 % `System.out.print*` and `System.err.print*`.
 java_print(Callee) :- java:call(_, Callee, _, _, _), matchesRegex(Callee, "^System[.](out|err)[.]print").

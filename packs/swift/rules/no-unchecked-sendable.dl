@@ -4,4 +4,6 @@
 % compiler errors. It silences the diagnostic without fixing the underlying race."
 % twostraws: "prefer immutable values and explicit boundaries over `@unchecked
 % Sendable`".
-swift:syntax(_, _, unchecked_sendable, File, Line)
+found(File, Line) :- swift:syntax_part(C, attribute, _, "@unchecked", _), swift:syntax(C, _, conformance, File, Line),
+  swift:syntax_part(C, type, _, "Sendable", _).
+found(File, Line)

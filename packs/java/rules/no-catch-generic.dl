@@ -3,4 +3,5 @@
 % PMD's AvoidCatchingGenericException and AvoidCatchingThrowable: a broad catch hides
 % the bugs it wasn't written for, and catches `Error`s no program recovers from.
 broad("Exception"). broad("Throwable"). broad("RuntimeException"). broad("Error"). broad("NullPointerException").
-java:syntax(C, S, catch, File, Line), java:syntax_part(C, type, _, Type, _), broad(Type), !java_test(S)
+found(S, File, Line) :- java:syntax(C, S, catch, File, Line), java:syntax_part(C, type, _, Type, _), broad(Type), !java_test(S).
+found(S, File, Line)

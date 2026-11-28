@@ -248,12 +248,12 @@ fn a_rule_that_reads_csharps_syntax_checks_each_file() {
     write(
         root,
         ".anvil/rules/async-void.dl",
-        "% Return a Task.\ncs:syntax(_, _, async_void, File, Line)\n",
+        "% Return a Task.\ncs:modifier(S, \"async\"), cs:returns(S, \"void\"), defined_at(S, File, Line)\n",
     );
     write(
         root,
         ".anvil/rules/swallowed.dl",
-        "% Don't swallow exceptions.\ncs:syntax(_, _, empty_catch, File, Line)\n",
+        "% Don't swallow exceptions.\ncs:syntax(C, _, catch, File, Line), cs:syntax_part(C, body, _, _, 0)\n",
     );
     write(
         root,
@@ -283,7 +283,7 @@ fn languages_named_in_anvil_toml_are_read_where_none_is_detected() {
     write(
         root,
         ".anvil/rules/async-void.dl",
-        "% Return a Task.\ncs:syntax(_, _, async_void, File, Line)\n",
+        "% Return a Task.\ncs:modifier(S, \"async\"), cs:returns(S, \"void\"), defined_at(S, File, Line)\n",
     );
     assert_eq!(found(root, home.path(), "async-void"), Vec::<String>::new());
     write(root, "anvil.toml", "[project]\nlanguages = [\"csharp\"]\n");

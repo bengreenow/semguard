@@ -6,37 +6,32 @@ use anvil_lang::extract::{Binds, Extractor, is_capitalized, squash};
 use anvil_lang::sitter::{self, children, fields};
 use anvil_lang::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
 
-/// What `cs:syntax` has: how C# is written where a rule may care.
+/// What `cs:syntax` has: the constructs `queries/sites.scm` captures (RFD0018).
 pub const SITES: &[&str] = &[
-    // `async void M()`
-    "async_void",
-    // `x!`
-    "null_forgiving",
-    // `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()`
-    "sync_over_async",
-    // `catch { }`
-    "empty_catch",
-    // `catch { … }`, `catch (Exception) { … }`
-    "catch_all",
-    // `#pragma warning disable`
-    "pragma_warning_disable",
-    // `#nullable disable`
-    "nullable_disable",
-    // `dynamic x`
-    "dynamic",
-    // `goto`
+    "postfix_unary",
+    "pragma",
+    "nullable",
+    "preproc_if",
+    "null_comparison",
+    "catch",
+    "throw",
+    "function",
+    "lock",
     "goto",
-    // `throw ex;` in `catch (Exception ex)`, which loses where it was thrown
-    "rethrow_variable",
-    // `x == null`, `x != null`, where `is null` can't be overloaded
-    "null_equality",
-    // `#region`
-    "region",
-    // `#if false`
-    "if_false",
-    // `lock (this)`
-    "lock_this",
+    "member_of_call",
+    "type_name",
 ];
+
+/// `queries/sites.scm`, compiled once.
+fn sites() -> &'static tree_sitter::Query {
+    static QUERY: std::sync::OnceLock<tree_sitter::Query> = std::sync::OnceLock::new();
+    QUERY.get_or_init(|| {
+        anvil_lang::constructs::compile(
+            &tree_sitter_c_sharp::LANGUAGE.into(),
+            include_str!("../queries/sites.scm"),
+        )
+    })
+}
 
 /// The summary of the C# file `text`.
 #[must_use]
@@ -50,6 +45,7 @@ pub fn summarize(text: &str) -> FileSummary {
     };
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
+    x.constructs(sites(), &tree);
     x.finish_tree(&tree, &["comment"])
 }
 
@@ -171,43 +167,8 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
                 }
             }
         }
-        "postfix_unary_expression" => {
-            if x.text_of(node).trim_end().ends_with('!') {
-                x.site("null_forgiving", node, Vec::new());
-            }
-            walk(x, node);
-        }
-        "preproc_pragma" => {
-            if squash(x.text_of(node)).contains("warning disable") {
-                x.site("pragma_warning_disable", node, Vec::new());
-            }
-        }
-        "binary_expression" => {
-            let operator = node.child_by_field_name("operator").map(|op| x.text_of(op));
-            let null = ["left", "right"].iter().any(|side| {
-                node.child_by_field_name(side)
-                    .is_some_and(|side| side.kind() == "null_literal")
-            });
-            if null && matches!(operator, Some("==" | "!=")) {
-                x.site("null_equality", node, Vec::new());
-            }
-            walk(x, node);
-        }
-        "preproc_region" => x.site("region", node, Vec::new()),
-        "preproc_if" => {
-            let never = node
-                .child_by_field_name("condition")
-                .is_some_and(|condition| x.text_of(condition) == "false");
-            if never {
-                x.site("if_false", node, Vec::new());
-            }
-            walk(x, node);
-        }
-        "preproc_nullable" => {
-            if x.text_of(node).contains("disable") {
-                x.site("nullable_disable", node, Vec::new());
-            }
-        }
+        "postfix_unary_expression" | "binary_expression" | "preproc_if" => walk(x, node),
+        "preproc_pragma" | "preproc_region" | "preproc_nullable" => {}
         _ => return false,
     }
     true
@@ -216,18 +177,7 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
 /// Walks the control flow at `node`, if it's control flow: one level deeper.
 fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
     match node.kind() {
-        "catch_clause" => {
-            catch_sites(x, node);
-            walk(x, node);
-        }
-        "lock_statement" if is_lock_this(x.text_of(node)) => {
-            x.site("lock_this", node, Vec::new());
-            x.nested(|x| walk(x, node));
-        }
-        "goto_statement" => {
-            x.site("goto", node, Vec::new());
-            walk(x, node);
-        }
+        "catch_clause" | "goto_statement" => walk(x, node),
         "if_statement" if node.parent().is_some_and(|p| p.kind() == "if_statement") => {
             // `else if` continues its `if`: it nests no deeper.
             walk(x, node);
@@ -359,14 +309,7 @@ fn function(x: &mut Extractor<'_>, node: Node<'_>, kind: DeclKind, name: Option<
     if let Some(returns) = returns {
         x.decl_mut(decl).returns = Some(squash(x.text_of(returns)));
     }
-    let modifiers = &x.summary.decls[decl as usize].modifiers;
-    let is_async = modifiers.iter().any(|modifier| modifier == "async");
-    let async_void =
-        kind == DeclKind::Method && is_async && returns.is_some_and(|r| x.text_of(r) == "void");
     x.inside(decl, Binds::Locals, |x| {
-        if async_void {
-            x.site("async_void", node, Vec::new());
-        }
         for (field, child) in fields(node) {
             match (field, child.kind()) {
                 (Some("name"), _) => {}
@@ -506,9 +449,9 @@ fn type_ref(x: &mut Extractor<'_>, node: Node<'_>, kind: NameUse) {
     match node.kind() {
         "identifier" | "qualified_name" | "generic_name" | "alias_qualified_name" => {
             let path = type_path(x, node);
-            if path.len() == 1 && path[0] == "dynamic" {
-                x.site("dynamic", node, Vec::new());
-            } else if !(path.len() == 1 && x.is_local(&path[0])) {
+            // `dynamic` is a keyword, the type of no declaration; a local is no type.
+            let one = |name: &str| path.len() == 1 && path[0] == name;
+            if !(one("dynamic") || path.len() == 1 && x.is_local(&path[0])) {
                 x.name_ref(path, kind, Unknown::Outside, node);
             }
             for (_, child) in fields(node) {
@@ -592,12 +535,6 @@ fn invocation(x: &mut Extractor<'_>, node: Node<'_>) {
         return walk(x, node);
     };
     if let Some(chain) = chain(x, function) {
-        if matches!(
-            chain.path.last().map(String::as_str),
-            Some("Wait" | "GetResult")
-        ) {
-            x.site("sync_over_async", node, Vec::new());
-        }
         let written = chain.written();
         named_arguments(x, &written, node);
         x.callee(written, sitter::arguments(node), node);
@@ -609,9 +546,6 @@ fn invocation(x: &mut Extractor<'_>, node: Node<'_>) {
     {
         // `Make().Save()`: a method of a value that isn't a name.
         let name = type_path(x, name).pop().unwrap_or_default();
-        if matches!(name.as_str(), "Wait" | "GetResult") {
-            x.site("sync_over_async", node, Vec::new());
-        }
         named_arguments(x, &format!(".{name}"), node);
         x.callee(format!(".{name}"), sitter::arguments(node), node);
         x.member_call(&name, node);
@@ -690,15 +624,6 @@ fn is_keyword_type(name: &str) -> bool {
 
 /// `Kind.A`, `Console.Out`: a value named through a type. `task.Result` blocks.
 fn member_access(x: &mut Extractor<'_>, node: Node<'_>) {
-    let is_result = node
-        .child_by_field_name("name")
-        .is_some_and(|name| x.text_of(name) == "Result");
-    let on_call = node
-        .child_by_field_name("expression")
-        .is_some_and(|on| on.kind() == "invocation_expression");
-    if is_result && on_call {
-        x.site("sync_over_async", node, Vec::new());
-    }
     match chain(x, node) {
         Some(Chain {
             root: Root::Name,
@@ -713,65 +638,6 @@ fn member_access(x: &mut Extractor<'_>, node: Node<'_>) {
         }
         Some(_) => {}
         None => walk(x, node),
-    }
-}
-
-/// `catch { }` is empty; `catch` and `catch (Exception)` catch everything.
-fn catch_sites(x: &mut Extractor<'_>, node: Node<'_>) {
-    let empty = node.child_by_field_name("body").is_some_and(|body| {
-        fields(body)
-            .iter()
-            .all(|(_, child)| child.kind() == "comment")
-    });
-    if empty {
-        x.site("empty_catch", node, Vec::new());
-    }
-    let declaration = fields(node)
-        .into_iter()
-        .find(|(_, child)| child.kind() == "catch_declaration");
-    let filtered = fields(node)
-        .iter()
-        .any(|(_, child)| child.kind() == "catch_filter_clause");
-    let caught = declaration
-        .and_then(|(_, declaration)| declaration.child_by_field_name("type"))
-        .map(|ty| x.text_of(ty));
-    let all = matches!(caught, None | Some("Exception" | "System.Exception"));
-    if all && !filtered {
-        x.site("catch_all", node, Vec::new());
-    }
-    let name = declaration
-        .and_then(|(_, declaration)| declaration.child_by_field_name("name"))
-        .map(|name| x.text_of(name));
-    if let (Some(name), Some(body)) = (name, node.child_by_field_name("body")) {
-        rethrows(x, body, name);
-    }
-}
-
-/// Whether the lock statement `text` locks `this`.
-fn is_lock_this(text: &str) -> bool {
-    let written: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    written.starts_with("lock(this)")
-}
-
-/// Notes each `throw name;` in `node`: a catch's variable thrown again.
-fn rethrows(x: &mut Extractor<'_>, node: Node<'_>, name: &str) {
-    for child in children(node) {
-        if child.kind() == "throw_statement" {
-            let thrown = fields(child)
-                .into_iter()
-                .map(|(_, thrown)| thrown)
-                .find(Node::is_named);
-            if thrown
-                .is_some_and(|thrown| thrown.kind() == "identifier" && x.text_of(thrown) == name)
-            {
-                x.site("rethrow_variable", child, Vec::new());
-            }
-        } else if !matches!(
-            child.kind(),
-            "lambda_expression" | "local_function_statement"
-        ) {
-            rethrows(x, child, name);
-        }
     }
 }
 

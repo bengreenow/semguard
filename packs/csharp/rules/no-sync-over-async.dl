@@ -5,4 +5,6 @@
 % awesome-copilot dotnet-best-practices: "Never block on async code (no `.Result` or
 % `.Wait()`)". Aaronontheweb: "Never use `.Wait()`, `.Result`, or
 % `.GetAwaiter().GetResult()` in async code".
-cs:syntax(_, _, sync_over_async, File, Line)
+blocks(File, Line) :- cs:call(_, Callee, _, File, Line), matchesRegex(Callee, "(^|[.])(Wait|GetResult)$").
+blocks(File, Line) :- cs:syntax_part(M, name, _, "Result", _), cs:syntax(M, _, member_of_call, File, Line).
+blocks(File, Line)

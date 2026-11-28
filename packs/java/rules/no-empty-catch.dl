@@ -2,5 +2,7 @@
 %
 % Effective Java, Item 77: "Don't ignore exceptions. An empty catch block defeats the
 % purpose of exceptions". PMD's EmptyCatchBlock.
-java:syntax(C, _, catch, File, Line), java:syntax_part(C, body, _, _, 0),
-java:syntax_part(C, name, _, Name, _), notMatchesRegex(Name, "^(ignored|expected)$")
+said(C) :- java:syntax_part(C, comment, _, _, _).
+found(File, Line) :- java:syntax(C, _, catch, File, Line), java:syntax_part(C, body, _, _, 0), !said(C),
+  java:syntax_part(C, name, _, Name, _), notMatchesRegex(Name, "^(ignored|expected)$").
+found(File, Line)

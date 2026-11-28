@@ -2,4 +2,5 @@
 %
 % PMD's DoNotTerminateVM: exiting elsewhere takes down whatever runs the code, an
 % application server or a test runner, without its cleanup.
-java:call(_, Callee, _, File, Line), java_exit(Callee), !java_main_file(File), !java_test_file(File)
+found(File, Line) :- java:call(_, Callee, _, File, Line), java_exit(Callee), !java_main_file(File), !java_test_file(File).
+found(File, Line)

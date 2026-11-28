@@ -8,8 +8,8 @@
 //!   its last `ts:param`), `ts:this_param(F, B)` (its `this: T`, a binding of kind
 //!   `this`), `ts:returns(F, T)` (its declared type) and `ts:return(F, E)` (what it
 //!   returns).
-//! - `ts:syntax(S, Kind, File, Line)`: `non_null_assertion` (`x!`) and `empty_catch`
-//!   (`catch {}`), in the innermost function or the file `S`.
+//! - `ts:syntax(Site, S, Kind, File, Line)`: `non_null_assertion` (`x!`) and `catch`,
+//!   in the innermost function or the file `S`, with its parts in `ts:syntax_part`.
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -84,10 +84,13 @@ pub(crate) fn node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {
                 expression.node_id(),
                 NON_NULL_ASSERTION,
                 expression.span,
+                &[],
             );
         }
-        AstKind::CatchClause(clause) if clause.body.body.is_empty() => {
-            syntax(cx, clause.node_id(), EMPTY_CATCH, clause.span);
+        AstKind::CatchClause(clause) => {
+            let statements = u32::try_from(clause.body.body.len()).unwrap_or(u32::MAX);
+            let body = ("body", "block", clause.body.span, statements);
+            syntax(cx, clause.node_id(), CATCH, clause.span, &[body]);
         }
         AstKind::TSThisParameter(this) => this_parameter(cx, this),
         kind => function_node(cx, kind),
@@ -96,14 +99,34 @@ pub(crate) fn node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {
 
 /// `x!`, a `ts:syntax` kind.
 pub(crate) const NON_NULL_ASSERTION: &str = "non_null_assertion";
-/// `catch {}`, a `ts:syntax` kind.
-pub(crate) const EMPTY_CATCH: &str = "empty_catch";
+/// `catch (e) { ... }`, a `ts:syntax` kind: its `body`, by its statements.
+pub(crate) const CATCH: &str = "catch";
 
-/// `ts:syntax(S, Kind, File, Line)`: a pattern of how code is written that no other fact
-/// has, in the innermost function or the file `S`.
-fn syntax(cx: &mut Cx<'_, '_>, node: NodeId, kind: &str, span: Span) {
+/// `ts:syntax(Site, S, Kind, File, Line)`: a construct no other fact has, in the
+/// innermost function or the file `S`, and each of its `parts` (role, node, span, how
+/// many it holds) in `ts:syntax_part` (RFD0018).
+fn syntax(
+    cx: &mut Cx<'_, '_>,
+    node: NodeId,
+    kind: &str,
+    span: Span,
+    parts: &[(&str, &str, Span, u32)],
+) {
+    let site = cx.id(node, Kind::Construct);
     let within = cx.within(node);
-    cx.put_at("ts:syntax", &[&within, kind], span);
+    cx.put_at("ts:syntax", &[&site, &within, kind], span);
+    for &(role, node, at, children) in parts {
+        let written = cx.text(at).trim_end();
+        let text = if written.contains('\n') {
+            String::new()
+        } else {
+            written.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        let mut tuple = vec![cx.out.str(&site), cx.out.str(role), cx.out.str(node)];
+        tuple.push(cx.out.str(&text));
+        tuple.push(children.into());
+        cx.out.row("ts:syntax_part", tuple);
+    }
 }
 
 fn function_node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {

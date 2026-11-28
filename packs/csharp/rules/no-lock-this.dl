@@ -2,4 +2,5 @@
 %
 % Anyone holding a reference can take the same lock. Microsoft's lock statement
 % guidance: "Avoid using ... `this` ... as lock objects".
-cs:syntax(_, _, lock_this, File, Line)
+found(File, Line) :- cs:syntax_part(L, expression, _, "this", _), cs:syntax(L, _, lock, File, Line).
+found(File, Line)

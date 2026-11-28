@@ -557,6 +557,9 @@ fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<D
             kind: construct.kind.to_owned(),
             line: Span::from(construct.node).line,
             parts: construct.parts,
+            outer: construct
+                .outer
+                .map(|outer| u32::try_from(outer).unwrap_or(u32::MAX)),
         }),
     }
 }

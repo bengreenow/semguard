@@ -15,7 +15,7 @@ go_test(S) :- defined_at(S, File, _), go_generated(File).
 go_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "_test[.]go$").
 
 % A file of `package main`: a command, where exiting and printing are its job.
-go_main_file(File) :- go:syntax(P, _, package, File, _), go:syntax_part(P, name, _, main, _).
+go_main_file(File) :- go:syntax_part(P, name, _, "main", _), go:syntax(P, _, package, File, _).
 
 % A call that prints: `fmt.Print*`, and the builtins `print` and `println`.
 go_print(Callee) :- go:call(_, Callee, _, _, _), matchesRegex(Callee, "^(fmt[.]Print.*|print|println)$").
@@ -24,5 +24,7 @@ go_print(Callee) :- go:call(_, Callee, _, _, _), matchesRegex(Callee, "^(fmt[.]P
 go_exit(Callee) :- go:call(_, Callee, _, _, _), matchesRegex(Callee, "^(os[.]Exit|log[.]Fatal.*)$").
 
 % `interface{}` and `any`: a type that says nothing of what it holds.
-go_empty_interface(File, Line) :- go:syntax(I, _, interface, File, Line), go:syntax_part(I, body, _, _, 0).
-go_empty_interface(File, Line) :- go:syntax(T, _, type_name, File, Line), go:syntax_part(T, name, _, any, _).
+go_empty_interface(File, Line) :- go:syntax(I, _, interface, File, Line), go:syntax_part(I, body, _, _, 0),
+  !go_commented(I).
+go_commented(S) :- go:syntax_part(S, comment, _, _, _).
+go_empty_interface(File, Line) :- go:syntax_part(T, name, _, "any", _), go:syntax(T, _, type_name, File, Line).

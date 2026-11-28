@@ -58,7 +58,9 @@ Enforcement:
   predicate (`#eq?`, `#match?`, `#any-of?`), and `Queries::new` panics on
   it, so a grammar crate's tests fail.
 - Swift and C# run their constructs from a `sites.scm` too, under the same
-  check.
+  check: their frontends walk the tree for declarations and names, and
+  `Extractor::constructs` runs the query and puts each construct in the
+  innermost declaration around it.
 - Rust, Python and TypeScript are read with their own parsers (`syn`,
   Ruff's, oxc); their constructs are code, and their kinds are reviewed
   against this RFD. `AGENTS.md` states the rule.
@@ -68,12 +70,21 @@ Enforcement:
 ```
 L:syntax(Site, S, Kind, File, Line)          a construct, in declaration S
 L:syntax_part(Site, Role, Node, Text, Children)
+L:syntax_in(Site, Outer)                     the innermost construct around it
 L:call(S, Callee, Arguments, File, Line)
 ```
 
 `Site` is the construct's id (`<file>~s<n>`), as a comment's is
 (`<file>~c<n>`). A part's text is empty when it spans lines: a body is
-known by its size, not its text.
+known by its size, not its text. `Children` counts named nodes but
+comments; a rule that cares whether a body says why captures its comments
+as parts (Java's and Go's `@catch.comment`, `@if.comment`). TypeScript's
+`ts:syntax` has the same shape, without `ts:syntax_in`; Python's
+constructs don't record nesting yet.
+
+A rule reports what its query binds. A query that joins a construct's id
+binds one answer per construct, so two on one line would be two
+violations: rules project to `found(S, File, Line)` first.
 
 ## Language by language
 
@@ -101,3 +112,58 @@ and so does each comparison project.
 | `throws_generic` | `throws` with each `type` |
 | `override`, `suppress_all` | `annotation` with its `name` and `arguments` |
 | `placeholder` | `throw` with its `type` and `message` |
+
+### Rust (ripgrep: 839 and 839; anvil: 149 and 149)
+
+| was a site | is |
+| --- | --- |
+| `wildcard_arm` | `match` and its `match_arm`s, each with its `pattern` (and `deref`), `guard` and `literal`s, in it |
+| `undocumented_unsafe` | `unsafe` with what it's `of` and each line of `comment` on its line and right above |
+| `glob_import` | `glob_use` with its `path`; `prelude` is the rule's |
+| `default_base` | `struct_base` with its `base` |
+| `nested_if_let`, `let_type`, `let_else` | gone: no rule read them |
+
+### Swift (Alamofire: 369 and 369)
+
+| was a site | is |
+| --- | --- |
+| `force_try`, `force_cast` | `try`, `cast` with their `operator` |
+| `implicitly_unwrapped_optional` | `type_annotation` with its `type` |
+| `empty_catch` | `catch`, with its `statements` if it has any |
+| `unchecked_sendable` | `conformance` with its `attribute` and `type` |
+| `task_in_on_appear` | `call` with its `name`, in the call around it |
+
+### C# (Polly: 1,682 and 1,682)
+
+| was a site | is |
+| --- | --- |
+| `async_void` | `cs:modifier` and `cs:returns`: no construct needed |
+| `null_forgiving` | `postfix_unary` with its `expression` |
+| `sync_over_async` | `cs:call` by callee; `member_of_call` (`F().Result`) |
+| `empty_catch`, `catch_all` | `catch` with its `type`, `name`, `filter` and `body` |
+| `rethrow_variable` | `throw` with its `expression`, in a `catch`, not through a `function` |
+| `pragma_warning_disable`, `nullable_disable`, `if_false` | `pragma`, `nullable`, `preproc_if` as written |
+| `null_equality`, `lock_this`, `dynamic` | `null_comparison`, `lock`, `type_name` |
+| `region` | gone: no rule read it |
+
+### Python (httpx: 123 and 123)
+
+| was a site | is |
+| --- | --- |
+| `bare_except`, `broad_except`, `empty_except` | `except` with each `type` and `statement` |
+| `mutable_default` | `default` with its `value` |
+| `placeholder_body`, `not_implemented` | `function_body` with its size and `first` statement |
+
+### TypeScript (zod: 6,604 and 6,604)
+
+`empty_catch` is `catch` with its `body` by its statements.
+
+## Cost
+
+A cold check reads more facts and joins them in rules, measured on this
+(noisy) machine as medians of 5: within noise for most projects, and
+Alamofire's extraction about 25 ms slower, for its `call` constructs. A
+rule that starts from a constant part (`syntax_part(T, name, _, "dynamic",
+_)` before `syntax(T, ...)`) and a recursion that starts from the rare
+construct (each `throw`, each `Task`) keep it there: written the other way,
+C#'s per-file rules were up to 14 times slower. Warm checks read the cache.
