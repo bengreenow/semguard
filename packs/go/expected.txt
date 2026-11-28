@@ -10,6 +10,7 @@ go/comment-restates-code internal/shop/legacy.go:24
 go/comment-tracker-reference internal/shop/legacy.go:8
 go/comment-vague-todo internal/shop/legacy.go:5
 go/deep-nesting internal/shop/legacy.go:119
+go/exit-in-main cmd/shop/main.go:17
 go/exit-in-main internal/shop/order.go:36
 go/exit-in-main internal/shop/order.go:38
 go/function-size internal/shop/legacy.go:29

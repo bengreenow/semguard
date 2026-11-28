@@ -1,8 +1,13 @@
 % What the Go pack's rules share. Named after the pack, so they don't meet a project's
 % own.
 
-% A declaration in a test file, or generated code.
+% A file Go marks generated: `// Code generated ... DO NOT EDIT.`.
+go_generated(File) :- go:syntax(_, generated, File, _).
+
+% A declaration in a test file, or in code a person didn't write: test data, or a
+% generated file, which golangci-lint doesn't check either.
 go_test(S) :- defined_at(S, File, _), matchesRegex(File, "_test[.]go$|(^|/)testdata/").
+go_test(S) :- defined_at(S, File, _), go_generated(File).
 
 % A test file.
 go_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "_test[.]go$").

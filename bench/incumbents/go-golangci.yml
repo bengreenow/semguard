@@ -1,0 +1,29 @@
+version: "2"
+linters:
+  default: none
+  enable: [revive, forbidigo, nolintlint, funlen]
+  settings:
+    revive:
+      rules:
+        - name: deep-exit
+        - name: empty-block
+        - name: max-control-nesting
+          arguments: [4]
+        - name: function-length
+          arguments: [0, 80]
+    forbidigo:
+      forbid:
+        - pattern: '^(fmt\.Print(|f|ln)|print|println)$'
+        - pattern: '^panic$'
+        - pattern: '^context\.TODO$'
+        - pattern: '^time\.Sleep$'
+      analyze-types: true
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+    funlen:
+      lines: 80
+      statements: -1
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

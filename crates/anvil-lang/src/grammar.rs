@@ -211,9 +211,21 @@ struct Def<'t> {
 /// Something written at a place whose declaration is wanted.
 #[derive(Clone, Copy)]
 enum Item<'t> {
-    Call { callee: Node<'t>, name: Node<'t> },
-    Name { name: Node<'t>, kind: NameUse },
-    Site { kind: &'t str, node: Node<'t> },
+    /// A call of `name`, in `callee`, on `receiver` where tags.scm captures what it's
+    /// called on (Java's `user.save()`, whose call node is the whole call).
+    Call {
+        callee: Node<'t>,
+        name: Node<'t>,
+        receiver: Option<Node<'t>>,
+    },
+    Name {
+        name: Node<'t>,
+        kind: NameUse,
+    },
+    Site {
+        kind: &'t str,
+        node: Node<'t>,
+    },
 }
 
 /// The summary of `text` in `G`.
@@ -268,13 +280,13 @@ fn tags<'t>(query: &Query, tree: &'t Tree, text: &'t str) -> Tagged<'t> {
     while let Some(found) = matches.next() {
         let mut name = None;
         let mut role = None;
-        let mut receiver = None;
+        let mut receiver: Option<Node<'t>> = None;
         for capture in found.captures {
             let capture_name = names[capture.index as usize];
             if capture_name == "name" {
                 name = Some(capture.node);
             } else if capture_name == "receiver" {
-                receiver = Some(&text[capture.node.byte_range()]);
+                receiver = Some(capture.node);
             } else if let Some(kind) = capture_name.strip_prefix("definition.") {
                 role = Some((true, kind, capture.node));
             } else if let Some(kind) = capture_name.strip_prefix("reference.") {
@@ -290,13 +302,20 @@ fn tags<'t>(query: &Query, tree: &'t Tree, text: &'t str) -> Tagged<'t> {
                     kind,
                     name: &text[name.byte_range()],
                     name_range: name.byte_range(),
-                    receiver,
+                    receiver: receiver.map(|node| &text[node.byte_range()]),
                     range: node.byte_range(),
                     span: Span::from(node),
                 });
             }
         } else if kind == "call" || kind == "send" {
-            items.push((node.start_byte(), Item::Call { callee: node, name }));
+            items.push((
+                node.start_byte(),
+                Item::Call {
+                    callee: node,
+                    name,
+                    receiver,
+                },
+            ));
         } else {
             let kind = if kind == "implementation" {
                 NameUse::Inherit
@@ -318,8 +337,8 @@ fn tags<'t>(query: &Query, tree: &'t Tree, text: &'t str) -> Tagged<'t> {
     Tagged { defs, items }
 }
 
-/// `items` without the names that aren't references: a definition's own name, and a
-/// name inside a longer one (`Item` in `store.Item`).
+/// `items` without the names that aren't references (a definition's own name, and a
+/// name inside a longer one: `Item` in `store.Item`), and each inherited name once.
 fn without_repeats<'t>(items: Vec<(usize, Item<'t>)>, defs: &[Def<'_>]) -> Vec<(usize, Item<'t>)> {
     let defined: rustc_hash::FxHashSet<(usize, usize)> = defs
         .iter()
@@ -332,14 +351,28 @@ fn without_repeats<'t>(items: Vec<(usize, Item<'t>)>, defs: &[Def<'_>]) -> Vec<(
             _ => None,
         })
         .collect();
+    let inherited: rustc_hash::FxHashSet<(usize, usize)> = items
+        .iter()
+        .filter_map(|(_, item)| match item {
+            Item::Name {
+                name,
+                kind: NameUse::Inherit,
+            } => Some((name.start_byte(), name.end_byte())),
+            _ => None,
+        })
+        .collect();
     items
         .into_iter()
         .filter(|(_, item)| {
-            let Item::Name { name, .. } = item else {
+            let Item::Name { name, kind } = item else {
                 return true;
             };
             let range = name.byte_range();
-            !defined.contains(&(range.start, range.end))
+            let at = (range.start, range.end);
+            // A name a type inherits is that, not also a use of the type.
+            let inherited_too = *kind != NameUse::Inherit && inherited.contains(&at);
+            !defined.contains(&at)
+                && !inherited_too
                 && !names.iter().any(|outer| {
                     *outer != range && outer.start <= range.start && range.end <= outer.end
                 })
@@ -468,16 +501,26 @@ fn sites<'t>(query: &'t Query, tree: &'t Tree, text: &'t str, items: &mut Vec<(u
 /// Records `item`, written in `scope`.
 fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<DeclIx>) {
     match item {
-        Item::Call { callee, name } => {
+        Item::Call {
+            callee,
+            name,
+            receiver,
+        } => {
             let line = Span::from(name).line;
-            // What's called, as written: the call's function, up to its arguments.
-            let called = name
-                .parent()
-                .filter(|parent| {
-                    parent.id() != callee.id() && callee.byte_range().contains(&parent.start_byte())
-                })
-                .unwrap_or(name);
-            let written = compact(&text[called.byte_range()]);
+            // What's called, as written: the call's function, up to its arguments; from
+            // what it's called on to its name, where that's captured.
+            let called = match receiver {
+                Some(receiver) => receiver.start_byte()..name.end_byte(),
+                None => name
+                    .parent()
+                    .filter(|parent| {
+                        parent.id() != callee.id()
+                            && callee.byte_range().contains(&parent.start_byte())
+                    })
+                    .unwrap_or(name)
+                    .byte_range(),
+            };
+            let written = compact(&text[called]);
             let path = split_path(&written, &[".", "::", "->", ":"]);
             let on_a_value = path.len() > 1;
             if on_a_value {

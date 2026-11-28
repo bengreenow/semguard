@@ -17,6 +17,11 @@ A body says why. Run `cargo fmt` before committing.
   in `anvil-check` (RFD0016); `anvil-lang` is what they share. Bump a frontend's
   `VERSION` whenever what it extracts changes.
 
+- A rule in a language's pack ships only if anvil does that job as well as or
+  better than the language's incumbent tool (golangci-lint, PMD, Clippy,
+  ESLint, SwiftLint, Ruff), measured on a real project with the incumbent's
+  config in `bench/incumbents/`, and the differences explained in the RFD
+  (RFD0016). Rules no incumbent has (comments, the graph) are anvil's own.
 - `cargo test` runs every crate's tests, including `anvil check` on anvil
   itself: the `rust` and `structure` packs, and the rules about anvil's own
   shape in `.anvil/rules/`. An error fails it; clear a warning you touch.

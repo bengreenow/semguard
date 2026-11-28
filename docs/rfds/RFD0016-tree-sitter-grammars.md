@@ -120,6 +120,43 @@ Every language gets the core relations (`symbol`, `parent`, `within`, `ref`,
 `syntax_relations!` (`go:comment`, `go:nesting`, `go:call`, `go:syntax`).
 The structure pack works on every language as it is.
 
+### A rule ships only where anvil is as good as the incumbent
+
+Every language has a tool its developers already run: golangci-lint for Go,
+PMD, Checkstyle and Sonar for Java. A rule in a language's pack ships only
+if anvil does that job as well as, or better than, that tool (leostera: "it's
+very important we only implement things where we can do a better or as good
+a job as the incumbent tool for that language"). anvil is faster on every
+turn, but speed doesn't make up for a rule that's wrong more often.
+
+So each rule of a language's own names its incumbent, and is measured against
+it on a real project before it ships: the same files, the incumbent set up to
+check the same thing (`bench/incumbents/<lang>-<tool>.*`), and every finding
+either found by both, or explained. A rule the incumbent does better is
+fixed until it isn't, or not shipped. The comment rules and the graph rules
+(cycles, layers, what reaches what) have no incumbent in most languages:
+they're what anvil adds.
+
+Go, on fzf (91 files), against golangci-lint 2.15 with revive, forbidigo,
+nolintlint and funlen:
+
+| rule | anvil | incumbent | what differs |
+| --- | --- | --- | --- |
+| deep-nesting | 23 functions | revive max-control-nesting: 20 | revive counts an `else if` chain as nesting (`Init`: a flat five-way `if`) and misses a `for` > `if` > `if` > `if` > `if` in `fuzzyMatchV2Two`. anvil is right in both. |
+| function-size | 45 | revive function-length: 50 | The same 42, but anvil skips tests by design. Of its 3 others, two are 81 and 82 lines (anvil counts the signature and brace), one is a `tcell \|\| windows` file golangci-lint doesn't build on macOS. Generated files were anvil-only until it read Go's `// Code generated ... DO NOT EDIT.` |
+| exit-in-main | 5 | revive deep-exit: 2 | The same 2, after anvil allowed only `main()` and `init()` as Uber's guide does (it allowed all of `package main`). Its 3 others are in a Windows-only file. |
+| no-print, no-panic, no-sleep-in-tests | 15, 3, 6 | forbidigo: 24, 4, 11 | The same, in each rule's scope: forbidigo also flags `package main`'s prints, tests' panics and non-test sleeps, which these rules allow. |
+| no-empty-error-check | 0 | revive empty-block: 3 | Not the same check: revive's 3 are empty `for` bodies whose work is in the loop's header. |
+
+Java, on Gson (270 files), against PMD 7.30, outside tests:
+
+| rule | anvil | incumbent | what differs |
+| --- | --- | --- | --- |
+| no-catch-generic | 15 | AvoidCatchingGenericException, AvoidCatchingThrowable: 15 | The same, after anvil added `NullPointerException`. |
+| no-throws-generic | 12 | SignatureDeclareThrowsException: 12 | The same, after anvil left `@Override` methods alone, as PMD does. |
+| no-empty-catch | 0 | EmptyCatchBlock: 1 | PMD's is a catch with a comment saying why it's ignored, which Effective Java's Item 77 asks for. anvil allows it, and `ignored` or `expected` as the variable's name, as PMD does. |
+| no-print, exit-in-main | 0, 0 | SystemPrintln: 12, DoNotTerminateVM: 0 | PMD's prints are in `main` programs and tests, which the rule allows. |
+
 ### Packs
 
 Each language gets a pack, `packs/<lang>`, with the comment rules every

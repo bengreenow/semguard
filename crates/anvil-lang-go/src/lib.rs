@@ -24,6 +24,7 @@ pub const SYNTAX: &[Relation] = syntax_relations!("go");
 
 /// The kinds of `go:syntax`: what `queries/sites.scm` captures.
 pub const SITES: &[&str] = &[
+    "generated",
     "package_main",
     "panic",
     "print",
@@ -46,7 +47,7 @@ impl Grammar for Go {
     const SKIPPED: &'static [&'static str] = &["vendor", "testdata", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 3;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
