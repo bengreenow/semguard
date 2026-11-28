@@ -7,7 +7,7 @@ import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } fr
 test('the page names anvil, shows every session, and onboards from llms.txt', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('<h1 id="title">anvil</h1>');
-  for (const session of SESSIONS) expect(page).toContain(`data-shot="${session.id}"`);
+  for (const session of SESSIONS) expect(page).toContain(`role="tabpanel" id="shot-${session.id}"`);
   expect(page).toContain('https://anvil.leostera.dev/llms.txt');
   expect(page).toContain('error[env-chokepoint]');
 });

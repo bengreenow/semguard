@@ -23,14 +23,24 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   });
 }
 
-// The composite: bring a window to the front from it or its line in the legend.
-const windows = document.querySelectorAll('.window');
-const lines = document.querySelectorAll('.legend [data-shot]');
-function front(name) {
-  for (const w of windows) w.classList.toggle('front', w.dataset.shot === name);
-  for (const l of lines) l.setAttribute('aria-pressed', String(l.dataset.shot === name));
+// The steps beside the window: each shows its session. Arrow keys move between them.
+const tabs = [...document.querySelectorAll('.steps [role="tab"]')];
+function show(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+  }
 }
-for (const el of [...windows, ...lines]) {
-  el.addEventListener('click', () => front(el.dataset.shot));
-  el.addEventListener('mouseenter', () => front(el.dataset.shot));
+for (const tab of tabs) {
+  tab.addEventListener('click', () => show(tab));
+  tab.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+    show(next);
+    next.focus();
+  });
 }

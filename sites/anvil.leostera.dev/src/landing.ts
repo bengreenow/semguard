@@ -44,18 +44,18 @@ export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
   ).join('');
-  // Four windows overlapping at different depths; the one in front is the one being read. A
-  // legend under them names each and brings it forward.
-  const windows = SESSIONS.map(
-    (session, i) => `<figure class="window ${session.look} w-${session.id}${i === 0 ? ' front' : ''}" data-shot="${session.id}">
-  <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(session.title)}</span></div>
-  <pre aria-label="${esc(`${session.name} ${session.caption}`)}">${paint(session.text)}</pre>
-</figure>`,
-  ).join('\n');
-  const legend = SESSIONS.map(
+  // One window and the steps beside it, as tabs: each step shows its session in the window.
+  // Every panel sits in the same place, so the window is as tall as the longest and never moves.
+  const tabs = SESSIONS.map(
     (session, i) =>
-      `<li><button type="button" data-shot="${session.id}" aria-pressed="${i === 0}"><span class="n">${i + 1}</span><span><b>${esc(session.name)}</b> ${esc(session.caption)}</span></button></li>`,
-  ).join('');
+      `<button type="button" role="tab" id="tab-${session.id}" aria-controls="shot-${session.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="n">${i + 1}</span><span><b>${esc(session.name)}</b> ${esc(session.caption)}</span></button>`,
+  ).join('\n      ');
+  const panels = SESSIONS.map(
+    (session, i) => `<figure class="panel ${session.look}" role="tabpanel" id="shot-${session.id}" aria-labelledby="tab-${session.id}"${i === 0 ? '' : ' hidden'}>
+        <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(session.title)}</span></div>
+        <pre>${paint(session.text)}</pre>
+      </figure>`,
+  ).join('\n      ');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -109,11 +109,17 @@ ${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n
     <pre class="code"><code>${esc(ACTION)}</code></pre>
     <p>It installs anvil, checks the project as the pull request leaves it, marks each new violation on the diff and sums them up in the job's summary. A violation in the project's baseline doesn't fail it. Install the project's dependencies in a step before, as its build does.</p>
   </section>
-  <section class="shots" aria-label="anvil at work on a small crate">
-    <div class="stage">
-${windows}
+  <section class="results shots" aria-labelledby="turn">
+    <h2 id="turn">A rule, in an agent’s turn</h2>
+    <p>On a small crate: a rule of the project’s own, what anvil reports for it, the baseline that lets it land, and what the agent is handed when its turn breaks it.</p>
+    <div class="turn">
+      <div class="steps" role="tablist" aria-orientation="vertical" aria-label="Steps">
+      ${tabs}
+      </div>
+      <div class="screen">
+      ${panels}
+      </div>
     </div>
-    <ol class="legend">${legend}</ol>
   </section>
 </main>
 <footer>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></footer>
