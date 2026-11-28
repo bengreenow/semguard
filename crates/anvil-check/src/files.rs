@@ -46,6 +46,7 @@ impl<'a> FileChecks<'a> {
             Language::Swift => anvil_lang::extractor_key::<anvil_lang_swift::Swift>(),
             Language::CSharp => anvil_lang::extractor_key::<anvil_lang_csharp::CSharp>(),
             Language::Python => anvil_lang::extractor_key::<anvil_lang_python::Python>(),
+            Language::Grammar(grammar) => grammar.extractor_key(),
         };
         let rules: Vec<&Rule> = rules
             .iter()

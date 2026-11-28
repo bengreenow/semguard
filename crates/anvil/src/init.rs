@@ -4,6 +4,7 @@ use std::path::Path;
 
 use anvil_cache::Inputs;
 use anvil_check::config::{Config, Languages};
+use anvil_check::grammars::Grammar;
 
 /// The packs for what `languages` has: each language's own, and `structure`, which
 /// reads any.
@@ -20,6 +21,7 @@ fn packs_for(languages: Languages) -> Vec<&'static str> {
             packs.push(pack);
         }
     }
+    packs.extend(languages.grammars.iter().map(Grammar::id));
     packs.push("structure");
     packs
 }

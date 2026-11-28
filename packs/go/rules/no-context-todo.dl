@@ -1,0 +1,5 @@
+% No `context.TODO()` outside tests: pass the caller's context.
+%
+% The context package: TODO is for "when it's unclear which Context to use or it is not
+% yet available". Left in, it cuts cancellation and deadlines off.
+go:syntax(S, context_todo, File, Line), !go_test(S)

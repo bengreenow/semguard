@@ -66,7 +66,8 @@ interface Rule {
   /** Its file: the project's, or `<anvil>/packs/<pack>/rules/<rule>.dl`. */
   path: string;
   /** `project` if it's checked over the project, else the language whose files it's checked one at a time. */
-  scope: "project" | "rust" | "typescript" | "swift" | "csharp" | "python";
+  /** `project`, or the language whose files it's checked in one at a time: `rust`, `go`. */
+  scope: "project" | "rust" | "typescript" | "swift" | "csharp" | "python" | (string & {});
   /** The relations of anvil's it reads. */
   reads: string[];
 }
@@ -90,7 +91,7 @@ interface Relation {
   args: string[];
   doc: string;
   /** The language whose files it's syntax of, read one file at a time; null if it's the project's. A rule can't read both. */
-  syntax: "rust" | "typescript" | "swift" | "csharp" | "python" | null;
+  syntax: "rust" | "typescript" | "swift" | "csharp" | "python" | (string & {}) | null;
   /** The kinds a `*:syntax` relation's `Kind` takes. */
   kinds: string[];
 }

@@ -22,6 +22,8 @@ use rayon::prelude::*;
 pub mod extract;
 pub mod facts;
 mod frontend;
+#[cfg(feature = "tree-sitter")]
+pub mod grammar;
 pub mod ids;
 pub mod layout;
 pub mod resolve;
@@ -29,6 +31,7 @@ pub mod resolve;
 pub mod sitter;
 pub mod summary;
 mod unit;
+pub mod units;
 
 pub use frontend::Frontend;
 pub use summary::FileSummary;

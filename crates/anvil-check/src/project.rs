@@ -1,5 +1,6 @@
 //! A project: its root, configuration and rules, and checking it.
 
+use crate::grammars::Grammar;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,7 +24,7 @@ use crate::config::{Config, ConfigError};
 use crate::evaluate::{EvalError, Status, Store, Violation, evaluate};
 use crate::rules::{Library, Rule, RuleError};
 use crate::severity::Severity;
-use crate::summarized::Summarizes;
+use crate::summarized::{Summarizes, Visit};
 use crate::{syntax_files, types, typescript};
 
 #[derive(Debug, thiserror::Error)]
@@ -249,6 +250,10 @@ impl Report {
             + self.stages.sum("swift.")
             + self.stages.sum("csharp.")
             + self.stages.sum("python.")
+            + Grammar::ALL
+                .iter()
+                .map(|grammar| self.stages.sum(&format!("{}.", grammar.id())))
+                .sum::<Duration>()
             + self.stages.sum("ts.")
     }
 
@@ -473,11 +478,21 @@ impl Project {
         stages: &mut Stages,
         graph: &mut Graph,
     ) -> Result<Vec<Summarized>, Error> {
-        let all = [
+        let mut all = vec![
             self.analyze_summarized::<Swift>(place, inputs, wanted, stages, graph)?,
             self.analyze_summarized::<CSharp>(place, inputs, wanted, stages, graph)?,
             self.analyze_summarized::<Python>(place, inputs, wanted, stages, graph)?,
         ];
+        for grammar in self.config.languages.grammars.iter() {
+            all.push(grammar.visit(Analyze {
+                project: self,
+                place,
+                inputs,
+                wanted,
+                stages: &mut *stages,
+                graph: &mut *graph,
+            })?);
+        }
         Ok(all.into_iter().flatten().collect())
     }
 
@@ -684,6 +699,11 @@ impl Project {
             Language::Swift => self.query_summarized::<Swift>(&checks, inputs)?,
             Language::CSharp => self.query_summarized::<CSharp>(&checks, inputs)?,
             Language::Python => self.query_summarized::<Python>(&checks, inputs)?,
+            Language::Grammar(grammar) => grammar.visit(Query {
+                project: self,
+                checks: &checks,
+                inputs,
+            })?,
             Language::TypeScript | Language::Rust => Vec::new(),
         };
         answers.sort();
@@ -736,6 +756,13 @@ impl Project {
         }
         if Python::reads(path) {
             return summarized_file_facts::<Python>(path, &full, inputs);
+        }
+        if let Some(grammar) = Grammar::ALL.iter().find(|grammar| grammar.reads(path)) {
+            return grammar.visit(FileFacts {
+                path,
+                full: &full,
+                inputs,
+            });
         }
         let rust = Path::new(path)
             .extension()
@@ -792,6 +819,8 @@ struct FileRules<'r> {
     swift: Vec<&'r Rule>,
     csharp: Vec<&'r Rule>,
     python: Vec<&'r Rule>,
+    /// Each grammar's, in [`Grammar::ALL`]'s order.
+    grammars: Vec<Vec<&'r Rule>>,
 }
 
 impl<'r> FileRules<'r> {
@@ -802,6 +831,10 @@ impl<'r> FileRules<'r> {
             swift: of_files(rules, Language::Swift),
             csharp: of_files(rules, Language::CSharp),
             python: of_files(rules, Language::Python),
+            grammars: Grammar::ALL
+                .iter()
+                .map(|grammar| of_files(rules, Language::Grammar(*grammar)))
+                .collect(),
         }
     }
 
@@ -812,6 +845,10 @@ impl<'r> FileRules<'r> {
             Language::Swift => &self.swift,
             Language::CSharp => &self.csharp,
             Language::Python => &self.python,
+            Language::Grammar(grammar) => Grammar::ALL
+                .iter()
+                .position(|g| *g == grammar)
+                .map_or(&[], |at| &self.grammars[at]),
         }
     }
 }
@@ -907,4 +944,58 @@ fn of_files<'r>(rules: &[&'r Rule], language: Language) -> Vec<&'r Rule> {
         .copied()
         .filter(|rule| rule.scope == Scope::File(language))
         .collect()
+}
+
+/// [`Project::analyze_summarized`], for a grammar.
+struct Analyze<'a, 'p, 'r> {
+    project: &'a Project,
+    place: &'a Place<'p>,
+    inputs: &'a Inputs,
+    wanted: &'a Wanted<'r>,
+    stages: &'a mut Stages,
+    graph: &'a mut Graph,
+}
+
+impl Visit for Analyze<'_, '_, '_> {
+    type Output = Result<Option<Summarized>, Error>;
+
+    fn visit<F: Summarizes>(self) -> Self::Output {
+        self.project.analyze_summarized::<F>(
+            self.place,
+            self.inputs,
+            self.wanted,
+            self.stages,
+            self.graph,
+        )
+    }
+}
+
+/// [`Project::query_summarized`], for a grammar.
+struct Query<'a, 'c> {
+    project: &'a Project,
+    checks: &'a FileChecks<'c>,
+    inputs: &'a Inputs,
+}
+
+impl Visit for Query<'_, '_> {
+    type Output = Result<Vec<Vec<(String, crate::Binding)>>, Error>;
+
+    fn visit<F: Summarizes>(self) -> Self::Output {
+        self.project.query_summarized::<F>(self.checks, self.inputs)
+    }
+}
+
+/// [`summarized_file_facts`], for a grammar.
+struct FileFacts<'a> {
+    path: &'a str,
+    full: &'a Path,
+    inputs: &'a Inputs,
+}
+
+impl Visit for FileFacts<'_> {
+    type Output = Result<FactSet, Error>;
+
+    fn visit<F: Summarizes>(self) -> Self::Output {
+        summarized_file_facts::<F>(self.path, self.full, self.inputs)
+    }
 }

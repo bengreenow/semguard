@@ -1,0 +1,11 @@
+% What the Go pack's rules share. Named after the pack, so they don't meet a project's
+% own.
+
+% A declaration in a test file, or generated code.
+go_test(S) :- defined_at(S, File, _), matchesRegex(File, "_test[.]go$|(^|/)testdata/").
+
+% A test file.
+go_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "_test[.]go$").
+
+% A file of `package main`: a command, where exiting and printing are its job.
+go_main_file(File) :- go:syntax(_, package_main, File, _).

@@ -1,5 +1,6 @@
 //! The languages anvil reads by summarizing each file, with `anvil-lang`'s frontends:
-//! Swift, C# and Python. Each is checked as its own project: its files, its units, its graph.
+//! Swift, C#, Python and those of [`crate::grammars`]. Each is checked as its own
+//! project: its files, its units, its graph.
 
 use anvil_lang::Frontend;
 use anvil_lang_csharp::CSharp;
@@ -7,6 +8,7 @@ use anvil_lang_python::Python;
 use anvil_lang_swift::Swift;
 
 use crate::config::Languages;
+use crate::grammars::{Grammar, each_grammar};
 use crate::rules::Language;
 
 /// A frontend anvil checks with: which [`Language`] it is.
@@ -40,3 +42,37 @@ impl Summarizes for Python {
         languages.python
     }
 }
+
+/// Does something with a frontend: what a check does for each language.
+pub trait Visit {
+    type Output;
+
+    fn visit<F: Summarizes>(self) -> Self::Output;
+}
+
+macro_rules! grammar_frontends {
+    ($($variant:ident: $frontend:ty, $id:literal, $name:literal, $feature:literal, [$($manifest:literal),* $(,)?];)*) => {
+        impl Grammar {
+            /// Does `visitor`'s work with its frontend.
+            pub fn visit<V: Visit>(self, visitor: V) -> V::Output {
+                // A tuple, so `visitor` is used in a build without grammars.
+                match (self, visitor) {
+                    $(#[cfg(feature = $feature)] (Self::$variant, visitor) => visitor.visit::<$frontend>(),)*
+                }
+            }
+        }
+
+        $(
+            #[cfg(feature = $feature)]
+            impl Summarizes for $frontend {
+                const LANGUAGE: Language = Language::Grammar(Grammar::$variant);
+
+                fn is_read(languages: Languages) -> bool {
+                    languages.grammars.has(Grammar::$variant)
+                }
+            }
+        )*
+    };
+}
+
+each_grammar!(grammar_frontends);

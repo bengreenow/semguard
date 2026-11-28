@@ -1,0 +1,5 @@
+% Only `main` exits: no `os.Exit` or `log.Fatal*` in a library.
+%
+% Uber's Go style guide, "Exit in Main": exiting elsewhere skips deferred calls and makes
+% the code impossible to test.
+go:syntax(_, exit, File, Line), !go_main_file(File), !go_test_file(File)

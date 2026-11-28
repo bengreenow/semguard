@@ -37,7 +37,10 @@ fn kinds(relation: &str) -> Vec<&'static str> {
         "cs:syntax" => anvil_lang_csharp::SITES.to_vec(),
         "py:syntax" => anvil_lang_python::SITES.to_vec(),
         "ts:syntax" => anvil_lang_ts::SYNTAX_KINDS.to_vec(),
-        _ => Vec::new(),
+        _ => crate::grammars::Grammar::ALL
+            .iter()
+            .find(|grammar| relation.strip_suffix(":syntax") == Some(grammar.prefix()))
+            .map_or_else(Vec::new, |grammar| grammar.sites().to_vec()),
     }
 }
 

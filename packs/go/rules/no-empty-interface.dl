@@ -1,0 +1,5 @@
+% No `interface{}` or `any`: name the type, or a type parameter.
+%
+% Effective Go and the generics guidance: a concrete type or a constraint says what a
+% value is; `any` defers the question to a type assertion.
+go:syntax(_, empty_interface, File, Line)

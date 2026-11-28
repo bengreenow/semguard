@@ -5,6 +5,7 @@
 //! Rules are parsed and checked against the relations anvil produces before anything is
 //! extracted, so a typo fails the check instead of silently matching nothing.
 
+use crate::grammars::Grammar;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -189,6 +190,8 @@ pub enum Language {
     Swift,
     CSharp,
     Python,
+    /// A language read with its tree-sitter grammar.
+    Grammar(Grammar),
 }
 
 impl Language {
@@ -201,6 +204,7 @@ impl Language {
             Self::Swift => "Swift",
             Self::CSharp => "C#",
             Self::Python => "Python",
+            Self::Grammar(grammar) => grammar.name(),
         }
     }
 
@@ -214,6 +218,7 @@ impl Language {
             Self::Swift => "swift",
             Self::CSharp => "csharp",
             Self::Python => "python",
+            Self::Grammar(grammar) => grammar.id(),
         }
     }
 
@@ -231,7 +236,14 @@ impl Language {
         if anvil_lang::is_syntax::<anvil_lang_csharp::CSharp>(relation) {
             return Some(Self::CSharp);
         }
-        anvil_lang::is_syntax::<anvil_lang_python::Python>(relation).then_some(Self::Python)
+        if anvil_lang::is_syntax::<anvil_lang_python::Python>(relation) {
+            return Some(Self::Python);
+        }
+        Grammar::ALL
+            .iter()
+            .copied()
+            .find(|grammar| grammar.is_syntax(relation))
+            .map(Self::Grammar)
     }
 
     /// Whether a rule that reads this language's syntax one file at a time may read
@@ -244,6 +256,7 @@ impl Language {
             Self::Swift => anvil_lang::of_a_file::<anvil_lang_swift::Swift>(relation),
             Self::CSharp => anvil_lang::of_a_file::<anvil_lang_csharp::CSharp>(relation),
             Self::Python => anvil_lang::of_a_file::<anvil_lang_python::Python>(relation),
+            Self::Grammar(grammar) => grammar.of_a_file(relation),
         }
     }
 }
@@ -258,6 +271,7 @@ pub fn produced() -> impl Iterator<Item = &'static anvil_graph::Relation> + Clon
         .chain(anvil_lang_swift::SYNTAX)
         .chain(anvil_lang_csharp::SYNTAX)
         .chain(anvil_lang_python::SYNTAX)
+        .chain(Grammar::ALL.iter().flat_map(|grammar| grammar.syntax()))
         .chain(anvil_lang_ts::RELATIONS)
 }
 

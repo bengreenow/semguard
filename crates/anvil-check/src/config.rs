@@ -1,5 +1,6 @@
 //! `anvil.toml`: parsed once, at the boundary, into a [`Config`] the rest can trust.
 
+use crate::grammars::{Grammar, Grammars};
 use std::path::{Path, PathBuf};
 
 use anvil_cache::Inputs;
@@ -79,6 +80,9 @@ pub enum Language {
     #[serde(rename = "csharp", alias = "c#")]
     CSharp,
     Python,
+    /// A language read with its tree-sitter grammar: `go`.
+    #[serde(untagged)]
+    Grammar(Grammar),
 }
 
 /// The languages anvil reads in a project: those `project.languages` names, else those
@@ -98,6 +102,8 @@ pub struct Languages {
     pub swift: bool,
     pub csharp: bool,
     pub python: bool,
+    /// Those read with their tree-sitter grammars.
+    pub grammars: Grammars,
 }
 
 impl Languages {
@@ -108,6 +114,13 @@ impl Languages {
             swift: languages.contains(&Language::Swift),
             csharp: languages.contains(&Language::CSharp),
             python: languages.contains(&Language::Python),
+            grammars: languages
+                .iter()
+                .filter_map(|language| match language {
+                    Language::Grammar(grammar) => Some(*grammar),
+                    _ => None,
+                })
+                .collect(),
         }
     }
 
@@ -135,6 +148,16 @@ impl Languages {
             ]
             .iter()
             .any(|name| inputs.is_file(&root.join(name))),
+            grammars: Grammar::ALL
+                .iter()
+                .copied()
+                .filter(|grammar| {
+                    grammar
+                        .manifests()
+                        .iter()
+                        .any(|name| inputs.is_file(&root.join(name)))
+                })
+                .collect(),
         }
     }
 }

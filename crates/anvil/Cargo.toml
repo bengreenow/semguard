@@ -6,6 +6,12 @@ version.workspace = true
 publish.workspace = true
 repository.workspace = true
 
+[features]
+default = ["lang-go"]
+# Each language read with its tree-sitter grammar (RFD0016): `cargo install
+# --no-default-features --features lang-go` builds an anvil with only the ones named.
+lang-go = ["anvil-check/lang-go"]
+
 [dependencies]
 anvil-cache.workspace = true
 anvil-check.workspace = true

@@ -1,0 +1,5 @@
+% No `if err != nil {}`: handle the error, or return it.
+%
+% Effective Go: errors are values to handle. An empty check reads as handled and drops
+% it.
+go:syntax(_, empty_error_check, File, Line)

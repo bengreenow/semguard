@@ -82,6 +82,9 @@ pub enum DeclKind {
     Variant,
     /// A Swift `typealias`.
     TypeAlias,
+    /// A module, namespace or package declared in a file: Ruby's `module`, Elixir's
+    /// `defmodule`, OCaml's `module`. Its members are named through it.
+    Module,
 }
 
 impl DeclKind {
@@ -107,6 +110,7 @@ impl DeclKind {
             Self::Event => "event",
             Self::Variant => "variant",
             Self::TypeAlias => "type",
+            Self::Module => "module",
         }
     }
 
@@ -123,6 +127,7 @@ impl DeclKind {
                 | Self::Actor
                 | Self::Interface
                 | Self::Record
+                | Self::Module
         )
     }
 }

@@ -8,7 +8,7 @@ repository.workspace = true
 
 [features]
 # What frontends that parse with tree-sitter share.
-tree-sitter = ["dep:tree-sitter"]
+tree-sitter = ["dep:tree-sitter", "dep:streaming-iterator"]
 
 [dependencies]
 anvil-cache.workspace = true
@@ -16,6 +16,7 @@ anvil-graph.workspace = true
 rayon.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
+streaming-iterator = { workspace = true, optional = true }
 tree-sitter = { workspace = true, optional = true }
 
 [lints]

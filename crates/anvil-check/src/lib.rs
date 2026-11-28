@@ -7,6 +7,7 @@ pub mod config;
 mod database;
 pub mod evaluate;
 pub mod files;
+pub mod grammars;
 pub mod packs;
 pub mod project;
 pub mod rules;

@@ -1,0 +1,5 @@
+% A `//nolint` names the linter it silences, and says why.
+%
+% golangci-lint's nolintlint, `require-specific`: a bare `//nolint` silences every
+% linter, including the ones that would catch the next mistake on that line.
+go:comment(_, _, Text, File, Line), matchesRegex(Text, "^nolint(:all)?(\s|$)")

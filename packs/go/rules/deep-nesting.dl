@@ -1,0 +1,5 @@
+% Code nests at most 4 deep: return early, or name the inner part.
+%
+% Effective Go: "the code reads well if the successful flow of control runs down the
+% page, eliminating error cases as they arise". revive's `max-control-nesting`.
+go:nesting(F, D), D > 4, !go_test(F), defined_at(F, File, Line)

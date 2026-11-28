@@ -1,15 +1,15 @@
 //! Swift for anvil, read with tree-sitter-swift (RFD0009, RFD0014).
 //!
 //! Each file is summarized from its text alone ([`summarize`]); its unit is its module
-//! ([`module`]), and its names are looked up as Swift does ([`scopes`]): among the
-//! members of the types they're written in (with those an extension declares), then the
-//! module's top-level declarations, then those of the project's modules the file
+//! ([`module`]), and its names are looked up as Swift does, with [`UnitScopes`]: among
+//! the members of the types they're written in (with those an extension declares), then
+//! the module's top-level declarations, then those of the project's modules the file
 //! imports (a name may be qualified by its module, `App.User`).
 
 use anvil_graph::Relation;
+use anvil_lang::units::{UnitScopes, Units};
 use anvil_lang::{FileSummary, Frontend, Place, syntax_relations};
 
-pub mod scopes;
 pub mod summarize;
 
 pub use summarize::SITES;
@@ -21,6 +21,11 @@ pub struct Swift;
 /// Swift's syntax relations: a rule that reads one is checked one file at a time.
 pub const SYNTAX: &[Relation] = syntax_relations!("swift");
 
+/// A Swift module: a target's directory, whose files see one another's declarations.
+impl Units for Swift {
+    const UNIT: &'static str = "module";
+}
+
 impl Frontend for Swift {
     const NAME: &'static str = "swift";
     const PREFIX: &'static str = "swift";
@@ -30,7 +35,7 @@ impl Frontend for Swift {
     const SITES: &'static [&'static str] = SITES;
     const VERSION: u32 = 1;
 
-    type Scopes = scopes::SwiftScopes;
+    type Scopes = UnitScopes<Self>;
 
     fn summarize(text: &str) -> FileSummary {
         summarize::summarize(text)
