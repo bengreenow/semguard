@@ -142,8 +142,8 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
   },
   {
     check: "One rule for every language",
-    example: "no module cycles, in all five",
-    cells: { anvil: yes("five"), clippy: no("one"), eslint: no("one"), oxlint: no("one"), biome: no("one"), swiftlint: no("one"), ruff: no("one") },
+    example: "no module cycles, in every language",
+    cells: { anvil: yes("all it reads"), clippy: no("one"), eslint: no("one"), oxlint: no("one"), biome: no("one"), swiftlint: no("one"), ruff: no("one") },
   },
   {
     check: "Only what a change introduced",

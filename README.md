@@ -8,8 +8,8 @@ clippy, ESLint and SwiftLint after an edit, and its rules see what a
 linter's can't: which layer calls which, import cycles, what a handler
 reaches through everything it calls.
 
-It ships 211 rules for Rust, TypeScript and JavaScript, Swift, C# and
-Python, and your project's own take a few lines.
+It ships 232 rules for Rust, TypeScript and JavaScript, Swift, C#, Python
+and Go, and your project's own take a few lines.
 
 ```console
 $ anvil check
@@ -114,7 +114,7 @@ Medians of 7 runs on an Apple M1 Ultra, 2026-11-27.
 | Imports and exports, resolved | what `import { x } from './a'` names | ✓, to files and symbols | ✓, rustc's | ✓, import-x | ✓, import plugin | ✓, module graph | ◐, analyze | ◐, a file at a time |
 | Rules over many files | unused exports; a layer; a cycle | ✓, any, whole program | ◐, a crate at a time | ◐, import-x's rules | ◐, import plugin's | ◐, module graph's | ◐, analyze's | — |
 | The call graph, transitively | nothing a handler calls reads the clock | ✓ | — | — | — | — | — | — |
-| One rule for every language | no module cycles, in all five | ✓, five | —, one | —, one | —, one | —, one | —, one | —, one |
+| One rule for every language | no module cycles, in every language | ✓, all it reads | —, one | —, one | —, one | —, one | —, one | —, one |
 | Only what a change introduced | no new callers of `legacy` | ◐, baseline file | — | ◐, suppressions file | — | ◐, changed files | ◐, baseline file | ◐, noqa comments |
 | A rule of your own | in your repo, checked with the rest | ✓, Datalog, whole program | — | ◐, JS plugin, per file | ◐, JS plugin, per file | ◐, GritQL, per file | ◐, regex, per file | — |
 | Fixes what it finds | `--fix` | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -168,6 +168,7 @@ ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 | swift | 38 | `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`. |
 | csharp | 39 | `async void`, `.Result`, `catch {}`, `throw ex;`, `== null`, `DateTime.Now`, `new HttpClient()`. |
 | python | 29 | bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `print`, `requests` without `timeout`. |
+| go | 21 | `panic` and `os.Exit` in libraries, `fmt.Println` left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
 | structure | 4 | Any language: module cycles, wide modules, long files, large types. |
 | anti-slop | 23 | Dillon Mulroy's anti-slop rules for TypeScript. |
 

@@ -75,7 +75,7 @@ export function capabilityTable(b: Benchmark): string {
   const head = tools
     .map(
       (tool) =>
-        `<th scope="col"${tool === 'anvil' ? ' class="us"' : ''}>${esc(b.tools[tool]!)}${TOOL_LANGUAGE[tool] ? `<small>${TOOL_LANGUAGE[tool]}</small>` : '<small>all five</small>'}</th>`,
+        `<th scope="col"${tool === 'anvil' ? ' class="us"' : ''}>${esc(b.tools[tool]!)}${TOOL_LANGUAGE[tool] ? `<small>${TOOL_LANGUAGE[tool]}</small>` : '<small>every language</small>'}</th>`,
     )
     .join('');
   const cell = (tool: string, { cell, how }: { cell: Cell; how?: string }) => {

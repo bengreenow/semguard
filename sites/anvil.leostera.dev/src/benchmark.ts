@@ -217,11 +217,11 @@ export const BENCHMARK: Benchmark = {
     },
     {
       "check": "One rule for every language",
-      "example": "no module cycles, in all five",
+      "example": "no module cycles, in every language",
       "cells": {
         "anvil": {
           "cell": "yes",
-          "how": "five"
+          "how": "all it reads"
         },
         "clippy": {
           "cell": "no",

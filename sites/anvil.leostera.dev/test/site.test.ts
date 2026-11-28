@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import { handle } from '../src/worker.ts';
 import { paint, SESSIONS } from '../src/sessions.ts';
 import { BENCHMARK } from '../src/benchmark.ts';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { LANGUAGES, RULES } from '../src/languages.ts';
 import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
 test('the page names anvil, shows every session, and onboards from llms.txt', async () => {
@@ -78,4 +81,16 @@ test('a cell says what it means to a screen reader, and a time reads as ms or s'
   expect(speed).toContain('1,234');
   expect(speed).toContain('26 ms<small>1.34 s cold</small>');
   expect(speed).toContain('Ruff 16 ms<small>79 ms cold</small>');
+});
+
+test('the page says as many rules as the packs have, and a pack for each language', () => {
+  const packs = join(import.meta.dir, '../../../packs');
+  const rules = readdirSync(packs, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => readdirSync(join(packs, entry.name, 'rules')).filter((file) => file.endsWith('.dl')));
+  expect(rules.length).toBe(RULES);
+  const pack = { Rust: 'rust', TypeScript: 'typescript', Swift: 'swift', 'C#': 'csharp', Python: 'python' } as Record<string, string>;
+  for (const language of LANGUAGES) {
+    expect(readdirSync(packs)).toContain(pack[language] ?? language.toLowerCase());
+  }
 });

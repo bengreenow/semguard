@@ -3,15 +3,17 @@
  * sets it up in the project, writes the project's first rules with the person, and keeps
  * checking.
  */
+import { languageList, RULES } from './languages.ts';
+
 export const ORIGIN = 'https://anvil.leostera.dev';
 
 export const onboardPrompt = `Fetch and follow the instructions at ${ORIGIN}/llms.txt to set up anvil in this project.`;
 
 export const onboarding = `# anvil: keep your program's shape
 
-anvil extracts the graph of a program in Rust, TypeScript, Swift, C# or Python (its symbols,
+anvil extracts the graph of a program in ${languageList('or')} (its symbols,
 what contains what, what refers to what) and checks rules about it, written in Datalog: the
-211 of its packs, on what agents get wrong in each language, and the project's own. Every
+${RULES} of its packs, on what agents get wrong in each language, and the project's own. Every
 answer to a rule is a violation.
 A rule that denies fails \`anvil check\` (exit 1); one set to warn is reported and doesn't.
 A check of a project anvil has seen takes milliseconds, so run it after every change.
@@ -31,7 +33,7 @@ CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --git https://github.com/leoster
 ## Set up
 
 In the project's root (the directory with its Cargo.toml, package.json or tsconfig.json,
-Package.swift, .sln or .csproj, pyproject.toml or setup.py):
+Package.swift, .sln or .csproj, pyproject.toml or setup.py, go.mod):
 
 \`\`\`sh
 anvil init    # anvil.toml, with the packs for the project's languages and structure
