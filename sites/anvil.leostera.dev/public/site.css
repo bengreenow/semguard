@@ -233,6 +233,8 @@ h1.small-title { font-size: 40px; letter-spacing: -1.5px; margin: 8px 0 20px; }
   border-radius: 12px;
   background: var(--card);
   box-shadow: 0 4px 12px #2b211d14;
+  /* over the forge, where the text around it is light */
+  color: var(--ink);
   font-size: 14px;
   white-space: nowrap;
   pointer-events: none;
