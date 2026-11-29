@@ -175,8 +175,16 @@ impl<'b> Db<'b> {
 
     /// `facts`, interned.
     pub fn of_facts(facts: &FactSet, symbols: &mut Symbols) -> Self {
+        Self::of_facts_read(facts, symbols, &|_| true)
+    }
+
+    /// Those of `facts` in relations `read` says are.
+    pub fn of_facts_read(facts: &FactSet, symbols: &mut Symbols, read: &dyn Fn(&str) -> bool) -> Self {
         let mut db = Db::new(None);
         for (name, tuples) in facts.relations() {
+            if !read(name) {
+                continue;
+            }
             let arity = tuples.first().map_or(0, Vec::len);
             let rel = db.rels.entry(name.to_owned()).or_insert_with(|| Rel::new(arity));
             if arity == 0 {

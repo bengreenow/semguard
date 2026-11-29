@@ -42,6 +42,7 @@ fn main() {
         .collect();
     let checks = FileChecks::new(&project.library, &running, language);
     // What the rules read of the library.
+    let reads: FxHashSet<String> = running.iter().flat_map(|r| r.relations.iter().cloned()).collect();
     let wanted: FxHashSet<String> = running
         .iter()
         .flat_map(|rule| {
@@ -78,7 +79,7 @@ fn main() {
         let t = Instant::now();
         // Kept from file to file, as a server would keep it from turn to turn.
         let mut symbols = std::mem::take(&mut kept_symbols);
-        let base = Db::of_facts(&facts, &mut symbols);
+        let base = Db::of_facts_read(&facts, &mut symbols, &|r| reads.contains(r));
         t_base += t.elapsed();
         let tl = Instant::now();
         let mut env = Env::new(symbols);
