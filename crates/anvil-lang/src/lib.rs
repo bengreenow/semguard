@@ -121,14 +121,26 @@ pub fn load<F: Frontend>(
     excluded: &(dyn Fn(&str) -> bool + Sync),
     inputs: &Inputs,
 ) -> Project<F> {
+    let t0 = std::time::Instant::now();
     let layout = layout::layout::<F>(root, excluded, inputs);
+    let t1 = t0.elapsed();
     let loaded: Vec<(Source<F>, Found)> = layout
         .files
         .into_par_iter()
         .filter_map(|file| {
             let loaded = cache
                 .load(&file.name, &file.path, inputs, |bytes| {
-                    F::summarize(&String::from_utf8_lossy(bytes))
+                    let t = std::time::Instant::now();
+                    let s = F::summarize(&String::from_utf8_lossy(bytes));
+                    if std::env::var_os("SPIKE").is_some() {
+                        eprintln!(
+                            "spike summarize {} {}B {:?}",
+                            file.name,
+                            bytes.len(),
+                            t.elapsed()
+                        );
+                    }
+                    s
                 })
                 .ok()?;
             let source = Source {
@@ -141,6 +153,15 @@ pub fn load<F: Frontend>(
             Some((source, loaded.found))
         })
         .collect();
+    if std::env::var_os("SPIKE").is_some() {
+        eprintln!(
+            "spike {} layout {:?} files {} load {:?}",
+            F::NAME,
+            t1,
+            loaded.len(),
+            t0.elapsed() - t1
+        );
+    }
     let mut files = FileStats::default();
     let sources = loaded
         .into_iter()

@@ -31,8 +31,11 @@ fn sites() -> &'static tree_sitter::Query {
 /// The summary of the Swift file `text`.
 #[must_use]
 pub fn summarize(text: &str) -> FileSummary {
+    let t = std::time::Instant::now();
     let language = tree_sitter_swift::LANGUAGE.into();
-    let Some(tree) = sitter::parse(text, &language) else {
+    let parsed = sitter::parse(text, &language);
+    let tp = t.elapsed();
+    let Some(tree) = parsed else {
         return FileSummary {
             error: Some("doesn't parse".to_owned()),
             ..FileSummary::default()
@@ -40,8 +43,20 @@ pub fn summarize(text: &str) -> FileSummary {
     };
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
+    let tv = t.elapsed();
     x.constructs(sites(), &tree);
-    x.finish_tree(&tree, &["comment", "multiline_comment"])
+    let tc = t.elapsed();
+    let s = x.finish_tree(&tree, &["comment", "multiline_comment"]);
+    if std::env::var_os("SPIKE").is_some() {
+        eprintln!(
+            "spike swift parse {:?} walk {:?} constructs {:?} finish {:?}",
+            tp,
+            tv - tp,
+            tc - tv,
+            t.elapsed() - tc
+        );
+    }
+    s
 }
 
 fn visit(x: &mut Extractor<'_>, node: Node<'_>) {

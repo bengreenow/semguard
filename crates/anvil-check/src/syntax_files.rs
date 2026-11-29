@@ -103,7 +103,9 @@ pub fn check<S: Summarized>(
     if checks.is_empty() {
         return Ok(checked);
     }
+    let t0 = std::time::Instant::now();
     let kept: Kept = cache.kept(kept_as).unwrap_or_default();
+    let t_kept = t0.elapsed();
     let keys = checks.keys();
     let found: Vec<(Vec<Vec<Answer>>, bool)> = sources
         .par_iter()
@@ -114,9 +116,23 @@ pub fn check<S: Summarized>(
             if let Some(answers) = reused {
                 return Ok((answers, false));
             }
-            Ok((checks.check(&source.facts())?, true))
+            let t = std::time::Instant::now();
+            let facts = source.facts();
+            let tf = t.elapsed();
+            let answers = checks.check(&facts)?;
+            if std::env::var_os("SPIKE").is_some() {
+                eprintln!(
+                    "spike file {} facts {} in {:?}, rules {:?}",
+                    source.name(),
+                    facts.len(),
+                    tf,
+                    t.elapsed() - tf
+                );
+            }
+            Ok((answers, true))
         })
         .collect::<Result<_, EvalError>>()?;
+    let t_found = t0.elapsed();
     let checked_now = found.iter().any(|(_, now)| *now);
     if checked_now || kept.len() != sources.len() {
         let keep: Kept = sources
@@ -136,6 +152,14 @@ pub fn check<S: Summarized>(
             })
             .collect();
         cache.keep(kept_as, &keep);
+    }
+    if std::env::var_os("SPIKE").is_some() {
+        eprintln!(
+            "spike files kept-read {:?} check {:?} keep-write {:?}",
+            t_kept,
+            t_found - t_kept,
+            t0.elapsed() - t_found
+        );
     }
     for (answers, _) in found {
         checked.add(checks, answers);

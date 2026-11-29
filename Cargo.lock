@@ -233,6 +233,7 @@ dependencies = [
  "anvil-graph",
  "anvil-lang",
  "rustc-hash",
+ "streaming-iterator",
  "tempfile",
  "tree-sitter",
  "tree-sitter-swift",

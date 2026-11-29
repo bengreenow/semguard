@@ -3,6 +3,7 @@
 //! kept, never the syntax. A file's syntax means nothing outside it; what files share is
 //! the project's other facts, which rules of the project join.
 
+use rayon::prelude::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -116,21 +117,26 @@ impl<'a> FileChecks<'a> {
             Store::new(facts, &self.rules, None).with_environment(self.environment.clone());
         store.evaluate_library(self.library, &self.rules)?;
         self.add(0, started);
-        let mut found = Vec::with_capacity(self.rules.len());
-        for (at, rule) in self.rules.iter().enumerate() {
-            let started = Instant::now();
-            let answers = store.answers(rule)?;
-            let answers = answers
-                .into_iter()
-                .map(|bindings| Answer {
-                    site: store.site(&bindings),
-                    bindings,
-                })
-                .collect();
-            found.push(answers);
-            self.add(at + 1, started);
-        }
-        Ok(found)
+        // Each rule reads the store, and none writes it: a file's rules run at once, as
+        // files do, so a turn that changed one file waits for its slowest rule.
+        let store = &store;
+        self.rules
+            .par_iter()
+            .enumerate()
+            .map(|(at, rule)| {
+                let started = Instant::now();
+                let answers = store
+                    .answers(rule)?
+                    .into_iter()
+                    .map(|bindings| Answer {
+                        site: store.site(&bindings),
+                        bindings,
+                    })
+                    .collect();
+                self.add(at + 1, started);
+                Ok(answers)
+            })
+            .collect()
     }
 
     fn add(&self, at: usize, started: Instant) {
