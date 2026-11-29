@@ -125,6 +125,26 @@ impl<'a> FileChecks<'a> {
         // Each rule reads the store, and none writes it: a file's rules run at once, as
         // files do, so a turn that changed one file waits for its slowest rule.
         let store = &store;
+        if std::env::var_os("ANVIL_SERIAL").is_some() {
+            return self
+                .rules
+                .iter()
+                .enumerate()
+                .map(|(at, rule)| {
+                    let started = Instant::now();
+                    let answers = store
+                        .answers(rule)?
+                        .into_iter()
+                        .map(|bindings| Answer {
+                            site: store.site(&bindings),
+                            bindings,
+                        })
+                        .collect();
+                    self.add(at + 1, started);
+                    Ok(answers)
+                })
+                .collect();
+        }
         self.rules
             .par_iter()
             .enumerate()

@@ -1,23 +1,31 @@
 # Spike: let the rules drive extraction
 
-**Question.** Code changes on every agent turn; rules rarely change. Should the
-rules (compiled ahead of time, or by a JIT) decide what gets extracted, so that each
-turn does less work?
+**Question.** Code changes on every agent turn and rules rarely do. So should the rules
+be compiled (ahead of time, or by a JIT) into a fast checker that also decides what
+gets extracted?
 
-**Answer.** Partly. Extracting less, as the rules demand, saves little: with a whole
-pack on, the rules read almost every relation. A turn's time goes to three other
-places:
+**Answer.**
 
-1. compiling the tree-sitter queries, once per process;
-2. running a file's rules one after another;
-3. datafox's cost per tuple, which is 80 times what compiled code costs.
+- **Compile the rules: yes.** A small compiler gives the same answers as datafox on
+  every rule of every pack. On mac_studio:
+  - 1.2–2.7× faster on per-file rules;
+  - up to 2.6× faster on whole-project rules;
+  - 5.8× faster on the slowest rule.
 
-The first two are cheap to fix. The third is where a JIT pays.
+  That's without generating machine code. A JIT isn't what's missing: what remains is
+  loading facts and materialising helper relations, which better plans fix.
+- **Compile the queries: yes.** `sites.scm` matched without tree-sitter's query
+  compiler finds the same 72,576 constructs in four languages. The 60–90 ms that Swift
+  and C# pay on every run without a server drops to 0.3 ms.
+- **Let rules decide what to extract: not worth it.** With a pack on, its rules read
+  95% of a file's facts.
 
-All numbers are from this (noisy) laptop, on release builds. The test case is
-Alamofire, with an edit to its 85 KB `Source/Core/Session.swift`.
+Everything below is on branch `spike/rule-driven-extraction`. Timings are from
+mac_studio (release, one thread, best or median of 7), unless marked "laptop".
 
-## Where a turn goes
+## 1. Where a turn's time goes (laptop)
+
+The test case is Alamofire, with an edit to its 85 KB `Source/Core/Session.swift`:
 
 | | CLI (`ANVIL_SERVER=off`) | server (agents' hooks) |
 | --- | --- | --- |
@@ -25,80 +33,131 @@ Alamofire, with an edit to its 85 KB `Source/Core/Session.swift`.
 | summarize the edited file | 72–95 ms | ~17 ms |
 | of which compiling `sites.scm` | **~60 ms** | 0: compiled once per process |
 | of which parsing / walking / matching | 10 / 5 / 1.4 ms | the same |
-| that file's rules (`swift.files`) | 17–19 ms | 20–25 ms |
-| other files' summaries, from the cache | 14–20 ms | |
+| that file's rules | 17–19 ms | 20–25 ms |
 
-Compiling each language's `sites.scm` with `Query::new`, best of 5:
+## 2. What datafox spends its time on
 
-| Go | Java | Swift | C# |
-| --- | --- | --- | --- |
-| 0.4 ms | 4.4 ms | 63 ms | 91 ms |
+Profiling one file's rules, warm, the way the server runs them:
 
-Swift's and C#'s grammars have very large parse tables, and tree-sitter analyses
-every pattern against them. Matching all 9 Swift patterns on the file takes 1.4 ms;
-walking its whole tree takes 0.6 ms.
+- 45% is malloc and free.
+- Every solution passes through a `BTreeMap<String, Value>` of bindings, which is
+  built, projected and dropped.
+- Every derived row is cloned into a relation and its delta.
+- The file's facts are re-indexed on every check.
 
-## What the rules read
+Planning isn't the cost: plans are cached already. There's also no fixed cost per
+rule to speak of. One rule, `comment-restates-code`, takes 5.5 of the 8.1 ms.
 
-The file's 7,109 facts, set against what the Swift pack's rules read:
+## 3. anvil-fast: the rules, compiled
 
-- **Never read:** `swift:import`, `module_of`, `swift:param(s)` and `swift:returns`,
-  about 350 facts (5%).
-- **`swift:comment_word`:** 4,364 facts (61%), read by one rule,
-  `comment-restates-code`.
-- **`call` constructs:** 199 of 258, read by one rule that only wants `Task` and
-  `onAppear`. A constant pushed down into extraction would leave about 5.
+`crates/anvil-fast` is about 1,000 lines. It reads datafox's AST (the same parser,
+library and rules) and:
 
-At the level of whole relations, the demand set is nearly everything once a pack is
-on. It shrinks only when rules are turned off, or when constants are pushed down.
-Even then, the time saved is a slice of walk + match + facts, which together cost
-about 8 ms for this file.
+- plans each body into steps over numbered slots. The plan uses relation sizes to
+  pick the most-bound atom first, and runs a test or a negation as soon as its
+  variables are bound;
+- interns values: a string is a `u32`, and a regex result is memoised per string;
+- stores relations flat, deduplicates them with a hash table of row ids, and builds
+  indexes by column mask when a lookup first needs one;
+- evaluates recursive strata semi-naively, and supports aggregates;
+- applies two rewrites datafox doesn't:
+  - **equality as a key:** `(Above + 1) = Line` becomes a column to look up by;
+  - **semi-join:** an atom whose bindings nothing later reads stops at its first
+    match.
 
-## What I changed on this branch
+**Correctness: no rule unsupported, and no answer different.** The comparison covers
+every per-file rule of all seven packs, on every file of a real project per pack, plus
+the project-wide rules:
 
-- **A file's rules run in parallel** (`files.rs`). A store is only read, and
-  `answers` takes `&self`.
-  - The edited file's rules drop from 17–19 ms to about 9 ms.
-  - A turn through the server drops from 72 ms to 59 ms (medians of 7).
-  - Every pack fixture and Alamofire, Polly and httpx find the same.
-  - This is ready to land on `main` as it is.
-- **Instrumentation**, behind `SPIKE=1`: `anvil-lang::load`, Swift's `summarize`
-  and `syntax_files::check`.
-- **Examples, spike-only:**
-  - `anvil-lang-swift`: `query_cost` (each pattern's match and compile cost),
-    `fact_demand` (facts by relation and kind) and `compiled_rule`.
-  - `anvil-lang-{go,java,csharp}`: `compile_cost`.
+| | files | facts | rules | rule-and-file answer sets | datafox | anvil-fast | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Alamofire (Swift) | 101 | 170k | 36 | 3,636 same | 165 ms | 72 ms | 2.3× |
+| Polly (C#) | 803 | 358k | 34 | 27,302 same | 389 ms | 235 ms | 1.7× |
+| httpx (Python) | 60 | 37k | 27 | 1,620 same | 53 ms | 31 ms | 1.8× |
+| fzf (Go) | 91 | 86k | 18 | 1,638 same | 72 ms | 36 ms | 2.0× |
+| Gson (Java) | 270 | 159k | 20 | 5,400 same | 204 ms | 97 ms | 2.1× |
+| ripgrep (Rust) | 105 | 92k | 9 | 945 same | 105 ms | 39 ms | 2.7× |
+| zod (TypeScript) | 479 | 1,565k | 27 | 12,933 same | 316 ms | 262 ms | 1.2× |
 
-## The ceiling for compiled rules
+Whole-project rules over the same facts:
 
-`compiled_rule` is `swift/comment-restates-code` written by hand in Rust (hash
-sets over the same facts). It finds the same 2 comments across Alamofire as datafox
-does.
+| Project | Rules | Answers | datafox | anvil-fast | Speedup |
+| --- | --- | --- | --- | --- | --- |
+| ripgrep | 37 | same | 28.7 ms | 21.1 ms | 1.4× |
+| anvil itself | 50 | same | 55.8 ms | 21.6 ms | 2.6× |
+| Polly | 2 | same | 4.1 ms | 5.3 ms | 0.8× |
+| zod | 2 | same | 0.9 ms | 0.7 ms | 1.2× |
 
-- On `Session.swift` it takes **0.086 ms against datafox's 7 ms**.
-- That is about 80 times faster, for one of the simplest rules there is: 4
-  helpers, one negation.
+**In the pipeline.** `ANVIL_FAST=1` makes `FileChecks::check` use anvil-fast. Full
+checks of all seven projects report the same violations either way.
 
-## What I'd do next, in order
+**The ceiling.** `comment-restates-code` on `Session.swift`:
 
-1. **Land "a file's rules at once"** (from this branch).
-2. **Compile `sites.scm` without tree-sitter's analysis.** RFD0018 made every
-   pattern shape-only, with no predicates. Patterns that shape-only are easy to
-   compile, at build time, into a Rust matcher over node kinds and fields: one walk
-   of the tree, about 1 ms.
-   - This removes the 60–90 ms that every Swift and C# CLI or CI run pays.
-   - It also removes the server's first-turn compile.
-   - The same query file stays the source of truth. A test checks that the
-     generated matcher finds exactly what `Query` finds, on each pack's fixtures.
-3. **Compile the per-file rules: the JIT, as its own datafox session.**
-   - Per-file rules are small and non-recursive, or nearly so.
-   - Their relations are a file's facts, typed by the frontend's relation
-     declarations.
-   - Compiling the pack into specialised Rust at build time (the packs are already
-     compiled in) is the simple version. A JIT is only needed for a project's own
-     `.anvil/rules`.
-   - The prize is per-file rule time going from ~10 ms to well under 1 ms, so a turn
-     is mostly parsing.
-4. **Only then, extraction driven by the rules.** Push constants and drop unread
-   relations, with the demand set's fingerprint in the cache key. It's worth a few
-   ms per turn, not tens.
+| | per run |
+| --- | --- |
+| hand-written Rust | 0.053 ms |
+| anvil-fast | 0.56 ms |
+| datafox | 3.3 ms |
+
+**What's left in anvil-fast, and why a JIT isn't the next step:**
+
+- **Loading facts.** Interning a `FactSet` of `Arc<str>` is half of zod's time (202 of
+  397 ms on the laptop). A frontend that emitted interned columns would remove it.
+- **Materialising helpers.** `said` and `unsaid` are each built as a relation, with a
+  hash per row, and joined again afterwards. Inlining a helper that's used once, and
+  fusing the steps, closes most of the remaining 10× to the hand-written ceiling.
+- Both are things a compiler does to plans. Machine code would only speed up the
+  loop around them.
+
+## 4. sites.scm without tree-sitter's query compiler
+
+`anvil_lang::matcher` parses a query and matches it in one walk of the tree. It
+supports node kinds (with supertypes), fields, anchors, wildcards, anonymous nodes,
+alternations of kinds, and captures. That's all RFD0018 allows a construct query to
+use.
+
+| | constructs | differ | compile: `Query` | compile: matcher | match: `Query` | match: matcher |
+| --- | --- | --- | --- | --- | --- | --- |
+| Swift (Alamofire) | 14,393 | 0 | 57.4 ms | 0.31 ms | 49.7 ms | 33.8 ms |
+| C# (Polly) | 40,286 | 0 | 67.0 ms | 0.39 ms | 133.5 ms | 264.8 ms |
+| Go (fzf) | 9,866 | 0 | 0.95 ms | 0.16 ms | 40.8 ms | 26.2 ms |
+| Java (Gson, laptop) | 8,031 | 0 | 4.5 ms | 0.22 ms | 93.7 ms | 56.6 ms |
+
+One difference showed up and was fixed: tree-sitter's `(_)` doesn't match a parse
+error. C#'s matching is unoptimised: it allocates each node's children per pattern.
+
+## 5. Rules choosing what to extract
+
+The edited file's 7,109 facts, against what the Swift pack reads:
+
+- **Never read:** `swift:import`, `module_of`, `swift:param(s)`, `swift:returns`:
+  about 5%.
+- **`swift:comment_word`:** 61% of the facts, read by one rule.
+- **`call` constructs:** 199 of 258, read by one rule that wants only `Task` and
+  `onAppear`.
+
+Pushing constants and unread relations into extraction would save a slice of walk,
+match and facts, about 8 ms for this file. That's worth doing after the rest, not
+before.
+
+## 6. A turn through the server
+
+TURNS
+
+## What I'd build, in order
+
+1. **A file's rules at once** (`files.rs`). It's on this branch: half the edited
+   file's rule time, and the same answers.
+2. **The matcher for `sites.scm`**, with a test that it finds what `Query` finds on
+   each pack's fixtures. That removes 60–90 ms from every Swift and C# run without a
+   server, and from the server's first turn.
+3. **anvil-fast as the engine for per-file and project rules**, behind a
+   differential test against datafox on the fixtures and these seven projects.
+   Then, in order of payoff:
+   1. frontends emit interned facts;
+   2. inline helpers used once, and fuse steps;
+   3. keep the symbols and the regex memo in the server.
+
+   It belongs in datafox (or as datafox's compiled backend), not in anvil, since the
+   language is datafox's. I'd do that in its own session.
+4. **Only then, rules choosing what's extracted.**
