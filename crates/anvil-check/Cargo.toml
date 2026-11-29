@@ -42,6 +42,9 @@ serde.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+anvil-graph.workspace = true
+anvil-fast = { path = "../anvil-fast" }
+rustc-hash.workspace = true
 tempfile.workspace = true
 
 [lints]

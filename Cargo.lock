@@ -108,6 +108,7 @@ name = "anvil-check"
 version = "0.1.0"
 dependencies = [
  "anvil-cache",
+ "anvil-fast",
  "anvil-graph",
  "anvil-lang",
  "anvil-lang-csharp",
@@ -131,6 +132,17 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml",
+]
+
+[[package]]
+name = "anvil-fast"
+version = "0.0.0"
+dependencies = [
+ "anvil-graph",
+ "datafox",
+ "hashbrown 0.16.1",
+ "regex",
+ "rustc-hash",
 ]
 
 [[package]]

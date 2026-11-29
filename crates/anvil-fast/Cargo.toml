@@ -1,0 +1,16 @@
+[package]
+name = "anvil-fast"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+description = "Spike: anvil's per-file rules, compiled"
+
+[dependencies]
+anvil-graph.workspace = true
+datafox.workspace = true
+hashbrown = "0.16"
+regex = "1"
+rustc-hash.workspace = true
+
+[lints]
+workspace = true
