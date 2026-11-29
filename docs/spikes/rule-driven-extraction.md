@@ -4,7 +4,11 @@
 be compiled (ahead of time, or by a JIT) into a fast checker that also decides what
 gets extracted?
 
-**Answer.**
+**Answer.** Compiling the rules and the queries both work. But on a turn through the
+server, the rules are 3–16 ms of 13–100 ms. A turn is dominated by re-extracting the
+edited file, which costs in proportion to its size, and by resolving the whole project
+again. So the inversion that pays most is "the edit drives extraction", not "the rules
+drive extraction". Details:
 
 - **Compile the rules: yes.** A small compiler gives the same answers as datafox on
   every rule of every pack. On mac_studio:
@@ -142,16 +146,60 @@ before.
 
 ## 6. A turn through the server
 
-TURNS
+Each project gets an edit to one large file, checked through the server. These are
+medians of 9 on mac_studio:
+
+| | turn | loading summaries | resolving names | rules (per file + project) |
+| --- | --- | --- | --- | --- |
+| Alamofire (85 KB Swift file) | 35 ms | 19 | 4 | 10 |
+| Polly (6 KB C# file) | 56 ms | 23 | 14 | 15 |
+| ripgrep (Rust) | 82 ms | 36 | 15 + 9 references and facts | 15 |
+| zod (182 KB TS file) | 96 ms | 93 (`ts.sync`) | | 2 |
+| fzf (257 KB Go file) | 100 ms | 80 | 3 | 16 |
+| Gson (60 KB Java file) | 43 ms | 11 | 17 | 11 |
+| httpx (66 KB Python file) | 13 ms | 3 | 4 | 5 |
+
+The per-file stage, with one engine at a time (medians of 15, two rounds):
+
+| | datafox, serial | datafox, rules in parallel | anvil-fast, serial |
+| --- | --- | --- | --- |
+| Alamofire | 15 ms | 9.5 ms | 9.9 ms |
+| Polly | 13.5 ms | 10.8 ms | 12.6 ms |
+| ripgrep | 6.6 ms | 3.5 ms | 5.6 ms |
+
+**Within a turn, "loading" is almost all re-summarizing the edited file.** Reloading
+every other file's cached summary takes 1.5–6 ms.
+
+| edited file | summarizing it |
+| --- | --- |
+| fzf `terminal.go`, 257 KB | 78–81 ms: parse 27, query matching (`tags`, `imports`, `sites`) about 50 |
+| Alamofire `Session.swift`, 85 KB | 47–60 ms without a server, most of it the query compile |
+| Gson `Gson.java`, 60 KB | 11–13 ms |
+| httpx `_client.py`, 66 KB | 1–3 ms: Ruff's parser |
+| zod `schemas.ts`, 182 KB | about 80 ms of `ts.sync` (12 ms with no edit) |
+
+**Reparsing from the last tree** (tree-sitter's incremental parse, after a one-line
+edit to `terminal.go`, laptop): 0.25 ms, against 39 ms from nothing.
 
 ## What I'd build, in order
 
-1. **A file's rules at once** (`files.rs`). It's on this branch: half the edited
+In order of what a turn gains:
+
+1. **The edit drives extraction.**
+   - **Keep the trees:** the server keeps each recently edited file's tree, and
+     reparses from it. That takes 27–40 ms of parsing to well under 1 ms.
+   - **Only the changed part:** re-run the queries and the walk on tree-sitter's
+     changed ranges only, and splice the result into the file's summary by
+     declaration. That removes the ~50 ms of matching on large files. It's the
+     biggest single win per turn, and the hardest.
+   - **The same for the resolver:** re-resolve only what the changed declarations
+     touch. That's 4–24 ms per turn now.
+2. **A file's rules at once** (`files.rs`). It's on this branch: half the edited
    file's rule time, and the same answers.
-2. **The matcher for `sites.scm`**, with a test that it finds what `Query` finds on
+3. **The matcher for `sites.scm`**, with a test that it finds what `Query` finds on
    each pack's fixtures. That removes 60–90 ms from every Swift and C# run without a
    server, and from the server's first turn.
-3. **anvil-fast as the engine for per-file and project rules**, behind a
+4. **anvil-fast as the engine for per-file and project rules**, behind a
    differential test against datafox on the fixtures and these seven projects.
    Then, in order of payoff:
    1. frontends emit interned facts;
@@ -160,4 +208,4 @@ TURNS
 
    It belongs in datafox (or as datafox's compiled backend), not in anvil, since the
    language is datafox's. I'd do that in its own session.
-4. **Only then, rules choosing what's extracted.**
+5. **Only then, rules choosing what's extracted.**
