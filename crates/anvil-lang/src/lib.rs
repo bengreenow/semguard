@@ -21,6 +21,8 @@ use rayon::prelude::*;
 
 #[cfg(feature = "tree-sitter")]
 pub mod constructs;
+#[cfg(feature = "tree-sitter")]
+pub mod matcher;
 pub mod extract;
 pub mod facts;
 mod frontend;

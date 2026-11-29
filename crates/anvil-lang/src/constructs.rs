@@ -98,6 +98,12 @@ pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Const
             }
         }
     }
+    nest(&mut found);
+    found
+}
+
+/// Orders `found` outer before inner, and puts in each the innermost one around it.
+pub fn nest(found: &mut Vec<Construct<'_>>) {
     // Outer before inner: by where they start, then the longest first.
     found.sort_by_key(|c| (c.node.start_byte(), std::cmp::Reverse(c.node.end_byte())));
     let mut open: Vec<usize> = Vec::new();
@@ -113,7 +119,6 @@ pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Const
         found[at].outer = open.last().copied();
         open.push(at);
     }
-    found
 }
 
 /// The query `source` of `language`, which only describes ([`check`]).
