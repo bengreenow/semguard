@@ -294,7 +294,7 @@ impl Parser<'_> {
                                 last = true;
                             }
                         }
-                        Some(b'#' | b'[' | b'!') => return Err(self.fail("unsupported")),
+                        Some(b'#' | b'!') => return Err(self.fail("unsupported")),
                         Some(c) if c.is_ascii_alphabetic() => {
                             let save = self.at;
                             let field = self.ident();
@@ -344,6 +344,20 @@ impl Parser<'_> {
             Some(b'_') => {
                 self.at += 1;
                 kinds = vec![Kind::Any];
+            }
+            Some(b'[') => {
+                // `[(a) (b)]`: one of some kinds, each without children or captures.
+                self.at += 1;
+                let mut any = Vec::new();
+                while self.peek() != Some(b']') {
+                    let one = self.pattern()?;
+                    if !one.children.is_empty() || !one.captures.is_empty() {
+                        return Err(self.fail("an alternation of more than kinds"));
+                    }
+                    any.extend(one.kinds);
+                }
+                self.at += 1;
+                kinds = any;
             }
             _ => return Err(self.fail("a pattern")),
         }
