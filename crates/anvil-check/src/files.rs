@@ -112,6 +112,11 @@ impl<'a> FileChecks<'a> {
     /// # Errors
     /// If the library or a rule can't be evaluated.
     pub fn check(&self, facts: &FactSet) -> Result<Vec<Vec<Answer>>, EvalError> {
+        if std::env::var_os("ANVIL_FAST").is_some()
+            && let Some(found) = self.check_fast(facts)
+        {
+            return Ok(found);
+        }
         let started = Instant::now();
         let mut store =
             Store::new(facts, &self.rules, None).with_environment(self.environment.clone());
@@ -137,6 +142,78 @@ impl<'a> FileChecks<'a> {
                 Ok(answers)
             })
             .collect()
+    }
+
+    /// Spike: [`Self::check`] by anvil-fast; `None` if a rule can't be planned by it.
+    fn check_fast(&self, facts: &FactSet) -> Option<Vec<Vec<Answer>>> {
+        use anvil_fast::{Db, Env, Symbols, Val};
+        let started = Instant::now();
+        let read: rustc_hash::FxHashSet<&str> =
+            self.rules.iter().flat_map(|r| r.relations.iter().map(String::as_str)).collect();
+        let wanted: rustc_hash::FxHashSet<String> = self
+            .rules
+            .iter()
+            .flat_map(|rule| {
+                let own = rule.program.rules.iter().flat_map(|r| r.body.iter()).cloned();
+                own.chain(rule.queries.iter().flat_map(datafox::Query::clauses))
+                    .filter_map(|c| match c {
+                        datafox::Clause::Atom(a) | datafox::Clause::Negated(a) => Some(a.predicate),
+                        datafox::Clause::Builtin { .. } => None,
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let mut symbols = Symbols::default();
+        let base = Db::of_facts_read(facts, &mut symbols, &|r| read.contains(r));
+        let mut env = Env::new(symbols);
+        let lib = anvil_fast::evaluate(&self.library.program, &base, &mut env, Some(&wanted)).ok()?;
+        self.add(0, started);
+        let definitions: rustc_hash::FxHashMap<&str, Site> = facts
+            .get("defined_at")
+            .iter()
+            .filter_map(|row| match row.as_slice() {
+                [anvil_graph::FactValue::Str(s), anvil_graph::FactValue::Str(f), anvil_graph::FactValue::Int(l)] => {
+                    Some((&**s, Site { file: f.to_string(), line: u32::try_from(*l).unwrap_or(0) }))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut found = Vec::with_capacity(self.rules.len());
+        for (at, rule) in self.rules.iter().enumerate() {
+            let started = Instant::now();
+            let own = anvil_fast::evaluate(&rule.program, &lib, &mut env, None).ok()?;
+            let answers = anvil_fast::answers(&rule.queries, &rule.variables, &own, &mut env).ok()?;
+            let answers = answers
+                .into_iter()
+                .map(|row| {
+                    let bindings: Vec<(String, Binding)> = row
+                        .into_iter()
+                        .map(|(name, v)| {
+                            let b = match v {
+                                Val::Int(n) => Binding::Int(n),
+                                Val::Sym(s) => Binding::Str(env.symbols.text(s).to_owned()),
+                            };
+                            (name, b)
+                        })
+                        .collect();
+                    let named = |n: &str| bindings.iter().find(|(v, _)| v == n).map(|(_, b)| b);
+                    let site = match (named("File"), named("Line")) {
+                        (Some(Binding::Str(file)), Some(Binding::Int(line))) => Some(Site {
+                            file: file.clone(),
+                            line: u32::try_from(*line).unwrap_or(0),
+                        }),
+                        _ => bindings.iter().find_map(|(_, b)| match b {
+                            Binding::Str(s) => definitions.get(s.as_str()).cloned(),
+                            Binding::Int(_) => None,
+                        }),
+                    };
+                    Answer { bindings, site }
+                })
+                .collect();
+            found.push(answers);
+            self.add(at + 1, started);
+        }
+        Some(found)
     }
 
     fn add(&self, at: usize, started: Instant) {

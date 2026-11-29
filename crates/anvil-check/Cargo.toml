@@ -13,6 +13,7 @@ lang-go = ["dep:anvil-lang-go"]
 lang-java = ["dep:anvil-lang-java"]
 
 [dependencies]
+anvil-fast = { path = "../anvil-fast" }
 anvil-cache.workspace = true
 anvil-graph.workspace = true
 anvil-lang.workspace = true
