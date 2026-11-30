@@ -134,6 +134,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "anvil-fsevents"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "anvil-graph"
 version = "0.1.0"
 dependencies = [
@@ -277,6 +284,7 @@ version = "0.1.0"
 dependencies = [
  "anvil-cache",
  "anvil-check",
+ "anvil-fsevents",
  "notify",
  "rustc-hash",
  "serde",

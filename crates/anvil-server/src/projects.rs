@@ -9,11 +9,11 @@ use std::time::{Duration, Instant};
 
 use anvil_cache::{Home, Inputs, Memories};
 use anvil_check::CacheMode;
-use notify::{RecursiveMode, Watcher as _};
 use rustc_hash::FxHashMap;
 
 use crate::log::log;
 use crate::protocol::{Answer, Answered, ProjectStatus, Serialized};
+use crate::watch::{Change, Watcher};
 
 /// How long after the last change seen a project is checked again: an editor saving, or
 /// an agent writing a few files, is one change.
@@ -31,7 +31,7 @@ struct Project {
     /// Signalled when a check of the project ends.
     done: Condvar,
     /// `None` if the root can't be watched; it's still checked, when asked.
-    watcher: OnceLock<Option<notify::RecommendedWatcher>>,
+    watcher: OnceLock<Option<Watcher>>,
     /// The rust-analyzer the last client to ask would run: the watcher's checks run it too.
     rust_analyzer: Mutex<Option<PathBuf>>,
     /// What its checks read and computed, kept for the next: one after an edit reads
@@ -301,7 +301,7 @@ impl Project {
     }
 }
 
-fn watch(project: Weak<Project>, home: Home) -> notify::Result<notify::RecommendedWatcher> {
+fn watch(project: Weak<Project>, home: Home) -> std::io::Result<Watcher> {
     let root = project
         .upgrade()
         .map_or_else(PathBuf::new, |project| project.root.clone());
@@ -309,19 +309,16 @@ fn watch(project: Weak<Project>, home: Home) -> notify::Result<notify::Recommend
     let resolved = std::fs::canonicalize(&root).unwrap_or(root);
     let ignored = [resolved.join("target"), resolved.join(".git")];
     let (sender, changes) = mpsc::channel::<()>();
-    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        // An error may have lost changes: check again.
-        let relevant = event.map_or(true, |event| {
-            event
-                .paths
-                .iter()
-                .any(|path| !ignored.iter().any(|dir| path.starts_with(dir)))
-        });
+    let watcher = Watcher::new(&resolved, move |change| {
+        let relevant = match change {
+            Change::At(path) => !ignored.iter().any(|dir| path.starts_with(dir)),
+            // Changes lost may have been anywhere: check again.
+            Change::Lost => true,
+        };
         if relevant {
             let _ = sender.send(());
         }
     })?;
-    watcher.watch(&resolved, RecursiveMode::Recursive)?;
     std::thread::spawn(move || check_on_changes(&project, &home, &changes));
     Ok(watcher)
 }

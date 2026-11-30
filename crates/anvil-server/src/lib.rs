@@ -15,6 +15,7 @@ mod log;
 mod projects;
 pub mod protocol;
 pub mod server;
+mod watch;
 
 pub use build::Build;
 pub use client::{CallError, CheckFailure, Client, Launcher};

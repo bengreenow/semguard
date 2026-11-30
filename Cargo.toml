@@ -11,6 +11,7 @@ repository = "https://github.com/leostera/anvil"
 [workspace.dependencies]
 anvil-cache = { path = "crates/anvil-cache" }
 anvil-check = { path = "crates/anvil-check", default-features = false }
+anvil-fsevents = { path = "crates/anvil-fsevents" }
 anvil-graph = { path = "crates/anvil-graph" }
 anvil-lang = { path = "crates/anvil-lang" }
 anvil-lang-csharp = { path = "crates/anvil-lang-csharp" }

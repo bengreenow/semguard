@@ -5,6 +5,7 @@ mod common;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 
 use common::{json, project, write};
 use serde_json::Value;
@@ -77,6 +78,16 @@ fn violations(report: &Value) -> Vec<String> {
         .iter()
         .map(|violation| format!("{} {}", violation["rule"], violation["bindings"]))
         .collect()
+}
+
+/// How many checks `server status` says the server made of its one project.
+fn checks(status: &str) -> u64 {
+    let words: Vec<&str> = status.split_whitespace().collect();
+    words
+        .windows(2)
+        .find(|pair| pair[1].starts_with("checks"))
+        .and_then(|pair| pair[0].parse().ok())
+        .unwrap_or(0)
 }
 
 fn check_here(root: &Path, home: &Path) -> Output {
@@ -159,6 +170,37 @@ fn a_module_file_created_where_one_was_looked_for_is_seen() {
     assert!(
         after.iter().any(|v| v.contains("demo::later::user")),
         "{after:#?}"
+    );
+}
+
+/// The server watches each project it checked, and checks it again once a change
+/// settles: the next check is answered with what that found.
+#[test]
+fn a_change_is_checked_before_the_next_check_asks() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    assert_eq!(violations(&home.check(root)).len(), 3);
+    write(
+        root,
+        "src/a.rs",
+        "pub fn f() {\n    crate::b::g();\n}\n\npub fn user() -> Option<String> {\n    std::env::var(\"USER\").ok()\n}\n",
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while checks(&home.status()) < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "the change wasn't checked: {}",
+            home.status()
+        );
+    }
+    let report = home.check(root);
+    assert_eq!(report["server"]["answer"], "reused", "{report}");
+    let found = violations(&report);
+    assert!(
+        found.iter().any(|v| v.contains("demo::a::user")),
+        "{found:#?}"
     );
 }
 
