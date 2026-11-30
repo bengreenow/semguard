@@ -12,6 +12,8 @@ edits (TARGETS below). For each target it records:
 - cold: `check --no-cache` in its own process, every file parsed;
 - edit: through each build's own warm server (its own ANVIL_HOME), asked at once after
   one line is appended to the target's file: the request checks;
+- declare: the same, after a new function is added to the target's file, as an agent's
+  turn adds one, and as bench/defects.ts plants its defects (RFD0021);
 - reused: through the warm server, nothing changed: a reused report;
 - the resident memory of each build's server, once it's done.
 
@@ -50,6 +52,33 @@ TARGETS = [
 
 # A comment in each language, appended by an edit.
 COMMENT = {".swift": "//", ".cs": "//", ".rs": "//", ".ts": "//", ".go": "//", ".java": "//", ".py": "#"}
+
+# A new function in each language, the nth a turn declares: and whether it goes in the
+# file's last type, as a Java method does, or at its end.
+DECLARATION = {
+    ".swift": ("func anvilTurn{n}() -> Int {{ {n} }}", False),
+    ".cs": ("public static class AnvilTurn{n} {{ public static int Run() => {n}; }}", False),
+    ".rs": ("pub fn anvil_turn_{n}() -> u32 {{ {n} }}", False),
+    ".ts": ("export function anvilTurn{n}(): number {{ return {n}; }}", False),
+    ".go": ("func anvilTurn{n}() int {{ return {n} }}", False),
+    ".java": ("  static int anvilTurn{n}() {{ return {n}; }}", True),
+    ".py": ("def anvil_turn_{n}():\n    return {n}", False),
+}
+
+
+def declare(path, n):
+    """Adds the nth function a turn declares to the file at `path`."""
+    text, inside = DECLARATION[os.path.splitext(path)[1]]
+    with open(path) as file:
+        old = file.read()
+    code = text.format(n=n)
+    if inside:
+        end = old.rindex("}")
+        new = f"{old[:end]}{code}\n{old[end:]}"
+    else:
+        new = f"{old}\n\n{code}\n"
+    with open(path, "w") as file:
+        file.write(new)
 
 
 def run(anvil, root, args, env):
@@ -171,6 +200,15 @@ def main():
 
             entry["edit"] = alternately(edit)
 
+            def declared(name):
+                edits[name] += 1
+                declare(os.path.join(roots[name], edited), edits[name])
+                wall, report, _ = run(builds[name], roots[name], ["check", "--format", "json"], environment(name, "on"))
+                server = report.get("server") or {}
+                return {"wall_ms": wall, "total_ms": report["timings_ms"]["total"], "answer": server.get("answer"), "took_ms": server.get("took_ms")}
+
+            entry["declare"] = alternately(declared)
+
             # Once the last edit's settled: the watcher's check of it is done too.
             for name in builds:
                 run(builds[name], roots[name], ["check", "--format", "json"], environment(name, "on"))
@@ -187,7 +225,7 @@ def main():
                 shutil.rmtree(roots[name], ignore_errors=True)
 
             results["targets"][target] = entry
-            for point in ("cold", "edit", "reused"):
+            for point in ("cold", "edit", "declare", "reused"):
                 medians = {name: statistics.median(s["wall_ms"] for s in entry[point][name]) for name in builds}
                 print(f"   {point:<12} base {medians['base']:8.1f} ms   new {medians['new']:8.1f} ms", flush=True)
             print(f"   server rss   base {entry['server_rss_kib']['base']} KiB   new {entry['server_rss_kib']['new']} KiB", flush=True)
