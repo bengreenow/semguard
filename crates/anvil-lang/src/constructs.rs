@@ -16,9 +16,22 @@ use crate::summary::Part;
 pub struct Construct<'t> {
     pub kind: &'t str,
     pub node: Node<'t>,
+    /// In the order they're written ([`nest`]), whichever engine read them.
     pub parts: Vec<Part>,
+    /// Where each of `parts` starts.
+    pub starts: Vec<usize>,
     /// The innermost construct around it, by its index among them.
     pub outer: Option<usize>,
+}
+
+impl Construct<'_> {
+    /// Adds `part`, written at `start`, unless it has it.
+    pub fn add_part(&mut self, part: Part, start: usize) {
+        if !self.parts.contains(&part) {
+            self.parts.push(part);
+            self.starts.push(start);
+        }
+    }
 }
 
 /// Where a `sites.scm` judges what it reads: a line with a predicate.
@@ -64,9 +77,10 @@ pub fn check(source: &str) -> Result<(), Judges> {
     Ok(())
 }
 
-/// Each construct `query` captures in `tree`, in the order they're written: one per
-/// kind and node, with the parts of every match of it.
-pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Construct<'t>> {
+/// Each construct tree-sitter's `query` captures in `tree`, in the order they're written:
+/// one per kind and node, with the parts of every match of it. It's the reference anvil's
+/// own `patterns::Patterns`, which reads `sites.scm`, is tested against (`oracle`).
+pub fn by_query<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Construct<'t>> {
     let names = query.capture_names();
     let mut found: Vec<Construct<'t>> = Vec::new();
     let mut index: FxHashMap<(&str, usize), usize> = FxHashMap::default();
@@ -79,27 +93,47 @@ pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Const
             };
             let parts = matched.captures.iter().filter_map(|capture| {
                 let (of, role) = names[capture.index as usize].split_once('.')?;
-                (of == kind).then(|| part(role, capture.node, text))
+                (of == kind).then(|| (part(role, capture.node, text), capture.node.start_byte()))
             });
             let at = *index.entry((kind, site.node.id())).or_insert_with(|| {
                 found.push(Construct {
                     kind,
                     node: site.node,
                     parts: Vec::new(),
+                    starts: Vec::new(),
                     outer: None,
                 });
                 found.len() - 1
             });
-            let construct = &mut found[at];
-            for part in parts {
-                if !construct.parts.contains(&part) {
-                    construct.parts.push(part);
-                }
+            for (part, start) in parts {
+                found[at].add_part(part, start);
             }
         }
     }
-    // Outer before inner: by where they start, then the longest first.
-    found.sort_by_key(|c| (c.node.start_byte(), std::cmp::Reverse(c.node.end_byte())));
+    nest(&mut found);
+    found
+}
+
+/// Puts `found` outer before inner (by where they start, then the longest first), in
+/// each the innermost one around it, and each one's parts in the order they're written
+/// (then by role): what an engine matched first says nothing.
+pub fn nest(found: &mut [Construct<'_>]) {
+    for construct in found.iter_mut() {
+        let mut order: Vec<usize> = (0..construct.parts.len()).collect();
+        order.sort_by(|&a, &b| {
+            (construct.starts[a], &construct.parts[a].role)
+                .cmp(&(construct.starts[b], &construct.parts[b].role))
+        });
+        construct.parts = order
+            .iter()
+            .map(|&at| construct.parts[at].clone())
+            .collect();
+        construct.starts = order.iter().map(|&at| construct.starts[at]).collect();
+    }
+    found.sort_by(|a, b| {
+        let key = |c: &Construct<'_>| (c.node.start_byte(), std::cmp::Reverse(c.node.end_byte()));
+        key(a).cmp(&key(b)).then_with(|| a.kind.cmp(b.kind))
+    });
     let mut open: Vec<usize> = Vec::new();
     for at in 0..found.len() {
         let range = found[at].node.byte_range();
@@ -113,20 +147,6 @@ pub fn constructs<'t>(query: &'t Query, tree: &'t Tree, text: &str) -> Vec<Const
         found[at].outer = open.last().copied();
         open.push(at);
     }
-    found
-}
-
-/// The query `source` of `language`, which only describes ([`check`]).
-///
-/// # Panics
-///
-/// If it doesn't compile or judges text: a crate's tests compile its queries.
-#[must_use]
-pub fn compile(language: &tree_sitter::Language, source: &str) -> Query {
-    if let Err(judges) = check(source) {
-        panic!("sites.scm judges what it reads: {judges}");
-    }
-    Query::new(language, source).unwrap_or_else(|e| panic!("sites.scm doesn't compile: {e}"))
 }
 
 /// `node` as the part `role` of a construct.
@@ -160,13 +180,7 @@ fn squash(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use tree_sitter::Query;
-
-    use super::{check, constructs};
-
-    fn java() -> tree_sitter::Language {
-        tree_sitter_java::LANGUAGE.into()
-    }
+    use super::check;
 
     #[test]
     fn a_query_that_judges_text_is_refused() {
@@ -174,34 +188,5 @@ mod tests {
         assert_eq!(check(judges).map_err(|e| e.line), Err(3));
         let describes = "; (#eq? in a comment)\n(identifier) @site.name ; \"(#x\"\n";
         assert_eq!(check(describes), Ok(()));
-    }
-
-    #[test]
-    fn a_construct_has_the_parts_of_its_kind_once_each() {
-        let query = Query::new(
-            &java(),
-            "(catch_clause (catch_formal_parameter (catch_type (type_identifier) @catch.type) name: (identifier) @catch.name) body: (block) @catch.body) @site.catch",
-        )
-        .expect("compiles");
-        let text = "class A { void f() { try { g(); } catch (IOException | Error e) {\n} } }";
-        let mut parser = tree_sitter::Parser::new();
-        parser.set_language(&java()).expect("a grammar");
-        let tree = parser.parse(text, None).expect("parses");
-        let found = constructs(&query, &tree, text);
-        assert_eq!(found.len(), 1);
-        let parts: Vec<_> = found[0]
-            .parts
-            .iter()
-            .map(|p| (p.role.as_str(), p.text.as_str(), p.children))
-            .collect();
-        assert_eq!(
-            parts,
-            [
-                ("type", "IOException", 0),
-                ("name", "e", 0),
-                ("body", "", 0),
-                ("type", "Error", 0),
-            ]
-        );
     }
 }

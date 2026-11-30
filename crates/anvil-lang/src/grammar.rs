@@ -31,9 +31,10 @@ use rustc_hash::FxHashMap;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Language, Node, Query, QueryCursor, Tree};
 
-use crate::constructs::{self, Construct, constructs};
+use crate::constructs::Construct;
 use crate::extract::Span;
 use crate::frontend::Frontend;
+use crate::patterns::{self, Patterns};
 use crate::sitter::parse;
 use crate::summary::{
     Callee, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef, NameUse, Site,
@@ -42,12 +43,13 @@ use crate::summary::{
 use crate::unit::Place;
 use crate::units::{UnitScopes, Units};
 
-/// The queries a grammar is read with, compiled once.
+/// The queries a grammar is read with, compiled once: `tags.scm` and `imports.scm` by
+/// tree-sitter, `sites.scm` by anvil ([`Patterns`], RFD0019).
 #[derive(Debug)]
 pub struct Queries {
     tags: Query,
     imports: Option<Query>,
-    sites: Option<Query>,
+    sites: Option<Patterns>,
 }
 
 impl Queries {
@@ -59,9 +61,6 @@ impl Queries {
     /// crate's tests compile its queries.
     #[must_use]
     pub fn new(language: &Language, tags: &str, imports: &str, sites: &str) -> Self {
-        if let Err(judges) = constructs::check(sites) {
-            panic!("sites.scm judges what it reads: {judges}");
-        }
         let compile = |name: &str, source: &str| {
             Query::new(language, source).unwrap_or_else(|e| panic!("{name} doesn't compile: {e}"))
         };
@@ -70,7 +69,7 @@ impl Queries {
         Self {
             tags: compile("tags.scm", tags),
             imports: optional("imports.scm", imports),
-            sites: optional("sites.scm", sites),
+            sites: (!sites.trim().is_empty()).then(|| patterns::compile(language, sites)),
         }
     }
 }
@@ -241,8 +240,8 @@ pub fn summarize<G: Grammar>(text: &str) -> FileSummary {
     let mut summary = FileSummary::default();
     let Tagged { defs, mut items } = tags(&queries.tags, &tree, text);
     let Declared { decls, decl_of } = declare(&defs);
-    if let Some(query) = &queries.sites {
-        sites(query, &tree, text, &mut items);
+    if let Some(patterns) = &queries.sites {
+        sites(patterns, &tree, text, &mut items);
     }
     items.sort_by_key(|(at, _)| *at);
     let scopes = scope_of(&defs, items.iter().map(|(at, _)| *at));
@@ -482,8 +481,13 @@ fn scope_of(defs: &[Def<'_>], places: impl Iterator<Item = usize>) -> Vec<Option
 }
 
 /// `sites.scm`'s constructs.
-fn sites<'t>(query: &'t Query, tree: &'t Tree, text: &'t str, items: &mut Vec<(usize, Item<'t>)>) {
-    for construct in constructs(query, tree, text) {
+fn sites<'t>(
+    patterns: &'t Patterns,
+    tree: &'t Tree,
+    text: &'t str,
+    items: &mut Vec<(usize, Item<'t>)>,
+) {
+    for construct in patterns.constructs(tree, text) {
         items.push((construct.node.start_byte(), Item::Site(construct)));
     }
 }

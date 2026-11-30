@@ -37,7 +37,7 @@ impl Grammar for Go {
     const SKIPPED: &'static [&'static str] = &["vendor", "testdata", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 5;
+    const VERSION: u32 = 6;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");

@@ -28,6 +28,10 @@ mod frontend;
 pub mod grammar;
 pub mod ids;
 pub mod layout;
+#[cfg(feature = "tree-sitter")]
+pub mod oracle;
+#[cfg(feature = "tree-sitter")]
+pub mod patterns;
 pub mod resolve;
 #[cfg(feature = "tree-sitter")]
 pub mod sitter;

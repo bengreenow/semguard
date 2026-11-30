@@ -23,10 +23,11 @@ pub const SITES: &[&str] = &[
 ];
 
 /// `queries/sites.scm`, compiled once.
-fn sites() -> &'static tree_sitter::Query {
-    static QUERY: std::sync::OnceLock<tree_sitter::Query> = std::sync::OnceLock::new();
-    QUERY.get_or_init(|| {
-        anvil_lang::constructs::compile(
+fn sites() -> &'static anvil_lang::patterns::Patterns {
+    static PATTERNS: std::sync::OnceLock<anvil_lang::patterns::Patterns> =
+        std::sync::OnceLock::new();
+    PATTERNS.get_or_init(|| {
+        anvil_lang::patterns::compile(
             &tree_sitter_c_sharp::LANGUAGE.into(),
             include_str!("../queries/sites.scm"),
         )

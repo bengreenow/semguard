@@ -37,10 +37,10 @@ impl<'t> Extractor<'t> {
         u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX)
     }
 
-    /// The constructs `query` captures in `tree` (RFD0018), each in the innermost
+    /// The constructs `patterns` captures in `tree` (RFD0018), each in the innermost
     /// declaration around it.
-    pub fn constructs(&mut self, query: &tree_sitter::Query, tree: &Tree) {
-        let found = crate::constructs::constructs(query, tree, self.text);
+    pub fn constructs(&mut self, patterns: &crate::patterns::Patterns, tree: &Tree) {
+        let found = patterns.constructs(tree, self.text);
         // The declarations, outer before inner, swept with the constructs in order.
         let mut decls: Vec<usize> = (0..self.decl_bytes.len()).collect();
         decls.sort_by_key(|&d| {

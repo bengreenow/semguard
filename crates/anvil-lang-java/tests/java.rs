@@ -188,7 +188,7 @@ class App {
             "method@5 name=identifier:run/0",
             "throws@5 type=type_identifier:Exception/0",
             "catch@8 type=type_identifier:Exception/0 name=identifier:e/0 body=block:/0",
-            "catch@9 type=type_identifier:IllegalStateException/0 name=identifier:t/0 body=block:/1 type=type_identifier:Throwable/0",
+            "catch@9 type=type_identifier:IllegalStateException/0 type=type_identifier:Throwable/0 name=identifier:t/0 body=block:/1",
             "catch@11 type=type_identifier:NullPointerException/0 name=identifier:ignored/0 body=block:/0",
             r#"throw@16 type=type_identifier:UnsupportedOperationException/0 message=string_literal:"Not implemented yet"/1"#,
             "method@19 modifier=public:public/0 modifier=static:static/0 name=identifier:main/0",
