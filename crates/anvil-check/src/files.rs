@@ -10,6 +10,7 @@ use anvil_cache::Digest;
 use anvil_graph::FactSet;
 use anvil_lang_ts::{Extraction, Syntax};
 use datafox::{DatafoxEnvironment, PlanningCache};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{Binding, EvalError, Site, Status, Store, Violation};
@@ -116,21 +117,26 @@ impl<'a> FileChecks<'a> {
             Store::new(facts, &self.rules, None).with_environment(self.environment.clone());
         store.evaluate_library(self.library, &self.rules)?;
         self.add(0, started);
-        let mut found = Vec::with_capacity(self.rules.len());
-        for (at, rule) in self.rules.iter().enumerate() {
-            let started = Instant::now();
-            let answers = store.answers(rule)?;
-            let answers = answers
-                .into_iter()
-                .map(|bindings| Answer {
-                    site: store.site(&bindings),
-                    bindings,
-                })
-                .collect();
-            found.push(answers);
-            self.add(at + 1, started);
-        }
-        Ok(found)
+        // A rule only reads the store, so a file's rules run at once, as files do: a
+        // turn that changed one file waits for its slowest rule, not for all of them.
+        let store = &store;
+        self.rules
+            .par_iter()
+            .enumerate()
+            .map(|(at, rule)| {
+                let started = Instant::now();
+                let answers = store
+                    .answers(rule)?
+                    .into_iter()
+                    .map(|bindings| Answer {
+                        site: store.site(&bindings),
+                        bindings,
+                    })
+                    .collect();
+                self.add(at + 1, started);
+                Ok(answers)
+            })
+            .collect()
     }
 
     fn add(&self, at: usize, started: Instant) {
