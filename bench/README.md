@@ -56,8 +56,8 @@ The first run clones the targets into `bench/.targets/`. Results go to
 
 `turns.py` compares two builds of anvil on one project per language, the way an
 agent's turn runs them: whether they find the same violations, a cold check, a
-check through a warm server asked right after an edit, and a reused report
-(RFD0019). Both builds run every point in turn, so the machine's drift lands
+check through a warm server asked right after an edit, the same after a turn
+that adds a function (RFD0021), and a reused report (RFD0019). Both builds run every point in turn, so the machine's drift lands
 on both, each on its own copy of the project with its own server.
 
 ```sh
@@ -68,6 +68,28 @@ python3 bench/turns.py --base <anvil> --new target/release/anvil --targets <dir>
 `anvil init` writes for it: what a project that adopts anvil checks. Django is the large one: 3,052 files, where whatever a turn does
 for every file shows. Results, every sample and its provenance, go to
 `bench/results/<time>-<label>.json`.
+
+## Against the incumbents
+
+`defects.ts` asks how long after an edit each tool reports the defect the edit
+introduced, and whether it does at all: anvil and each language's linters
+(Clippy, ESLint, oxlint, Biome, SwiftLint, Ruff), on pinned open-source
+projects, warm and cold. `defects-report.ts` turns its results into the
+README's and the site's tables.
+
+```sh
+(cd bench/defects && bun install --frozen-lockfile)   # the linters, pinned
+node bench/defects.ts --target django --runs 7 --label mac-studio-django
+node bench/defects-report.ts bench/results/<run>-defects-*.json \
+  --site sites/anvil.leostera.dev/src/benchmark.ts --readme README.md
+```
+
+Each target is installed the way its own docs say, as a contributor would:
+the harness runs the install command `defects.ts` gives it. zod's
+CONTRIBUTING.md asks for Nub 0.8.3, and its `postinstall` runs `nub` too, so
+Nub must be on `PATH`, not only named by `NUB`. Ruff is `RUFF`, else `ruff`
+on `PATH`. Public numbers come from one machine's runs of every target at one
+commit, the Mac Studio's.
 
 ## Caveats
 

@@ -693,8 +693,12 @@ function checkout(target: Target): string {
   reset(dir, target);
   if (target.install) {
     const installed = spawnSync(target.install[0]!, target.install.slice(1), { cwd: dir, encoding: "utf8", maxBuffer: 1 << 30 });
+    if (installed.error) {
+      throw new Error(`${target.name}: \`${target.install.join(" ")}\` didn't start: ${installed.error.message}`);
+    }
     if (installed.status !== 0) {
-      throw new Error(`${target.name}: \`${target.install.join(" ")}\` exited ${installed.status}:\n${installed.stderr.slice(-2000)}`);
+      const stderr = (installed.stderr ?? "").slice(-2000);
+      throw new Error(`${target.name}: \`${target.install.join(" ")}\` exited ${installed.status}:\n${stderr}`);
     }
     reset(dir, target);
   }
