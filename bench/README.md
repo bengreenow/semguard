@@ -69,6 +69,15 @@ python3 bench/turns.py --base <anvil> --new target/release/anvil --targets <dir>
 for every file shows. Results, every sample and its provenance, go to
 `bench/results/<time>-<label>.json`.
 
+`turns.py` reads each server's resident memory once, after its turns, and a
+server's resident memory after the same turns spreads by a hundred MiB or more
+on Django. `memory.py` asks each build's server for the same turns, a few
+rounds in turn, and records its physical footprint at its peak (`vmmap`):
+
+```sh
+python3 bench/memory.py --builds <anvil>,<anvil> --target <dir>/django --edit django/utils/text.py --rounds 5 --label L
+```
+
 ## Against the incumbents
 
 `defects.ts` asks how long after an edit each tool reports the defect the edit
