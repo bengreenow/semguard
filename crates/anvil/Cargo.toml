@@ -22,6 +22,7 @@ anvil-graph.workspace = true
 anvil-server.workspace = true
 anvil-lang-ts.workspace = true
 clap.workspace = true
+mimalloc = { version = "0.1", default-features = false }
 rmcp.workspace = true
 rquickjs.workspace = true
 serde.workspace = true

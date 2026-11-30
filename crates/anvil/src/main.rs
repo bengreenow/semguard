@@ -18,6 +18,10 @@ use anvil_check::{CacheMode, Project, Severity, find_root};
 use anvil_server::{Checked, CheckedJson};
 use clap::{Parser, Subcommand, ValueEnum};
 
+/// A check allocates on every core and frees on one, many times a turn.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Parser)]
 #[command(
     version,
