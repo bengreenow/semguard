@@ -44,8 +44,6 @@ pub struct Decl {
     pub line: u32,
     /// How many lines it spans.
     pub lines: u32,
-    /// How deep its body's control flow nests: 0 for none.
-    pub nesting: u32,
     /// Its modifiers as written: `public`, `static`, `async`, `override`.
     pub modifiers: Vec<String>,
     pub params: Vec<Param>,

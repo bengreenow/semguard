@@ -135,7 +135,6 @@ fn a_python_summary_has_its_declarations_and_patterns() {
     let save = &summary.decls[4];
     assert_eq!(save.modifiers, ["async"]);
     assert_eq!(save.params[1].name, "*args");
-    assert_eq!(save.nesting, 3, "a `for` in an `if` in a `try`");
     let sites: Vec<String> = summary
         .sites
         .iter()

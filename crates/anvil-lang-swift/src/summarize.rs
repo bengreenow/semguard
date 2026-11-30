@@ -50,7 +50,7 @@ fn visit(x: &mut Extractor<'_>, node: Node<'_>) {
     if !x.down() {
         return;
     }
-    if !declaration(x, node) && !expression(x, node) && !control(x, node) {
+    if !declaration(x, node) && !expression(x, node) {
         binding(x, node);
     }
     x.up();
@@ -113,29 +113,6 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
         "navigation_expression" => navigation(x, node),
         "postfix_expression" | "type_annotation" => walk(x, node),
         "try_operator" | "as_operator" => {}
-        _ => return false,
-    }
-    true
-}
-
-/// Walks the control flow at `node`, if it's control flow: one level deeper.
-fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
-    match node.kind() {
-        "catch_block" => walk(x, node),
-        "if_statement" if node.parent().is_some_and(|p| p.kind() == "if_statement") => {
-            // `else if` continues its `if`: it nests no deeper.
-            walk(x, node);
-        }
-        "if_statement"
-        | "guard_statement"
-        | "for_statement"
-        | "while_statement"
-        | "repeat_while_statement"
-        | "switch_statement"
-        | "do_statement"
-        | "lambda_literal" => {
-            x.nested(|x| walk(x, node));
-        }
         _ => return false,
     }
     true

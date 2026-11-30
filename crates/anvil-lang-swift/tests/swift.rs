@@ -86,7 +86,6 @@ fn a_swift_summary_has_its_declarations_names_and_patterns() {
             (DeclKind::Function, "main", None),
         ]
     );
-    assert_eq!(summary.decls[2].nesting, 2, "an `if` in an `if`");
     assert_eq!(summary.decls[2].modifiers, ["mutating"]);
     let sites: Vec<String> = summary.sites.iter().map(written).collect();
     assert_eq!(

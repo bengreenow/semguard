@@ -58,7 +58,7 @@ fn visit(x: &mut Extractor<'_>, node: Node<'_>) {
     if !x.down() {
         return;
     }
-    if !declaration(x, node) && !member(x, node) && !expression(x, node) && !control(x, node) {
+    if !declaration(x, node) && !member(x, node) && !expression(x, node) {
         binding(x, node);
     }
     x.up();
@@ -174,31 +174,6 @@ fn expression(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
         }
         "postfix_unary_expression" | "binary_expression" | "preproc_if" => walk(x, node),
         "preproc_pragma" | "preproc_region" | "preproc_nullable" => {}
-        _ => return false,
-    }
-    true
-}
-
-/// Walks the control flow at `node`, if it's control flow: one level deeper.
-fn control(x: &mut Extractor<'_>, node: Node<'_>) -> bool {
-    match node.kind() {
-        "catch_clause" | "goto_statement" => walk(x, node),
-        "if_statement" if node.parent().is_some_and(|p| p.kind() == "if_statement") => {
-            // `else if` continues its `if`: it nests no deeper.
-            walk(x, node);
-        }
-        "if_statement"
-        | "for_statement"
-        | "foreach_statement"
-        | "while_statement"
-        | "do_statement"
-        | "switch_statement"
-        | "switch_expression"
-        | "try_statement"
-        | "lambda_expression"
-        | "anonymous_method_expression"
-        | "lock_statement"
-        | "using_statement" => x.nested(|x| walk(x, node)),
         _ => return false,
     }
     true

@@ -79,7 +79,7 @@ public class Order extends Base implements Comparable<Order> {
 ";
 
 #[test]
-fn a_java_summary_has_its_declarations_and_their_nesting() {
+fn a_java_summary_has_its_declarations() {
     let summary = summarize::<Java>(ORDER);
     let decls: Vec<(DeclKind, &str, Option<u32>)> = summary
         .decls
@@ -99,10 +99,6 @@ fn a_java_summary_has_its_declarations_and_their_nesting() {
             (DeclKind::Interface, "Saver", Some(0)),
             (DeclKind::Method, "save", Some(7)),
         ]
-    );
-    assert_eq!(
-        summary.decls[3].nesting, 2,
-        "`for` > `if`, and `else if` is flat"
     );
 }
 

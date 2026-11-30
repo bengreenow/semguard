@@ -181,24 +181,24 @@ impl<'t> Walker<'t, '_> {
             Stmt::For(each) => self.within("for", stmt, |this| {
                 this.visit_expr(&each.iter);
                 this.store_target(&each.target, each.range);
-                this.block(&each.body);
-                this.block(&each.orelse);
+                this.visit_body(&each.body);
+                this.visit_body(&each.orelse);
             }),
             Stmt::While(each) => self.within("while", stmt, |this| {
                 this.visit_expr(&each.test);
-                this.block(&each.body);
-                this.block(&each.orelse);
+                this.visit_body(&each.body);
+                this.visit_body(&each.orelse);
             }),
             Stmt::If(branch) => self.within("if", stmt, |this| this.branch(branch)),
             Stmt::With(with) => self.within("with", stmt, |this| this.with(with)),
             Stmt::Match(each) => self.within("match", stmt, |this| this.matching(each)),
             Stmt::Try(attempt) => self.within("try", stmt, |this| {
-                this.block(&attempt.body);
+                this.visit_body(&attempt.body);
                 for handler in &attempt.handlers {
                     this.handler(handler);
                 }
-                this.block(&attempt.orelse);
-                this.block(&attempt.finalbody);
+                this.visit_body(&attempt.orelse);
+                this.visit_body(&attempt.finalbody);
             }),
             Stmt::Assert(_) => {
                 self.x.site("assert", self.span(stmt.range()), Vec::new());
@@ -272,42 +272,30 @@ impl<'t> Walker<'t, '_> {
                 self.store_target(vars, item.range);
             }
         }
-        self.block(&with.body);
+        self.visit_body(&with.body);
     }
 
     fn branch(&mut self, branch: &ast::StmtIf) {
         self.visit_expr(&branch.test);
-        self.block(&branch.body);
-        // `elif` and `else` nest no deeper than their `if`.
+        self.visit_body(&branch.body);
+        // `elif` and `else` are their `if`'s.
         for clause in &branch.elif_else_clauses {
             if let Some(test) = &clause.test {
                 self.visit_expr(test);
             }
-            self.block(&clause.body);
+            self.visit_body(&clause.body);
         }
     }
 
     fn matching(&mut self, each: &ast::StmtMatch) {
         self.visit_expr(&each.subject);
         for case in &each.cases {
-            self.x.deepen();
             self.visit_pattern(&case.pattern);
             if let Some(guard) = &case.guard {
                 self.visit_expr(guard);
             }
             self.visit_body(&case.body);
-            self.x.undeepen();
         }
-    }
-
-    /// Walks `body` one level of control flow deeper.
-    fn block(&mut self, body: &[Stmt]) {
-        if body.is_empty() {
-            return;
-        }
-        self.x.deepen();
-        self.visit_body(body);
-        self.x.undeepen();
     }
 
     fn function(&mut self, function: &ast::StmtFunctionDef) {
@@ -468,7 +456,6 @@ impl<'t> Walker<'t, '_> {
 
     fn handler(&mut self, handler: &ExceptHandler) {
         let ExceptHandler::ExceptHandler(handler) = handler;
-        self.x.deepen();
         let span = self.span(handler.range);
         let mut parts = Vec::new();
         if let Some(caught) = &handler.type_ {
@@ -493,7 +480,6 @@ impl<'t> Walker<'t, '_> {
         }
         self.visit_body(&handler.body);
         self.x.close();
-        self.x.undeepen();
     }
 
     /// Assigns `target`: a name is bound or declared, what an attribute or a subscript is

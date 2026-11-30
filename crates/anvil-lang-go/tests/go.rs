@@ -82,7 +82,7 @@ func lookup(items []Item, id string) Item { return items[0] }
 "#;
 
 #[test]
-fn a_go_summary_has_its_declarations_and_their_nesting() {
+fn a_go_summary_has_its_declarations() {
     let summary = summarize::<Go>(STORE);
     let decls: Vec<(DeclKind, &str, Option<u32>)> = summary
         .decls
@@ -102,10 +102,6 @@ fn a_go_summary_has_its_declarations_and_their_nesting() {
             (DeclKind::Method, "Get", Some(6)),
             (DeclKind::Function, "lookup", None),
         ]
-    );
-    assert_eq!(
-        summary.decls[7].nesting, 3,
-        "`if` > `for` > `if`, and `else if` is flat"
     );
 }
 

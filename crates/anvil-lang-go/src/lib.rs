@@ -46,7 +46,7 @@ impl Grammar for Go {
     const SKIPPED: &'static [&'static str] = &["vendor", "testdata", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 8;
+    const VERSION: u32 = 9;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
@@ -54,13 +54,6 @@ impl Grammar for Go {
     const SEPARATORS: &'static [&'static str] = &["/"];
     const COMMENT_NODES: &'static [&'static str] = &["comment"];
     const COMMENTS: Comments = C_COMMENTS;
-    const NESTS: &'static [&'static str] = &[
-        "if_statement",
-        "for_statement",
-        "expression_switch_statement",
-        "type_switch_statement",
-        "select_statement",
-    ];
 
     fn language() -> tree_sitter::Language {
         tree_sitter_go::LANGUAGE.into()

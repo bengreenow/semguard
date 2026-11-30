@@ -14,7 +14,6 @@ use crate::summary::{Decl, DeclKind, FileSummary, NameUse};
 /// [`syntax_relations!`] makes them; a language's own come after.
 pub const SYNTAX: &[&str] = &[
     "lines",
-    "nesting",
     "params",
     "param",
     "returns",
@@ -43,11 +42,6 @@ macro_rules! syntax_relations {
                 concat!($prefix, ":lines"),
                 &["S", "N"],
                 "Declaration `S` spans `N` lines.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":nesting"),
-                &["S", "D"],
-                "A non-type declaration's control flow nests `D` deep (`else if` doesn't add one).",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":params"),
@@ -229,9 +223,6 @@ impl<'s> Out<'s> {
     /// What's written of a declaration: its size, parameters, type and modifiers.
     fn declaration(&mut self, id: &FactValue, decl: &'s Decl) {
         self.insert("lines", vec![id.clone(), decl.lines.into()]);
-        if !decl.kind.is_type() {
-            self.insert("nesting", vec![id.clone(), decl.nesting.into()]);
-        }
         if is_callable(decl.kind) {
             let count = u32::try_from(decl.params.len()).unwrap_or(u32::MAX);
             self.insert("params", vec![id.clone(), count.into()]);

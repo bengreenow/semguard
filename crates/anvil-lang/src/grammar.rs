@@ -12,8 +12,7 @@
 //! - its constructs are `sites.scm`'s `@site.<kind>` captures, with their parts
 //!   (`@<kind>.<role>`): what's written, which its pack's rules judge (RFD0018);
 //! - its comments are the nodes of [`Grammar::COMMENT_NODES`], read with
-//!   [`Grammar::COMMENTS`]' markers, and its nesting is how deep the nodes of
-//!   [`Grammar::NESTS`] go in a declaration.
+//!   [`Grammar::COMMENTS`]' markers.
 //!
 //! Its names are looked up as [`UnitScopes`] does: its [`Units`] say what its units
 //! and files are.
@@ -78,17 +77,11 @@ impl Queries {
         }
     }
 
-    /// The queries, and the kinds of node a walk of a tree looks for: those that nest
-    /// control flow, and comments.
+    /// The queries, and the kinds of node a walk of a tree looks for: comments.
     #[must_use]
-    pub fn walking(
-        self,
-        language: &Language,
-        nests: &'static [&'static str],
-        comments: &'static [&'static str],
-    ) -> Self {
+    pub fn walking(self, language: &Language, comments: &'static [&'static str]) -> Self {
         Self {
-            kinds: Kinds::new(language, nests, comments),
+            kinds: Kinds::new(language, comments),
             ..self
         }
     }
@@ -122,8 +115,6 @@ pub trait Grammar: Units + Send + Sync + 'static {
     /// The kinds of its comment nodes.
     const COMMENT_NODES: &'static [&'static str];
     const COMMENTS: Comments;
-    /// The kinds of the nodes that nest control flow: `if_statement`, `for_statement`.
-    const NESTS: &'static [&'static str];
 
     fn language() -> Language;
 
@@ -155,11 +146,7 @@ macro_rules! grammar_queries {
                 <Self as $crate::grammar::Grammar>::IMPORTS,
                 <Self as $crate::grammar::Grammar>::SITES_QUERY,
             )
-            .walking(
-                &language,
-                <Self as $crate::grammar::Grammar>::NESTS,
-                <Self as $crate::grammar::Grammar>::COMMENT_NODES,
-            )
+            .walking(&language, <Self as $crate::grammar::Grammar>::COMMENT_NODES)
         })
     }};
 }
@@ -298,14 +285,7 @@ fn summary_of<G: Grammar>(text: &str, tree: &Tree) -> FileSummary {
         record_import::<G>(&mut summary, text, import);
     }
     summary.decls = decls;
-    let walked = walk(
-        tree,
-        defs.iter().map(|def| def.range.clone()),
-        &queries.kinds,
-    );
-    for (def, nesting) in walked.nesting.into_iter().enumerate() {
-        summary.decls[decl_of[def] as usize].nesting = nesting;
-    }
+    let walked = walk(tree, &queries.kinds);
     summary.comments = file_comments(text, &walked.comments, &G::COMMENTS);
     summary.error = walked
         .error
@@ -489,7 +469,6 @@ fn declare(defs: &[Def<'_>]) -> Declared {
         namespace: None,
         line: span.line,
         lines: span.lines,
-        nesting: 0,
         modifiers: Vec::new(),
         params: Vec::new(),
         returns: None,

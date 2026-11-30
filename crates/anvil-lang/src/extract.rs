@@ -1,6 +1,6 @@
 //! What every summarized language's extraction shares: the walk's state (the
-//! declaration it's in, how deep its control flow nests, which names are its locals),
-//! whatever parses the file.
+//! declaration it's in, the constructs it's in, which names are its locals), whatever
+//! parses the file.
 
 use rustc_hash::FxHashSet;
 
@@ -33,10 +33,9 @@ pub enum Binds {
     Locals,
 }
 
-/// A declaration being walked: what it nests and the locals it binds.
+/// A declaration being walked, and the locals it binds.
 struct Frame {
     decl: Option<DeclIx>,
-    depth: u32,
     /// Whether its body runs (a function's, a property's accessors): names it binds are
     /// locals, not members.
     runs: bool,
@@ -66,7 +65,6 @@ impl<'t> Extractor<'t> {
             decl_bytes: Vec::new(),
             frames: vec![Frame {
                 decl: None,
-                depth: 0,
                 runs: false,
                 locals: FxHashSet::default(),
             }],
@@ -115,7 +113,6 @@ impl<'t> Extractor<'t> {
             namespace: self.namespace.clone().filter(|_| top),
             line: at.line,
             lines: at.lines,
-            nesting: 0,
             modifiers: Vec::new(),
             params: Vec::new(),
             returns: None,
@@ -138,7 +135,6 @@ impl<'t> Extractor<'t> {
     pub fn enter(&mut self, decl: DeclIx, binds: Binds) {
         self.frames.push(Frame {
             decl: Some(decl),
-            depth: 0,
             runs: binds == Binds::Locals,
             locals: FxHashSet::default(),
         });
@@ -148,29 +144,6 @@ impl<'t> Extractor<'t> {
     pub fn leave(&mut self) {
         assert!(self.frames.len() > 1, "the file's frame is never left");
         self.frames.pop();
-    }
-
-    /// Walks what `walk` walks one level of control flow deeper.
-    pub fn nested(&mut self, walk: impl FnOnce(&mut Self)) {
-        self.deepen();
-        walk(self);
-        self.undeepen();
-    }
-
-    /// The walk is one level of control flow deeper, until [`Self::undeepen`].
-    pub fn deepen(&mut self) {
-        let frame = self.frame_mut();
-        frame.depth += 1;
-        let (depth, decl) = (frame.depth, frame.decl);
-        if let Some(decl) = decl {
-            let nesting = &mut self.decl_mut(decl).nesting;
-            *nesting = (*nesting).max(depth);
-        }
-    }
-
-    /// Undoes the last [`Self::deepen`].
-    pub fn undeepen(&mut self) {
-        self.frame_mut().depth -= 1;
     }
 
     /// Whether the walk may look below this depth; the caller walks a child only then,

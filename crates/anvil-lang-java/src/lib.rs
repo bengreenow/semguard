@@ -53,7 +53,7 @@ impl Grammar for Java {
     const SKIPPED: &'static [&'static str] = &["target", "build", "out", ".gradle", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 6;
+    const VERSION: u32 = 7;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
@@ -61,16 +61,6 @@ impl Grammar for Java {
     const SEPARATORS: &'static [&'static str] = &["."];
     const COMMENT_NODES: &'static [&'static str] = &["line_comment", "block_comment"];
     const COMMENTS: Comments = C_COMMENTS;
-    const NESTS: &'static [&'static str] = &[
-        "if_statement",
-        "for_statement",
-        "enhanced_for_statement",
-        "while_statement",
-        "do_statement",
-        "switch_expression",
-        "try_statement",
-        "try_with_resources_statement",
-    ];
 
     fn language() -> tree_sitter::Language {
         tree_sitter_java::LANGUAGE.into()
