@@ -3,10 +3,11 @@
 //! changed (RFD0002).
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
 use crate::{Inputs, Kind};
 
@@ -30,40 +31,33 @@ pub struct Walked {
 /// Every file under `root` that a `.gitignore` doesn't ignore, nor `wanted` excludes or
 /// skips, in no order. Directories are listed at once: a large project has thousands.
 pub fn walk(root: &Path, inputs: &Inputs, wanted: &Wanted<'_>) -> Vec<Walked> {
-    let found = Mutex::new(Vec::new());
-    let walk = Walk {
-        root,
-        inputs,
-        wanted,
-        found: &found,
+    let walk = Walk { inputs, wanted };
+    let root = Walked {
+        path: root.to_path_buf(),
+        relative: String::new(),
     };
-    rayon::scope(|scope| walk.visit(scope, root, Vec::new()));
-    found.into_inner().unwrap_or_else(PoisonError::into_inner)
+    walk.visit(&root, Vec::new())
 }
 
-/// A walk in progress: what it looks for, and what it found so far.
+/// A walk in progress: what it looks for.
 #[derive(Clone, Copy)]
 struct Walk<'w> {
-    root: &'w Path,
     inputs: &'w Inputs,
     wanted: &'w Wanted<'w>,
-    found: &'w Mutex<Vec<Walked>>,
 }
 
-impl<'w> Walk<'w> {
-    /// Lists `dir`, under the `.gitignore`s around it, and goes on in each directory it
-    /// has at once.
-    fn visit<'s>(self, scope: &rayon::Scope<'s>, dir: &Path, mut ignores: Vec<Arc<Gitignore>>)
-    where
-        'w: 's,
-    {
-        let Ok(entries) = self.inputs.entries(dir) else {
-            return;
+impl Walk<'_> {
+    /// The files under `dir`, under the `.gitignore`s around it. Each directory it has is
+    /// walked at once, and gives back what it found: none waits on another to add to a
+    /// list they share.
+    fn visit(self, dir: &Walked, mut ignores: Vec<Arc<Gitignore>>) -> Vec<Walked> {
+        let Ok(entries) = self.inputs.entries(&dir.path) else {
+            return Vec::new();
         };
-        if let Some(ignore) = gitignore(dir, &entries, self.inputs) {
+        if let Some(ignore) = gitignore(&dir.path, &entries, self.inputs) {
             ignores.push(Arc::new(ignore));
         }
-        let mut files = Vec::new();
+        let (mut files, mut dirs) = (Vec::new(), Vec::new());
         for (path, kind) in entries.iter() {
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
@@ -75,30 +69,34 @@ impl<'w> Walk<'w> {
             if ignored(&ignores, path, is_dir) {
                 continue;
             }
-            let Some(relative) = relative(self.root, path) else {
-                continue;
+            // An entry's name has no `/`: its path from the root is its directory's, then it.
+            let relative = if dir.relative.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{}/{name}", dir.relative)
             };
             if (self.wanted.excluded)(&relative) {
                 continue;
             }
+            let walked = Walked {
+                path: path.clone(),
+                relative,
+            };
             match kind {
-                Kind::Dir => {
-                    let (path, ignores) = (path.clone(), ignores.clone());
-                    scope.spawn(move |scope| self.visit(scope, &path, ignores));
-                }
-                Kind::File => files.push(Walked {
-                    path: path.clone(),
-                    relative,
-                }),
+                Kind::Dir => dirs.push(walked),
+                Kind::File => files.push(walked),
                 Kind::Missing | Kind::Other => {}
             }
         }
-        if !files.is_empty() {
-            self.found
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .extend(files);
-        }
+        let below = dirs
+            .into_par_iter()
+            .map(|dir| self.visit(&dir, ignores.clone()))
+            .reduce(Vec::new, |mut found, mut more| {
+                found.append(&mut more);
+                found
+            });
+        files.extend(below);
+        files
     }
 }
 

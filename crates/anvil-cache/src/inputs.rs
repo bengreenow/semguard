@@ -76,10 +76,10 @@ pub struct Inputs {
     /// When the check started: a `stat` vouches for a file only once it's older than this
     /// by the racy window.
     started: Timestamp,
-    seen: Looks,
+    seen: Shards<Shard>,
     /// Each directory listed with [`Inputs::entries`], as it was: every frontend walks the
     /// tree, and a check lists each directory once.
-    listed: Mutex<FxHashMap<PathBuf, Listed>>,
+    listed: Shards<FxHashMap<PathBuf, Listed>>,
     /// What the check before this one listed: a directory whose `stat` vouches for its
     /// listing then isn't listed again.
     before: FxHashMap<PathBuf, Listed>,
@@ -96,19 +96,20 @@ struct Listed {
     entries: Listing,
 }
 
-/// How many locks what was seen is spread over: a parallel walk records from every thread
-/// at once, and one lock had them waiting on each other.
+/// How many locks what was seen, and what was listed, are each spread over: a parallel
+/// walk lists and records from every thread at once, and one lock had them waiting on each
+/// other.
 const SHARDS: usize = 64;
 
 type Shard = FxHashMap<(PathBuf, Look), Seen>;
 
-/// What was seen of each path, in shards by path.
+/// What is kept of each path, in shards by path.
 #[derive(Debug)]
-struct Looks {
-    shards: [Mutex<Shard>; SHARDS],
+struct Shards<T> {
+    shards: [Mutex<T>; SHARDS],
 }
 
-impl Default for Looks {
+impl<T: Default> Default for Shards<T> {
     fn default() -> Self {
         Self {
             shards: std::array::from_fn(|_| Mutex::default()),
@@ -116,9 +117,9 @@ impl Default for Looks {
     }
 }
 
-impl Looks {
+impl<T> Shards<T> {
     /// The shard of `path`.
-    fn of(&self, path: &Path) -> MutexGuard<'_, Shard> {
+    fn of(&self, path: &Path) -> MutexGuard<'_, T> {
         let mut hasher = FxHasher::default();
         path.hash(&mut hasher);
         // The remainder is below `SHARDS`, so it fits.
@@ -128,7 +129,7 @@ impl Looks {
     }
 
     /// Every shard, locked.
-    fn all(&self) -> Vec<MutexGuard<'_, Shard>> {
+    fn all(&self) -> Vec<MutexGuard<'_, T>> {
         self.shards.iter().map(lock).collect()
     }
 }
@@ -148,8 +149,8 @@ impl Inputs {
     pub fn new() -> Self {
         Self {
             started: Timestamp::now(),
-            seen: Looks::default(),
-            listed: Mutex::default(),
+            seen: Shards::default(),
+            listed: Shards::default(),
             before: FxHashMap::default(),
         }
     }
@@ -161,7 +162,13 @@ impl Inputs {
     #[must_use]
     pub fn after(previous: &Self) -> Self {
         Self {
-            before: lock(&previous.listed).clone(),
+            before: previous
+                .listed
+                .all()
+                .iter()
+                .flat_map(|shard| shard.iter())
+                .map(|(path, listed)| (path.clone(), listed.clone()))
+                .collect(),
             ..Self::new()
         }
     }
@@ -303,7 +310,7 @@ impl Inputs {
     /// # Errors
     /// If it can't be listed; what is at `path` is recorded instead.
     pub fn entries(&self, path: &Path) -> io::Result<Listing> {
-        if let Some(listed) = lock(&self.listed).get(path) {
+        if let Some(listed) = self.listed.of(path).get(path) {
             return Ok(Arc::clone(&listed.entries));
         }
         // The stat is taken before the listing: a change between them shows as changed.
@@ -326,7 +333,7 @@ impl Inputs {
                 };
                 self.record(path, Look::Entries, seen);
                 let entries = Arc::clone(&listed.entries);
-                lock(&self.listed).insert(path.to_path_buf(), listed);
+                self.listed.of(path).insert(path.to_path_buf(), listed);
                 Ok(entries)
             }
             Err(err) => {
@@ -501,7 +508,7 @@ mod tests {
             digest: Digest::of_bytes(b"what was listed"),
             entries,
         };
-        lock(&previous.listed).insert(dir.to_path_buf(), listed);
+        previous.listed.of(dir).insert(dir.to_path_buf(), listed);
         previous
     }
 
