@@ -15,6 +15,7 @@ use anvil_cache::{Home, Inputs, ServerMode};
 use anvil_check::evaluate::Store;
 use anvil_check::rules::{Relations, Scope, parse};
 use anvil_check::{CacheMode, Project, Severity, find_root};
+use anvil_server::{Checked, CheckedJson};
 use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
@@ -184,13 +185,25 @@ fn check(
     place: &Place<'_>,
     format: CheckFormat,
 ) -> Result<ExitCode> {
+    let mut place = place;
+    if let (CheckFormat::Json, Place::Server(home)) = (format, place) {
+        match server::check::<CheckedJson>(home, root) {
+            Ok(Ok(checked)) => return Ok(exit_code(print_served(&checked)?)),
+            Ok(Err(failed)) => return Err(failed.into()),
+            Err(err) => {
+                eprintln!("anvil: server: {err}; checking in this process");
+                place = &Place::Here;
+            }
+        }
+    }
     let (report, served) = checked(root, cache, place)?;
     match format {
         CheckFormat::Human => print!("{}", render::human(&report, served.as_ref())),
         CheckFormat::Json => {
             // Written whole: stdout's own buffer would write a large report a KiB at a time.
             let mut out = Vec::new();
-            render::write_json(&mut out, &report, served.as_ref())?;
+            let served = served.as_ref().map(render::Served::json);
+            anvil_check::json::write(&mut out, &report, served.as_ref())?;
             std::io::stdout().lock().write_all(&out)?;
         }
         CheckFormat::Github => {
@@ -204,11 +217,31 @@ fn check(
             }
         }
     }
-    Ok(if report.passed() {
+    Ok(exit_code(report.passed()))
+}
+
+/// What `anvil check` exits with: 1 if the report has errors.
+fn exit_code(passed: bool) -> ExitCode {
+    if passed {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    })
+    }
+}
+
+/// Prints a report the server serialized as `--format json` prints it, without reading it
+/// back first; whether it passed.
+fn print_served(checked: &CheckedJson) -> Result<bool> {
+    let served = anvil_check::json::Served {
+        answer: checked.answer.as_str(),
+        waited: checked.waited,
+        took: checked.took,
+    };
+    // Written whole, as `check` writes a report.
+    let mut out = Vec::with_capacity(checked.report.get().len() + 128);
+    anvil_check::json::write_served(&mut out, &checked.report, &served)?;
+    std::io::stdout().lock().write_all(&out)?;
+    Ok(checked.passed)
 }
 
 /// A check's report, and how the server answered if it did.
@@ -218,7 +251,7 @@ fn checked(
     place: &Place<'_>,
 ) -> Result<(anvil_check::Report, Option<render::Served>)> {
     Ok(match place {
-        Place::Server(home) => match server::check(home, root) {
+        Place::Server(home) => match server::check::<Checked>(home, root) {
             Ok(Ok(checked)) => {
                 let served = render::Served {
                     answer: checked.answer,

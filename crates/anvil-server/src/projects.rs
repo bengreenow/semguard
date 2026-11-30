@@ -12,7 +12,7 @@ use anvil_check::CacheMode;
 use rustc_hash::FxHashMap;
 
 use crate::log::log;
-use crate::protocol::{Answer, Answered, ProjectStatus, Serialized};
+use crate::protocol::{Answer, Answered, Form, ProjectStatus, Serialized};
 use crate::watch::{Change, Watcher};
 
 /// How long after the last change seen a project is checked again: an editor saving, or
@@ -43,7 +43,10 @@ struct Project {
 struct State {
     /// Whether a check of the project is in progress; requests wait for it.
     checking: bool,
-    kept: Option<Kept>,
+    kept: Option<Arc<Kept>>,
+    /// The form the last client wanted the report in, which a check the watcher starts
+    /// prepares.
+    wanted: Form,
     /// The project as the last check opened it, while what opening it read holds.
     opened: Option<Opened>,
     checks: u64,
@@ -61,11 +64,57 @@ pub enum CheckError {
     Serialize(#[from] serde_json::Error),
 }
 
-/// A report, serialized, and what it was computed from.
+/// A report, serialized in each form a client wanted it in, and what it was computed from.
 struct Kept {
-    report: Serialized,
+    report: anvil_check::Report,
+    serialized: OnceLock<Serialized>,
+    json: OnceLock<Serialized>,
     inputs: Inputs,
     at: Instant,
+}
+
+impl Kept {
+    fn new(report: anvil_check::Report, inputs: Inputs) -> Self {
+        Self {
+            report,
+            serialized: OnceLock::new(),
+            json: OnceLock::new(),
+            inputs,
+            at: Instant::now(),
+        }
+    }
+
+    /// The report in `form`, serialized once for every client that wants it so.
+    fn form(&self, form: Form) -> serde_json::Result<Serialized> {
+        let made = match form {
+            Form::Report => &self.serialized,
+            Form::Json => &self.json,
+        };
+        if let Some(serialized) = made.get() {
+            return Ok(serialized.clone());
+        }
+        let serialized = Serialized::in_form(&self.report, form)?;
+        Ok(made.get_or_init(|| serialized).clone())
+    }
+
+    /// The answer to a request that started at `started` and waited `waited`: `kept` in
+    /// `form`.
+    fn answered(
+        &self,
+        form: Form,
+        answer: Answer,
+        waited: Duration,
+        started: Instant,
+    ) -> Result<Answered, CheckError> {
+        let report = self.form(form)?;
+        Ok(Answered {
+            report,
+            passed: self.report.passed(),
+            answer,
+            waited,
+            took: started.elapsed(),
+        })
+    }
 }
 
 /// A project opened, and what opening it read: its configuration, its rules and their
@@ -127,6 +176,7 @@ impl Projects {
         &self,
         root: &Path,
         rust_analyzer: Option<PathBuf>,
+        form: Form,
     ) -> Result<Answered, CheckError> {
         let project = Arc::clone(
             locked(&self.by_root)
@@ -134,7 +184,7 @@ impl Projects {
                 .or_insert_with(|| Arc::new(Project::new(root))),
         );
         *locked(&project.rust_analyzer) = rust_analyzer;
-        let checked = project.check(&self.home, By::Client);
+        let checked = project.check(&self.home, By::Client, Some(form));
         Project::watch(&project, &self.home);
         checked
     }
@@ -171,9 +221,13 @@ impl Project {
         }
     }
 
-    fn check(&self, home: &Home, by: By) -> Result<Answered, CheckError> {
+    /// Answers a check of the project: for a client, with the report in the form it wants;
+    /// for the watcher (no `form`), in the form the last client wanted, ready for the next.
+    fn check(&self, home: &Home, by: By, form: Option<Form>) -> Result<Answered, CheckError> {
         let started = Instant::now();
         let mut state = locked(&self.state);
+        let form = form.unwrap_or(state.wanted);
+        state.wanted = form;
         while state.checking {
             state = self
                 .done
@@ -187,26 +241,21 @@ impl Project {
             && state.opened.as_ref().is_some_and(Opened::holds)
             && kept.inputs.changed().is_none()
         {
-            let report = kept.report.clone();
+            let kept = Arc::clone(kept);
             if by == By::Client {
                 state.reused += 1;
             }
             drop(state);
-            let took = started.elapsed();
+            let answered = kept.answered(form, Answer::Reused, waited, started);
             if by == By::Client {
                 log(format_args!(
                     "check root={} answer=reused took_ms={} waited_ms={}",
                     self.root.display(),
-                    took.as_millis(),
+                    started.elapsed().as_millis(),
                     waited.as_millis()
                 ));
             }
-            return Ok(Answered {
-                report,
-                answer: Answer::Reused,
-                waited,
-                took,
-            });
+            return answered;
         }
         state.checking = true;
         // What the last check listed of the project, and the next one needn't list again.
@@ -218,38 +267,28 @@ impl Project {
         drop(state);
         let checking = Checking(self);
 
-        let result = self
+        let kept = self
             .run(&mut opened, home, &inputs)
-            .map_err(CheckError::from)
-            .and_then(|report| Ok(Serialized::of(&report)?));
-        let took = started.elapsed();
+            .map(|report| Arc::new(Kept::new(report, inputs)));
         let mut state = locked(&self.state);
         state.checks += 1;
         state.opened = opened;
-        state.kept = match &result {
-            Ok(report) => Some(Kept {
-                report: report.clone(),
-                inputs,
-                at: Instant::now(),
-            }),
-            Err(_) => None,
-        };
+        state.kept = kept.as_ref().ok().map(Arc::clone);
         drop(state);
+        // In the form asked for before the requests waiting for this check reuse it.
+        let answered = kept
+            .map_err(CheckError::from)
+            .and_then(|kept| kept.answered(form, Answer::Checked, waited, started));
         drop(checking);
         log(format_args!(
             "check root={} answer=checked by={} took_ms={} waited_ms={} ok={}",
             self.root.display(),
             by.as_str(),
-            took.as_millis(),
+            started.elapsed().as_millis(),
             waited.as_millis(),
-            result.is_ok()
+            answered.is_ok()
         ));
-        Ok(Answered {
-            report: result?,
-            answer: Answer::Checked,
-            waited,
-            took,
-        })
+        answered
     }
 
     /// Checks the project as `opened` holds it, or as it opens now if it holds none, and
@@ -337,6 +376,6 @@ fn check_on_changes(project: &Weak<Project>, home: &Home, changes: &mpsc::Receiv
             return;
         };
         // A failed check is the client's to report, when it asks.
-        let _ = project.check(home, By::Watcher);
+        let _ = project.check(home, By::Watcher, None);
     }
 }

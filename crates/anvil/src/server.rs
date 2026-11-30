@@ -5,19 +5,19 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anvil_cache::Home;
-use anvil_server::{CallError, CheckFailure, Checked, Client, Launcher, Status};
+use anvil_server::{CallError, CheckFailure, Client, Launcher, Reply, Status};
 
 use crate::{Result, ServerCommand};
 
-/// Checks `root` in the server of this build, starting it if none runs: the report, or
-/// the check's own error.
+/// Checks `root` in the server of this build, starting it if none runs: the report in the
+/// form `T` reads it, or the check's own error.
 ///
 /// # Errors
 /// If no server answers; the check is to be done in this process.
-pub fn check(
+pub fn check<T: Reply>(
     home: &Home,
     root: &Path,
-) -> std::result::Result<std::result::Result<Checked, CheckFailure>, CallError> {
+) -> std::result::Result<std::result::Result<T, CheckFailure>, CallError> {
     Launcher::new(home).connect()?.check(root)
 }
 

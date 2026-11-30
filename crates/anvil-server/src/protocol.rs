@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anvil_check::Report;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -16,7 +17,8 @@ use crate::build::Build;
 pub enum Call {
     /// Answers [`About`].
     About,
-    /// Answers [`Checked`], or an error with [`CHECK_FAILED`] and [`CheckFailed`].
+    /// Answers [`Checked`] or [`CheckedJson`], as [`CheckParams::form`] asks, or an error
+    /// with [`CHECK_FAILED`] and [`CheckFailed`].
     Check(CheckParams),
     /// Answers [`Status`].
     Status,
@@ -24,14 +26,28 @@ pub enum Call {
     Stop,
 }
 
-/// The project to check: its root, an absolute path; and the rust-analyzer its client
-/// would run (`ANVIL_RUST_ANALYZER`, or one on its `PATH`), as the server's environment is
-/// whichever client started it.
+/// The project to check: its root, an absolute path; the rust-analyzer its client would
+/// run (`ANVIL_RUST_ANALYZER`, or one on its `PATH`), as the server's environment is
+/// whichever client started it; and the form its client wants the report in.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CheckParams {
     pub root: PathBuf,
     #[serde(default)]
     pub rust_analyzer: Option<PathBuf>,
+    #[serde(default)]
+    pub form: Form,
+}
+
+/// The form a client wants a report in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    /// As [`Report`] reads it, for a client that renders it.
+    #[default]
+    Report,
+    /// As `anvil check --format json` prints it but for its `server`, for a client that
+    /// prints it ([`anvil_check::json::body`]).
+    Json,
 }
 
 /// Which server answers.
@@ -75,12 +91,41 @@ pub struct Checked {
     pub took: Duration,
 }
 
-/// [`Checked`] as the server writes it: with the report it keeps, serialized once when
-/// it was checked, rather than again for each client that asks (a large project's report
-/// is a few MiB).
+/// A check's report as `anvil check --format json` prints it but for its `server`, and how
+/// the server answered.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CheckedJson {
+    pub report: Box<RawValue>,
+    /// Whether the report has no errors.
+    pub passed: bool,
+    pub answer: Answer,
+    /// How long the request waited for a check of the same project in progress.
+    pub waited: Duration,
+    /// How long the server took to answer, from the request to the report.
+    pub took: Duration,
+}
+
+/// What a client reads of a check, by the form it wants the report in.
+pub trait Reply: DeserializeOwned {
+    const FORM: Form;
+}
+
+impl Reply for Checked {
+    const FORM: Form = Form::Report;
+}
+
+impl Reply for CheckedJson {
+    const FORM: Form = Form::Json;
+}
+
+/// [`Checked`] or [`CheckedJson`] as the server writes them: with the report it keeps, in
+/// the form asked for, serialized once rather than again for each client that asks (a
+/// large project's report is a few MiB).
 #[derive(Debug, Clone, Serialize)]
 pub struct Answered {
     pub report: Serialized,
+    /// Whether the report has no errors.
+    pub passed: bool,
     pub answer: Answer,
     pub waited: Duration,
     pub took: Duration,
@@ -95,6 +140,25 @@ impl Serialized {
     /// If it can't be serialized.
     pub fn of(report: &Report) -> serde_json::Result<Self> {
         serde_json::value::to_raw_value(report).map(|raw| Self(Arc::from(raw)))
+    }
+
+    /// `report` in [`Form::Json`].
+    ///
+    /// # Errors
+    /// If it can't be serialized.
+    pub fn json(report: &Report) -> serde_json::Result<Self> {
+        anvil_check::json::body(report).map(|raw| Self(Arc::from(raw)))
+    }
+
+    /// `report` in `form`.
+    ///
+    /// # Errors
+    /// If it can't be serialized.
+    pub fn in_form(report: &Report, form: Form) -> serde_json::Result<Self> {
+        match form {
+            Form::Report => Self::of(report),
+            Form::Json => Self::json(report),
+        }
     }
 }
 
@@ -155,6 +219,7 @@ mod tests {
         .expect("a report");
         let answered = Answered {
             report: Serialized::of(&report).expect("serializes"),
+            passed: report.passed(),
             answer: Answer::Reused,
             waited: Duration::from_millis(1),
             took: Duration::from_millis(2),
@@ -169,6 +234,41 @@ mod tests {
         assert_eq!(
             (checked.waited, checked.took),
             (answered.waited, answered.took)
+        );
+    }
+
+    #[test]
+    fn a_report_served_as_json_prints_as_the_report_would() {
+        let report: Report = serde_json::from_str(
+            r#"{"violations": [{"rule": "rust/no-unwrap", "severity": "error", "summary": "No unwrap.",
+                "site": {"file": "src/lib.rs", "line": 3}, "bindings": [["File", "src/lib.rs"], ["Line", 3]],
+                "status": "new"}],
+              "rules": [], "files": {"by_stat": 1, "by_content": 0, "computed": 0},
+              "symbols": 2, "facts": 5, "stages": []}"#,
+        )
+        .expect("a report");
+        let answered = Answered {
+            report: Serialized::json(&report).expect("serializes"),
+            passed: report.passed(),
+            answer: Answer::Checked,
+            waited: Duration::from_millis(1),
+            took: Duration::from_millis(2),
+        };
+        let line = serde_json::to_string(&answered).expect("serializes");
+        let checked: CheckedJson = serde_json::from_str(&line).expect("reads as JSON");
+        assert!(!checked.passed);
+        let served = anvil_check::json::Served {
+            answer: checked.answer.as_str(),
+            waited: checked.waited,
+            took: checked.took,
+        };
+        let mut printed = Vec::new();
+        anvil_check::json::write_served(&mut printed, &checked.report, &served).expect("writes");
+        let mut written = Vec::new();
+        anvil_check::json::write(&mut written, &report, Some(&served)).expect("writes");
+        assert_eq!(
+            String::from_utf8(printed).expect("UTF-8"),
+            String::from_utf8(written).expect("UTF-8")
         );
     }
 }

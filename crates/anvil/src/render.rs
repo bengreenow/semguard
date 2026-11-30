@@ -3,18 +3,11 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
+use anvil_check::json::millis;
 use anvil_check::{Binding, Report, Severity, Status, Violation};
 use anvil_graph::FactValue;
 use anvil_server::Answer;
 use serde_json::Value;
-
-mod json;
-
-pub use json::{json, write_json};
-
-fn millis(duration: Duration) -> f64 {
-    (duration.as_secs_f64() * 10_000.0).round() / 10.0
-}
 
 pub fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
@@ -25,6 +18,17 @@ pub struct Served {
     pub answer: Answer,
     pub waited: Duration,
     pub took: Duration,
+}
+
+impl Served {
+    /// As a report's JSON says it.
+    pub fn json(&self) -> anvil_check::json::Served<'static> {
+        anvil_check::json::Served {
+            answer: self.answer.as_str(),
+            waited: self.waited,
+            took: self.took,
+        }
+    }
 }
 
 /// A report, as a compiler would print it. It took as long as the server took to answer,
@@ -233,7 +237,9 @@ pub fn answers_json(answers: &[Vec<(String, Binding)>]) -> Value {
     Value::Array(
         answers
             .iter()
-            .map(|answer| json::bindings(answer))
+            .map(|answer| {
+                serde_json::to_value(anvil_check::json::Bindings(answer)).unwrap_or(Value::Null)
+            })
             .collect(),
     )
 }

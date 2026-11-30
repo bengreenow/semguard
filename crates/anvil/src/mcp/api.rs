@@ -81,7 +81,11 @@ fn check(at: &Asked<'_>) -> Answer {
         _ => Place::Here,
     };
     let (report, served) = crate::checked(at.root, at.cache, &place)?;
-    Ok(render::json(&report, served.as_ref()))
+    let served = served.as_ref().map(render::Served::json);
+    Ok(serde_json::to_value(anvil_check::json::report(
+        &report,
+        served.as_ref(),
+    ))?)
 }
 
 fn rules(root: &Path) -> Answer {

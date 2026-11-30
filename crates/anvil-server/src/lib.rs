@@ -19,4 +19,6 @@ mod watch;
 
 pub use build::Build;
 pub use client::{CallError, CheckFailure, Client, Launcher};
-pub use protocol::{About, Answer, CheckFailed, Checked, ProjectStatus, Status};
+pub use protocol::{
+    About, Answer, CheckFailed, Checked, CheckedJson, Form, ProjectStatus, Reply, Status,
+};

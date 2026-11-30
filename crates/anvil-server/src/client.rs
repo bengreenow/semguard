@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use crate::build::Build;
 use crate::jsonrpc::{self, ErrorObject, Outcome, Request, Response, V2};
 use crate::lock::{Holder, ServerLock};
-use crate::protocol::{About, CHECK_FAILED, Call, CheckFailed, CheckParams, Checked, Status};
+use crate::protocol::{About, CHECK_FAILED, Call, CheckFailed, CheckParams, Reply, Status};
 
 /// How long a server may take to answer once started, or a server holding the lock to
 /// start answering, before the client checks in its own process.
@@ -135,16 +135,18 @@ impl Client {
         about
     }
 
-    /// Checks the project at `root`: the report, or the check's own error.
+    /// Checks the project at `root`: the report in the form `T` reads it, or the check's
+    /// own error.
     ///
     /// # Errors
     /// If the server doesn't answer; the check didn't fail, it's to be done elsewhere.
-    pub fn check(&mut self, root: &Path) -> Result<Result<Checked, CheckFailure>, CallError> {
+    pub fn check<T: Reply>(&mut self, root: &Path) -> Result<Result<T, CheckFailure>, CallError> {
         let root = std::path::absolute(root)?;
         let rust_analyzer = anvil_cache::rust_analyzer_from_env();
         match self.call(Call::Check(CheckParams {
             root,
             rust_analyzer,
+            form: T::FORM,
         })) {
             Ok(checked) => Ok(Ok(checked)),
             Err(CallError::Server(error)) if error.code == CHECK_FAILED => {

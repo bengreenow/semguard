@@ -108,20 +108,54 @@ fn the_server_answers_as_a_check_without_it_would() {
 
     let output = home.anvil(tmp.path(), &["check", "--format", "json"]);
     assert_eq!(output.status.code(), here.status.code());
+    assert!(output.stdout.ends_with(b"}\n"), "one JSON object, one line");
     let first = json(&output);
     assert_eq!(first["server"]["answer"], "checked");
-    assert_eq!(first["violations"], json(&here)["violations"]);
+    // Field by field, in the order a check without the server writes them, but for how
+    // long it took and what it could reuse.
+    let here = json(&here);
+    let keys = |report: &Value| {
+        report
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(&first), keys(&here));
+    for key in [
+        "passed",
+        "violations",
+        "counts",
+        "gone",
+        "rules",
+        "symbols",
+        "facts",
+    ] {
+        assert_eq!(first[key], here[key], "{key}");
+    }
 
     let second = home.check(tmp.path());
     assert_eq!(second["server"]["answer"], "reused");
     assert_eq!(second["violations"], first["violations"]);
 
     let human = home.anvil(tmp.path(), &["check"]);
+    assert_eq!(
+        String::from_utf8_lossy(&human.stderr),
+        "",
+        "the server answered"
+    );
     let text = String::from_utf8(human.stdout).unwrap();
     assert!(
         text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
         "{text}"
     );
+
+    // Each form is kept apart: JSON again, after the report was served to be rendered.
+    let third = home.check(tmp.path());
+    assert_eq!(third["server"]["answer"], "reused");
+    assert_eq!(keys(&third), keys(&here));
+    assert_eq!(third["violations"], first["violations"]);
 }
 
 #[test]

@@ -156,23 +156,28 @@ impl Server {
                 format!("the root {} isn't absolute", params.root.display()),
                 Value::Null,
             ),
-            Call::Check(params) => match self.projects.check(&params.root, params.rust_analyzer) {
-                Ok(answered) => Response::answering(id, &answered),
-                // The client checks in its own process, as if no server answered.
-                Err(CheckError::Serialize(err)) => {
-                    Response::failed(id, INTERNAL_ERROR, err.to_string(), Value::Null)
-                }
-                Err(CheckError::Check(err)) => {
-                    let mut causes = Vec::new();
-                    let mut source = std::error::Error::source(&err);
-                    while let Some(cause) = source {
-                        causes.push(cause.to_string());
-                        source = cause.source();
+            Call::Check(params) => {
+                match self
+                    .projects
+                    .check(&params.root, params.rust_analyzer, params.form)
+                {
+                    Ok(answered) => Response::answering(id, &answered),
+                    // The client checks in its own process, as if no server answered.
+                    Err(CheckError::Serialize(err)) => {
+                        Response::failed(id, INTERNAL_ERROR, err.to_string(), Value::Null)
                     }
-                    let data = serde_json::to_value(CheckFailed { causes }).unwrap_or_default();
-                    Response::failed(id, CHECK_FAILED, err.to_string(), data)
+                    Err(CheckError::Check(err)) => {
+                        let mut causes = Vec::new();
+                        let mut source = std::error::Error::source(&err);
+                        while let Some(cause) = source {
+                            causes.push(cause.to_string());
+                            source = cause.source();
+                        }
+                        let data = serde_json::to_value(CheckFailed { causes }).unwrap_or_default();
+                        Response::failed(id, CHECK_FAILED, err.to_string(), data)
+                    }
                 }
-            },
+            }
         }
     }
 

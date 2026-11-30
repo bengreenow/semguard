@@ -8,6 +8,7 @@ mod database;
 pub mod evaluate;
 pub mod files;
 pub mod grammars;
+pub mod json;
 pub mod packs;
 pub mod project;
 pub mod rules;
