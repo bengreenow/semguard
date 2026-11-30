@@ -86,3 +86,32 @@
 
 (is_expression
   right: (identifier) @site.type_name @type_name.name)
+
+; Control flow: each statement that holds others, by its kind, and a lambda or an
+; anonymous method. An `else if` is an `if` written after another's `else`, which is its
+; part.
+(if_statement) @site.if
+
+(if_statement
+  "else" @if.else
+  alternative: (if_statement) @site.if)
+
+(for_statement) @site.for
+
+(foreach_statement) @site.foreach
+
+(while_statement) @site.while
+
+(do_statement) @site.do
+
+(switch_statement) @site.switch
+
+(switch_expression) @site.switch_expression
+
+(try_statement) @site.try
+
+(using_statement) @site.using
+
+(lambda_expression) @site.lambda
+
+(anonymous_method_expression) @site.anonymous_method

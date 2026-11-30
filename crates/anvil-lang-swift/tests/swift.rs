@@ -93,11 +93,13 @@ fn a_swift_summary_has_its_declarations_names_and_patterns() {
         sites,
         [
             "type_annotation@4 type=type_annotation:: [T]/1",
-            "call@6 name=simple_identifier:append/0",
+            "if@6",
+            "if@6 in 1",
+            "call@6 name=simple_identifier:append/0 in 2",
             "force_unwrap@11",
             "try@11 operator=try_operator:try!/0",
             "call@11 name=simple_identifier:run/0",
-            "cast@11 operator=as_operator:as!/0 in 4",
+            "cast@11 operator=as_operator:as!/0 in 6",
         ]
     );
     let inherits: Vec<&[String]> = summary
@@ -200,13 +202,16 @@ fn a_swift_summary_has_its_constructs_as_written() {
         [
             "conformance@1 attribute=attribute:@unchecked/1 type=inheritance_specifier:Sendable/1",
             "type_annotation@2 type=type_annotation:: String!/1",
-            "try@4 operator=try_operator:try/0",
-            "call@4 name=simple_identifier:g/0",
-            "catch@4",
+            "do@4",
+            "try@4 operator=try_operator:try/0 in 2",
+            "call@4 name=simple_identifier:g/0 in 2",
+            "catch@4 in 2",
             "call@7 name=simple_identifier:onAppear/0",
-            "call@7 name=simple_identifier:Text/0 in 5",
-            "call@7 name=simple_identifier:Task/0 in 5",
-            "call@7 name=simple_identifier:load/0 in 7",
+            "call@7 name=simple_identifier:Text/0 in 6",
+            "closure@7 in 6",
+            "call@7 name=simple_identifier:Task/0 in 8",
+            "closure@7 in 9",
+            "call@7 name=simple_identifier:load/0 in 10",
         ]
     );
     let scopes: Vec<Option<u32>> = summary.sites.iter().map(|s| s.scope).collect();
@@ -221,7 +226,10 @@ fn a_swift_summary_has_its_constructs_as_written() {
             Some(2),
             Some(2),
             Some(2),
-            Some(2)
+            Some(2),
+            Some(2),
+            Some(2),
+            Some(2),
         ],
         "each in the innermost declaration around it"
     );

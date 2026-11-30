@@ -1,4 +1,4 @@
 % Code nests at most 4 deep: return early, or name the inner part.
 %
 % awesome-copilot dotnet-best-practices: keep methods small and focused.
-cs:nesting(F, D), D > 4, !csharp_test(F), defined_at(F, File, Line)
+csharp_nesting(F, D), D > 4, !csharp_test(F), defined_at(F, File, Line)

@@ -15,6 +15,14 @@ pub const SITES: &[&str] = &[
     "catch",
     "conformance",
     "call",
+    "if",
+    "guard",
+    "for",
+    "while",
+    "repeat_while",
+    "switch",
+    "do",
+    "closure",
 ];
 
 /// `queries/sites.scm`, compiled once.

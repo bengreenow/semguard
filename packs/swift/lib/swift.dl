@@ -9,3 +9,23 @@ swift_script(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)main[.]swift
 
 % A SwiftUI view: a type that conforms to `View`.
 swift_view(T) :- swift:inherits(T, "View", _).
+
+% How deep control flow nests in each declaration. A level is a statement that holds
+% others, an `if`, a `guard`, a loop, a `switch` or a `do`, or a closure. An `else if`
+% continues its `if`, so it adds none. A construct's depth is how many levels are around
+% it, itself among them, up to the declaration it's written in; a declaration's nesting
+% is its deepest construct's. A file's top-level code isn't measured.
+swift_nests(if).
+swift_nests(guard).
+swift_nests(for).
+swift_nests(while).
+swift_nests(repeat_while).
+swift_nests(switch).
+swift_nests(do).
+swift_nests(closure).
+swift_else_if(X) :- swift:syntax_part(X, else, _, _, _), swift:syntax(X, _, if, _, _).
+swift_level(X) :- swift:syntax(X, _, Kind, _, _), swift_nests(Kind), !swift_else_if(X).
+swift_around(X, X) :- swift_level(X).
+swift_around(X, A) :- swift_around(X, M), swift:syntax_in(M, A), swift:syntax(M, S, _, _, _), swift:syntax(A, S, _, _, _).
+swift_depth(X, count(A)) :- swift_around(X, A), swift_level(A).
+swift_nesting(S, max(D)) :- swift_depth(X, D), swift:syntax(X, S, _, _, _), parent(S, _).

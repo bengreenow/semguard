@@ -9,3 +9,28 @@ csharp_test_method(S) :- cs:modifier(S, A), csharp_test_attribute(A).
 % Code in a test project or file, or a test method.
 csharp_test(S) :- defined_at(S, File, _), matchesRegex(File, "(?i)(^|/)[^/]*[.]?tests?(/|[.]cs$)|tests?[.]cs$").
 csharp_test(S) :- csharp_test_method(S).
+
+% How deep control flow nests in each declaration. A level is a statement that holds
+% others, an `if`, a loop, a `switch`, a `try`, a `lock` or a `using`, or a lambda or an
+% anonymous method. An `else if` continues its `if`, so it adds none. A construct's depth
+% is how many levels are around it, itself among them, up to the declaration it's
+% written in, a local function among them; a declaration's nesting is its deepest
+% construct's. A file's top-level statements aren't measured.
+csharp_nests(if).
+csharp_nests(for).
+csharp_nests(foreach).
+csharp_nests(while).
+csharp_nests(do).
+csharp_nests(switch).
+csharp_nests(switch_expression).
+csharp_nests(try).
+csharp_nests(lock).
+csharp_nests(using).
+csharp_nests(lambda).
+csharp_nests(anonymous_method).
+csharp_else_if(X) :- cs:syntax_part(X, else, _, _, _), cs:syntax(X, _, if, _, _).
+csharp_level(X) :- cs:syntax(X, _, Kind, _, _), csharp_nests(Kind), !csharp_else_if(X).
+csharp_around(X, X) :- csharp_level(X).
+csharp_around(X, A) :- csharp_around(X, M), cs:syntax_in(M, A), cs:syntax(M, S, _, _, _), cs:syntax(A, S, _, _, _).
+csharp_depth(X, count(A)) :- csharp_around(X, A), csharp_level(A).
+csharp_nesting(S, max(D)) :- csharp_depth(X, D), cs:syntax(X, S, _, _, _), parent(S, _).

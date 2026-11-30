@@ -36,7 +36,7 @@ impl Frontend for CSharp {
     const SKIPPED: &'static [&'static str] = &["node_modules", "bin", "obj", "packages"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 5;
+    const VERSION: u32 = 6;
 
     type Scopes = scopes::CSharpScopes;
 

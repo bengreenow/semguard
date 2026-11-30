@@ -136,4 +136,32 @@ public static class Lines
         }
         return 0;
     }
+
+    // Grade's `else if`s continue its first `if`: it nests three deep, not six.
+    public static string Grade(int score, int[] bonus)
+    {
+        foreach (var b in bonus)
+        {
+            if (score + b > 90)
+            {
+                return "a";
+            }
+            else if (score + b > 80)
+            {
+                return "b";
+            }
+            else if (score + b > 70)
+            {
+                return "c";
+            }
+            else if (score + b > 60)
+            {
+                if (b > 0)
+                {
+                    return "d+";
+                }
+            }
+        }
+        return "f";
+    }
 }

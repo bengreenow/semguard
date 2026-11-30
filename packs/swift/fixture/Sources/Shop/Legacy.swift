@@ -127,3 +127,21 @@ func deep(_ a: Int) -> Int {
     }
     return 0
 }
+
+// grade's `else if`s continue its first `if`: it nests three deep, not six.
+func grade(_ score: Int, _ bonus: [Int]) -> String {
+    for b in bonus {
+        if score + b > 90 {
+            return "a"
+        } else if score + b > 80 {
+            return "b"
+        } else if score + b > 70 {
+            return "c"
+        } else if score + b > 60 {
+            if b > 0 {
+                return "d+"
+            }
+        }
+    }
+    return "f"
+}

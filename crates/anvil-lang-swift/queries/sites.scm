@@ -37,3 +37,25 @@
   (navigation_expression
     suffix: (navigation_suffix
       suffix: (simple_identifier) @call.name))) @site.call
+
+; Control flow: each statement that holds others, by its kind, and a closure. An `else
+; if` is an `if` written after another's `else`, which is its part.
+(if_statement) @site.if
+
+(if_statement
+  (else) @if.else
+  (if_statement) @site.if)
+
+(guard_statement) @site.guard
+
+(for_statement) @site.for
+
+(while_statement) @site.while
+
+(repeat_while_statement) @site.repeat_while
+
+(switch_statement) @site.switch
+
+(do_statement) @site.do
+
+(lambda_literal) @site.closure

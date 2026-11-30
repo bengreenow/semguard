@@ -20,6 +20,17 @@ pub const SITES: &[&str] = &[
     "goto",
     "member_of_call",
     "type_name",
+    "if",
+    "for",
+    "foreach",
+    "while",
+    "do",
+    "switch",
+    "switch_expression",
+    "try",
+    "using",
+    "lambda",
+    "anonymous_method",
 ];
 
 /// `queries/sites.scm`, compiled once.
