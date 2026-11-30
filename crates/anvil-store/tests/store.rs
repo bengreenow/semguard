@@ -295,3 +295,76 @@ fn what_s_kept_of_a_source_goes_with_its_facts() {
     db.write(|w| w.remove("a.ts")).unwrap();
     assert_eq!(db.kept(&keys).unwrap().len(), 0, "forgotten with the file");
 }
+
+/// A deterministic generator: the same seed makes the same facts.
+struct Rng(u64);
+
+impl Rng {
+    fn below(&mut self, bound: u64) -> u64 {
+        // xorshift64*
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d) % bound
+    }
+
+    /// Facts drawn from a few of each relation's: what replaces a source's facts shares
+    /// some with what it replaces.
+    fn facts(&mut self) -> FactSet {
+        let mut facts = FactSet::new();
+        let name = |n: u64| FactValue::from(format!("n{n}").as_str());
+        for _ in 0..self.below(8) {
+            let (from, to) = (self.below(4), self.below(4));
+            facts.insert("edge", vec![name(from), name(to)]);
+        }
+        for _ in 0..self.below(4) {
+            let (at, line) = (self.below(3), self.below(3));
+            facts.insert(
+                "at",
+                vec![name(at), FactValue::Int(i64::try_from(line).unwrap())],
+            );
+        }
+        if self.below(2) == 0 {
+            facts.insert("tag", vec![name(self.below(2))]);
+        }
+        facts.dedup();
+        facts
+    }
+}
+
+/// Every row of each relation `db` has, sorted.
+fn rows_of(db: &FactDb) -> Vec<(&'static str, Vec<Vec<FactValue>>)> {
+    ["edge", "at", "tag"]
+        .into_iter()
+        .map(|relation| {
+            let mut rows = db.write(|w| w.rows(relation)).unwrap();
+            rows.sort();
+            (relation, rows)
+        })
+        .collect()
+}
+
+#[test]
+fn a_source_s_facts_replaced_again_and_again_are_the_facts_written_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    for seed in 1..=60_u64 {
+        let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+        let again = FactDb::open(&tmp.path().join(format!("again-{seed}.db"))).unwrap();
+        let mut now = [FactSet::new(), FactSet::new()];
+        for turn in 0..8 {
+            let source = usize::try_from(rng.below(2)).unwrap();
+            now[source] = rng.facts();
+            let path = format!("{source}.ts");
+            again
+                .write(|w| w.replace(&path, b"", b"", &now[source]))
+                .unwrap();
+            let once = FactDb::open(&tmp.path().join(format!("once-{seed}-{turn}.db"))).unwrap();
+            once.write(|w| {
+                w.replace("0.ts", b"", b"", &now[0])?;
+                w.replace("1.ts", b"", b"", &now[1])
+            })
+            .unwrap();
+            assert_eq!(rows_of(&again), rows_of(&once), "seed {seed}, turn {turn}");
+        }
+    }
+}

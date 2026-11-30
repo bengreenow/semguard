@@ -1,4 +1,5 @@
-//! Changing the facts: one transaction at a time, a source's facts replaced whole.
+//! Changing the facts: one transaction at a time, a source's facts replaced by what
+//! differs.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -7,6 +8,7 @@ use std::sync::Arc;
 
 use anvil_graph::{FactSet, FactValue};
 use rusqlite::{OptionalExtension, Transaction, params};
+use rustc_hash::FxHashMap;
 
 use crate::StoreError;
 use crate::schema::{self, Column, Relation, table};
@@ -27,7 +29,9 @@ pub struct Writer<'t> {
 
 impl Writer<'_> {
     /// Makes `facts` the facts of `source`, computed from what `digest` identifies, seen
-    /// as `stamp`: its old facts are gone.
+    /// as `stamp`: its old facts are gone, and what was kept of them. Only the rows that
+    /// differ are written: an edit changes a few of a file's facts, and each row written
+    /// is written to every index of its relation.
     ///
     /// # Errors
     /// If a relation has other columns in the database, or a write fails.
@@ -39,37 +43,109 @@ impl Writer<'_> {
         facts: &FactSet,
     ) -> Result<(), StoreError> {
         let (id, existed) = self.source_id(source, digest, stamp, facts.len())?;
-        // A new source has no facts to delete: on a first write, that's every source, and
-        // each delete would scan tables whose indexes come at the end.
         if existed {
-            self.delete_facts(id)?;
+            self.forget_kept_of(id)?;
         }
         for (relation, tuples) in facts.relations() {
-            let Some(first) = tuples.first() else {
-                continue;
-            };
-            let columns: Vec<Column> = first.iter().map(column_of).collect();
-            self.ensure_relation(relation, &columns)?;
-            self.touched.insert(relation.to_owned());
-            let placeholders = vec!["?"; columns.len() + 1].join(", ");
-            let sql = format!("INSERT INTO {} VALUES ({placeholders})", table(relation));
-            for tuple in tuples {
-                let row = self.encode(relation, &columns, id, tuple)?;
-                self.transaction
-                    .prepare_cached(&sql)
-                    .and_then(|mut insert| insert.execute(rusqlite::params_from_iter(row)))
-                    .map_err(|source| self.sqlite(source))?;
+            if let Some(first) = tuples.first() {
+                let columns: Vec<Column> = first.iter().map(column_of).collect();
+                self.ensure_relation(relation, &columns)?;
             }
+        }
+        // A new source has no rows to read: on a first write, that's every source, and
+        // each read would scan tables whose indexes come at the end.
+        let relations: Vec<String> = if existed {
+            self.relations.keys().cloned().collect()
+        } else {
+            facts
+                .relations()
+                .filter(|(_, tuples)| !tuples.is_empty())
+                .map(|(relation, _)| relation.to_owned())
+                .collect()
+        };
+        for relation in relations {
+            let columns = self.relations[&relation].columns.clone();
+            let tuples = facts.get(&relation);
+            let mut now = Vec::with_capacity(tuples.len());
+            for tuple in tuples {
+                now.push(self.encode(&relation, &columns, tuple)?);
+            }
+            let before = if existed {
+                self.rows_with_ids(id, &relation, columns.len())?
+            } else {
+                Vec::new()
+            };
+            let changes = differ(before, now);
+            if changes.is_empty() {
+                continue;
+            }
+            self.touched.insert(relation.clone());
+            self.write_changes(id, &relation, &changes)?;
         }
         Ok(())
     }
 
-    /// A tuple as the integers its row holds, after its source's id.
+    /// The rows the source `id` has of `relation`, as the integers they hold, each with
+    /// its row id.
+    fn rows_with_ids(
+        &self,
+        id: i64,
+        relation: &str,
+        arity: usize,
+    ) -> Result<Vec<Stored>, StoreError> {
+        let columns: Vec<String> = (0..arity).map(|i| format!("c{i}")).collect();
+        let sql = format!(
+            "SELECT rowid, {} FROM {} WHERE source = ?1",
+            columns.join(", "),
+            table(relation)
+        );
+        let mut select = self
+            .transaction
+            .prepare_cached(&sql)
+            .map_err(|source| self.sqlite(source))?;
+        select
+            .query_map([id], |row| {
+                let values = (1..=arity)
+                    .map(|i| row.get(i))
+                    .collect::<Result<Vec<i64>, _>>()?;
+                Ok(Stored {
+                    rowid: row.get(0)?,
+                    values,
+                })
+            })
+            .and_then(Iterator::collect)
+            .map_err(|source| self.sqlite(source))
+    }
+
+    /// Deletes the rows gone from `relation` and inserts the new ones, for the source `id`.
+    fn write_changes(&self, id: i64, relation: &str, changes: &Changes) -> Result<(), StoreError> {
+        let delete = format!("DELETE FROM {} WHERE rowid = ?1", table(relation));
+        for rowid in &changes.gone {
+            self.transaction
+                .prepare_cached(&delete)
+                .and_then(|mut delete| delete.execute([rowid]))
+                .map_err(|source| self.sqlite(source))?;
+        }
+        let Some(first) = changes.new.first() else {
+            return Ok(());
+        };
+        let placeholders = vec!["?"; first.len() + 1].join(", ");
+        let insert = format!("INSERT INTO {} VALUES ({placeholders})", table(relation));
+        for row in &changes.new {
+            let values = std::iter::once(&id).chain(row);
+            self.transaction
+                .prepare_cached(&insert)
+                .and_then(|mut insert| insert.execute(rusqlite::params_from_iter(values)))
+                .map_err(|source| self.sqlite(source))?;
+        }
+        Ok(())
+    }
+
+    /// A tuple as the integers its row holds after its source's id.
     fn encode(
         &mut self,
         relation: &str,
         columns: &[Column],
-        source: i64,
         tuple: &[FactValue],
     ) -> Result<Vec<i64>, StoreError> {
         if tuple.len() != columns.len() || tuple.iter().map(column_of).ne(columns.iter().copied()) {
@@ -79,8 +155,7 @@ impl Writer<'_> {
                 found: schema::codes(&tuple.iter().map(column_of).collect::<Vec<_>>()),
             });
         }
-        let mut row = Vec::with_capacity(tuple.len() + 1);
-        row.push(source);
+        let mut row = Vec::with_capacity(tuple.len());
         for value in tuple {
             row.push(match value {
                 FactValue::Str(text) => self.intern(text)?,
@@ -300,12 +375,18 @@ impl Writer<'_> {
         Ok((self.transaction.last_insert_rowid(), false))
     }
 
-    /// Deletes the facts of the source `id`, and what was kept of them.
-    fn delete_facts(&mut self, id: i64) -> Result<(), StoreError> {
+    /// Forgets what was kept of the facts of the source `id`.
+    fn forget_kept_of(&self, id: i64) -> Result<(), StoreError> {
         self.transaction
             .prepare_cached("DELETE FROM kept WHERE source = ?1")
             .and_then(|mut delete| delete.execute([id]))
             .map_err(|source| self.sqlite(source))?;
+        Ok(())
+    }
+
+    /// Deletes the facts of the source `id`, and what was kept of them.
+    fn delete_facts(&mut self, id: i64) -> Result<(), StoreError> {
+        self.forget_kept_of(id)?;
         let relations: Vec<String> = self.relations.keys().cloned().collect();
         for relation in relations {
             let deleted = self
@@ -436,10 +517,99 @@ impl Writer<'_> {
     }
 }
 
+/// A source's row of a relation as the database holds it: its id, and the integers it
+/// holds after its source's id.
+struct Stored {
+    rowid: i64,
+    values: Vec<i64>,
+}
+
+/// What changes a source's rows of a relation into its rows now.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Changes {
+    /// The ids of the rows gone, in order.
+    gone: Vec<i64>,
+    /// The rows new, in the order they are now.
+    new: Vec<Vec<i64>>,
+}
+
+impl Changes {
+    fn is_empty(&self) -> bool {
+        self.gone.is_empty() && self.new.is_empty()
+    }
+}
+
+/// What changes `before`, a source's rows of a relation, into `now`: each row there as
+/// many times as it's there now is kept.
+fn differ(before: Vec<Stored>, now: Vec<Vec<i64>>) -> Changes {
+    let mut had: FxHashMap<Vec<i64>, Vec<i64>> = FxHashMap::default();
+    for stored in before {
+        had.entry(stored.values).or_default().push(stored.rowid);
+    }
+    let mut new = Vec::new();
+    for row in now {
+        if had.get_mut(&row).and_then(Vec::pop).is_none() {
+            new.push(row);
+        }
+    }
+    let mut gone: Vec<i64> = had.into_values().flatten().collect();
+    gone.sort_unstable();
+    Changes { gone, new }
+}
+
 /// What column a value goes in.
 pub(crate) fn column_of(value: &FactValue) -> Column {
     match value {
         FactValue::Str(_) => Column::Str,
         FactValue::Int(_) => Column::Int,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stored(rows: &[(i64, &[i64])]) -> Vec<Stored> {
+        rows.iter()
+            .map(|&(rowid, values)| Stored {
+                rowid,
+                values: values.to_vec(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn what_differs_is_the_rows_gone_and_the_rows_new() {
+        let before = stored(&[(1, &[1, 2]), (2, &[3, 4]), (3, &[5, 6])]);
+        let now = vec![vec![7, 8], vec![3, 4], vec![0, 1]];
+        assert_eq!(
+            differ(before, now),
+            Changes {
+                gone: vec![1, 3],
+                new: vec![vec![7, 8], vec![0, 1]],
+            }
+        );
+        let same = stored(&[(4, &[1]), (5, &[2])]);
+        assert!(differ(same, vec![vec![2], vec![1]]).is_empty());
+    }
+
+    #[test]
+    fn a_row_there_twice_is_kept_as_many_times_as_it_is_there_now() {
+        let before = stored(&[(1, &[1]), (2, &[1]), (3, &[1])]);
+        assert_eq!(
+            differ(before, vec![vec![1], vec![1]]),
+            Changes {
+                gone: vec![1],
+                new: vec![],
+            }
+        );
+        let before = stored(&[(1, &[1])]);
+        assert_eq!(
+            differ(before, vec![vec![1], vec![1]]),
+            Changes {
+                gone: vec![],
+                new: vec![vec![1]],
+            }
+        );
     }
 }
