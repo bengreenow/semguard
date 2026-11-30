@@ -12,6 +12,7 @@ mod body;
 pub mod comments;
 pub mod extract;
 pub mod resolve;
+mod safety;
 pub use resolve::MethodCallSite;
 pub mod summary;
 mod syntax;

@@ -57,4 +57,7 @@ rust/stringly-typed-kinds src/lib.rs:284
 rust/test-names-describe src/lib.rs:215
 rust/test-names-describe tests/shop.rs:2
 rust/too-many-params src/lib.rs:174
+rust/undocumented-unsafe src/lib.rs:318
+rust/undocumented-unsafe src/lib.rs:326
+rust/undocumented-unsafe src/lib.rs:335
 rust/undocumented-unsafe src/lib.rs:51

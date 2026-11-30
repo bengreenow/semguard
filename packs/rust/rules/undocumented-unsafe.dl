@@ -1,6 +1,6 @@
 % Each `unsafe` block and `unsafe impl` says why it's sound in a `// SAFETY:` comment on
-% its line or in the comments right above it, as clippy's `undocumented_unsafe_blocks`
-% reads them.
+% its line or in the comments right above it, or right above the statement it's part of
+% or that one's attributes, as clippy's `undocumented_unsafe_blocks` reads them.
 %
 % desloppify: "Unsafe block or impl without nearby rationale". leonardomso/rust-skills
 % unsafe-safety-comment. awesome-copilot: "Avoid `unsafe` unless required and fully

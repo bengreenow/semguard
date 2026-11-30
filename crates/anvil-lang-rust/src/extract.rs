@@ -9,11 +9,12 @@ use syn::visit::{self, Visit};
 use syn::spanned::Spanned;
 
 use crate::body;
+use crate::safety::{Statement, Unsafe};
 use crate::summary::{
     FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, Part,
     PathKind, PathRef, RustPath, Scope, SyntaxKind, SyntaxSite, Use, UseKind, Visibility,
 };
-use crate::syntax::{line, rust_path};
+use crate::syntax::{line, rust_path, squash};
 
 /// Summarizes a file. Never fails: a file that isn't UTF-8 or doesn't parse is a summary
 /// with only an [`FileSummary::error`].
@@ -33,7 +34,7 @@ pub fn summarize(source: &[u8]) -> FileSummary {
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
             summary.comments = crate::comments::comments(text);
-            leading_comments(&mut summary, &unsafe_code);
+            crate::safety::leading_comments(&mut summary, &unsafe_code);
             summary.interface = Some(crate::resolve::interface(&summary));
             summary
         }
@@ -80,46 +81,11 @@ struct Extractor<'t> {
     in_macro: u32,
     /// The constructs being visited, innermost last: what one written in them is in.
     open: Vec<u32>,
-    /// Each `unsafe` block's and `unsafe impl`'s construct, and its line: the comments
-    /// that lead it are its parts.
-    unsafe_code: Vec<(u32, u32)>,
-}
-
-/// Gives each of `unsafe_code` the lines of comment that lead it: those on its line, and
-/// the comments right above it, however many, up to the first line that isn't one (as
-/// clippy's `undocumented_unsafe_blocks` reads them).
-fn leading_comments(summary: &mut FileSummary, unsafe_code: &[(u32, u32)]) {
-    let mut said: rustc_hash::FxHashMap<u32, Vec<String>> = rustc_hash::FxHashMap::default();
-    for comment in &summary.comments {
-        said.entry(comment.line).or_default();
-        for (line, text) in (comment.line..).zip(comment.text.lines()) {
-            said.entry(line).or_default().push(squash(text));
-        }
-    }
-    for &(site, at) in unsafe_code {
-        let above = (1..at).rev().map_while(|line| said.get(&line));
-        let lines: Vec<String> = said
-            .get(&at)
-            .into_iter()
-            .chain(above)
-            .flatten()
-            .cloned()
-            .collect();
-        let parts = &mut summary.syntax[site as usize].parts;
-        for text in lines {
-            parts.push(Part {
-                role: "comment".to_owned(),
-                node: "comment".to_owned(),
-                text,
-                children: 0,
-            });
-        }
-    }
-}
-
-/// `text` with its runs of whitespace one space.
-fn squash(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    /// Each `unsafe` block and `unsafe impl`: the comments that lead it are its parts.
+    unsafe_code: Vec<Unsafe>,
+    /// The statement or item the expression being visited is part of, if any: the
+    /// comments above it also lead an `unsafe` block in it.
+    statement: Option<Statement>,
 }
 
 fn path_string(path: &syn::Path) -> String {
@@ -245,7 +211,15 @@ impl<'t> Extractor<'t> {
             in_macro: 0,
             open: Vec::new(),
             unsafe_code: Vec::new(),
+            statement: None,
         }
+    }
+
+    /// Visits what `visit` visits as part of `statement`, or of none.
+    fn in_statement(&mut self, statement: Option<Statement>, visit: impl FnOnce(&mut Self)) {
+        let outer = std::mem::replace(&mut self.statement, statement);
+        visit(self);
+        self.statement = outer;
     }
 
     fn scope(&self) -> Scope {
@@ -644,7 +618,9 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             self.scopes.push(ix);
             let site = self.site(SyntaxKind::Unsafe, token.span, vec![of]);
             self.scopes.pop();
-            self.unsafe_code.push((site, line(token.span)));
+            let statement = Statement::of_item(&item.attrs, token.span);
+            self.unsafe_code
+                .push(Unsafe::new(site, token.span, Some(statement)));
         }
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
@@ -681,9 +657,10 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             declared(&item.ident, ItemKind::Const, &item.vis),
             &item.attrs,
         );
+        let statement = Statement::of_item(&item.attrs, item.const_token.span);
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_type(&item.ty);
-            this.visit_expr(&item.expr);
+            this.in_statement(Some(statement), |this| this.visit_expr(&item.expr));
         });
     }
 
@@ -697,9 +674,10 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
                 this.site(SyntaxKind::StaticMut, token.span, Vec::new());
             });
         }
+        let statement = Statement::of_item(&item.attrs, item.static_token.span);
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_type(&item.ty);
-            this.visit_expr(&item.expr);
+            this.in_statement(Some(statement), |this| this.visit_expr(&item.expr));
         });
     }
 
@@ -890,7 +868,8 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
         self.summary.unsafe_blocks.push(self.scope());
         let of = self.part("of", "block", &expr.block, expr.block.stmts.len());
         let site = self.site(SyntaxKind::Unsafe, expr.unsafe_token.span, vec![of]);
-        self.unsafe_code.push((site, line(expr.unsafe_token.span)));
+        self.unsafe_code
+            .push(Unsafe::new(site, expr.unsafe_token.span, self.statement));
         self.within(site, |this| visit::visit_expr_unsafe(this, expr));
     }
 
@@ -917,8 +896,39 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         self.in_macro += 1;
-        self.macro_arguments(mac);
+        self.in_statement(None, |this| this.macro_arguments(mac));
         self.in_macro -= 1;
+    }
+
+    fn visit_stmt(&mut self, stmt: &'ast syn::Stmt) {
+        let statement = match stmt {
+            syn::Stmt::Local(local) => Some(Statement::of_let(local)),
+            syn::Stmt::Expr(expr, _) => Statement::of_expr(expr),
+            syn::Stmt::Item(_) | syn::Stmt::Macro(_) => None,
+        };
+        self.in_statement(statement, |this| visit::visit_stmt(this, stmt));
+    }
+
+    fn visit_arm(&mut self, arm: &'ast syn::Arm) {
+        for attr in &arm.attrs {
+            self.visit_attribute(attr);
+        }
+        self.in_statement(None, |this| this.visit_pat(&arm.pat));
+        if let Some((_, guard)) = &arm.guard {
+            self.in_statement(Statement::of_expr(guard), |this| this.visit_expr(guard));
+        }
+        self.in_statement(Statement::of_expr(&arm.body), |this| {
+            this.visit_expr(&arm.body);
+        });
+    }
+
+    fn visit_expr_assign(&mut self, expr: &'ast syn::ExprAssign) {
+        let statement = Statement::of_assignment(expr);
+        self.in_statement(Some(statement), |this| visit::visit_expr_assign(this, expr));
+    }
+
+    fn visit_type(&mut self, ty: &'ast syn::Type) {
+        self.in_statement(None, |this| visit::visit_type(this, ty));
     }
 }
 
@@ -950,10 +960,11 @@ impl Extractor<'_> {
                     declared(&constant.ident, ItemKind::Const, vis),
                     &constant.attrs,
                 );
+                let statement = Statement::of_item(&constant.attrs, constant.const_token.span);
                 self.inside(ix, FxHashSet::default(), |this| {
                     this.visit_type(&constant.ty);
                     if let Some((_, default)) = &constant.default {
-                        this.visit_expr(default);
+                        this.in_statement(Some(statement), |this| this.visit_expr(default));
                     }
                 });
             }
@@ -986,9 +997,10 @@ impl Extractor<'_> {
                     declared(&constant.ident, ItemKind::Const, &constant.vis),
                     &constant.attrs,
                 );
+                let statement = Statement::of_item(&constant.attrs, constant.const_token.span);
                 self.inside(ix, FxHashSet::default(), |this| {
                     this.visit_type(&constant.ty);
-                    this.visit_expr(&constant.expr);
+                    this.in_statement(Some(statement), |this| this.visit_expr(&constant.expr));
                 });
             }
             syn::ImplItem::Type(ty) => {

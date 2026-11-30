@@ -286,3 +286,53 @@ pub struct Shipment {
     /// fine: a name is any text.
     pub name: String,
 }
+
+/// fine: rustfmt put the block under its `let`, and the comment above the `let` is read
+/// as clippy reads it.
+pub fn orders_after_this_one() -> u32 {
+    // SAFETY: ORDERS is only written before any thread starts.
+    let orders =
+        unsafe { ORDERS };
+    orders + 1
+}
+
+/// fine: the comment is above the expression the block is part of.
+pub fn orders_in_cents(cents: u32) -> u32 {
+    // SAFETY: ORDERS is only written before any thread starts.
+    cents.saturating_mul(
+        unsafe { ORDERS },
+    )
+}
+
+// fine: a `static`'s comment may be above its attributes.
+
+// SAFETY: one isn't zero.
+#[doc(hidden)]
+pub static ONE: std::num::NonZeroU32 =
+    unsafe { std::num::NonZeroU32::new_unchecked(1) };
+
+pub fn orders_and_one() -> u32 {
+    // SAFETY: ORDERS is only written before any thread starts.
+    let orders = {
+        let one = 1;
+        one + unsafe { ORDERS }
+    };
+    orders
+}
+
+pub fn orders_fit() -> Option<()> {
+    // SAFETY: ORDERS is only written before any thread starts.
+    2u32.checked_mul(
+        unsafe { ORDERS },
+    )?;
+    Some(())
+}
+
+pub fn orders_text() -> String {
+    // SAFETY: ORDERS is only written before any thread starts.
+    let text = format!(
+        "{}",
+        unsafe { ORDERS },
+    );
+    text
+}
