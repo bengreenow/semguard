@@ -44,11 +44,11 @@ use crate::unit::Place;
 use crate::units::{UnitScopes, Units};
 
 /// The queries a grammar is read with, compiled once: `tags.scm` and `imports.scm` by
-/// tree-sitter, `sites.scm` by anvil ([`Patterns`], RFD0019).
+/// tree-sitter, as one query (their captures are named apart), so a file's tree is walked
+/// once for both; `sites.scm` by anvil ([`Patterns`], RFD0019).
 #[derive(Debug)]
 pub struct Queries {
-    tags: Query,
-    imports: Option<Query>,
+    names: Query,
     sites: Option<Patterns>,
 }
 
@@ -61,14 +61,16 @@ impl Queries {
     /// crate's tests compile its queries.
     #[must_use]
     pub fn new(language: &Language, tags: &str, imports: &str, sites: &str) -> Self {
-        let compile = |name: &str, source: &str| {
-            Query::new(language, source).unwrap_or_else(|e| panic!("{name} doesn't compile: {e}"))
-        };
-        let optional =
-            |name: &str, source: &str| (!source.trim().is_empty()).then(|| compile(name, source));
+        // `imports.scm` starts on the row after `tags.scm`'s last.
+        let after_tags = format!("{tags}\n").lines().count();
+        let names = Query::new(language, &format!("{tags}\n{imports}"))
+            .map_err(|err| match err.row.checked_sub(after_tags) {
+                Some(row) => format!("imports.scm, line {}: {}", row + 1, err.message),
+                None => format!("tags.scm, line {}: {}", err.row + 1, err.message),
+            })
+            .expect("a grammar's tags.scm and imports.scm compile");
         Self {
-            tags: compile("tags.scm", tags),
-            imports: optional("imports.scm", imports),
+            names,
             sites: (!sites.trim().is_empty()).then(|| patterns::compile(language, sites)),
         }
     }
@@ -238,7 +240,11 @@ pub fn summarize<G: Grammar>(text: &str) -> FileSummary {
     };
     let queries = G::queries();
     let mut summary = FileSummary::default();
-    let Tagged { defs, mut items } = tags(&queries.tags, &tree, text);
+    let Tagged {
+        defs,
+        mut items,
+        imports,
+    } = tags(&queries.names, &tree, text);
     let Declared { decls, decl_of } = declare(&defs);
     if let Some(patterns) = &queries.sites {
         sites(patterns, &tree, text, &mut items);
@@ -249,8 +255,8 @@ pub fn summarize<G: Grammar>(text: &str) -> FileSummary {
         let scope = scope.map(|def| decl_of[def as usize]);
         record(&mut summary, text, item, scope);
     }
-    if let Some(query) = &queries.imports {
-        imports::<G>(query, &tree, text, &mut summary);
+    for import in imports {
+        record_import::<G>(&mut summary, text, import);
     }
     summary.decls = decls;
     let walked = walk::<G>(&tree, &defs);
@@ -264,36 +270,56 @@ pub fn summarize<G: Grammar>(text: &str) -> FileSummary {
     summary
 }
 
-/// What `tags.scm` captures in a file.
+/// What `tags.scm` and `imports.scm` capture in a file.
 struct Tagged<'t> {
     /// Its definitions, in the order they're written: outer before inner.
     defs: Vec<Def<'t>>,
     /// The names written, each at its first byte.
     items: Vec<(usize, Item<'t>)>,
+    /// Its imports, in the order they're written.
+    imports: Vec<Imported<'t>>,
 }
 
-/// What `tags.scm` captures in `tree`.
+/// An import `imports.scm` captures: its path, and the name it's imported as.
+#[derive(Clone, Copy)]
+struct Imported<'t> {
+    path: Node<'t>,
+    alias: Option<&'t str>,
+}
+
+/// What `tags.scm` and `imports.scm` capture in `tree`, in one pass: `query` is both.
 fn tags<'t>(query: &Query, tree: &'t Tree, text: &'t str) -> Tagged<'t> {
     let names = query.capture_names();
     let mut cursor = QueryCursor::new();
     let mut matches = cursor.matches(query, tree.root_node(), text.as_bytes());
     let mut defs = Vec::new();
     let mut items = Vec::new();
+    let mut imports = Vec::new();
     while let Some(found) = matches.next() {
         let mut name = None;
         let mut role = None;
         let mut receiver: Option<Node<'t>> = None;
+        let mut path = None;
+        let mut alias = None;
         for capture in found.captures {
             let capture_name = names[capture.index as usize];
             if capture_name == "name" {
                 name = Some(capture.node);
             } else if capture_name == "receiver" {
                 receiver = Some(capture.node);
+            } else if capture_name == "import.path" {
+                path = Some(capture.node);
+            } else if capture_name == "import.alias" {
+                alias = Some(&text[capture.node.byte_range()]);
             } else if let Some(kind) = capture_name.strip_prefix("definition.") {
                 role = Some((true, kind, capture.node));
             } else if let Some(kind) = capture_name.strip_prefix("reference.") {
                 role = Some((false, kind, capture.node));
             }
+        }
+        if let Some(path) = path {
+            imports.push(Imported { path, alias });
+            continue;
         }
         let (Some(name), Some((is_definition, kind, node))) = (name, role) else {
             continue;
@@ -336,7 +362,11 @@ fn tags<'t>(query: &Query, tree: &'t Tree, text: &'t str) -> Tagged<'t> {
     });
     defs.dedup_by(|a, b| a.range == b.range);
     let items = without_repeats(items, &defs);
-    Tagged { defs, items }
+    Tagged {
+        defs,
+        items,
+        imports,
+    }
 }
 
 /// `items` without the names that aren't references (a definition's own name, and a
@@ -505,14 +535,7 @@ fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<D
             // what it's called on to its name, where that's captured.
             let called = match receiver {
                 Some(receiver) => receiver.start_byte()..name.end_byte(),
-                None => name
-                    .parent()
-                    .filter(|parent| {
-                        parent.id() != callee.id()
-                            && callee.byte_range().contains(&parent.start_byte())
-                    })
-                    .unwrap_or(name)
-                    .byte_range(),
+                None => function(callee, name).byte_range(),
             };
             let written = compact(&text[called]);
             let path = split_path(&written, &[".", "::", "->", ":"]);
@@ -568,6 +591,24 @@ fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<D
     }
 }
 
+/// What a call without a receiver calls, as written: the node `name` is in, if the call
+/// isn't that node; else `name`. Found down from the call, a few nodes above `name`:
+/// `Node::parent` walks down from the tree's root.
+fn function<'t>(callee: Node<'t>, name: Node<'t>) -> Node<'t> {
+    let mut parent = callee;
+    while let Some(child) = parent.child_with_descendant(name) {
+        if child.id() == name.id() {
+            return if parent.id() == callee.id() {
+                name
+            } else {
+                parent
+            };
+        }
+        parent = child;
+    }
+    name
+}
+
 /// `text` on one line, without spaces: a callee written over lines is one name.
 fn compact(text: &str) -> String {
     text.split_whitespace().collect()
@@ -579,34 +620,19 @@ fn is_identifier(name: &str) -> bool {
         .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '?' | '!'))
 }
 
-/// `imports.scm`'s captures, each an import.
-fn imports<G: Grammar>(query: &Query, tree: &Tree, text: &str, summary: &mut FileSummary) {
-    let names = query.capture_names();
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, tree.root_node(), text.as_bytes());
-    while let Some(found) = matches.next() {
-        let mut path = None;
-        let mut alias = None;
-        for capture in found.captures {
-            match names[capture.index as usize] {
-                "import.path" => path = Some(capture.node),
-                "import.alias" => alias = Some(&text[capture.node.byte_range()]),
-                _ => {}
-            }
-        }
-        let Some(path) = path else { continue };
-        let names = G::import_path(&text[path.byte_range()]);
-        if names.is_empty() {
-            continue;
-        }
-        summary.imports.push(Import {
-            path: names,
-            alias: alias.map(str::to_owned),
-            is_static: false,
-            level: 0,
-            line: Span::from(path).line,
-        });
+/// Records an import `imports.scm` captures.
+fn record_import<G: Grammar>(summary: &mut FileSummary, text: &str, import: Imported<'_>) {
+    let names = G::import_path(&text[import.path.byte_range()]);
+    if names.is_empty() {
+        return;
     }
+    summary.imports.push(Import {
+        path: names,
+        alias: import.alias.map(str::to_owned),
+        is_static: false,
+        level: 0,
+        line: Span::from(import.path).line,
+    });
 }
 
 /// What a walk of the tree finds.
@@ -682,7 +708,29 @@ fn walk<G: Grammar>(tree: &Tree, defs: &[Def<'_>]) -> Walked {
 
 #[cfg(test)]
 mod tests {
-    use super::{split_path, unquote};
+    use super::{Queries, split_path, unquote};
+
+    fn queries(tags: &str, imports: &str) -> Queries {
+        Queries::new(&tree_sitter_java::LANGUAGE.into(), tags, imports, "")
+    }
+
+    #[test]
+    #[should_panic(expected = "imports.scm, line 2: ")]
+    fn an_import_query_that_does_not_compile_is_found_where_it_is_written() {
+        let _ = queries(
+            "(class_declaration\n  name: (identifier) @name) @definition.class\n",
+            "(import_declaration (scoped_identifier) @import.path)\n(no_such_node) @import.path\n",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "tags.scm, line 2: ")]
+    fn a_tag_query_that_does_not_compile_is_found_where_it_is_written() {
+        let _ = queries(
+            "(class_declaration name: (identifier) @name) @definition.class\n(no_such_node) @name",
+            "(import_declaration (scoped_identifier) @import.path)\n",
+        );
+    }
 
     #[test]
     fn an_import_path_is_its_names() {
