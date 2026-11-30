@@ -294,6 +294,23 @@ fn answers<S: FactStore + Sync>(
     let client = DatafoxClient::new(config)?;
     let mut seen = FxHashSet::default();
     let mut found = Vec::new();
+    if std::env::var_os("ANVIL_EVAL_DISTINCT").is_some() {
+        let variables: Vec<&str> = rule.variables.iter().map(String::as_str).collect();
+        for query in &rule.queries {
+            for values in client.eval_distinct(query, &variables)? {
+                let bindings: Vec<(String, Binding)> = rule
+                    .variables
+                    .iter()
+                    .zip(values)
+                    .filter_map(|(variable, value)| Some((variable.clone(), binding(&value?))))
+                    .collect();
+                if seen.insert(bindings.clone()) {
+                    found.push(bindings);
+                }
+            }
+        }
+        return Ok(found);
+    }
     for query in &rule.queries {
         for answer in client.eval(query)? {
             let bindings: Vec<(String, Binding)> = rule
