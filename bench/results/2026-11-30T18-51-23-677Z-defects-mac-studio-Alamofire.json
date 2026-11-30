@@ -1,0 +1,1204 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T18:51:23.678Z",
+  "label": "mac-studio-Alamofire",
+  "commit": "e8b387014a9e7758fd18bd2c35bc615789a4e707",
+  "dirty": false,
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472
+  },
+  "tools": {
+    "anvil": "anvil 0.1.0",
+    "swiftlint": "swiftlint 0.65.1"
+  },
+  "targets": [
+    {
+      "name": "Alamofire",
+      "language": "swift",
+      "url": "https://github.com/Alamofire/Alamofire.git",
+      "rev": "dea4bab91767a971d6e112bc955c6a82295589b7",
+      "place": {
+        "file": "Source/Core/Request.swift",
+        "dir": "Source/Core"
+      }
+    }
+  ],
+  "config": {
+    "runs": 7,
+    "scenarios": [
+      "warm",
+      "cold"
+    ]
+  },
+  "defects": [
+    {
+      "id": "rust-dbg",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`dbg!` left in"
+    },
+    {
+      "id": "rust-unwrap",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`unwrap()` in a library"
+    },
+    {
+      "id": "rust-cycle",
+      "language": "rust",
+      "category": "cycle",
+      "label": "two modules that depend on each other"
+    },
+    {
+      "id": "rust-commented-out",
+      "language": "rust",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "ts-console",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "`console.log` left in"
+    },
+    {
+      "id": "ts-non-null",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "a non-null assertion (`x!`)"
+    },
+    {
+      "id": "ts-empty-catch",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "an empty `catch`"
+    },
+    {
+      "id": "ts-cycle",
+      "language": "typescript",
+      "category": "cycle",
+      "label": "two files that import each other"
+    },
+    {
+      "id": "swift-force-unwrap",
+      "language": "swift",
+      "category": "pattern",
+      "label": "a force unwrap (`x!`)"
+    },
+    {
+      "id": "swift-force-try",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`try!`"
+    },
+    {
+      "id": "swift-print",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-print",
+      "language": "python",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-bare-except",
+      "language": "python",
+      "category": "pattern",
+      "label": "a bare `except:`"
+    },
+    {
+      "id": "py-mutable-default",
+      "language": "python",
+      "category": "pattern",
+      "label": "a mutable default argument"
+    },
+    {
+      "id": "py-placeholder",
+      "language": "python",
+      "category": "placeholder",
+      "label": "a function stubbed with `pass`"
+    },
+    {
+      "id": "py-cycle",
+      "language": "python",
+      "category": "cycle",
+      "label": "two modules that import each other"
+    },
+    {
+      "id": "rust-narration",
+      "language": "rust",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "rust-layer",
+      "language": "rust",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "rust-reach",
+      "language": "rust",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-narration",
+      "language": "typescript",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "ts-layer",
+      "language": "typescript",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "ts-reach",
+      "language": "typescript",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-commented-out",
+      "language": "typescript",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "swift-narration",
+      "language": "swift",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "swift-layer",
+      "language": "swift",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "swift-reach",
+      "language": "swift",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "swift-commented-out",
+      "language": "swift",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "py-narration",
+      "language": "python",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "py-layer",
+      "language": "python",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "py-reach",
+      "language": "python",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "py-commented-out",
+      "language": "python",
+      "category": "commented-out",
+      "label": "commented-out code"
+    }
+  ],
+  "notes": "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
+  "points": [
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-unwrap",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/no-force-unwrap",
+      "loadAvg": [
+        11.802734375,
+        11.10107421875,
+        8.50927734375
+      ],
+      "runs": [
+        {
+          "wallMs": 30.566166,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.8195,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.691458,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 22.084375,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.911792,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.246916,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.041583,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-unwrap",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": "force_unwrapping",
+      "loadAvg": [
+        11.802734375,
+        11.10107421875,
+        8.50927734375
+      ],
+      "runs": [
+        {
+          "wallMs": 99.637458,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 100.316167,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 98.448875,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 97.58,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 96.993291,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 97.50075,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 99.6705,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-try",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/no-force-try",
+      "loadAvg": [
+        11.09765625,
+        10.96630859375,
+        8.4765625
+      ],
+      "runs": [
+        {
+          "wallMs": 25.58625,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.839708,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.986,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.116166,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.291375,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.2095,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.016458,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-try",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": "force_try",
+      "loadAvg": [
+        11.09765625,
+        10.96630859375,
+        8.4765625
+      ],
+      "runs": [
+        {
+          "wallMs": 98.369167,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 108.03125,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 97.461916,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 102.55025,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 99.309042,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 101.029584,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 98.852875,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-print",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/no-print",
+      "loadAvg": [
+        11.09765625,
+        10.96630859375,
+        8.4765625
+      ],
+      "runs": [
+        {
+          "wallMs": 24.327542,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.384958,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.013166,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.519291,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.25475,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.23025,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.076834,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-print",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        11.09765625,
+        10.96630859375,
+        8.4765625
+      ],
+      "runs": [
+        {
+          "wallMs": 98.558625,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 97.800042,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 100.040584,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 96.304417,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 101.904125,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 98.505583,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 101.03275,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-narration",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/comment-change-narration",
+      "loadAvg": [
+        10.36865234375,
+        10.8173828125,
+        8.4384765625
+      ],
+      "runs": [
+        {
+          "wallMs": 24.850625,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 22.026416,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.320333,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.721333,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.319042,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.651625,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.799375,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-narration",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        10.36865234375,
+        10.8173828125,
+        8.4384765625
+      ],
+      "runs": [
+        {
+          "wallMs": 99.561541,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 101.753417,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 96.202166,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 100.489292,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 98.297459,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 100.764917,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 98.050084,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-layer",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "layers",
+      "loadAvg": [
+        10.36865234375,
+        10.8173828125,
+        8.4384765625
+      ],
+      "runs": [
+        {
+          "wallMs": 20.046875,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 19.053708,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.183958,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 18.704292,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 19.398125,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 19.441792,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 18.631792,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-layer",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": "anvil_layers",
+      "loadAvg": [
+        10.36865234375,
+        10.8173828125,
+        8.4384765625
+      ],
+      "runs": [
+        {
+          "wallMs": 94.8925,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 90.806792,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 93.381375,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 91.597417,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 93.718083,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 93.321167,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 90.057291,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-reach",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "handlers-are-given-config",
+      "loadAvg": [
+        9.9384765625,
+        10.720703125,
+        8.41796875
+      ],
+      "runs": [
+        {
+          "wallMs": 19.59575,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 18.56275,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 19.185917,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 18.985084,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 18.384917,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 19.495791,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 18.880041,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-reach",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        9.9384765625,
+        10.720703125,
+        8.41796875
+      ],
+      "runs": [
+        {
+          "wallMs": 93.121584,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 90.939666,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 92.252459,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 94.04075,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 96.477583,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 93.41625,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 90.884,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-commented-out",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "swift/comment-commented-out-code",
+      "loadAvg": [
+        9.9384765625,
+        10.720703125,
+        8.41796875
+      ],
+      "runs": [
+        {
+          "wallMs": 25.108125,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.029541,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.943875,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.443334,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 20.599125,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.525708,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 21.6345,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-commented-out",
+      "tool": "swiftlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        9.9384765625,
+        10.720703125,
+        8.41796875
+      ],
+      "runs": [
+        {
+          "wallMs": 98.188125,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 98.297792,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 99.341292,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 98.524041,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 98.547083,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 100.231042,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 99.388875,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-unwrap",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "swift/no-force-unwrap",
+      "loadAvg": [
+        9.9384765625,
+        10.720703125,
+        8.41796875
+      ],
+      "runs": [
+        {
+          "wallMs": 109.487584,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 117.302041,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 113.5585,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-unwrap",
+      "tool": "swiftlint",
+      "scenario": "cold",
+      "rule": "force_unwrapping",
+      "loadAvg": [
+        9.9384765625,
+        10.720703125,
+        8.41796875
+      ],
+      "runs": [
+        {
+          "wallMs": 158.867541,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 164.583041,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 160.928792,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-try",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "swift/no-force-try",
+      "loadAvg": [
+        9.462890625,
+        10.60888671875,
+        8.3916015625
+      ],
+      "runs": [
+        {
+          "wallMs": 108.457875,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 112.911667,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 110.322292,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-force-try",
+      "tool": "swiftlint",
+      "scenario": "cold",
+      "rule": "force_try",
+      "loadAvg": [
+        9.462890625,
+        10.60888671875,
+        8.3916015625
+      ],
+      "runs": [
+        {
+          "wallMs": 159.951916,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 168.6025,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        },
+        {
+          "wallMs": 160.99575,
+          "exit": 2,
+          "found": true,
+          "findings": 103
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-print",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "swift/no-print",
+      "loadAvg": [
+        9.462890625,
+        10.60888671875,
+        8.3916015625
+      ],
+      "runs": [
+        {
+          "wallMs": 117.222625,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 122.578667,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        },
+        {
+          "wallMs": 112.806625,
+          "exit": 1,
+          "found": true,
+          "findings": 382
+        }
+      ]
+    },
+    {
+      "target": "Alamofire",
+      "defect": "swift-print",
+      "tool": "swiftlint",
+      "scenario": "cold",
+      "rule": null,
+      "loadAvg": [
+        9.462890625,
+        10.60888671875,
+        8.3916015625
+      ],
+      "runs": [
+        {
+          "wallMs": 163.039291,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 164.337583,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        },
+        {
+          "wallMs": 161.401625,
+          "exit": 2,
+          "found": false,
+          "findings": 102
+        }
+      ]
+    }
+  ]
+}

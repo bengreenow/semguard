@@ -65,7 +65,7 @@ export function landing(): string {
 <meta name="theme-color" content="#0b0908">
 <meta name="description" content="Faster lints for every agent turn: anvil checks the whole project between your agent's edits, with ${RULES} rules for ${languageList()} and your project's own, so the agent fixes what it broke before its next turn.">
 <meta property="og:title" content="anvil: faster lints for every agent turn">
-<meta property="og:description" content="The whole project checked between your agent's edits, faster than clippy, ESLint and SwiftLint, with rules that see what linters can't.">
+<meta property="og:description" content="The whole project checked between your agent's edits, faster than clippy, ESLint, oxlint, Biome, SwiftLint and Ruff, with rules that see what linters can't.">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
@@ -95,7 +95,7 @@ ${speedupList(BENCHMARK, 3)}
   </section>
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">How fast, after every edit</h2>
-    <p>The time from an edit to the report, checking the whole project with each tool's rules for the defects planted below, its import-cycle rule too if it has one, timed on the defects every tool here has a rule for. Between an agent's edits each tool keeps what it keeps from its last run; a first run in CI (cold) keeps nothing. anvil is faster than clippy, ESLint, oxlint, Biome and SwiftLint; between edits it takes 7–12% longer than Ruff, and Ruff is four to five times faster on a first run. On zod, oxlint's and Biome's cycle rules follow imports into its installed dependencies.</p>
+    <p>The time from an edit to the report, checking the whole project with each tool's rules for the defects planted below, its import-cycle rule too if it has one, timed on the defects every tool here has a rule for. Between an agent's edits each tool keeps what it keeps from its last run; a first run in CI (cold) keeps nothing. Between edits anvil is faster than all of them: clippy, ESLint, oxlint, Biome, SwiftLint, and Ruff by 4–14%. On a first run Ruff is 2.7–3.8 times faster. On zod, oxlint's and Biome's cycle rules follow imports into its installed dependencies.</p>
 ${speedTable(BENCHMARK)}
     <p class="note">${provenance(BENCHMARK)}</p>
   </section>

@@ -4,9 +4,9 @@ Faster lints for every agent turn.
 
 Your agent edits; anvil checks the whole project and hands it what broke
 before its next turn, so it's fixed now, not in review. It's faster than
-clippy, ESLint and SwiftLint after an edit, and its rules see what a
-linter's can't: which layer calls which, import cycles, what a handler
-reaches through everything it calls.
+clippy, ESLint, oxlint, Biome, SwiftLint and Ruff after an edit, and its
+rules see what a linter's can't: which layer calls which, import cycles,
+what a handler reaches through everything it calls.
 
 It ships 257 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
 Go and Java, and your project's own take a few lines.
@@ -94,13 +94,13 @@ The time from an edit to the report, with the whole project checked by each tool
 
 | project | files | anvil | its language's linters |
 | --- | --: | --: | --- |
-| ripgrep (Rust) | 105 | 50 ms | clippy 552 ms |
-| zod (TypeScript) | 517 | 126 ms | ESLint 545 ms, oxlint 776 ms, Biome 1.67 s |
-| Alamofire (Swift) | 101 | 26 ms | SwiftLint 103 ms |
-| swift-nio (Swift) | 558 | 64 ms | SwiftLint 191 ms |
-| httpx (Python) | 60 | 16 ms | Ruff 15 ms |
-| django (Python) | 2,943 | 205 ms | Ruff 183 ms |
-| uv (Rust) | 772 | 254 ms | clippy 3.68 s |
+| ripgrep (Rust) | 105 | 44 ms | clippy 560 ms |
+| zod (TypeScript) | 517 | 104 ms | ESLint 526 ms, oxlint 761 ms, Biome 1.59 s |
+| Alamofire (Swift) | 101 | 21 ms | SwiftLint 104 ms |
+| swift-nio (Swift) | 558 | 54 ms | SwiftLint 191 ms |
+| httpx (Python) | 60 | 14 ms | Ruff 16 ms |
+| django (Python) | 2,943 | 178 ms | Ruff 185 ms |
+| uv (Rust) | 772 | 232 ms | clippy 3.75 s |
 
 Medians of 7 runs on an Apple M1 Ultra, 2026-11-30.
 

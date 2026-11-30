@@ -1,0 +1,1429 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T18:52:35.737Z",
+  "label": "mac-studio-django",
+  "commit": "e8b387014a9e7758fd18bd2c35bc615789a4e707",
+  "dirty": false,
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472
+  },
+  "tools": {
+    "anvil": "anvil 0.1.0",
+    "ruff": "ruff 0.17.6"
+  },
+  "targets": [
+    {
+      "name": "django",
+      "language": "python",
+      "url": "https://github.com/django/django.git",
+      "rev": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+      "place": {
+        "file": "django/utils/text.py",
+        "dir": "django/utils",
+        "package": "django.utils"
+      }
+    }
+  ],
+  "config": {
+    "runs": 7,
+    "scenarios": [
+      "warm",
+      "cold"
+    ]
+  },
+  "defects": [
+    {
+      "id": "rust-dbg",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`dbg!` left in"
+    },
+    {
+      "id": "rust-unwrap",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`unwrap()` in a library"
+    },
+    {
+      "id": "rust-cycle",
+      "language": "rust",
+      "category": "cycle",
+      "label": "two modules that depend on each other"
+    },
+    {
+      "id": "rust-commented-out",
+      "language": "rust",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "ts-console",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "`console.log` left in"
+    },
+    {
+      "id": "ts-non-null",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "a non-null assertion (`x!`)"
+    },
+    {
+      "id": "ts-empty-catch",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "an empty `catch`"
+    },
+    {
+      "id": "ts-cycle",
+      "language": "typescript",
+      "category": "cycle",
+      "label": "two files that import each other"
+    },
+    {
+      "id": "swift-force-unwrap",
+      "language": "swift",
+      "category": "pattern",
+      "label": "a force unwrap (`x!`)"
+    },
+    {
+      "id": "swift-force-try",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`try!`"
+    },
+    {
+      "id": "swift-print",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-print",
+      "language": "python",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-bare-except",
+      "language": "python",
+      "category": "pattern",
+      "label": "a bare `except:`"
+    },
+    {
+      "id": "py-mutable-default",
+      "language": "python",
+      "category": "pattern",
+      "label": "a mutable default argument"
+    },
+    {
+      "id": "py-placeholder",
+      "language": "python",
+      "category": "placeholder",
+      "label": "a function stubbed with `pass`"
+    },
+    {
+      "id": "py-cycle",
+      "language": "python",
+      "category": "cycle",
+      "label": "two modules that import each other"
+    },
+    {
+      "id": "rust-narration",
+      "language": "rust",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "rust-layer",
+      "language": "rust",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "rust-reach",
+      "language": "rust",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-narration",
+      "language": "typescript",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "ts-layer",
+      "language": "typescript",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "ts-reach",
+      "language": "typescript",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-commented-out",
+      "language": "typescript",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "swift-narration",
+      "language": "swift",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "swift-layer",
+      "language": "swift",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "swift-reach",
+      "language": "swift",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "swift-commented-out",
+      "language": "swift",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "py-narration",
+      "language": "python",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "py-layer",
+      "language": "python",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "py-reach",
+      "language": "python",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "py-commented-out",
+      "language": "python",
+      "category": "commented-out",
+      "label": "commented-out code"
+    }
+  ],
+  "notes": "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
+  "points": [
+    {
+      "target": "django",
+      "defect": "py-print",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "python/no-print",
+      "loadAvg": [
+        13.876953125,
+        11.61376953125,
+        8.9140625
+      ],
+      "runs": [
+        {
+          "wallMs": 286.522167,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 167.295666,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 172.676709,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 168.085166,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 175.362583,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 178.604083,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 173.092333,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-print",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "T201",
+      "loadAvg": [
+        13.876953125,
+        11.61376953125,
+        8.9140625
+      ],
+      "runs": [
+        {
+          "wallMs": 183.981875,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 174.436458,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 154.385959,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 169.278625,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 148.138792,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 155.13925,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 214.3495,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-bare-except",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "python/no-bare-except",
+      "loadAvg": [
+        12.0693359375,
+        11.322265625,
+        8.85693359375
+      ],
+      "runs": [
+        {
+          "wallMs": 170.838458,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 174.129708,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 176.523542,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 166.535458,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 178.448417,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 176.4595,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 176.28375,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-bare-except",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "E722",
+      "loadAvg": [
+        12.0693359375,
+        11.322265625,
+        8.85693359375
+      ],
+      "runs": [
+        {
+          "wallMs": 192.039833,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 152.634125,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 155.723084,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 154.137292,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 197.380375,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 158.236375,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 174.53525,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-mutable-default",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "python/no-mutable-defaults",
+      "loadAvg": [
+        14.1591796875,
+        11.80322265625,
+        9.05615234375
+      ],
+      "runs": [
+        {
+          "wallMs": 174.651333,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 173.927084,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 176.498791,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 174.075708,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 176.265042,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 163.35075,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 164.020542,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-mutable-default",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "B006",
+      "loadAvg": [
+        14.1591796875,
+        11.80322265625,
+        9.05615234375
+      ],
+      "runs": [
+        {
+          "wallMs": 153.207667,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 171.327375,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 152.597375,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 155.736542,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 200.328084,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 193.320166,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 154.969958,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-placeholder",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "python/no-placeholder-bodies",
+      "loadAvg": [
+        12.91064453125,
+        11.61181640625,
+        9.02001953125
+      ],
+      "runs": [
+        {
+          "wallMs": 170.282333,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 177.5495,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 174.654833,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 177.207167,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 171.410625,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 170.23825,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 175.47,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-placeholder",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        12.91064453125,
+        11.61181640625,
+        9.02001953125
+      ],
+      "runs": [
+        {
+          "wallMs": 152.635667,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 189.033417,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 188.086833,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 210.189166,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 160.111959,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 173.596792,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 221.766875,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-cycle",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "structure/no-module-cycles",
+      "loadAvg": [
+        11.9150390625,
+        11.44287109375,
+        8.98974609375
+      ],
+      "runs": [
+        {
+          "wallMs": 173.823583,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 179.440542,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 174.556917,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 189.413625,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 174.240708,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 178.261792,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 179.412583,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-cycle",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        11.9150390625,
+        11.44287109375,
+        8.98974609375
+      ],
+      "runs": [
+        {
+          "wallMs": 150.693,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 188.075459,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 154.238208,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 157.18075,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 149.834834,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 166.953,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 152.139333,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-narration",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "python/comment-change-narration",
+      "loadAvg": [
+        12.57470703125,
+        11.59375,
+        9.0712890625
+      ],
+      "runs": [
+        {
+          "wallMs": 164.868708,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 166.264125,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 170.197666,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 169.088292,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 167.369375,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 171.119917,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 176.721334,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-narration",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        12.57470703125,
+        11.59375,
+        9.0712890625
+      ],
+      "runs": [
+        {
+          "wallMs": 157.823792,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 164.414833,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 150.353833,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 161.250416,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 159.86925,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 165.461709,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 176.928667,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-layer",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "layers",
+      "loadAvg": [
+        14.1865234375,
+        11.9560546875,
+        9.228515625
+      ],
+      "runs": [
+        {
+          "wallMs": 181.984208,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 177.29875,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 178.856584,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 176.021292,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 178.760875,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 177.43575,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        },
+        {
+          "wallMs": 176.191541,
+          "exit": 1,
+          "found": true,
+          "findings": 1567
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-layer",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "TID251",
+      "loadAvg": [
+        14.1865234375,
+        11.9560546875,
+        9.228515625
+      ],
+      "runs": [
+        {
+          "wallMs": 154.28625,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 167.068208,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 157.21925,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 161.69075,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 153.997667,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 169.286458,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 157.033458,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-reach",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "handlers-are-given-config",
+      "loadAvg": [
+        14.21533203125,
+        12.025390625,
+        9.2841796875
+      ],
+      "runs": [
+        {
+          "wallMs": 201.427541,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 198.016458,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 211.673125,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 198.3455,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 201.218167,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 196.270333,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 202.306,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-reach",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.21533203125,
+        12.025390625,
+        9.2841796875
+      ],
+      "runs": [
+        {
+          "wallMs": 154.666667,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 153.573875,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 158.903916,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 153.875541,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 149.829083,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 156.940333,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        },
+        {
+          "wallMs": 158.473833,
+          "exit": 0,
+          "found": false,
+          "findings": 499
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-commented-out",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "python/comment-commented-out-code",
+      "loadAvg": [
+        14.88818359375,
+        12.2841796875,
+        9.423828125
+      ],
+      "runs": [
+        {
+          "wallMs": 176.706417,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 169.644458,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 175.671125,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 178.776,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 179.97025,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 175.408958,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 175.518334,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-commented-out",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "ERA001",
+      "loadAvg": [
+        14.88818359375,
+        12.2841796875,
+        9.423828125
+      ],
+      "runs": [
+        {
+          "wallMs": 186.329958,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        },
+        {
+          "wallMs": 152.807125,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        },
+        {
+          "wallMs": 157.28675,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        },
+        {
+          "wallMs": 154.721584,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        },
+        {
+          "wallMs": 198.4745,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        },
+        {
+          "wallMs": 201.86925,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        },
+        {
+          "wallMs": 154.708041,
+          "exit": 0,
+          "found": true,
+          "findings": 501
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-print",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "python/no-print",
+      "loadAvg": [
+        17.91259765625,
+        13.015625,
+        9.71630859375
+      ],
+      "runs": [
+        {
+          "wallMs": 2326.437458,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 2313.055333,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 2322.940917,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-print",
+      "tool": "ruff",
+      "scenario": "cold",
+      "rule": "T201",
+      "loadAvg": [
+        17.91259765625,
+        13.015625,
+        9.71630859375
+      ],
+      "runs": [
+        {
+          "wallMs": 584.437167,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 591.527625,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 587.997542,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-bare-except",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "python/no-bare-except",
+      "loadAvg": [
+        20.32470703125,
+        13.6904296875,
+        9.99365234375
+      ],
+      "runs": [
+        {
+          "wallMs": 2304.776792,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 2355.551459,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 2360.339,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-bare-except",
+      "tool": "ruff",
+      "scenario": "cold",
+      "rule": "E722",
+      "loadAvg": [
+        20.32470703125,
+        13.6904296875,
+        9.99365234375
+      ],
+      "runs": [
+        {
+          "wallMs": 592.787791,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 577.19225,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 578.949166,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-mutable-default",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "python/no-mutable-defaults",
+      "loadAvg": [
+        19.43505859375,
+        13.72998046875,
+        10.05126953125
+      ],
+      "runs": [
+        {
+          "wallMs": 2339.853667,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 2315.93625,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        },
+        {
+          "wallMs": 2328.104833,
+          "exit": 1,
+          "found": true,
+          "findings": 1566
+        }
+      ]
+    },
+    {
+      "target": "django",
+      "defect": "py-mutable-default",
+      "tool": "ruff",
+      "scenario": "cold",
+      "rule": "B006",
+      "loadAvg": [
+        19.43505859375,
+        13.72998046875,
+        10.05126953125
+      ],
+      "runs": [
+        {
+          "wallMs": 582.62725,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 581.415584,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        },
+        {
+          "wallMs": 589.687291,
+          "exit": 0,
+          "found": true,
+          "findings": 500
+        }
+      ]
+    }
+  ]
+}

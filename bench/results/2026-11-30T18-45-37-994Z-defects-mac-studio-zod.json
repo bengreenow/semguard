@@ -1,0 +1,2406 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T18:45:37.995Z",
+  "label": "mac-studio-zod",
+  "commit": "e8b387014a9e7758fd18bd2c35bc615789a4e707",
+  "dirty": false,
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472
+  },
+  "tools": {
+    "anvil": "anvil 0.1.0",
+    "eslint": "eslint v10.15.0",
+    "oxlint": "oxlint 1.95.0",
+    "biome": "biome 2.6.9"
+  },
+  "targets": [
+    {
+      "name": "zod",
+      "language": "typescript",
+      "url": "https://github.com/colinhacks/zod.git",
+      "rev": "d40c329910436e528d3c26cb1b9179e05abebf05",
+      "place": {
+        "file": "packages/zod/src/v4/core/util.ts",
+        "dir": "packages/zod/src/v4/core"
+      }
+    }
+  ],
+  "config": {
+    "runs": 7,
+    "scenarios": [
+      "warm",
+      "cold"
+    ]
+  },
+  "defects": [
+    {
+      "id": "rust-dbg",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`dbg!` left in"
+    },
+    {
+      "id": "rust-unwrap",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`unwrap()` in a library"
+    },
+    {
+      "id": "rust-cycle",
+      "language": "rust",
+      "category": "cycle",
+      "label": "two modules that depend on each other"
+    },
+    {
+      "id": "rust-commented-out",
+      "language": "rust",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "ts-console",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "`console.log` left in"
+    },
+    {
+      "id": "ts-non-null",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "a non-null assertion (`x!`)"
+    },
+    {
+      "id": "ts-empty-catch",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "an empty `catch`"
+    },
+    {
+      "id": "ts-cycle",
+      "language": "typescript",
+      "category": "cycle",
+      "label": "two files that import each other"
+    },
+    {
+      "id": "swift-force-unwrap",
+      "language": "swift",
+      "category": "pattern",
+      "label": "a force unwrap (`x!`)"
+    },
+    {
+      "id": "swift-force-try",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`try!`"
+    },
+    {
+      "id": "swift-print",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-print",
+      "language": "python",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-bare-except",
+      "language": "python",
+      "category": "pattern",
+      "label": "a bare `except:`"
+    },
+    {
+      "id": "py-mutable-default",
+      "language": "python",
+      "category": "pattern",
+      "label": "a mutable default argument"
+    },
+    {
+      "id": "py-placeholder",
+      "language": "python",
+      "category": "placeholder",
+      "label": "a function stubbed with `pass`"
+    },
+    {
+      "id": "py-cycle",
+      "language": "python",
+      "category": "cycle",
+      "label": "two modules that import each other"
+    },
+    {
+      "id": "rust-narration",
+      "language": "rust",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "rust-layer",
+      "language": "rust",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "rust-reach",
+      "language": "rust",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-narration",
+      "language": "typescript",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "ts-layer",
+      "language": "typescript",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "ts-reach",
+      "language": "typescript",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-commented-out",
+      "language": "typescript",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "swift-narration",
+      "language": "swift",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "swift-layer",
+      "language": "swift",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "swift-reach",
+      "language": "swift",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "swift-commented-out",
+      "language": "swift",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "py-narration",
+      "language": "python",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "py-layer",
+      "language": "python",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "py-reach",
+      "language": "python",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "py-commented-out",
+      "language": "python",
+      "category": "commented-out",
+      "label": "commented-out code"
+    }
+  ],
+  "notes": "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
+  "points": [
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "typescript/no-console",
+      "loadAvg": [
+        9.19189453125,
+        6.3974609375,
+        6.1083984375
+      ],
+      "runs": [
+        {
+          "wallMs": 104.864166,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 105.478334,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 98.510167,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 97.714666,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 97.607042,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 100.251667,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.935459,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": "no-console",
+      "loadAvg": [
+        9.19189453125,
+        6.3974609375,
+        6.1083984375
+      ],
+      "runs": [
+        {
+          "wallMs": 521.619041,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 538.665459,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 532.968708,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 520.78775,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 502.895084,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 506.088833,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 541.876125,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": "eslint(no-console)",
+      "loadAvg": [
+        9.19189453125,
+        6.3974609375,
+        6.1083984375
+      ],
+      "runs": [
+        {
+          "wallMs": 771.220125,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 786.375542,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 783.97125,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 787.30625,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 764.313375,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 799.464041,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 812.5955,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": "lint/suspicious/noConsole",
+      "loadAvg": [
+        9.19189453125,
+        6.3974609375,
+        6.1083984375
+      ],
+      "runs": [
+        {
+          "wallMs": 1689.929416,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1664.849416,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1698.9385,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1580.079833,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1684.289792,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1677.312042,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1667.4315,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "typescript/no-non-null-assertion",
+      "loadAvg": [
+        12.53564453125,
+        7.51171875,
+        6.52392578125
+      ],
+      "runs": [
+        {
+          "wallMs": 98.790208,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 104.464708,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 99.026375,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 98.669667,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 101.709916,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 104.0515,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 99.267542,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": "@typescript-eslint/no-non-null-assertion",
+      "loadAvg": [
+        12.53564453125,
+        7.51171875,
+        6.52392578125
+      ],
+      "runs": [
+        {
+          "wallMs": 510.752375,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 545.887166,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 512.294125,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 512.781333,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 504.454208,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 508.422208,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 502.481667,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": "typescript(no-non-null-assertion)",
+      "loadAvg": [
+        12.53564453125,
+        7.51171875,
+        6.52392578125
+      ],
+      "runs": [
+        {
+          "wallMs": 795.2845,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 786.346625,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 791.892958,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 789.453208,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 783.628583,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 794.356,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 803.766083,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": "lint/style/noNonNullAssertion",
+      "loadAvg": [
+        12.53564453125,
+        7.51171875,
+        6.52392578125
+      ],
+      "runs": [
+        {
+          "wallMs": 1625.141542,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1687.10375,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1664.235667,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1646.067208,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1651.019333,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1605.423875,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1614.053792,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "typescript/no-empty-catch",
+      "loadAvg": [
+        14.720703125,
+        8.36767578125,
+        6.8564453125
+      ],
+      "runs": [
+        {
+          "wallMs": 94.083292,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 94.60475,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 95.479959,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.328125,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.542917,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 105.273459,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 95.678625,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": "no-empty",
+      "loadAvg": [
+        14.720703125,
+        8.36767578125,
+        6.8564453125
+      ],
+      "runs": [
+        {
+          "wallMs": 523.437083,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 517.438083,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 507.208125,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 510.854875,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 503.842875,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 542.3285,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 507.773791,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": "eslint(no-empty)",
+      "loadAvg": [
+        14.720703125,
+        8.36767578125,
+        6.8564453125
+      ],
+      "runs": [
+        {
+          "wallMs": 754.802792,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 776.5105,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 789.392458,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 778.791958,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 792.584042,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 762.563834,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 793.908042,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": "lint/suspicious/noEmptyBlockStatements",
+      "loadAvg": [
+        14.720703125,
+        8.36767578125,
+        6.8564453125
+      ],
+      "runs": [
+        {
+          "wallMs": 1655.459291,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1552.070416,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1671.543417,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1529.756209,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1665.618917,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1685.797583,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1646.182916,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-cycle",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "structure/no-module-cycles",
+      "loadAvg": [
+        15.08544921875,
+        8.99951171875,
+        7.1328125
+      ],
+      "runs": [
+        {
+          "wallMs": 99.297625,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 97.847958,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 97.061208,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 94.632333,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 95.109375,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 95.472542,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 96.78125,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-cycle",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": "import-x/no-cycle",
+      "loadAvg": [
+        15.08544921875,
+        8.99951171875,
+        7.1328125
+      ],
+      "runs": [
+        {
+          "wallMs": 438.782625,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 442.888209,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 439.096958,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 429.529792,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 441.116291,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 431.893792,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 440.341542,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-cycle",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": "import(no-cycle)",
+      "loadAvg": [
+        15.08544921875,
+        8.99951171875,
+        7.1328125
+      ],
+      "runs": [
+        {
+          "wallMs": 796.85175,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        },
+        {
+          "wallMs": 769.011958,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        },
+        {
+          "wallMs": 793.575458,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        },
+        {
+          "wallMs": 772.619166,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        },
+        {
+          "wallMs": 792.960625,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        },
+        {
+          "wallMs": 747.164542,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        },
+        {
+          "wallMs": 795.395375,
+          "exit": 1,
+          "found": true,
+          "findings": 1213
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-cycle",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": "lint/suspicious/noImportCycles",
+      "loadAvg": [
+        15.08544921875,
+        8.99951171875,
+        7.1328125
+      ],
+      "runs": [
+        {
+          "wallMs": 1661.132959,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        },
+        {
+          "wallMs": 1711.496875,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        },
+        {
+          "wallMs": 1688.372584,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        },
+        {
+          "wallMs": 1678.452834,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        },
+        {
+          "wallMs": 1655.234333,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        },
+        {
+          "wallMs": 1664.447625,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        },
+        {
+          "wallMs": 1663.889,
+          "exit": 1,
+          "found": true,
+          "findings": 1239
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-narration",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "typescript/comment-change-narration",
+      "loadAvg": [
+        14.7099609375,
+        9.400390625,
+        7.3310546875
+      ],
+      "runs": [
+        {
+          "wallMs": 98.71825,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.323334,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 103.634042,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.450292,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 94.522333,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 93.742334,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 97.393917,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-narration",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.7099609375,
+        9.400390625,
+        7.3310546875
+      ],
+      "runs": [
+        {
+          "wallMs": 507.938708,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 535.667958,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 515.193292,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 507.675958,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 504.836792,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 506.789584,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 505.0675,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-narration",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.7099609375,
+        9.400390625,
+        7.3310546875
+      ],
+      "runs": [
+        {
+          "wallMs": 803.810334,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 791.865875,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 779.328833,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 804.416834,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 796.62775,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 783.532458,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 788.425459,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-narration",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.7099609375,
+        9.400390625,
+        7.3310546875
+      ],
+      "runs": [
+        {
+          "wallMs": 1687.685583,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1622.505834,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1629.893917,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1609.627541,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1670.635917,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1665.913375,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1660.343125,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-layer",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "layers",
+      "loadAvg": [
+        15.1640625,
+        9.96337890625,
+        7.60302734375
+      ],
+      "runs": [
+        {
+          "wallMs": 98.642291,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 94.500084,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 95.456417,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 95.962917,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 96.023458,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 101.251458,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        },
+        {
+          "wallMs": 96.849709,
+          "exit": 1,
+          "found": true,
+          "findings": 6237
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-layer",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": "import-x/no-restricted-paths",
+      "loadAvg": [
+        15.1640625,
+        9.96337890625,
+        7.60302734375
+      ],
+      "runs": [
+        {
+          "wallMs": 429.717125,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 430.636875,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 435.768584,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 432.115542,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 439.249625,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 443.66975,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 434.812667,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-layer",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": "eslint(no-restricted-imports)",
+      "loadAvg": [
+        15.1640625,
+        9.96337890625,
+        7.60302734375
+      ],
+      "runs": [
+        {
+          "wallMs": 745.98625,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 761.769708,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 797.030584,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 795.485458,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 792.808125,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 739.562833,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 777.800125,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-layer",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": "lint/style/noRestrictedImports",
+      "loadAvg": [
+        15.1640625,
+        9.96337890625,
+        7.60302734375
+      ],
+      "runs": [
+        {
+          "wallMs": 1662.883041,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1606.718459,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1670.509292,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1601.677125,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1689.073291,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1563.3455,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1643.283709,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-reach",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "handlers-are-given-config",
+      "loadAvg": [
+        16.482421875,
+        10.6748046875,
+        7.9267578125
+      ],
+      "runs": [
+        {
+          "wallMs": 96.261167,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 100.016459,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 99.161792,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.543833,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 95.718084,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 97.656667,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.279417,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-reach",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        16.482421875,
+        10.6748046875,
+        7.9267578125
+      ],
+      "runs": [
+        {
+          "wallMs": 437.782,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 432.036333,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 437.606792,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 450.455084,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 440.04425,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 434.671625,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 432.516292,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-reach",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        16.482421875,
+        10.6748046875,
+        7.9267578125
+      ],
+      "runs": [
+        {
+          "wallMs": 746.364459,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 770.229833,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 763.078,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 779.13175,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 790.457125,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 768.644084,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 775.999125,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-reach",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        16.482421875,
+        10.6748046875,
+        7.9267578125
+      ],
+      "runs": [
+        {
+          "wallMs": 1570.675209,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1630.663833,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1642.645166,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1655.752792,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1577.578208,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1623.284916,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1566.59275,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-commented-out",
+      "tool": "anvil",
+      "scenario": "warm",
+      "rule": "typescript/comment-commented-out-code",
+      "loadAvg": [
+        17.130859375,
+        11.46533203125,
+        8.3125
+      ],
+      "runs": [
+        {
+          "wallMs": 99.54225,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 106.935084,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 95.303875,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 98.799083,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 96.891459,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 98.244459,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 98.127875,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-commented-out",
+      "tool": "eslint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        17.130859375,
+        11.46533203125,
+        8.3125
+      ],
+      "runs": [
+        {
+          "wallMs": 512.297541,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 537.527666,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 520.921458,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 525.510292,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 511.759042,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 508.412667,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        },
+        {
+          "wallMs": 505.841,
+          "exit": 1,
+          "found": false,
+          "findings": 1210
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-commented-out",
+      "tool": "oxlint",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        17.130859375,
+        11.46533203125,
+        8.3125
+      ],
+      "runs": [
+        {
+          "wallMs": 780.737958,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 791.132583,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 795.153792,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 797.464541,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 796.859334,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 789.576167,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        },
+        {
+          "wallMs": 784.019084,
+          "exit": 1,
+          "found": false,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-commented-out",
+      "tool": "biome",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        17.130859375,
+        11.46533203125,
+        8.3125
+      ],
+      "runs": [
+        {
+          "wallMs": 1624.92975,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1585.080625,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1654.920917,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1551.794292,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1712.739375,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1559.636541,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        },
+        {
+          "wallMs": 1671.58675,
+          "exit": 1,
+          "found": false,
+          "findings": 1237
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "typescript/no-console",
+      "loadAvg": [
+        14.18505859375,
+        11.26611328125,
+        8.34716796875
+      ],
+      "runs": [
+        {
+          "wallMs": 434.852375,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 423.642958,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 427.450292,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "eslint",
+      "scenario": "cold",
+      "rule": "no-console",
+      "loadAvg": [
+        14.18505859375,
+        11.26611328125,
+        8.34716796875
+      ],
+      "runs": [
+        {
+          "wallMs": 7886.836,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 7669.177625,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 7738.46875,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "oxlint",
+      "scenario": "cold",
+      "rule": "eslint(no-console)",
+      "loadAvg": [
+        14.18505859375,
+        11.26611328125,
+        8.34716796875
+      ],
+      "runs": [
+        {
+          "wallMs": 744.880708,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 761.515459,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 788.683458,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-console",
+      "tool": "biome",
+      "scenario": "cold",
+      "rule": "lint/suspicious/noConsole",
+      "loadAvg": [
+        14.18505859375,
+        11.26611328125,
+        8.34716796875
+      ],
+      "runs": [
+        {
+          "wallMs": 1518.862667,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1640.424375,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1539.605792,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "typescript/no-non-null-assertion",
+      "loadAvg": [
+        12.5537109375,
+        11.16162109375,
+        8.42431640625
+      ],
+      "runs": [
+        {
+          "wallMs": 445.784583,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 423.351542,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 423.124667,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "eslint",
+      "scenario": "cold",
+      "rule": "@typescript-eslint/no-non-null-assertion",
+      "loadAvg": [
+        12.5537109375,
+        11.16162109375,
+        8.42431640625
+      ],
+      "runs": [
+        {
+          "wallMs": 7727.009583,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 7694.555584,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 7741.539708,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "oxlint",
+      "scenario": "cold",
+      "rule": "typescript(no-non-null-assertion)",
+      "loadAvg": [
+        12.5537109375,
+        11.16162109375,
+        8.42431640625
+      ],
+      "runs": [
+        {
+          "wallMs": 780.168625,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 785.670083,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 769.233292,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-non-null",
+      "tool": "biome",
+      "scenario": "cold",
+      "rule": "lint/style/noNonNullAssertion",
+      "loadAvg": [
+        12.5537109375,
+        11.16162109375,
+        8.42431640625
+      ],
+      "runs": [
+        {
+          "wallMs": 1649.860666,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1612.552333,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1665.444917,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "anvil",
+      "scenario": "cold",
+      "rule": "typescript/no-empty-catch",
+      "loadAvg": [
+        11.802734375,
+        11.10107421875,
+        8.50927734375
+      ],
+      "runs": [
+        {
+          "wallMs": 426.000125,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 424.071708,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        },
+        {
+          "wallMs": 420.463709,
+          "exit": 1,
+          "found": true,
+          "findings": 6236
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "eslint",
+      "scenario": "cold",
+      "rule": "no-empty",
+      "loadAvg": [
+        11.802734375,
+        11.10107421875,
+        8.50927734375
+      ],
+      "runs": [
+        {
+          "wallMs": 8046.069917,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 7774.641291,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        },
+        {
+          "wallMs": 7738.775875,
+          "exit": 1,
+          "found": true,
+          "findings": 1211
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "oxlint",
+      "scenario": "cold",
+      "rule": "eslint(no-empty)",
+      "loadAvg": [
+        11.802734375,
+        11.10107421875,
+        8.50927734375
+      ],
+      "runs": [
+        {
+          "wallMs": 761.393625,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 788.27325,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        },
+        {
+          "wallMs": 792.119291,
+          "exit": 1,
+          "found": true,
+          "findings": 1212
+        }
+      ]
+    },
+    {
+      "target": "zod",
+      "defect": "ts-empty-catch",
+      "tool": "biome",
+      "scenario": "cold",
+      "rule": "lint/suspicious/noEmptyBlockStatements",
+      "loadAvg": [
+        11.802734375,
+        11.10107421875,
+        8.50927734375
+      ],
+      "runs": [
+        {
+          "wallMs": 1657.022917,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1676.979417,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        },
+        {
+          "wallMs": 1680.478542,
+          "exit": 1,
+          "found": true,
+          "findings": 1238
+        }
+      ]
+    }
+  ]
+}
