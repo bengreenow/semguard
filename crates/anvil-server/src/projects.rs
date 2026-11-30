@@ -379,3 +379,50 @@ fn check_on_changes(project: &Weak<Project>, home: &Home, changes: &mpsc::Receiv
         let _ = project.check(home, By::Watcher, None);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(root: &Path, path: &str, text: &str) {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    /// The forms the report the project keeps was made in.
+    fn made(project: &Project) -> Vec<Form> {
+        let state = locked(&project.state);
+        let kept = state.kept.as_ref().unwrap();
+        let mut made = Vec::new();
+        if kept.serialized.get().is_some() {
+            made.push(Form::Report);
+        }
+        if kept.json.get().is_some() {
+            made.push(Form::Json);
+        }
+        made
+    }
+
+    #[test]
+    fn a_check_the_watcher_starts_prepares_the_form_the_last_client_wanted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("project");
+        write(&root, "Cargo.toml", "[package]\nname = \"demo\"\n");
+        write(&root, "src/lib.rs", "pub fn f() {}\n");
+        let home = Home::at(tmp.path().join("home"));
+        let project = Project::new(&root);
+        let checked = |by: By, form: Option<Form>| project.check(&home, by, form).unwrap().answer;
+
+        assert_eq!(checked(By::Client, Some(Form::Json)), Answer::Checked);
+        write(&root, "src/lib.rs", "pub fn f() {}\npub fn g() {}\n");
+        assert_eq!(checked(By::Watcher, None), Answer::Checked);
+        assert_eq!(made(&project), [Form::Json]);
+
+        assert_eq!(checked(By::Client, Some(Form::Report)), Answer::Reused);
+        write(&root, "src/lib.rs", "pub fn f() {}\n");
+        assert_eq!(checked(By::Watcher, None), Answer::Checked);
+        assert_eq!(made(&project), [Form::Report]);
+        anvil_cache::flush();
+    }
+}
