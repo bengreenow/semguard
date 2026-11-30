@@ -176,6 +176,47 @@ fn a_rule_added_is_seen() {
     assert_eq!(home.check(root)["rules"].as_array().unwrap().len(), 3);
 }
 
+/// The server keeps the project it opened, with its rules, between checks: a rule or the
+/// configuration edited where it is still reaches the next answer.
+#[test]
+fn a_rule_or_the_configuration_edited_in_place_is_seen() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    let chokepoint = |report: &Value| -> Vec<String> {
+        report["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|violation| violation["rule"] == "env-chokepoint")
+            .map(|violation| format!("{} {}", violation["severity"], violation["file"]))
+            .collect()
+    };
+    assert_eq!(
+        chokepoint(&home.check(root)),
+        ["\"warning\" \"src/lib.rs\""]
+    );
+
+    write(
+        root,
+        ".anvil/rules/env-chokepoint.dl",
+        "% Only `a` reads the environment.\nref(From, To, _, File, Line), startsWith(To, \"std::env::var\"), !within(From, \"demo::a\")\n",
+    );
+    assert_eq!(
+        chokepoint(&home.check(root)),
+        [
+            "\"warning\" \"src/config.rs\"",
+            "\"warning\" \"src/lib.rs\""
+        ]
+    );
+
+    write(root, "anvil.toml", "[rules]\n");
+    assert_eq!(
+        chokepoint(&home.check(root)),
+        ["\"error\" \"src/config.rs\"", "\"error\" \"src/lib.rs\""]
+    );
+}
+
 #[test]
 fn a_check_that_fails_fails_as_it_would_without_the_server_and_is_not_kept() {
     let tmp = project();

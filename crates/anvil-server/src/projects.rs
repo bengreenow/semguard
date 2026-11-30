@@ -44,6 +44,8 @@ struct State {
     /// Whether a check of the project is in progress; requests wait for it.
     checking: bool,
     kept: Option<Kept>,
+    /// The project as the last check opened it, while what opening it read holds.
+    opened: Option<Opened>,
     checks: u64,
     reused: u64,
 }
@@ -64,6 +66,27 @@ struct Kept {
     report: Serialized,
     inputs: Inputs,
     at: Instant,
+}
+
+/// A project opened, and what opening it read: its configuration, its rules and their
+/// library, and its baseline. Parsing its rules is most of opening it, and they change
+/// far less often than what they check.
+struct Opened {
+    project: anvil_check::Project,
+    inputs: Inputs,
+}
+
+impl Opened {
+    fn open(root: &Path) -> Result<Self, anvil_check::Error> {
+        let inputs = Inputs::new();
+        let project = anvil_check::Project::open(root, &inputs)?;
+        Ok(Self { project, inputs })
+    }
+
+    /// Whether nothing opening it read changed: opening it again would open it as it is.
+    fn holds(&self) -> bool {
+        self.inputs.changed().is_none()
+    }
 }
 
 /// Who asked for a check.
@@ -158,7 +181,10 @@ impl Project {
                 .unwrap_or_else(PoisonError::into_inner);
         }
         let waited = started.elapsed();
+        // A check that reused the project opened didn't read its configuration, so the
+        // report holds only if the project does too.
         if let Some(kept) = &state.kept
+            && state.opened.as_ref().is_some_and(Opened::holds)
             && kept.inputs.changed().is_none()
         {
             let report = kept.report.clone();
@@ -188,21 +214,18 @@ impl Project {
             .kept
             .as_ref()
             .map_or_else(Inputs::new, |kept| Inputs::after(&kept.inputs));
+        let mut opened = state.opened.take().filter(Opened::holds);
         drop(state);
         let checking = Checking(self);
 
-        let rust_analyzer = locked(&self.rust_analyzer).clone();
-        let result = anvil_check::Project::open(&self.root, &inputs).and_then(|mut project| {
-            project.rust_analyzer = rust_analyzer;
-            project.memory = Some(Arc::clone(&self.memory));
-            project.check(&CacheMode::Home(home.clone()), &inputs)
-        });
-        let result = result
+        let result = self
+            .run(&mut opened, home, &inputs)
             .map_err(CheckError::from)
             .and_then(|report| Ok(Serialized::of(&report)?));
         let took = started.elapsed();
         let mut state = locked(&self.state);
         state.checks += 1;
+        state.opened = opened;
         state.kept = match &result {
             Ok(report) => Some(Kept {
                 report: report.clone(),
@@ -227,6 +250,26 @@ impl Project {
             waited,
             took,
         })
+    }
+
+    /// Checks the project as `opened` holds it, or as it opens now if it holds none, and
+    /// leaves there the project it checked.
+    fn run(
+        &self,
+        opened: &mut Option<Opened>,
+        home: &Home,
+        inputs: &Inputs,
+    ) -> Result<anvil_check::Report, anvil_check::Error> {
+        let project = match opened.take() {
+            Some(project) => project,
+            None => Opened::open(&self.root)?,
+        };
+        let project = &mut opened.insert(project).project;
+        project
+            .rust_analyzer
+            .clone_from(&locked(&self.rust_analyzer));
+        project.memory = Some(Arc::clone(&self.memory));
+        project.check(&CacheMode::Home(home.clone()), inputs)
     }
 
     fn status(&self) -> ProjectStatus {
