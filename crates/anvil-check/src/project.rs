@@ -462,12 +462,7 @@ impl Project {
     ) -> Result<RustAnalysis, Error> {
         let excluded = |path: &str| self.config.excludes(path);
         let rust = anvil_lang_rust::analyze(tree, files, &excluded, inputs, &wanted.rust)?;
-        stages.push("rust.workspace", rust.stages.workspace);
-        stages.push("rust.load", rust.stages.load);
-        stages.push("rust.resolve", rust.stages.resolve);
-        stages.push("rust.symbols", rust.stages.resolving.symbols);
-        stages.push("rust.references", rust.stages.resolving.references);
-        stages.push("rust.facts", rust.stages.resolving.facts);
+        push_rust_stages(stages, &rust.stages);
         let checks = FileChecks::new(&self.library, &wanted.files.rust, Language::Rust);
         let started = Instant::now();
         let checked = syntax_files::check(&checks, &rust.sources, files, "rust-checked")?;
@@ -961,6 +956,20 @@ fn on_demand(read: impl Fn(&str) -> bool) -> Vec<&'static str> {
         .collect()
 }
 
+/// The stages of analyzing a tree's Rust, each its own time: resolving's phases are
+/// stages of their own, so `rust.resolve` is what resolving took besides them, and a
+/// check's stages add up to no more than it took.
+fn push_rust_stages(stages: &mut Stages, rust: &anvil_lang_rust::Stages) {
+    let resolving = rust.resolving;
+    let phases = resolving.symbols + resolving.references + resolving.facts;
+    stages.push("rust.workspace", rust.workspace);
+    stages.push("rust.load", rust.load);
+    stages.push("rust.resolve", rust.resolve.saturating_sub(phases));
+    stages.push("rust.symbols", resolving.symbols);
+    stages.push("rust.references", resolving.references);
+    stages.push("rust.facts", resolving.facts);
+}
+
 /// Those of `rules` that read one `language` file at a time.
 fn of_files<'r>(rules: &[&'r Rule], language: Language) -> Vec<&'r Rule> {
     rules
@@ -1040,6 +1049,29 @@ mod tests {
                 ("cache.save", Duration::from_millis(5)),
                 ("derive", Duration::from_millis(5))
             ]
+        );
+    }
+
+    #[test]
+    fn rust_s_stages_add_up_to_what_analyzing_it_took() {
+        let ms = Duration::from_millis;
+        let rust = anvil_lang_rust::Stages {
+            workspace: ms(1),
+            load: ms(20),
+            resolve: ms(12),
+            resolving: anvil_lang_rust::resolve::ResolveStages {
+                symbols: ms(2),
+                references: ms(5),
+                facts: ms(4),
+            },
+        };
+        let mut stages = Stages::default();
+        push_rust_stages(&mut stages, &rust);
+        assert_eq!(stages.sum(""), ms(1 + 20 + 12));
+        assert_eq!(
+            stages.iter().find(|(stage, _)| *stage == "rust.resolve"),
+            Some(("rust.resolve", ms(1))),
+            "resolving besides its phases"
         );
     }
 }

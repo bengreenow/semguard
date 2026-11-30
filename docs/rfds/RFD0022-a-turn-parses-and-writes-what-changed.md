@@ -296,6 +296,12 @@ against RFD0021's at `af0c3a4`:
 fzf's `go.load` shows the reparse: 61.1 ms for the first edit, which
 parses `terminal.go` from nothing, then 33.5–35.2 for each after it.
 
+A correction: ripgrep's check, in both tables here and in RFD0021's,
+counts `rust.symbols`, `rust.references` and `rust.facts` twice. They're
+phases of `rust.resolve`, and a check's total added both. Without them,
+its check at `1a7adfe` took 59.8 ms, not 71.3. Since the fix, a Rust
+check's `rust.resolve` is what resolving took besides its phases.
+
 What's left, in the order it pays:
 
 - **The project's facts, every turn.** On Django, `derive`, `store`,
