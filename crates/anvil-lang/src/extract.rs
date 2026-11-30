@@ -50,6 +50,9 @@ pub struct Extractor<'t> {
     /// Where each declaration starts and ends, in bytes: what a construct is in.
     pub decl_bytes: Vec<(u32, u32)>,
     frames: Vec<Frame>,
+    /// The constructs the walk is in, innermost last: what [`Self::site`] records is in
+    /// the last.
+    open: Vec<u32>,
     /// The C# namespace the walk is in.
     pub namespace: Option<String>,
     depth: u32,
@@ -67,6 +70,7 @@ impl<'t> Extractor<'t> {
                 runs: false,
                 locals: FxHashSet::default(),
             }],
+            open: Vec::new(),
             namespace: None,
             depth: 0,
         }
@@ -255,24 +259,30 @@ impl<'t> Extractor<'t> {
         });
     }
 
-    /// The construct `kind` written `at`, with its `parts` (RFD0018).
-    /// Its index in the summary's sites.
-    pub fn site(
-        &mut self,
-        kind: &str,
-        at: impl Into<Span>,
-        parts: Vec<Part>,
-        outer: Option<u32>,
-    ) -> u32 {
+    /// The construct `kind` written `at`, with its `parts` (RFD0018), in the innermost
+    /// one the walk is in ([`Self::open`]). Its index in the summary's sites.
+    pub fn site(&mut self, kind: &str, at: impl Into<Span>, parts: Vec<Part>) -> u32 {
         let ix = u32::try_from(self.summary.sites.len()).unwrap_or(u32::MAX);
         self.summary.sites.push(Site {
             scope: self.scope(),
             kind: kind.to_owned(),
             line: at.into().line,
             parts,
-            outer,
+            outer: self.open.last().copied(),
         });
         ix
+    }
+
+    /// The walk is in construct `site` until [`Self::close`]: the constructs it records
+    /// there are written in it.
+    pub fn open(&mut self, site: u32) {
+        self.open.push(site);
+    }
+
+    /// Leaves the construct [`Self::open`] opened last.
+    pub fn close(&mut self) {
+        let closed = self.open.pop();
+        debug_assert!(closed.is_some(), "a construct is open");
     }
 
     pub fn import(&mut self, import: Import) {
@@ -281,6 +291,7 @@ impl<'t> Extractor<'t> {
 
     /// The summary, with the file's `comments` and where it first fails to parse.
     pub fn finish(mut self, comments: Vec<Comment>, error: Option<String>) -> FileSummary {
+        debug_assert!(self.open.is_empty(), "each construct opened is closed");
         self.summary.comments = comments;
         self.summary.error = error;
         self.summary

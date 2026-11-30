@@ -40,7 +40,7 @@ impl Frontend for Python {
     ];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 6;
+    const VERSION: u32 = 7;
 
     type Scopes = scopes::PythonScopes;
     /// Python is parsed with ruff's parser, which parses a file from nothing.

@@ -145,7 +145,14 @@ fn a_python_summary_has_its_declarations_and_patterns() {
                 .iter()
                 .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
                 .collect();
-            format!("{}@{}{}", site.kind, site.line, parts.concat())
+            let outer = site.outer.map(|outer| format!(" in {outer}"));
+            format!(
+                "{}@{}{}{}",
+                site.kind,
+                site.line,
+                parts.concat(),
+                outer.unwrap_or_default()
+            )
         })
         .collect();
     assert_eq!(
@@ -155,7 +162,10 @@ fn a_python_summary_has_its_declarations_and_patterns() {
             "default@15 value=list:[]/0",
             "function_body@15 body=block:/2 first=assign:self.path = path/0",
             "function_body@19 body=block:/3 first=try:/0",
-            "except@24 type=name:Exception/0 statement=pass:pass/0",
+            "try@20",
+            "if@21 in 4",
+            "for@22 in 5",
+            "except@24 type=name:Exception/0 statement=pass:pass/0 in 4",
             "function_body@29 body=block:/1 first=raise:raise NotImplementedError/0",
             r#"function_body@33 body=block:/3 first=assign:store = Store("x")/0"#,
             "assert@37",
@@ -230,6 +240,31 @@ fn a_python_summary_has_the_names_it_reads_and_its_comments() {
         Some("store = Store(\"x\")")
     );
     assert_eq!(summary.error, None);
+}
+
+#[test]
+fn a_python_construct_is_written_in_the_innermost_one_around_it() {
+    let summary = python::summarize(
+        "def f(n):\n    try:\n        pass\n    except ValueError:\n        if n:\n            assert n\n    for i in n:\n        with open(i):\n            assert i\n",
+    );
+    let sites: Vec<String> = summary
+        .sites
+        .iter()
+        .map(|site| format!("{}@{} in {:?}", site.kind, site.line, site.outer))
+        .collect();
+    assert_eq!(
+        sites,
+        [
+            "function_body@1 in None",
+            "try@2 in None",
+            "except@4 in Some(1)",
+            "if@5 in Some(2)",
+            "assert@6 in Some(3)",
+            "for@7 in None",
+            "with@8 in Some(5)",
+            "assert@9 in Some(6)",
+        ]
+    );
 }
 
 #[test]

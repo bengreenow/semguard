@@ -460,3 +460,100 @@ fn csharp_nests_a_level_at_each_if_loop_switch_try_lock_using_and_lambda_but_not
         ])
     );
 }
+
+const PYTHON: &str = r#"import contextlib
+
+
+def flat():
+    return 1
+
+
+def ifs(n):
+    if n > 0:
+        return 1
+    return 0
+
+
+def elifs(n):
+    if n > 2:
+        return 3
+    elif n > 1:
+        return 2
+    elif n > 0:
+        if n == 1:
+            return 1
+    return 0
+
+
+def loops(ns):
+    for n in ns:
+        while n > 0:
+            with contextlib.suppress(ValueError):
+                n -= 1
+    return 0
+
+
+def branches(n):
+    try:
+        match n:
+            case 1:
+                if n:
+                    return 1
+    except ValueError:
+        if n:
+            return 0
+    return 0
+
+
+def closures(ns):
+    if ns:
+        def inner(n):
+            if n:
+                return 1
+            return 0
+        return [inner(n) for n in ns if n]
+    return lambda n: n if n else 0
+
+
+class Box:
+    if True:
+        if True:
+            size = 1
+
+    def method(self, n):
+        for i in range(n):
+            pass
+
+
+if __name__ == "__main__":
+    if True:
+        print(flat())
+"#;
+
+#[test]
+fn python_nests_a_level_at_each_if_loop_with_match_and_try() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "anvil.toml", "[rules]\npacks = [\"python\"]\n");
+    write(root, "pyproject.toml", "[project]\nname = \"nest\"\n");
+    write(root, "nest.py", PYTHON);
+    assert_eq!(
+        nesting(root, "py_nesting"),
+        depths(&[
+            // A class's own code isn't measured; its methods' is.
+            ("nest.py#Box.method", 1),
+            // `try` > `match` > `if`; an `except` is its `try`'s.
+            ("nest.py#branches", 3),
+            // A comprehension and a lambda aren't levels, and a function written in
+            // another is its own.
+            ("nest.py#closures", 1),
+            ("nest.py#closures.inner", 1),
+            // `elif`s are their `if`'s.
+            ("nest.py#elifs", 2),
+            ("nest.py#ifs", 1),
+            // `for` > `while` > `with`.
+            ("nest.py#loops", 3),
+            // The module's own code isn't measured.
+        ])
+    );
+}

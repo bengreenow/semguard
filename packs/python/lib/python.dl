@@ -19,3 +19,21 @@ py_broad_except(E) :- py:syntax_part(E, type, _, Type, _), matchesRegex(Type, "(
 
 % An `except` whose body does something: a statement but `pass` and `...`.
 py_handles(E) :- py:syntax_part(E, statement, Kind, Text, _), Kind != "pass", Text != "...".
+
+% How deep control flow nests in each declaration. A level is a statement that holds
+% others: an `if` (its `elif`s and `else` with it), a loop, a `with`, a `match` or a
+% `try` (its `except`s with it). A construct's depth is how many levels are around it,
+% itself among them, up to the declaration it's written in; a declaration's nesting is
+% its deepest construct's. A class's and a module's own code isn't measured, as their
+% functions' is.
+py_nests(if).
+py_nests(for).
+py_nests(while).
+py_nests(with).
+py_nests(match).
+py_nests(try).
+py_level(X) :- py:syntax(X, _, Kind, _, _), py_nests(Kind).
+py_around(X, X) :- py_level(X).
+py_around(X, A) :- py_around(X, M), py:syntax_in(M, A), py:syntax(M, S, _, _, _), py:syntax(A, S, _, _, _).
+py_depth(X, count(A)) :- py_around(X, A), py_level(A).
+py_nesting(S, max(D)) :- py_depth(X, D), py:syntax(X, S, _, _, _), parent(S, _), !symbol(S, class, _).

@@ -37,6 +37,13 @@ pub const SITES: &[&str] = &[
     "global",
     "nonlocal",
     "assert",
+    // each statement that holds others: its `elif`s and `else` are an `if`'s
+    "if",
+    "for",
+    "while",
+    "with",
+    "match",
+    "try",
 ];
 
 /// The summary of the Python file `text`.
@@ -171,48 +178,37 @@ impl<'t> Walker<'t, '_> {
                 }
             }
             Stmt::TypeAlias(alias) => self.type_alias(alias),
-            Stmt::For(each) => {
-                self.visit_expr(&each.iter);
-                self.store_target(&each.target, each.range);
-                self.block(&each.body);
-                self.block(&each.orelse);
-            }
-            Stmt::While(each) => {
-                self.visit_expr(&each.test);
-                self.block(&each.body);
-                self.block(&each.orelse);
-            }
-            Stmt::If(branch) => self.branch(branch),
-            Stmt::With(with) => {
-                for item in &with.items {
-                    self.visit_expr(&item.context_expr);
-                    if let Some(vars) = &item.optional_vars {
-                        self.store_target(vars, item.range);
-                    }
-                }
-                self.block(&with.body);
-            }
-            Stmt::Match(each) => self.matching(each),
-            Stmt::Try(attempt) => {
-                self.block(&attempt.body);
+            Stmt::For(each) => self.within("for", stmt, |this| {
+                this.visit_expr(&each.iter);
+                this.store_target(&each.target, each.range);
+                this.block(&each.body);
+                this.block(&each.orelse);
+            }),
+            Stmt::While(each) => self.within("while", stmt, |this| {
+                this.visit_expr(&each.test);
+                this.block(&each.body);
+                this.block(&each.orelse);
+            }),
+            Stmt::If(branch) => self.within("if", stmt, |this| this.branch(branch)),
+            Stmt::With(with) => self.within("with", stmt, |this| this.with(with)),
+            Stmt::Match(each) => self.within("match", stmt, |this| this.matching(each)),
+            Stmt::Try(attempt) => self.within("try", stmt, |this| {
+                this.block(&attempt.body);
                 for handler in &attempt.handlers {
-                    self.handler(handler);
+                    this.handler(handler);
                 }
-                self.block(&attempt.orelse);
-                self.block(&attempt.finalbody);
-            }
+                this.block(&attempt.orelse);
+                this.block(&attempt.finalbody);
+            }),
             Stmt::Assert(_) => {
-                self.x
-                    .site("assert", self.span(stmt.range()), Vec::new(), None);
+                self.x.site("assert", self.span(stmt.range()), Vec::new());
                 visitor::walk_stmt(self, stmt);
             }
             Stmt::Global(_) => {
-                self.x
-                    .site("global", self.span(stmt.range()), Vec::new(), None);
+                self.x.site("global", self.span(stmt.range()), Vec::new());
             }
             Stmt::Nonlocal(_) => {
-                self.x
-                    .site("nonlocal", self.span(stmt.range()), Vec::new(), None);
+                self.x.site("nonlocal", self.span(stmt.range()), Vec::new());
             }
             Stmt::Return(_) | Stmt::Delete(_) | Stmt::Raise(_) | Stmt::Expr(_) => {
                 visitor::walk_stmt(self, stmt);
@@ -258,6 +254,25 @@ impl<'t> Walker<'t, '_> {
             self.x.declare(DeclKind::TypeAlias, name.id.as_str(), span);
         }
         self.visit_annotation(&alias.value);
+    }
+
+    /// Records `stmt`, a statement that holds others, as the construct `kind`, and walks
+    /// in it what `walk` walks: what's written in the statement is in it.
+    fn within(&mut self, kind: &str, stmt: &Stmt, walk: impl FnOnce(&mut Self)) {
+        let site = self.x.site(kind, self.span(stmt.range()), Vec::new());
+        self.x.open(site);
+        walk(self);
+        self.x.close();
+    }
+
+    fn with(&mut self, with: &ast::StmtWith) {
+        for item in &with.items {
+            self.visit_expr(&item.context_expr);
+            if let Some(vars) = &item.optional_vars {
+                self.store_target(vars, item.range);
+            }
+        }
+        self.block(&with.body);
     }
 
     fn branch(&mut self, branch: &ast::StmtIf) {
@@ -340,12 +355,8 @@ impl<'t> Walker<'t, '_> {
             }
             if let Some(default) = &param.default {
                 let value = self.part("value", expr_kind(default), default.range(), 0);
-                self.x.site(
-                    "default",
-                    self.span(param.parameter.range),
-                    vec![value],
-                    None,
-                );
+                self.x
+                    .site("default", self.span(param.parameter.range), vec![value]);
             }
         }
         if let Some(returns) = &function.returns {
@@ -362,7 +373,7 @@ impl<'t> Walker<'t, '_> {
             parts.push(self.part("first", stmt_kind(first), first.range(), 0));
         }
         self.x
-            .site("function_body", self.span(function.name.range), parts, None);
+            .site("function_body", self.span(function.name.range), parts);
         self.visit_body(body);
         self.x.leave();
     }
@@ -432,7 +443,7 @@ impl<'t> Walker<'t, '_> {
                     text: format!("{}{}", ".".repeat(import.level as usize), module.join(".")),
                     children: 0,
                 };
-                self.x.site("star_import", span, vec![from], None);
+                self.x.site("star_import", span, vec![from]);
                 self.x.import(Import {
                     path: module.clone(),
                     alias: None,
@@ -472,7 +483,8 @@ impl<'t> Walker<'t, '_> {
         for statement in &handler.body {
             parts.push(self.part("statement", stmt_kind(statement), statement.range(), 0));
         }
-        self.x.site("except", span, parts, None);
+        let site = self.x.site("except", span, parts);
+        self.x.open(site);
         if let Some(caught) = &handler.type_ {
             self.visit_expr(caught);
         }
@@ -480,6 +492,7 @@ impl<'t> Walker<'t, '_> {
             self.store(name.as_str(), name.range);
         }
         self.visit_body(&handler.body);
+        self.x.close();
         self.x.undeepen();
     }
 
