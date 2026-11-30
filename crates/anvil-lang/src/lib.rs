@@ -30,6 +30,7 @@ pub mod ids;
 pub mod layout;
 #[cfg(feature = "tree-sitter")]
 pub mod oracle;
+mod parses;
 #[cfg(feature = "tree-sitter")]
 pub mod patterns;
 pub mod resolve;
@@ -39,7 +40,7 @@ pub mod summary;
 mod unit;
 pub mod units;
 
-pub use frontend::Frontend;
+pub use frontend::{Frontend, Summarized};
 pub use summary::FileSummary;
 pub use unit::{Place, Unit};
 
@@ -132,17 +133,29 @@ pub fn load<F: Frontend>(
     inputs: &Inputs,
 ) -> Project<F> {
     let layout = layout::layout::<F>(root, excluded, inputs);
+    // In a process that checks this worktree again (`anvil server`), what was kept of the
+    // files summarized after an edit: a file edited again is summarized from it, as an
+    // agent edits the same few files turn after turn. A file the last check didn't see
+    // (each one, in a first check) is summarized from nothing, and nothing of it is kept.
+    let parses = cache.shared::<parses::Parses<F::Parsed>>(&format!("{}.parses", F::NAME));
     let loaded: Vec<(Source<F>, Found)> = layout
         .files
         .into_par_iter()
         .filter_map(|file| {
+            let name: Arc<str> = file.name.into();
             let loaded = cache
-                .load(&file.name, &file.path, inputs, |bytes| {
-                    F::summarize(&String::from_utf8_lossy(bytes))
+                .load(&name, &file.path, inputs, |bytes| {
+                    let text = String::from_utf8_lossy(bytes);
+                    match &parses {
+                        Some(parses) if cache.last_saw(&name) => {
+                            parses.summarize::<F>(&name, &text)
+                        }
+                        _ => F::summarize(&text),
+                    }
                 })
                 .ok()?;
             let source = Source {
-                name: file.name.into(),
+                name,
                 digest: loaded.digest,
                 summary: loaded.value,
                 unit: file.unit,

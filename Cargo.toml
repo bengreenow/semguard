@@ -32,6 +32,7 @@ datafox = { git = "https://github.com/leostera/datafox", rev = "693e410" }
 glob = "0.3"
 ignore = "0.4"
 globset = "0.4"
+memchr = "2"
 notify = "8"
 postcard = { version = "1", features = ["use-std"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }

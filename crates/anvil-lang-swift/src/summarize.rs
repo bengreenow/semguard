@@ -1,9 +1,9 @@
 //! A Swift file's summary, from tree-sitter-swift's tree.
 
-use tree_sitter::Node;
+use tree_sitter::{Node, Tree};
 
 use anvil_lang::extract::{Binds, Extractor, is_capitalized, squash};
-use anvil_lang::sitter::{self, children, fields};
+use anvil_lang::sitter::{children, fields};
 use anvil_lang::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
 
 /// What `swift:syntax` has: the constructs `queries/sites.scm` captures (RFD0018).
@@ -29,20 +29,13 @@ fn sites() -> &'static anvil_lang::patterns::Patterns {
     })
 }
 
-/// The summary of the Swift file `text`.
+/// The summary of the Swift file `text`, parsed as `tree`.
 #[must_use]
-pub fn summarize(text: &str) -> FileSummary {
-    let language = tree_sitter_swift::LANGUAGE.into();
-    let Some(tree) = sitter::parse(text, &language) else {
-        return FileSummary {
-            error: Some("doesn't parse".to_owned()),
-            ..FileSummary::default()
-        };
-    };
+pub fn summary(text: &str, tree: &Tree) -> FileSummary {
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
-    x.constructs(sites(), &tree);
-    x.finish_tree(&tree, &["comment", "multiline_comment"])
+    x.constructs(sites(), tree);
+    x.finish_tree(tree, &["comment", "multiline_comment"])
 }
 
 fn visit(x: &mut Extractor<'_>, node: Node<'_>) {

@@ -276,6 +276,21 @@ impl FileCache {
         self.memory.as_ref()?.left(&format!("{}.{name}", self.tree))
     }
 
+    /// Whether the last check of this worktree saw a file named `name`: one summarized
+    /// again was edited since.
+    #[must_use]
+    pub fn last_saw(&self, name: &str) -> bool {
+        self.before.contains_key(name)
+    }
+
+    /// What every check of this worktree in this process shares as `name`, and changes in
+    /// place: none in a check of its own process, nor with a cache that keeps nothing.
+    #[must_use]
+    pub fn shared<T: Default + Send + Sync + 'static>(&self, name: &str) -> Option<Arc<T>> {
+        let memory = self.memory.as_ref()?;
+        Some(memory.left_or_default(&format!("{}.{name}", self.tree)))
+    }
+
     /// Whether a check leaves anything for the next: only one with a memory (in `anvil
     /// server`) does.
     #[must_use]

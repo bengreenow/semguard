@@ -7,7 +7,8 @@
 //! enclosing it, then those its file's `using`s name.
 
 use anvil_graph::Relation;
-use anvil_lang::{FileSummary, Frontend, Place, syntax_relations};
+use anvil_lang::sitter;
+use anvil_lang::{FileSummary, Frontend, Place, Summarized, syntax_relations};
 
 pub mod scopes;
 pub mod summarize;
@@ -39,8 +40,21 @@ impl Frontend for CSharp {
 
     type Scopes = scopes::CSharpScopes;
 
+    type Parsed = anvil_lang::sitter::Parsed;
+
     fn summarize(text: &str) -> FileSummary {
-        summarize::summarize(text)
+        sitter::summarize(text, &tree_sitter_c_sharp::LANGUAGE.into(), |tree| {
+            summarize::summary(text, tree)
+        })
+    }
+
+    fn summarize_again(text: &str, before: Option<Self::Parsed>) -> Summarized<Self::Parsed> {
+        sitter::summarize_again(
+            text,
+            &tree_sitter_c_sharp::LANGUAGE.into(),
+            before,
+            |tree| summarize::summary(text, tree),
+        )
     }
 
     fn is_marker(name: &str) -> bool {

@@ -4,9 +4,9 @@ use std::path::Path;
 
 use anvil_cache::{FileCache, Inputs};
 use anvil_graph::{FactValue, Graph, core_facts};
-use anvil_lang::Project;
 use anvil_lang::summary::{DeclKind, NameUse};
-use anvil_lang_swift::{Swift as FRONTEND, summarize as swift};
+use anvil_lang::{Frontend, Project};
+use anvil_lang_swift::Swift as FRONTEND;
 
 fn write(root: &Path, path: &str, text: &str) {
     let path = root.join(path);
@@ -65,7 +65,7 @@ fn refs(project: &Project<FRONTEND>) -> Vec<String> {
 
 #[test]
 fn a_swift_summary_has_its_declarations_names_and_patterns() {
-    let summary = swift::summarize(
+    let summary = FRONTEND::summarize(
         "import Models\n\nstruct Box<T>: Equatable {\n    var items: [T] = []\n    mutating func add(_ item: T) {\n        if items.isEmpty { if true { items.append(item) } }\n    }\n}\nenum Kind { case a, b(Int) }\nlet shared = Box<Int>()\nfunc main() { let x = shared.items.first!; try! run(x as! Int) }\n",
     );
     let decls: Vec<(DeclKind, &str, Option<u32>)> = summary
@@ -191,7 +191,7 @@ fn written(site: &anvil_lang::summary::Site) -> String {
 
 #[test]
 fn a_swift_summary_has_its_constructs_as_written() {
-    let summary = swift::summarize(
+    let summary = FRONTEND::summarize(
         "final class C: @unchecked Sendable, Equatable {\n  var a: String!\n  func f() {\n    do { try g() } catch {\n      // ignore\n    }\n    Text(\"x\").onAppear { Task { await load() } }\n  }\n}\n",
     );
     let sites: Vec<String> = summary.sites.iter().map(written).collect();

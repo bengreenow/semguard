@@ -4,9 +4,9 @@ use std::path::Path;
 
 use anvil_cache::{FileCache, Inputs};
 use anvil_graph::{FactValue, Graph, core_facts};
-use anvil_lang::Project;
 use anvil_lang::summary::DeclKind;
-use anvil_lang_csharp::{CSharp as FRONTEND, summarize as csharp};
+use anvil_lang::{Frontend, Project};
+use anvil_lang_csharp::CSharp as FRONTEND;
 
 fn write(root: &Path, path: &str, text: &str) {
     let path = root.join(path);
@@ -65,7 +65,7 @@ fn refs(project: &Project<FRONTEND>) -> Vec<String> {
 
 #[test]
 fn a_csharp_summary_has_its_declarations_names_and_patterns() {
-    let summary = csharp::summarize(
+    let summary = FRONTEND::summarize(
         "using System;\nusing static System.Math;\n\nnamespace App.Services\n{\n    public partial class Saver : ISaver\n    {\n        private readonly IStore _store, _backup;\n        public Saver(IStore store) { _store = store; }\n        public async void Fire() { var r = _store.LoadAsync().Result; }\n        // TODO: retry\n        public int Count => 0;\n    }\n}\n",
     );
     let decls: Vec<(DeclKind, &str)> = summary
@@ -140,7 +140,7 @@ fn names_resolve_through_namespaces_and_usings() {
 
 #[test]
 fn a_csharp_summary_has_its_constructs_as_written() {
-    let summary = csharp::summarize(
+    let summary = FRONTEND::summarize(
         r"#nullable disable
 #pragma warning disable CS0168
 #region X

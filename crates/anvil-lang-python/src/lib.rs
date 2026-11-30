@@ -43,6 +43,8 @@ impl Frontend for Python {
     const VERSION: u32 = 5;
 
     type Scopes = scopes::PythonScopes;
+    /// Python is parsed with ruff's parser, which parses a file from nothing.
+    type Parsed = ();
 
     fn summarize(text: &str) -> FileSummary {
         summarize::summarize(text)

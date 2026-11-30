@@ -8,6 +8,13 @@ use crate::resolve::Scopes;
 use crate::summary::FileSummary;
 use crate::unit::Place;
 
+/// A file's summary, and what its frontend keeps of the file to summarize it again.
+#[derive(Debug)]
+pub struct Summarized<P> {
+    pub summary: FileSummary,
+    pub parsed: Option<P>,
+}
+
 /// A language anvil reads by summarizing each file.
 pub trait Frontend: Send + Sync + 'static {
     /// Its name, as a program says it, and the key of its summaries' cache: `swift`.
@@ -29,8 +36,24 @@ pub trait Frontend: Send + Sync + 'static {
     /// How its names are looked up.
     type Scopes: Scopes;
 
+    /// What it keeps of a file it summarized, to summarize the file again sooner after an
+    /// edit: a tree-sitter frontend's text and tree ([`crate::sitter::Parsed`]); `()` for
+    /// one that keeps nothing.
+    type Parsed: Send + 'static;
+
     /// The summary of a file with `text`.
     fn summarize(text: &str) -> FileSummary;
+
+    /// The summary of a file with `text`, as [`Frontend::summarize`] makes it, made from
+    /// what was kept of the file when it was last summarized (`before`); and what to keep
+    /// of it now. By default, nothing is kept.
+    fn summarize_again(text: &str, before: Option<Self::Parsed>) -> Summarized<Self::Parsed> {
+        let _ = before;
+        Summarized {
+            summary: Self::summarize(text),
+            parsed: None,
+        }
+    }
 
     /// Whether the file named `name` says where a unit is (a `.csproj`, an
     /// `__init__.py`): [`Frontend::unit`] is given every such file's path.

@@ -154,6 +154,7 @@ version = "0.1.0"
 dependencies = [
  "anvil-cache",
  "anvil-graph",
+ "memchr",
  "rayon",
  "rustc-hash",
  "serde",

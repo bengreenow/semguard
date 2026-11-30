@@ -87,6 +87,17 @@ pub enum DeclKind {
     Module,
 }
 
+impl FileSummary {
+    /// The summary of a file its parser gave up on: what it says, and nothing else.
+    #[must_use]
+    pub fn unparsed() -> Self {
+        Self {
+            error: Some("doesn't parse".to_owned()),
+            ..Self::default()
+        }
+    }
+}
+
 impl DeclKind {
     /// The name rules see, as in `symbol(S, protocol, _)`.
     #[must_use]

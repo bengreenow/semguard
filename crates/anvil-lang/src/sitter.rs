@@ -4,9 +4,10 @@
 use std::ops::Range;
 
 use anvil_graph::comments::{self, Lines};
-use tree_sitter::{Language, Node, Parser, Tree};
+use tree_sitter::{InputEdit, Language, Node, Parser, Point, Tree};
 
 use crate::extract::{Extractor, Span};
+use crate::frontend::Summarized;
 use crate::summary::{Comment, CommentKind, FileSummary, Site};
 
 /// `text` parsed with `language`, if tree-sitter could (it gives up only when cancelled).
@@ -14,6 +15,116 @@ pub fn parse(text: &str, language: &Language) -> Option<Tree> {
     let mut parser = Parser::new();
     parser.set_language(language).ok()?;
     parser.parse(text, None)
+}
+
+/// `text`, parsed with `language`, summarized from its tree by `summary`.
+pub fn summarize(
+    text: &str,
+    language: &Language,
+    summary: impl FnOnce(&Tree) -> FileSummary,
+) -> FileSummary {
+    parse(text, language).map_or_else(FileSummary::unparsed, |tree| summary(&tree))
+}
+
+/// `text`, parsed with `language` again from `before` ([`parse_again`]), summarized from
+/// its tree by `summary`; and it, to parse it again from.
+pub fn summarize_again(
+    text: &str,
+    language: &Language,
+    before: Option<Parsed>,
+    summary: impl FnOnce(&Tree) -> FileSummary,
+) -> Summarized<Parsed> {
+    let Some(tree) = parse_again(text, language, before) else {
+        return Summarized {
+            summary: FileSummary::unparsed(),
+            parsed: None,
+        };
+    };
+    Summarized {
+        summary: summary(&tree),
+        parsed: Parsed::of(text, tree),
+    }
+}
+
+/// A file's text and its tree, as it was last parsed: what it's parsed again from. The tree
+/// has no error: tree-sitter recovers from one as what it reuses lets it.
+#[derive(Debug)]
+pub struct Parsed {
+    text: String,
+    tree: Tree,
+}
+
+impl Parsed {
+    /// `text` and `tree`, its tree, to parse it again from; none if the tree has an error.
+    #[must_use]
+    pub fn of(text: &str, tree: Tree) -> Option<Self> {
+        (!tree.root_node().has_error()).then(|| Self {
+            text: text.to_owned(),
+            tree,
+        })
+    }
+}
+
+/// `text` parsed with `language` from `before`, if there's one: its tree, edited where
+/// `text` differs from its text, so tree-sitter parses again only what the edit touched.
+/// It's the tree [`parse`] makes: tree-sitter recovers from an error as what it reuses lets
+/// it, so a tree with one is parsed again from nothing.
+pub fn parse_again(text: &str, language: &Language, before: Option<Parsed>) -> Option<Tree> {
+    let mut parser = Parser::new();
+    parser.set_language(language).ok()?;
+    if let Some(Parsed {
+        text: was,
+        mut tree,
+    }) = before
+    {
+        tree.edit(&edit(&was, text));
+        if let Some(again) = parser.parse(text, Some(&tree))
+            && !again.root_node().has_error()
+        {
+            return Some(again);
+        }
+    }
+    parser.parse(text, None)
+}
+
+/// Where `now` differs from `was`: one span of whole characters, from where they start
+/// to differ to where they end alike.
+fn edit(was_text: &str, now_text: &str) -> InputEdit {
+    let (was, now) = (was_text.as_bytes(), now_text.as_bytes());
+    let mut start = was.iter().zip(now).take_while(|(a, b)| a == b).count();
+    let mut alike_after = was[start..]
+        .iter()
+        .rev()
+        .zip(now[start..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    // Two characters that differ in a later byte start alike, and two that differ in an
+    // earlier one end alike: the span takes them whole.
+    while !was_text.is_char_boundary(start) {
+        start -= 1;
+    }
+    while !was_text.is_char_boundary(was.len() - alike_after) {
+        alike_after -= 1;
+    }
+    let (old_end, new_end) = (was.len() - alike_after, now.len() - alike_after);
+    InputEdit {
+        start_byte: start,
+        old_end_byte: old_end,
+        new_end_byte: new_end,
+        start_position: point(was, start),
+        old_end_position: point(was, old_end),
+        new_end_position: point(now, new_end),
+    }
+}
+
+/// The row and the column, in bytes, of the byte `at` of `text`.
+fn point(text: &[u8], at: usize) -> Point {
+    let before = &text[..at];
+    let line_start = memchr::memrchr(b'\n', before).map_or(0, |newline| newline + 1);
+    Point {
+        row: memchr::memchr_iter(b'\n', before).count(),
+        column: at - line_start,
+    }
 }
 
 impl From<Node<'_>> for Span {
@@ -213,6 +324,121 @@ fn outline_node(out: &mut String, node: Node<'_>, text: &str, depth: usize, fiel
             if !cursor.goto_next_sibling() {
                 break;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every node of `tree`, in order: its kind, bytes, and where it starts and ends.
+    fn nodes(tree: &Tree) -> Vec<String> {
+        let mut nodes = Vec::new();
+        let mut cursor = tree.walk();
+        loop {
+            let node = cursor.node();
+            nodes.push(format!(
+                "{} {:?} {:?}-{:?}",
+                node.kind(),
+                node.byte_range(),
+                node.start_position(),
+                node.end_position()
+            ));
+            if cursor.goto_first_child() {
+                continue;
+            }
+            while !cursor.goto_next_sibling() {
+                if !cursor.goto_parent() {
+                    return nodes;
+                }
+            }
+        }
+    }
+
+    /// The edit from `was` to `now`: its bytes, and the rows and columns they're at.
+    fn edited(was: &str, now: &str) -> [(usize, usize, usize); 3] {
+        let edit = edit(was, now);
+        let at = |byte, point: Point| (byte, point.row, point.column);
+        [
+            at(edit.start_byte, edit.start_position),
+            at(edit.old_end_byte, edit.old_end_position),
+            at(edit.new_end_byte, edit.new_end_position),
+        ]
+    }
+
+    #[test]
+    fn an_edit_spans_from_where_two_texts_start_to_differ_to_where_they_end_alike() {
+        // Columns are in bytes: "é" takes two.
+        assert_eq!(
+            edited("a\né = 1;\n", "a\né = 21;\n"),
+            [(7, 1, 5), (7, 1, 5), (8, 1, 6)],
+            "inserted after a character of two bytes"
+        );
+        assert_eq!(
+            edited("a\nbc\nd\n", "a\nd\n"),
+            [(2, 1, 0), (5, 2, 0), (2, 1, 0)],
+            "a line removed"
+        );
+        assert_eq!(
+            edited("x = 1;\n", "x = {\n  2\n};\n"),
+            [(4, 0, 4), (5, 0, 5), (11, 2, 1)],
+            "replaced by lines"
+        );
+        assert_eq!(
+            edited("ab\n", "ab\ncd\n"),
+            [(3, 1, 0), (3, 1, 0), (6, 2, 0)],
+            "appended"
+        );
+        assert_eq!(
+            edited("same\n", "same\n"),
+            [(5, 1, 0), (5, 1, 0), (5, 1, 0)],
+            "no edit"
+        );
+        // "é" and "è" start with the same byte, "é" and "ũ" end with the same one.
+        assert_eq!(
+            edited("aé\n", "aè\n"),
+            [(1, 0, 1), (3, 0, 3), (3, 0, 3)],
+            "a character for one that starts alike"
+        );
+        assert_eq!(
+            edited("aé\n", "aũ\n"),
+            [(1, 0, 1), (3, 0, 3), (3, 0, 3)],
+            "a character for one that ends alike"
+        );
+    }
+
+    #[test]
+    fn a_tree_with_an_error_is_not_kept_to_parse_again_from() {
+        let language: Language = tree_sitter_java::LANGUAGE.into();
+        let broken = "class Shop { void close( }\n";
+        let tree = parse(broken, &language).expect("parses");
+        assert!(tree.root_node().has_error());
+        assert!(Parsed::of(broken, tree).is_none());
+    }
+
+    #[test]
+    fn a_text_parsed_again_from_its_last_tree_has_the_tree_it_has_parsed_from_nothing() {
+        let language: Language = tree_sitter_java::LANGUAGE.into();
+        let was = "class Shop {\n  int count() { return 1; }\n  // é, ü\n  String s = \"ü\"; int k = 1;\n  void close() {}\n}\n";
+        let edits = [
+            // Appended, inserted in a line, removed over lines, and after a character
+            // of two bytes, on the line after it and on its own.
+            format!("{was}class Other {{}}\n"),
+            was.replace("return 1;", "int n = 2;\n    return n;"),
+            was.replace("  int count() { return 1; }\n  // é", "  // é"),
+            was.replace("ü\n  void", "ü\n  private void"),
+            was.replace("é, ü", "é, ü, ö"),
+            // A character of two bytes for one of one, before code on the same line.
+            was.replace("\"ü\"; int", "\"u\"; int"),
+        ];
+        for now in edits {
+            let before = Parsed::of(was, parse(was, &language).expect("parses"));
+            assert!(before.is_some(), "{was}");
+            let again = parse_again(&now, &language, before).expect("parses");
+            assert!(!again.root_node().has_error(), "{now}");
+            let fresh = parse(&now, &language).expect("parses");
+            assert_eq!(nodes(&again), nodes(&fresh), "{now}");
         }
     }
 }

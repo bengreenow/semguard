@@ -33,9 +33,9 @@ use tree_sitter::{Language, Node, Query, QueryCursor, Tree};
 
 use crate::constructs::Construct;
 use crate::extract::Span;
-use crate::frontend::Frontend;
+use crate::frontend::{Frontend, Summarized};
 use crate::patterns::{self, Patterns};
-use crate::sitter::parse;
+use crate::sitter::{self, Parsed};
 use crate::summary::{
     Callee, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef, NameUse, Site,
     Unknown,
@@ -154,9 +154,16 @@ impl<G: Grammar> Frontend for Sitter<G> {
     const VERSION: u32 = G::VERSION;
 
     type Scopes = UnitScopes<G>;
+    type Parsed = Parsed;
 
     fn summarize(text: &str) -> FileSummary {
         summarize::<G>(text)
+    }
+
+    fn summarize_again(text: &str, before: Option<Parsed>) -> Summarized<Parsed> {
+        sitter::summarize_again(text, &G::language(), before, |tree| {
+            summary_of::<G>(text, tree)
+        })
     }
 
     fn unit(path: &str, markers: &[String], root_name: &str) -> Place {
@@ -235,19 +242,21 @@ enum Item<'t> {
 /// The summary of `text` in `G`.
 #[must_use]
 pub fn summarize<G: Grammar>(text: &str) -> FileSummary {
-    let Some(tree) = parse(text, &G::language()) else {
-        return FileSummary::default();
-    };
+    sitter::summarize(text, &G::language(), |tree| summary_of::<G>(text, tree))
+}
+
+/// The summary of `text` in `G`, parsed as `tree`.
+fn summary_of<G: Grammar>(text: &str, tree: &Tree) -> FileSummary {
     let queries = G::queries();
     let mut summary = FileSummary::default();
     let Tagged {
         defs,
         mut items,
         imports,
-    } = tags(&queries.names, &tree, text);
+    } = tags(&queries.names, tree, text);
     let Declared { decls, decl_of } = declare(&defs);
     if let Some(patterns) = &queries.sites {
-        sites(patterns, &tree, text, &mut items);
+        sites(patterns, tree, text, &mut items);
     }
     items.sort_by_key(|(at, _)| *at);
     let scopes = scope_of(&defs, items.iter().map(|(at, _)| *at));
@@ -259,7 +268,7 @@ pub fn summarize<G: Grammar>(text: &str) -> FileSummary {
         record_import::<G>(&mut summary, text, import);
     }
     summary.decls = decls;
-    let walked = walk::<G>(&tree, &defs);
+    let walked = walk::<G>(tree, &defs);
     for (def, nesting) in walked.nesting.into_iter().enumerate() {
         summary.decls[decl_of[def] as usize].nesting = nesting;
     }

@@ -94,6 +94,25 @@ impl Memory {
         locked(&self.left).insert(name.to_owned(), Arc::new(value));
     }
 
+    /// What the last check left as `name`, if it's a `T`; else a new `T`, left in its
+    /// place: what every check of it in this process shares, and changes in place.
+    #[must_use]
+    pub fn left_or_default<T: Default + Send + Sync + 'static>(&self, name: &str) -> Arc<T> {
+        let mut left = locked(&self.left);
+        if let Some(found) = left
+            .get(name)
+            .and_then(|found| Arc::clone(found).downcast().ok())
+        {
+            return found;
+        }
+        let made = Arc::new(T::default());
+        left.insert(
+            name.to_owned(),
+            Arc::clone(&made) as Arc<dyn Any + Send + Sync>,
+        );
+        made
+    }
+
     /// Drops what wasn't used since the last sweep, and starts the next.
     pub fn sweep(&self) {
         locked(&self.kept).retain(|_, kept| std::mem::take(&mut kept.used));
