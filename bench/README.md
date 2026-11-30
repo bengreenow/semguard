@@ -65,7 +65,8 @@ python3 bench/turns.py --base <anvil> --new target/release/anvil --targets <dir>
 ```
 
 `<dir>` has a checkout of each target `turns.py` names, with an `anvil.toml`
-naming its pack. Results, every sample and its provenance, go to
+naming its pack. Django is the large one: 3,052 files, where whatever a turn does
+for every file shows. Results, every sample and its provenance, go to
 `bench/results/<time>-<label>.json`.
 
 ## Caveats

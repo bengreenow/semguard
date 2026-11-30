@@ -60,8 +60,14 @@ enum Seen {
         observation: Observation,
         digest: Digest,
     },
-    /// A directory's entries: the digest of their sorted names.
+    /// A directory's names: the digest of them, sorted.
     Listed(Digest),
+    /// A directory's entries: its `stat` when listed, and the digest of its entries'
+    /// sorted names and kinds, for when the `stat` can't vouch for them.
+    Entries {
+        observation: Observation,
+        digest: Digest,
+    },
 }
 
 /// What one check read of a project.
@@ -73,11 +79,22 @@ pub struct Inputs {
     seen: Looks,
     /// Each directory listed with [`Inputs::entries`], as it was: every frontend walks the
     /// tree, and a check lists each directory once.
-    listed: Mutex<FxHashMap<PathBuf, Listing>>,
+    listed: Mutex<FxHashMap<PathBuf, Listed>>,
+    /// What the check before this one listed: a directory whose `stat` vouches for its
+    /// listing then isn't listed again.
+    before: FxHashMap<PathBuf, Listed>,
 }
 
 /// A directory's entries, sorted, each with its kind.
 pub type Listing = Arc<[(PathBuf, Kind)]>;
+
+/// A directory as it was listed: its `stat` then, and its entries.
+#[derive(Debug, Clone)]
+struct Listed {
+    observation: Observation,
+    digest: Digest,
+    entries: Listing,
+}
 
 /// How many locks what was seen is spread over: a parallel walk records from every thread
 /// at once, and one lock had them waiting on each other.
@@ -133,6 +150,19 @@ impl Inputs {
             started: Timestamp::now(),
             seen: Looks::default(),
             listed: Mutex::default(),
+            before: FxHashMap::default(),
+        }
+    }
+
+    /// What a check after `previous` reads: a directory whose `stat` is what it was when
+    /// `previous` listed it has the entries it had, as a file whose `stat` is the same has
+    /// the same contents. A long-running process checks a project again this way, and
+    /// lists only the directories an edit changed.
+    #[must_use]
+    pub fn after(previous: &Self) -> Self {
+        Self {
+            before: lock(&previous.listed).clone(),
+            ..Self::new()
         }
     }
 
@@ -166,7 +196,9 @@ impl Inputs {
             .map(|((path, look), seen)| {
                 let what = match seen {
                     Seen::Kind(kind) => vec![*kind as u8],
-                    Seen::Read { digest, .. } | Seen::Listed(digest) => digest.as_ref().to_vec(),
+                    Seen::Read { digest, .. }
+                    | Seen::Listed(digest)
+                    | Seen::Entries { digest, .. } => digest.as_ref().to_vec(),
                 };
                 (path, *look, what)
             })
@@ -264,19 +296,37 @@ impl Inputs {
     /// The entries of the directory at `path`, sorted, each with its kind (not following
     /// symlinks: a symlink is [`Kind::Other`]). One input: the names and kinds together,
     /// as the directory gives them, without a `stat` per entry. Listed once per check:
-    /// asked again, it's what it was.
+    /// asked again, it's what it was; and not at all if the check before this one
+    /// listed it, and its `stat` vouches that nothing was added, removed or renamed in it
+    /// since.
     ///
     /// # Errors
     /// If it can't be listed; what is at `path` is recorded instead.
     pub fn entries(&self, path: &Path) -> io::Result<Listing> {
-        if let Some(entries) = lock(&self.listed).get(path) {
-            return Ok(Arc::clone(entries));
+        if let Some(listed) = lock(&self.listed).get(path) {
+            return Ok(Arc::clone(&listed.entries));
         }
-        match typed_list(path) {
-            Ok((entries, digest)) => {
-                self.record(path, Look::Entries, Seen::Listed(digest));
-                let entries: Listing = entries.into();
-                lock(&self.listed).insert(path.to_path_buf(), Arc::clone(&entries));
+        // The stat is taken before the listing: a change between them shows as changed.
+        let listed = fs::metadata(path).and_then(|meta| {
+            let stat = Stat::of(&meta);
+            match self.before.get(path) {
+                Some(before) if before.observation.holds_for(&stat) => Ok(before.clone()),
+                _ => typed_list(path).map(|(entries, digest)| Listed {
+                    observation: Observation::new(stat, self.started),
+                    digest,
+                    entries: entries.into(),
+                }),
+            }
+        });
+        match listed {
+            Ok(listed) => {
+                let seen = Seen::Entries {
+                    observation: listed.observation,
+                    digest: listed.digest,
+                };
+                self.record(path, Look::Entries, seen);
+                let entries = Arc::clone(&listed.entries);
+                lock(&self.listed).insert(path.to_path_buf(), listed);
                 Ok(entries)
             }
             Err(err) => {
@@ -303,26 +353,42 @@ impl Inputs {
     /// A file whose `stat` is the same, and old enough that a change within its timestamp
     /// would show, is the same file. One that can't be vouched for by its `stat` is read
     /// again: if its digest is the same, it is the same file, and is observed again, now.
+    /// A directory's entries are looked at the same way: its `stat` changes when an entry
+    /// is added, removed or renamed.
     #[must_use]
     pub fn changed(&self) -> Option<PathBuf> {
         let now = Timestamp::now();
         self.seen.shards.par_iter().find_map_any(|shard| {
-            lock(shard).iter_mut().find_map(|((path, look), seen)| {
-                (!still(path, *look, seen, now)).then(|| path.clone())
-            })
+            lock(shard)
+                .iter_mut()
+                .find_map(|((path, _), seen)| (!still(path, seen, now)).then(|| path.clone()))
         })
     }
 }
 
 /// Whether what was seen of `path` is still what's there; a file vouched for by its digest,
 /// not its `stat`, is observed again, now.
-fn still(path: &Path, look: Look, seen: &mut Seen, now: Timestamp) -> bool {
+fn still(path: &Path, seen: &mut Seen, now: Timestamp) -> bool {
     match seen {
         Seen::Kind(kind) => Kind::of(path) == *kind,
-        Seen::Listed(digest) if look == Look::Entries => {
-            typed_list(path).is_ok_and(|(_, now)| now == *digest)
-        }
         Seen::Listed(digest) => list(path).is_ok_and(|(_, now)| now == *digest),
+        Seen::Entries {
+            observation,
+            digest,
+        } => match fs::metadata(path) {
+            Err(_) => false,
+            Ok(meta) => {
+                let stat = Stat::of(&meta);
+                if observation.holds_for(&stat) {
+                    true
+                } else if typed_list(path).is_ok_and(|(_, listed)| listed == *digest) {
+                    *observation = Observation::new(stat, now);
+                    true
+                } else {
+                    false
+                }
+            }
+        },
         Seen::Read {
             observation,
             digest,
@@ -388,6 +454,8 @@ fn typed_list(path: &Path) -> io::Result<(Vec<(PathBuf, Kind)>, Digest)> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[test]
@@ -420,6 +488,56 @@ mod tests {
             "every frontend reads the listing the check started with"
         );
         assert_eq!(inputs.changed(), Some(tmp.path().to_path_buf()));
+    }
+
+    /// What a check that started well after `dir`'s last change listed of it: its `stat`
+    /// vouches for what was listed.
+    fn listed_long_after(dir: &Path, entries: Listing) -> Inputs {
+        let stat = Stat::of(&fs::metadata(dir).unwrap());
+        let later = Timestamp::now() + Duration::from_secs(10);
+        let previous = Inputs::new();
+        let listed = Listed {
+            observation: Observation::new(stat, later),
+            digest: Digest::of_bytes(b"what was listed"),
+            entries,
+        };
+        lock(&previous.listed).insert(dir.to_path_buf(), listed);
+        previous
+    }
+
+    #[test]
+    fn a_directory_its_stat_vouches_for_is_not_listed_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("a"), "").unwrap();
+        // Not what's in it: it can only be what was listed before.
+        let before: Listing = vec![(tmp.path().join("listed before"), Kind::File)].into();
+        let previous = listed_long_after(tmp.path(), Arc::clone(&before));
+        let inputs = Inputs::after(&previous);
+        assert_eq!(inputs.entries(tmp.path()).unwrap(), before);
+        assert_eq!(inputs.changed(), None, "and its stat vouches for it again");
+    }
+
+    #[test]
+    fn a_directory_changed_since_it_was_listed_is_listed_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("a"), "").unwrap();
+        let before: Listing = vec![(tmp.path().join("a"), Kind::File)].into();
+        let previous = listed_long_after(tmp.path(), before);
+        fs::write(tmp.path().join("b"), "").unwrap();
+        // Its time put back, as a tool may: its ctime still changed.
+        let past = std::time::UNIX_EPOCH + Duration::from_secs(1_000_000);
+        fs::File::open(tmp.path())
+            .unwrap()
+            .set_modified(past)
+            .unwrap();
+        let inputs = Inputs::after(&previous);
+        assert_eq!(
+            &*inputs.entries(tmp.path()).unwrap(),
+            [
+                (tmp.path().join("a"), Kind::File),
+                (tmp.path().join("b"), Kind::File)
+            ]
+        );
     }
 
     #[test]

@@ -45,6 +45,7 @@ TARGETS = [
     ("fzf", "src/terminal.go"),
     ("gson", "gson/src/main/java/com/google/gson/Gson.java"),
     ("httpx", "httpx/_client.py"),
+    ("django", "django/utils/text.py"),
 ]
 
 # A comment in each language, appended by an edit.

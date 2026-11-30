@@ -183,10 +183,14 @@ impl Project {
             });
         }
         state.checking = true;
+        // What the last check listed of the project, and the next one needn't list again.
+        let inputs = state
+            .kept
+            .as_ref()
+            .map_or_else(Inputs::new, |kept| Inputs::after(&kept.inputs));
         drop(state);
         let checking = Checking(self);
 
-        let inputs = Inputs::new();
         let rust_analyzer = locked(&self.rust_analyzer).clone();
         let result = anvil_check::Project::open(&self.root, &inputs).and_then(|mut project| {
             project.rust_analyzer = rust_analyzer;
