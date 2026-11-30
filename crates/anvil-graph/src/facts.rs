@@ -202,10 +202,19 @@ pub struct CoreFacts {
     pub cycles: Vec<Cycle>,
 }
 
-/// The core relations made of references. On a large graph they're most of the time
-/// [`core_facts`] takes (zed's 1.6 million references), so [`core_facts_of`] skips those
-/// no rule reads.
-pub const REFERENCE_RELATIONS: &[&str] = &["ref", "fan_in", "dep", "scc", "scc_member"];
+/// The core relations derived only when they're read: a row per symbol and ancestor, per
+/// symbol in a module, or per reference. On a large graph they're most of the time
+/// [`core_facts`] takes (zed's 1.6 million references, Django's 255,000 ancestors), so
+/// [`core_facts_of`] skips those no rule reads.
+pub const ON_DEMAND_RELATIONS: &[&str] = &[
+    "within",
+    "module_of",
+    "ref",
+    "fan_in",
+    "dep",
+    "scc",
+    "scc_member",
+];
 
 /// Computes the core relations of `graph`.
 #[must_use]
@@ -213,7 +222,7 @@ pub fn core_facts(graph: &Graph) -> CoreFacts {
     core_facts_of(graph, &|_| true)
 }
 
-/// Computes the core relations of `graph`, but of [`REFERENCE_RELATIONS`] only those
+/// Computes the core relations of `graph`, but of [`ON_DEMAND_RELATIONS`] only those
 /// `wanted`.
 #[must_use]
 pub fn core_facts_of(graph: &Graph, wanted: &dyn Fn(&str) -> bool) -> CoreFacts {
@@ -227,8 +236,6 @@ pub fn core_facts_of(graph: &Graph, wanted: &dyn Fn(&str) -> bool) -> CoreFacts 
 
     let mut symbols = Vec::with_capacity(graph.len());
     let mut parents = Vec::with_capacity(graph.len());
-    let mut within = Vec::with_capacity(graph.len() * 4);
-    let mut module_of = Vec::with_capacity(graph.len());
     let mut defined_at = Vec::with_capacity(graph.len());
     for (ix, symbol) in graph.symbols() {
         symbols.push(vec![
@@ -238,14 +245,6 @@ pub fn core_facts_of(graph: &Graph, wanted: &dyn Fn(&str) -> bool) -> CoreFacts 
         ]);
         if let Some(parent) = symbol.parent {
             parents.push(vec![id(ix), id(parent)]);
-        }
-        for ancestor in graph.ancestors(ix) {
-            within.push(vec![id(ix), id(ancestor)]);
-        }
-        if !graph.is_external(ix)
-            && let Some(module) = graph.module_of(ix)
-        {
-            module_of.push(vec![id(ix), id(module)]);
         }
         if let Some(location) = &symbol.location {
             defined_at.push(vec![
@@ -257,9 +256,23 @@ pub fn core_facts_of(graph: &Graph, wanted: &dyn Fn(&str) -> bool) -> CoreFacts 
     }
     facts.extend_relation("symbol", symbols);
     facts.extend_relation("parent", parents);
-    facts.extend_relation("within", within);
-    facts.extend_relation("module_of", module_of);
     facts.extend_relation("defined_at", defined_at);
+    if wanted("within") {
+        let within = graph
+            .symbols()
+            .flat_map(|(ix, _)| graph.ancestors(ix).map(move |ancestor| (ix, ancestor)))
+            .map(|(ix, ancestor)| vec![id(ix), id(ancestor)])
+            .collect();
+        facts.extend_relation("within", within);
+    }
+    if wanted("module_of") {
+        let module_of = graph
+            .symbols()
+            .filter(|&(ix, _)| !graph.is_external(ix))
+            .filter_map(|(ix, _)| Some(vec![id(ix), id(graph.module_of(ix)?)]))
+            .collect();
+        facts.extend_relation("module_of", module_of);
+    }
 
     if wanted("ref") || wanted("fan_in") {
         reference_facts(graph, &id, &mut atoms, &mut facts, wanted);

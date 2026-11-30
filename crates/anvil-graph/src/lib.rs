@@ -19,7 +19,7 @@ mod scc;
 mod words;
 
 pub use facts::{
-    Atoms, CORE_RELATIONS, CoreFacts, FactSet, FactValue, REFERENCE_RELATIONS, core_facts,
+    Atoms, CORE_RELATIONS, CoreFacts, FactSet, FactValue, ON_DEMAND_RELATIONS, core_facts,
     core_facts_of,
 };
 pub use graph::{Graph, Location, NewSymbol, RefKind, Reference, Symbol, SymbolIx, SymbolKind};

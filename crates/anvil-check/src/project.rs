@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anvil_cache::{FileCache, Home, Inputs, Memories};
-use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
+use anvil_graph::{FactSet, Graph, ON_DEMAND_RELATIONS, core_facts_of};
 use anvil_lang::Frontend;
 use anvil_lang_csharp::CSharp;
 use anvil_lang_python::Python;
@@ -318,7 +318,7 @@ impl Project {
     pub fn analyze_all(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Analysis, Error> {
         let running = self.running();
         let mut wanted = self.wanted_for(&running);
-        wanted.references = REFERENCE_RELATIONS.to_vec();
+        wanted.core = ON_DEMAND_RELATIONS.to_vec();
         wanted.rust = anvil_lang_rust::Wanted::all();
         self.analyze_tree(&self.root, cache, inputs, &wanted)
     }
@@ -346,7 +346,7 @@ impl Project {
         Wanted {
             types: reads(rules, types::RELATION),
             rust: anvil_lang_rust::Wanted::only(|relation| reads(rules, relation)),
-            references: of_references(|relation| reads(rules, relation)),
+            core: on_demand(|relation| reads(rules, relation)),
             files: FileRules::of(&self.running()),
         }
     }
@@ -410,7 +410,7 @@ impl Project {
             checked.extend(summarized.checked);
         }
         stages.time("derive", || {
-            let wanted = |relation: &str| wanted.references.contains(&relation);
+            let wanted = |relation: &str| wanted.core.contains(&relation);
             facts.extend(core_facts_of(&graph, &wanted).facts);
         });
         let mut db = None;
@@ -822,9 +822,9 @@ struct Wanted<'r> {
     types: bool,
     /// The Rust relations that are read.
     rust: anvil_lang_rust::Wanted,
-    /// Those of the core relations made of references that are read: deriving all of them
+    /// Those of the core relations derived on demand that are read: deriving all of them
     /// is most of deriving the core facts of a large graph.
-    references: Vec<&'static str>,
+    core: Vec<&'static str>,
     /// The rules that check each file, with its syntax.
     files: FileRules<'r>,
 }
@@ -945,9 +945,9 @@ fn reads(rules: &[&Rule], relation: &str) -> bool {
         .any(|read| read == relation)
 }
 
-/// Those of [`REFERENCE_RELATIONS`] that are `read`.
-fn of_references(read: impl Fn(&str) -> bool) -> Vec<&'static str> {
-    REFERENCE_RELATIONS
+/// Those of [`ON_DEMAND_RELATIONS`] that are `read`.
+fn on_demand(read: impl Fn(&str) -> bool) -> Vec<&'static str> {
+    ON_DEMAND_RELATIONS
         .iter()
         .copied()
         .filter(|&relation| read(relation))
