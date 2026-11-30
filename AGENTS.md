@@ -24,6 +24,12 @@ A body says why. Run `cargo fmt` before committing.
   Every threshold, list of names, exemption and "should" is in a `.dl` file.
   A `sites.scm` constrains a tree's shape, never its text: no `#eq?`,
   `#match?` or `#any-of?` (a test checks it).
+- Nor a definition (RFD0023). A frontend records where things are written
+  (each construct's and comment's lines, how constructs nest and in which
+  field) and counts of what's written. Which kinds nest, which comment leads
+  which code, what a pattern of calls means and which lines count are
+  Datalog, in the pack that needs them. A relation's documentation says
+  what's written, and names no incumbent's lint.
 - A rule in a language's pack ships only if anvil does that job as well as or
   better than the language's incumbent tool (golangci-lint, PMD, Clippy,
   ESLint, SwiftLint, Ruff), measured on a real project with the incumbent's
