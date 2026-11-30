@@ -1,10 +1,13 @@
-% Each `unsafe` block and `unsafe impl` says why it's sound in a `// SAFETY:` comment on
-% its line or in the comments right above it, or right above the statement it's part of
-% or that one's attributes, as clippy's `undocumented_unsafe_blocks` reads them.
+% Each `unsafe` block and `unsafe impl` says why it's sound in a `// SAFETY:` comment,
+% as clippy's `undocumented_unsafe_blocks` reads them: anywhere in the comments right above
+% it or the statement it's part of, or starting the comment after code on the line above
+% or the one its block opens with.
 %
 % desloppify: "Unsafe block or impl without nearby rationale". leonardomso/rust-skills
 % unsafe-safety-comment. awesome-copilot: "Avoid `unsafe` unless required and fully
 % documented".
-explained(U) :- rust:syntax_part(U, comment, _, Text, _), matchesRegex(Text, "(?i)safety").
+explained(U) :- rust:syntax_part(U, comment, _, Text, _), matchesRegex(Text, "(?i)safety:").
+explained(U) :- rust:syntax_part(U, trailing, _, Text, _), matchesRegex(Text, "(?i)^safety:").
+explained(U) :- rust:syntax_part(U, opening, _, Text, _), matchesRegex(Text, "(?i)^safety:").
 found(File, Line) :- rust:syntax(U, _, "unsafe", File, Line), !explained(U).
 found(File, Line)

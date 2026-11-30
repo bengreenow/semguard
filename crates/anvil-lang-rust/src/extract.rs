@@ -1,6 +1,6 @@
 //! One file's bytes to its [`FileSummary`], with `syn`.
 
-use proc_macro2::{Span, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use rustc_hash::FxHashSet;
 use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
@@ -9,7 +9,7 @@ use syn::visit::{self, Visit};
 use syn::spanned::Spanned;
 
 use crate::body;
-use crate::safety::{Statement, Unsafe};
+use crate::safety::{Floors, Statement, Unsafe};
 use crate::summary::{
     FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, Part,
     PathKind, PathRef, RustPath, Scope, SyntaxKind, SyntaxSite, Use, UseKind, Visibility,
@@ -34,7 +34,7 @@ pub fn summarize(source: &[u8]) -> FileSummary {
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
             summary.comments = crate::comments::comments(text);
-            crate::safety::leading_comments(&mut summary, &unsafe_code);
+            crate::safety::leading_comments(&mut summary, text, &unsafe_code);
             summary.interface = Some(crate::resolve::interface(&summary));
             summary
         }
@@ -86,6 +86,8 @@ struct Extractor<'t> {
     /// The statement or item the expression being visited is part of, if any: the
     /// comments above it also lead an `unsafe` block in it.
     statement: Option<Statement>,
+    /// How far up the comments that lead the `unsafe` code being visited may be.
+    floors: Floors,
 }
 
 fn path_string(path: &syn::Path) -> String {
@@ -212,6 +214,7 @@ impl<'t> Extractor<'t> {
             open: Vec::new(),
             unsafe_code: Vec::new(),
             statement: None,
+            floors: Floors::default(),
         }
     }
 
@@ -220,6 +223,22 @@ impl<'t> Extractor<'t> {
         let outer = std::mem::replace(&mut self.statement, statement);
         visit(self);
         self.statement = outer;
+    }
+
+    /// Visits what `visit` visits under `floors`.
+    fn floored(&mut self, floors: Floors, visit: impl FnOnce(&mut Self)) {
+        let outer = std::mem::replace(&mut self.floors, floors);
+        visit(self);
+        self.floors = outer;
+    }
+
+    /// Visits the items of a module that starts at `starts`, or of a file.
+    fn module_items(&mut self, items: &[syn::Item], starts: Option<Span>) {
+        let mut floors = Floors::module(starts);
+        for item in items {
+            self.floored(floors, |this| this.visit_item(item));
+            floors = floors.after(item);
+        }
     }
 
     fn scope(&self) -> Scope {
@@ -316,11 +335,14 @@ impl<'t> Extractor<'t> {
 
     fn function(&mut self, ix: ItemIx, sig: &syn::Signature, body: Option<&syn::Block>) {
         self.summary.functions.push(body::function(ix, sig, body));
-        self.inside(ix, locals(sig, body), |this| {
-            this.visit_signature(sig);
-            if let Some(body) = body {
-                this.visit_block(body);
-            }
+        let floors = self.floors.within(sig.fn_token.span);
+        self.floored(floors, |this| {
+            this.inside(ix, locals(sig, body), |this| {
+                this.visit_signature(sig);
+                if let Some(body) = body {
+                    this.visit_block(body);
+                }
+            });
         });
     }
 
@@ -497,6 +519,18 @@ fn declared<'a>(
 }
 
 impl<'ast> Visit<'ast> for Extractor<'_> {
+    fn visit_file(&mut self, file: &'ast syn::File) {
+        for attr in &file.attrs {
+            self.visit_attribute(attr);
+        }
+        self.module_items(&file.items, None);
+    }
+
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        let floors = self.floors.block(block.brace_token.span.open());
+        self.floored(floors, |this| visit::visit_block(this, block));
+    }
+
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
         let kind = if item.content.is_some() {
             ItemKind::InlineModule
@@ -506,9 +540,7 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
         let ix = self.add_item(declared(&item.ident, kind, &item.vis), &item.attrs);
         if let Some((_, items)) = &item.content {
             self.inside(ix, FxHashSet::default(), |this| {
-                for item in items {
-                    this.visit_item(item);
-                }
+                this.module_items(items, Some(item.mod_token.span));
             });
         }
     }
@@ -580,9 +612,12 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             for bound in &item.supertraits {
                 this.visit_type_param_bound(bound);
             }
-            for trait_item in &item.items {
-                this.trait_item(trait_item, &item.vis);
-            }
+            let floors = this.floors.within(item.trait_token.span);
+            this.floored(floors, |this| {
+                for trait_item in &item.items {
+                    this.trait_item(trait_item, &item.vis);
+                }
+            });
         });
     }
 
@@ -618,9 +653,8 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             self.scopes.push(ix);
             let site = self.site(SyntaxKind::Unsafe, token.span, vec![of]);
             self.scopes.pop();
-            let statement = Statement::of_item(&item.attrs, token.span);
             self.unsafe_code
-                .push(Unsafe::new(site, token.span, Some(statement)));
+                .push(Unsafe::item(site, token.span, &item.attrs, self.floors));
         }
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
@@ -635,9 +669,12 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
                 }
                 None => this.visit_type(&item.self_ty),
             }
-            for impl_item in &item.items {
-                this.impl_item(impl_item);
-            }
+            let floors = this.floors.within(item.impl_token.span);
+            this.floored(floors, |this| {
+                for impl_item in &item.items {
+                    this.impl_item(impl_item);
+                }
+            });
         });
     }
 
@@ -684,10 +721,14 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
     fn visit_item_macro(&mut self, item: &'ast syn::ItemMacro) {
         match &item.ident {
             Some(name) => {
-                self.add_item(
+                let ix = self.add_item(
                     declared(name, ItemKind::Macro, &syn::Visibility::Inherited),
                     &item.attrs,
                 );
+                let floors = Floors::macro_rules(item.mac.path.span());
+                self.inside(ix, FxHashSet::default(), |this| {
+                    this.unsafe_in_transcribers(item.mac.tokens.clone(), floors);
+                });
             }
             None => self.visit_macro(&item.mac),
         }
@@ -772,7 +813,11 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
     fn visit_expr_struct(&mut self, expr: &'ast syn::ExprStruct) {
         self.qualified(expr.qself.as_ref(), &expr.path, PathKind::Value);
         for field in &expr.fields {
-            self.visit_expr(&field.expr);
+            // A field isn't an expression: clippy reads above what's in it, not above its
+            // statement.
+            self.in_statement(Statement::of_expr(&field.expr), |this| {
+                this.visit_expr(&field.expr);
+            });
         }
         if let Some(rest) = &expr.rest {
             let base = self.part("base", expr_kind(rest), &**rest, 0);
@@ -869,7 +914,7 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
         let of = self.part("of", "block", &expr.block, expr.block.stmts.len());
         let site = self.site(SyntaxKind::Unsafe, expr.unsafe_token.span, vec![of]);
         self.unsafe_code
-            .push(Unsafe::new(site, expr.unsafe_token.span, self.statement));
+            .push(Unsafe::block(site, expr, self.statement, self.floors));
         self.within(site, |this| visit::visit_expr_unsafe(this, expr));
     }
 
@@ -933,15 +978,64 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
 }
 
 impl Extractor<'_> {
+    /// The `unsafe` code in what a `macro_rules!` written as `tokens` expands to: in each
+    /// group after a `=>`.
+    fn unsafe_in_transcribers(&mut self, tokens: TokenStream, floors: Floors) {
+        let trees: Vec<TokenTree> = tokens.into_iter().collect();
+        for (at, tree) in trees.iter().enumerate().skip(2) {
+            let arrow = matches!(
+                (&trees[at - 2], &trees[at - 1]),
+                (TokenTree::Punct(eq), TokenTree::Punct(gt)) if eq.as_char() == '=' && gt.as_char() == '>'
+            );
+            if let (true, TokenTree::Group(transcriber)) = (arrow, tree) {
+                self.unsafe_in_tokens(transcriber.stream(), floors);
+            }
+        }
+    }
+
+    /// Each `unsafe` block and `unsafe impl` written in `tokens`, which aren't parsed.
+    fn unsafe_in_tokens(&mut self, tokens: TokenStream, floors: Floors) {
+        let trees: Vec<TokenTree> = tokens.into_iter().collect();
+        for (at, tree) in trees.iter().enumerate() {
+            let brace = match (tree, trees.get(at + 1)) {
+                (TokenTree::Group(group), _) => {
+                    self.unsafe_in_tokens(group.stream(), floors);
+                    continue;
+                }
+                (TokenTree::Ident(token), Some(TokenTree::Group(block)))
+                    if token == "unsafe" && block.delimiter() == Delimiter::Brace =>
+                {
+                    Some(block)
+                }
+                (TokenTree::Ident(token), Some(TokenTree::Ident(next)))
+                    if token == "unsafe" && next == "impl" =>
+                {
+                    None
+                }
+                _ => continue,
+            };
+            let of = match brace {
+                Some(block) => self.part("of", "block", block, 0),
+                None => self.part("of", "impl", tree, 0),
+            };
+            let site = self.site(SyntaxKind::Unsafe, tree.span(), vec![of]);
+            let opens = brace.map(proc_macro2::Group::span_open);
+            self.unsafe_code
+                .push(Unsafe::in_tokens(site, tree.span(), opens, floors));
+        }
+    }
+
     fn macro_arguments(&mut self, mac: &syn::Macro) {
         self.record(&mac.path, PathKind::Macro);
-        match Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
-            Ok(args) => {
-                for arg in &args {
-                    self.visit_expr(arg);
-                }
+        let parsed =
+            Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(mac.tokens.clone());
+        if let Ok(args) = parsed {
+            for arg in &args {
+                self.visit_expr(arg);
             }
-            Err(_) => self.scan_tokens(mac.tokens.clone()),
+        } else {
+            self.scan_tokens(mac.tokens.clone());
+            self.unsafe_in_tokens(mac.tokens.clone(), self.floors);
         }
     }
 }
@@ -1184,7 +1278,7 @@ mod tests {
     }
 
     #[test]
-    fn unsafe_has_the_comments_on_its_line_and_right_above_it() {
+    fn unsafe_has_the_comments_right_above_its_line_and_opening_it() {
         let found = syntax(
             "fn f() {\n\
              // SAFETY: the pointer is\n\
@@ -1194,14 +1288,19 @@ mod tests {
              \n\
              let b = unsafe { g() };\n\
              let c = unsafe { g() }; // SAFETY: as above.\n\
+             let d = unsafe {\n\
+             // SAFETY: as above.\n\
+             g()\n\
+             };\n\
              }",
         );
         assert_eq!(
             found,
             [
                 "unsafe@4 of=block:{ g() }/1 comment=comment:valid for the call./0 comment=comment:SAFETY: the pointer is/0",
-                "unsafe@7 of=block:{ g() }/1",
-                "unsafe@8 of=block:{ g() }/1 comment=comment:SAFETY: as above./0",
+                "unsafe@7 of=block:{ g() }/1 comment=comment:Something else./0",
+                "unsafe@8 of=block:{ g() }/1",
+                "unsafe@9 of=block:/1 trailing=comment:SAFETY: as above./0 opening=comment:SAFETY: as above./0",
             ]
         );
     }

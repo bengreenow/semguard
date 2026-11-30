@@ -65,13 +65,15 @@ pub fn comments(text: &str) -> Vec<Comment> {
 }
 
 /// Where a comment is, and its kind.
-struct Span {
-    start: usize,
-    end: usize,
+pub(crate) struct Span {
+    pub(crate) start: usize,
+    /// Past its last byte: a line comment's newline isn't in it.
+    pub(crate) end: usize,
     kind: CommentKind,
 }
 
-fn spans(bytes: &[u8]) -> Vec<Span> {
+/// Each comment in `bytes`, in order, as [`comments`] finds them.
+pub(crate) fn spans(bytes: &[u8]) -> Vec<Span> {
     let mut found = Vec::new();
     let mut at = 0;
     while at < bytes.len() {

@@ -336,3 +336,159 @@ pub fn orders_text() -> String {
     );
     text
 }
+
+/// fine: a blank line between the comment and the block.
+pub fn orders_spaced() -> u32 {
+    // SAFETY: ORDERS is only written before any thread starts.
+
+    unsafe { ORDERS }
+}
+
+/// fine: the comment opens the block.
+pub fn orders_inside() -> u32 {
+    unsafe {
+        // SAFETY: ORDERS is only written before any thread starts.
+        ORDERS
+    }
+}
+
+pub fn orders_after() -> u32 {
+    unsafe { ORDERS } // SAFETY: ORDERS is only written before any thread starts.
+}
+
+pub fn orders_without_colon() -> u32 {
+    // SAFETY ORDERS is only written before any thread starts.
+    unsafe { ORDERS }
+}
+
+pub fn orders_said_later() -> u32 {
+    unsafe {
+        // Reads them; SAFETY: ORDERS is only written before any thread starts.
+        ORDERS
+    }
+}
+
+/// fine: the comment is above the line the block is on.
+pub fn orders_compared() -> bool {
+    // SAFETY: ORDERS is only written before any thread starts.
+    if unsafe { ORDERS } == 0 { true } else { false }
+}
+
+/// fine: a comment after code, on the line above, that starts with it.
+pub fn orders_noted() -> u32 {
+    let base = 1; // SAFETY: ORDERS is only written before any thread starts.
+    unsafe { ORDERS + base }
+}
+
+pub fn orders_noted_later() -> u32 {
+    let base = 1; // Adds one; SAFETY: ORDERS is only written before any thread starts.
+    unsafe { ORDERS + base }
+}
+
+// SAFETY: ORDERS is only written before any thread starts.
+pub fn orders_in_one_line() -> u32 { unsafe { ORDERS } }
+
+#[derive(Debug)]
+pub struct Tally {
+    pub orders: u32,
+}
+
+pub fn orders_tallied() -> Tally {
+    // SAFETY: ORDERS is only written before any thread starts.
+    let tally = Tally {
+        orders: unsafe { ORDERS },
+    };
+    tally
+}
+
+#[derive(Debug)]
+pub struct Ledger(pub *const u32);
+// SAFETY: a Ledger only reads what it points to.
+unsafe impl Send for Ledger {}
+
+struct Journal(*const u32); // SAFETY: a Journal only reads what it points to.
+unsafe impl Send for Journal {}
+
+#[derive(Debug)]
+pub struct Register(pub *const u32);
+/// ```
+/// // SAFETY: an example, about other code.
+/// ```
+unsafe impl Send for Register {}
+
+pub fn orders_assigned_below() -> u32 {
+    let mut orders = 0;
+    // SAFETY: ORDERS is only written before any thread starts.
+    orders
+        = unsafe { ORDERS };
+    orders
+}
+
+pub fn ledger_in_a_function() { // SAFETY: a Local only reads what it points to.
+    unsafe impl Send for Local {}
+    struct Local(*const u32);
+}
+
+#[derive(Debug)]
+pub struct Rate;
+
+impl Rate { // SAFETY: a u32 is a u32.
+    pub const ONE: u32 = unsafe { core::mem::transmute::<u32, u32>(1) };
+}
+
+pub trait Rated { // SAFETY: a u32 is a u32.
+    const ONE: u32 = unsafe { core::mem::transmute::<u32, u32>(1) };
+}
+
+macro_rules! orders_reader {
+    ($name:ident) => {
+        pub fn $name() -> u32 {
+            // SAFETY: ORDERS is only written before any thread starts.
+            unsafe { ORDERS }
+        }
+    };
+}
+
+orders_reader!(orders_read_by_a_macro);
+
+// SAFETY: only what the macro writes can say why.
+macro_rules! sendable {
+    ($name:ident) => {
+        unsafe impl Send for $name {}
+    };
+}
+
+#[derive(Debug)]
+pub struct Batch(pub *const u32);
+sendable!(Batch);
+
+macro_rules! as_written {
+    ($($item:item)*) => {
+        $($item)*
+    };
+}
+
+as_written! {
+    pub fn orders_as_written() -> u32 {
+        unsafe { ORDERS }
+    }
+
+    pub fn orders_as_written_explained() -> u32 {
+        // SAFETY: ORDERS is only written before any thread starts.
+        unsafe { ORDERS }
+    }
+
+    pub fn orders_as_written_inside() -> u32 {
+        unsafe {
+            // SAFETY: ORDERS is only written before any thread starts.
+            ORDERS
+        }
+    }
+}
+
+// SAFETY: only what the macro writes can say why.
+macro_rules! sendable_in_a_line { ($name:ident) => { unsafe impl Send for $name {} }; }
+
+#[derive(Debug)]
+pub struct Parcel(pub *const u32);
+sendable_in_a_line!(Parcel);
