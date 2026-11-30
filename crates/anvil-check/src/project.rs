@@ -104,8 +104,15 @@ pub struct Project {
 pub struct Stages(Vec<(String, Duration)>);
 
 impl Stages {
+    /// Adds `took` to the stage `stage`: a stage run more than once in a check, as each
+    /// language saves its cache, took as long as its runs together.
     fn push(&mut self, stage: impl Into<String>, took: Duration) {
-        self.0.push((stage.into(), took));
+        let stage = stage.into();
+        if let Some((_, total)) = self.0.iter_mut().find(|(name, _)| *name == stage) {
+            *total += took;
+        } else {
+            self.0.push((stage, took));
+        }
     }
 
     /// Runs `f` as the stage `stage`.
@@ -1014,5 +1021,25 @@ impl Visit for FileFacts<'_> {
 
     fn visit<F: Summarizes>(self) -> Self::Output {
         summarized_file_facts::<F>(self.path, self.full, self.inputs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stage_run_twice_took_as_long_as_both_runs_where_it_first_ran() {
+        let mut stages = Stages::default();
+        stages.push("cache.save", Duration::from_millis(2));
+        stages.push("derive", Duration::from_millis(5));
+        stages.push("cache.save", Duration::from_millis(3));
+        assert_eq!(
+            stages.iter().collect::<Vec<_>>(),
+            [
+                ("cache.save", Duration::from_millis(5)),
+                ("derive", Duration::from_millis(5))
+            ]
+        );
     }
 }
