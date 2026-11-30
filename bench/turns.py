@@ -12,7 +12,8 @@ edits (TARGETS below). For each target it records:
 - cold: `check --no-cache` in its own process, every file parsed;
 - edit: through each build's own warm server (its own ANVIL_HOME), asked at once after
   one line is appended to the target's file: the request checks;
-- reused: through the warm server, nothing changed: a reused report.
+- reused: through the warm server, nothing changed: a reused report;
+- the resident memory of each build's server, once it's done.
 
 Each build reads its own copy of the target (an APFS clone), so one build's server never
 sees, and starts checking, the other's edit.
@@ -65,6 +66,16 @@ def violations(report):
     )
 
 
+def server_rss_kib(anvil, root, env):
+    """The resident memory of the build's server, from `anvil server status`'s pid."""
+    status = subprocess.run([anvil, "server", "status"], cwd=root, env=env, capture_output=True, text=True).stdout
+    pid = status.split("pid ", 1)[1].split(",", 1)[0] if "pid " in status else None
+    if pid is None:
+        return None
+    rss = subprocess.run(["ps", "-o", "rss=", "-p", pid], capture_output=True, text=True).stdout.strip()
+    return int(rss) if rss else None
+
+
 def git(*args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True).stdout.strip()
 
@@ -90,7 +101,7 @@ def main():
         "machine": platform.machine(),
         "load_before": os.getloadavg(),
         "runs": options.runs,
-        "builds": {name: {"path": path, "version": subprocess.run([path, "--version"], capture_output=True, text=True).stdout.strip()} for name, path in builds.items()},
+        "builds": {name: {"path": path.replace(os.path.expanduser("~"), "~"), "version": subprocess.run([path, "--version"], capture_output=True, text=True).stdout.strip()} for name, path in builds.items()},
         "targets": {},
     }
     stamp = started_at.strftime("%Y-%m-%dT%H-%M-%SZ")
@@ -169,6 +180,7 @@ def main():
                 return {"wall_ms": wall, "answer": server.get("answer"), "took_ms": server.get("took_ms")}
 
             entry["reused"] = alternately(reused)
+            entry["server_rss_kib"] = {name: server_rss_kib(builds[name], roots[name], environment(name, "on")) for name in builds}
             for name, anvil in builds.items():
                 subprocess.run([anvil, "server", "stop"], cwd=roots[name], env=environment(name, "on"), capture_output=True)
                 shutil.rmtree(roots[name], ignore_errors=True)
@@ -177,6 +189,7 @@ def main():
             for point in ("cold", "edit", "reused"):
                 medians = {name: statistics.median(s["wall_ms"] for s in entry[point][name]) for name in builds}
                 print(f"   {point:<12} base {medians['base']:8.1f} ms   new {medians['new']:8.1f} ms", flush=True)
+            print(f"   server rss   base {entry['server_rss_kib']['base']} KiB   new {entry['server_rss_kib']['new']} KiB", flush=True)
             results["load_after"] = os.getloadavg()
             with open(out, "w") as file:
                 json.dump(results, file, indent=1)
