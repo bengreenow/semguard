@@ -15,17 +15,27 @@ pub fn decls(path: &str, decls: &[Decl]) -> Vec<String> {
     let mut taken: FxHashMap<String, u32> = FxHashMap::default();
     let mut ids: Vec<String> = Vec::with_capacity(decls.len());
     for decl in decls {
-        let base = match decl.parent {
-            Some(parent) => format!("{}.{}", ids[parent as usize], decl.name),
-            None => format!("{path}#{}", decl.name),
+        // Joined by hand: a project places every declaration on every check.
+        let (outer, separator) = match decl.parent {
+            Some(parent) => (ids[parent as usize].as_str(), '.'),
+            None => (path, '#'),
         };
-        let seen = taken.entry(base.clone()).or_insert(0);
-        *seen += 1;
-        ids.push(if *seen == 1 {
-            base
+        let mut id = String::with_capacity(outer.len() + 1 + decl.name.len());
+        id.push_str(outer);
+        id.push(separator);
+        id.push_str(&decl.name);
+        let seen = if let Some(seen) = taken.get_mut(id.as_str()) {
+            *seen += 1;
+            *seen
         } else {
-            format!("{base} #{seen}")
-        });
+            taken.insert(id.clone(), 1);
+            1
+        };
+        if seen > 1 {
+            id.push_str(" #");
+            id.push_str(&seen.to_string());
+        }
+        ids.push(id);
     }
     ids
 }

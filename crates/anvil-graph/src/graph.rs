@@ -174,9 +174,21 @@ impl Graph {
     /// Adds a symbol. An id already taken gets ` #2`, ` #3`... appended, so two items
     /// the frontend can't tell apart (`cfg` variants of one function) both stay.
     pub fn add(&mut self, symbol: NewSymbol) -> SymbolIx {
-        let id: Arc<str> = self.unique_id(symbol.id).into();
         let ix = SymbolIx(u32::try_from(self.symbols.len()).expect("fewer than 2^32 symbols"));
-        self.by_id.insert(Arc::clone(&id), ix);
+        // One lookup for an id not taken yet, as nearly every one is.
+        let id: Arc<str> = match self.by_id.entry(symbol.id.into()) {
+            std::collections::hash_map::Entry::Vacant(vacant) => {
+                let id = Arc::clone(vacant.key());
+                vacant.insert(ix);
+                id
+            }
+            std::collections::hash_map::Entry::Occupied(taken) => {
+                let taken = taken.key().to_string();
+                let id: Arc<str> = self.unique_id(taken).into();
+                self.by_id.insert(Arc::clone(&id), ix);
+                id
+            }
+        };
         self.symbols.push(Symbol {
             id,
             kind: symbol.kind,

@@ -391,7 +391,12 @@ fn place<S: Scopes>(
             None => scopes.top_level(index, file, decl, family, ix),
         }
         if decl.kind == DeclKind::Method {
-            index.methods.entry(decl.name.clone()).or_default().push(ix);
+            match index.methods.get_mut(decl.name.as_str()) {
+                Some(methods) => methods.push(ix),
+                None => {
+                    index.methods.insert(decl.name.clone(), vec![ix]);
+                }
+            }
         }
         keys.push(key);
         families.push(family);
