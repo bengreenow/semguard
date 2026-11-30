@@ -12,7 +12,7 @@ structure_unit(M) :- structure_module(M), !symbol(M, file, _).
 % Where a module is: where it's declared, or a directory's first file by name.
 structure_file_in(M, File) :- symbol(M, directory, _), parent(F, M), defined_at(F, File, _).
 structure_later(M, File) :- structure_file_in(M, File), structure_file_in(M, Other), Other < File.
-structure_at(M, File, Line) :- defined_at(M, File, Line).
+structure_at(M, File, Line) :- structure_module(M), defined_at(M, File, Line).
 structure_at(M, File, 1) :- structure_file_in(M, File), !structure_later(M, File).
 
 % A type, in any language.
