@@ -1,0 +1,88 @@
+{
+ "label": "memory-reparse-fzf-mac-studio",
+ "started": "2026-11-30T17:05:54.175363+00:00",
+ "host": "Mac.localdomain",
+ "machine": "arm64",
+ "load_before": [
+  3.76025390625,
+  4.75,
+  5.17236328125
+ ],
+ "rounds": 5,
+ "target": {
+  "name": "fzf",
+  "rev": "ed173e71e44b2a5fa6264ecf232a153dee6994d0",
+  "edit": "src/terminal.go"
+ },
+ "builds": [
+  {
+   "path": "~/anvil-bench/bin/b-d5c28e9/anvil",
+   "version": "anvil 0.1.0"
+  },
+  {
+   "path": "~/anvil-bench/bin/b-3a54483/anvil",
+   "version": "anvil 0.1.0"
+  }
+ ],
+ "samples": {
+  "~/anvil-bench/bin/b-d5c28e9/anvil": [
+   {
+    "rss_mib": 91.65625,
+    "footprint_mib": 59.6,
+    "peak_footprint_mib": 64.4
+   },
+   {
+    "rss_mib": 85.828125,
+    "footprint_mib": 53.9,
+    "peak_footprint_mib": 59.8
+   },
+   {
+    "rss_mib": 84.84375,
+    "footprint_mib": 53.9,
+    "peak_footprint_mib": 57.8
+   },
+   {
+    "rss_mib": 86.625,
+    "footprint_mib": 47.5,
+    "peak_footprint_mib": 70.8
+   },
+   {
+    "rss_mib": 85.09375,
+    "footprint_mib": 48.5,
+    "peak_footprint_mib": 59.7
+   }
+  ],
+  "~/anvil-bench/bin/b-3a54483/anvil": [
+   {
+    "rss_mib": 86.140625,
+    "footprint_mib": 74.7,
+    "peak_footprint_mib": 74.8
+   },
+   {
+    "rss_mib": 91.203125,
+    "footprint_mib": 62.4,
+    "peak_footprint_mib": 62.5
+   },
+   {
+    "rss_mib": 84.859375,
+    "footprint_mib": 55.1,
+    "peak_footprint_mib": 56.9
+   },
+   {
+    "rss_mib": 87.375,
+    "footprint_mib": 57.4,
+    "peak_footprint_mib": 57.5
+   },
+   {
+    "rss_mib": 88.453125,
+    "footprint_mib": 57.1,
+    "peak_footprint_mib": 60.1
+   }
+  ]
+ },
+ "load_after": [
+  4.345703125,
+  4.74365234375,
+  5.14404296875
+ ]
+}

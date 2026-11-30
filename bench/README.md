@@ -78,6 +78,14 @@ rounds in turn, and records its physical footprint at its peak (`vmmap`):
 python3 bench/memory.py --builds <anvil>,<anvil> --target <dir>/django --edit django/utils/text.py --rounds 5 --label L
 ```
 
+`stages.py` shows where one build's edit turn goes, on the same projects: the
+median of each stage of the report's `stages_ms`, over turns that each append a
+comment to the file `turns.py` edits, through a warm server.
+
+```sh
+python3 bench/stages.py --anvil target/release/anvil --targets <dir> --label L
+```
+
 ## Against the incumbents
 
 `defects.ts` asks how long after an edit each tool reports the defect the edit

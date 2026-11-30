@@ -1,0 +1,88 @@
+{
+ "label": "memory-mimalloc-mac-studio",
+ "started": "2026-11-30T13:31:03.106473+00:00",
+ "host": "Mac.localdomain",
+ "machine": "arm64",
+ "load_before": [
+  32.42041015625,
+  15.6181640625,
+  11.19287109375
+ ],
+ "rounds": 5,
+ "target": {
+  "name": "django",
+  "rev": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+  "edit": "django/utils/text.py"
+ },
+ "builds": [
+  {
+   "path": "~/anvil-bench/bin/b-652d30b/anvil",
+   "version": "anvil 0.1.0"
+  },
+  {
+   "path": "~/anvil-bench/bin/b-0a16650/anvil",
+   "version": "anvil 0.1.0"
+  }
+ ],
+ "samples": {
+  "~/anvil-bench/bin/b-652d30b/anvil": [
+   {
+    "rss_mib": 653.453125,
+    "footprint_mib": 481.1,
+    "peak_footprint_mib": 481.3
+   },
+   {
+    "rss_mib": 591.9375,
+    "footprint_mib": 415.5,
+    "peak_footprint_mib": 415.7
+   },
+   {
+    "rss_mib": 662.359375,
+    "footprint_mib": 485.5,
+    "peak_footprint_mib": 485.6
+   },
+   {
+    "rss_mib": 665.921875,
+    "footprint_mib": 487.8,
+    "peak_footprint_mib": 487.9
+   },
+   {
+    "rss_mib": 654.390625,
+    "footprint_mib": 476.2,
+    "peak_footprint_mib": 476.3
+   }
+  ],
+  "~/anvil-bench/bin/b-0a16650/anvil": [
+   {
+    "rss_mib": 757.5625,
+    "footprint_mib": 684.8,
+    "peak_footprint_mib": 721.6
+   },
+   {
+    "rss_mib": 739.15625,
+    "footprint_mib": 662.6,
+    "peak_footprint_mib": 711.0
+   },
+   {
+    "rss_mib": 742.28125,
+    "footprint_mib": 538.7,
+    "peak_footprint_mib": 709.3
+   },
+   {
+    "rss_mib": 753.5625,
+    "footprint_mib": 576.0,
+    "peak_footprint_mib": 717.6
+   },
+   {
+    "rss_mib": 738.46875,
+    "footprint_mib": 685.6,
+    "peak_footprint_mib": 700.9
+   }
+  ]
+ },
+ "load_after": [
+  21.97705078125,
+  18.5458984375,
+  13.048828125
+ ]
+}

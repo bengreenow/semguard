@@ -1,0 +1,119 @@
+{
+ "label": "memory-rfd0022-mac-studio",
+ "started": "2026-11-30T15:59:25.898189+00:00",
+ "host": "Mac.localdomain",
+ "machine": "arm64",
+ "load_before": [
+  3.78564453125,
+  4.818359375,
+  5.7099609375
+ ],
+ "rounds": 5,
+ "target": {
+  "name": "django",
+  "rev": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+  "edit": "django/utils/text.py"
+ },
+ "builds": [
+  {
+   "path": "~/anvil-bench/bin/b-0847a38/anvil",
+   "version": "anvil 0.1.0"
+  },
+  {
+   "path": "~/anvil-bench/bin/b-a923f6e/anvil",
+   "version": "anvil 0.1.0"
+  },
+  {
+   "path": "~/anvil-bench/bin/b-f06b6d0/anvil",
+   "version": "anvil 0.1.0"
+  }
+ ],
+ "samples": {
+  "~/anvil-bench/bin/b-0847a38/anvil": [
+   {
+    "rss_mib": 650.1875,
+    "footprint_mib": 476.7,
+    "peak_footprint_mib": 476.8
+   },
+   {
+    "rss_mib": 564.859375,
+    "footprint_mib": 394.9,
+    "peak_footprint_mib": 395.0
+   },
+   {
+    "rss_mib": 563.703125,
+    "footprint_mib": 397.8,
+    "peak_footprint_mib": 397.9
+   },
+   {
+    "rss_mib": 481.078125,
+    "footprint_mib": 304.2,
+    "peak_footprint_mib": 348.1
+   },
+   {
+    "rss_mib": 567.453125,
+    "footprint_mib": 384.9,
+    "peak_footprint_mib": 385.0
+   }
+  ],
+  "~/anvil-bench/bin/b-a923f6e/anvil": [
+   {
+    "rss_mib": 641.25,
+    "footprint_mib": 468.0,
+    "peak_footprint_mib": 468.1
+   },
+   {
+    "rss_mib": 632.390625,
+    "footprint_mib": 454.0,
+    "peak_footprint_mib": 454.1
+   },
+   {
+    "rss_mib": 682.875,
+    "footprint_mib": 506.1,
+    "peak_footprint_mib": 506.3
+   },
+   {
+    "rss_mib": 641.8125,
+    "footprint_mib": 466.4,
+    "peak_footprint_mib": 466.6
+   },
+   {
+    "rss_mib": 690.765625,
+    "footprint_mib": 505.5,
+    "peak_footprint_mib": 505.6
+   }
+  ],
+  "~/anvil-bench/bin/b-f06b6d0/anvil": [
+   {
+    "rss_mib": 736.140625,
+    "footprint_mib": 679.2,
+    "peak_footprint_mib": 705.3
+   },
+   {
+    "rss_mib": 712.5,
+    "footprint_mib": 553.9,
+    "peak_footprint_mib": 684.5
+   },
+   {
+    "rss_mib": 729.515625,
+    "footprint_mib": 560.8,
+    "peak_footprint_mib": 698.4
+   },
+   {
+    "rss_mib": 740.1875,
+    "footprint_mib": 512.5,
+    "peak_footprint_mib": 704.8
+   },
+   {
+    "rss_mib": 746.265625,
+    "footprint_mib": 661.1,
+    "peak_footprint_mib": 707.4
+   }
+  ]
+ },
+ "load_after": [
+  7.46484375,
+  6.1875,
+  6.1416015625
+ ]
+}

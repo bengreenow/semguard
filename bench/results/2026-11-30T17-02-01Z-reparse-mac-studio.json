@@ -1,0 +1,1685 @@
+{
+ "label": "reparse-mac-studio",
+ "started": "2026-11-30T17:02:01.794504+00:00",
+ "host": "Mac.localdomain",
+ "machine": "arm64",
+ "load_before": [
+  3.2001953125,
+  4.595703125,
+  5.18359375
+ ],
+ "runs": 9,
+ "builds": {
+  "base": {
+   "path": "~/anvil-bench/bin/b-d5c28e9/anvil",
+   "version": "anvil 0.1.0"
+  },
+  "new": {
+   "path": "~/anvil-bench/bin/b-3a54483/anvil",
+   "version": "anvil 0.1.0"
+  }
+ },
+ "targets": {
+  "Alamofire": {
+   "rev": "d0c82bba2866cf4e62da6e7f49c2b7f0f050c9ca",
+   "edit": {
+    "base": [
+     {
+      "wall_ms": 31.5233749570325,
+      "total_ms": 23.9,
+      "answer": "checked",
+      "took_ms": 25.7
+     },
+     {
+      "wall_ms": 31.461750040762126,
+      "total_ms": 23.8,
+      "answer": "checked",
+      "took_ms": 25.6
+     },
+     {
+      "wall_ms": 30.560542014427483,
+      "total_ms": 22.7,
+      "answer": "checked",
+      "took_ms": 24.6
+     },
+     {
+      "wall_ms": 32.13083406444639,
+      "total_ms": 23.7,
+      "answer": "checked",
+      "took_ms": 25.9
+     },
+     {
+      "wall_ms": 30.4183749249205,
+      "total_ms": 22.8,
+      "answer": "checked",
+      "took_ms": 24.7
+     },
+     {
+      "wall_ms": 32.21441700588912,
+      "total_ms": 24.2,
+      "answer": "checked",
+      "took_ms": 26.3
+     },
+     {
+      "wall_ms": 32.338500022888184,
+      "total_ms": 23.5,
+      "answer": "checked",
+      "took_ms": 26.3
+     },
+     {
+      "wall_ms": 31.34674998000264,
+      "total_ms": 23.6,
+      "answer": "checked",
+      "took_ms": 25.5
+     },
+     {
+      "wall_ms": 31.45975002553314,
+      "total_ms": 23.5,
+      "answer": "checked",
+      "took_ms": 25.4
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 33.02800003439188,
+      "total_ms": 24.4,
+      "answer": "checked",
+      "took_ms": 26.5
+     },
+     {
+      "wall_ms": 26.272958028130233,
+      "total_ms": 17.8,
+      "answer": "checked",
+      "took_ms": 19.9
+     },
+     {
+      "wall_ms": 24.74408398848027,
+      "total_ms": 17.1,
+      "answer": "checked",
+      "took_ms": 18.9
+     },
+     {
+      "wall_ms": 24.691667058505118,
+      "total_ms": 16.9,
+      "answer": "checked",
+      "took_ms": 18.8
+     },
+     {
+      "wall_ms": 24.650166975334287,
+      "total_ms": 16.5,
+      "answer": "checked",
+      "took_ms": 18.6
+     },
+     {
+      "wall_ms": 26.437291991896927,
+      "total_ms": 18.5,
+      "answer": "checked",
+      "took_ms": 20.5
+     },
+     {
+      "wall_ms": 25.411374983377755,
+      "total_ms": 17.1,
+      "answer": "checked",
+      "took_ms": 19.3
+     },
+     {
+      "wall_ms": 25.457499898038805,
+      "total_ms": 17.2,
+      "answer": "checked",
+      "took_ms": 19.3
+     },
+     {
+      "wall_ms": 25.7059580180794,
+      "total_ms": 17.6,
+      "answer": "checked",
+      "took_ms": 19.7
+     }
+    ]
+   },
+   "violations": {
+    "base": 381,
+    "new": 381
+   },
+   "same_violations": true,
+   "cold": {
+    "base": [
+     {
+      "wall_ms": 88.00541702657938,
+      "total_ms": 75.4
+     },
+     {
+      "wall_ms": 101.48599999956787,
+      "total_ms": 89.5
+     },
+     {
+      "wall_ms": 86.34499995969236,
+      "total_ms": 74.5
+     },
+     {
+      "wall_ms": 89.7152089746669,
+      "total_ms": 77.0
+     },
+     {
+      "wall_ms": 94.3945839535445,
+      "total_ms": 82.4
+     },
+     {
+      "wall_ms": 88.22750009130687,
+      "total_ms": 76.0
+     },
+     {
+      "wall_ms": 88.95762509200722,
+      "total_ms": 76.7
+     },
+     {
+      "wall_ms": 87.21525000873953,
+      "total_ms": 75.5
+     },
+     {
+      "wall_ms": 86.1713340273127,
+      "total_ms": 74.2
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 97.48841705732048,
+      "total_ms": 85.4
+     },
+     {
+      "wall_ms": 95.07495793513954,
+      "total_ms": 82.9
+     },
+     {
+      "wall_ms": 94.80733401142061,
+      "total_ms": 82.6
+     },
+     {
+      "wall_ms": 92.33675000723451,
+      "total_ms": 80.2
+     },
+     {
+      "wall_ms": 92.80058299191296,
+      "total_ms": 80.3
+     },
+     {
+      "wall_ms": 86.999166989699,
+      "total_ms": 74.6
+     },
+     {
+      "wall_ms": 89.45029100868851,
+      "total_ms": 77.2
+     },
+     {
+      "wall_ms": 87.33945793937892,
+      "total_ms": 75.3
+     },
+     {
+      "wall_ms": 91.09512506984174,
+      "total_ms": 78.5
+     }
+    ]
+   },
+   "declare": {
+    "base": [
+     {
+      "wall_ms": 30.879791942425072,
+      "total_ms": 24.2,
+      "answer": "reused",
+      "took_ms": 24.6
+     },
+     {
+      "wall_ms": 29.971207957714796,
+      "total_ms": 23.0,
+      "answer": "reused",
+      "took_ms": 23.9
+     },
+     {
+      "wall_ms": 31.32004104554653,
+      "total_ms": 23.5,
+      "answer": "checked",
+      "took_ms": 25.5
+     },
+     {
+      "wall_ms": 31.577249988913536,
+      "total_ms": 23.8,
+      "answer": "checked",
+      "took_ms": 25.8
+     },
+     {
+      "wall_ms": 32.16695797163993,
+      "total_ms": 23.1,
+      "answer": "checked",
+      "took_ms": 25.7
+     },
+     {
+      "wall_ms": 30.73762496933341,
+      "total_ms": 22.9,
+      "answer": "checked",
+      "took_ms": 24.8
+     },
+     {
+      "wall_ms": 31.51970892213285,
+      "total_ms": 23.5,
+      "answer": "checked",
+      "took_ms": 25.4
+     },
+     {
+      "wall_ms": 31.842458993196487,
+      "total_ms": 24.2,
+      "answer": "checked",
+      "took_ms": 26.0
+     },
+     {
+      "wall_ms": 32.03100000973791,
+      "total_ms": 23.8,
+      "answer": "checked",
+      "took_ms": 25.7
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 25.357250007800758,
+      "total_ms": 17.5,
+      "answer": "checked",
+      "took_ms": 19.4
+     },
+     {
+      "wall_ms": 25.65066597890109,
+      "total_ms": 17.5,
+      "answer": "checked",
+      "took_ms": 19.8
+     },
+     {
+      "wall_ms": 25.230583967640996,
+      "total_ms": 17.4,
+      "answer": "checked",
+      "took_ms": 19.4
+     },
+     {
+      "wall_ms": 24.575166986323893,
+      "total_ms": 16.6,
+      "answer": "checked",
+      "took_ms": 18.6
+     },
+     {
+      "wall_ms": 25.406041997484863,
+      "total_ms": 17.1,
+      "answer": "checked",
+      "took_ms": 19.4
+     },
+     {
+      "wall_ms": 25.693333009257913,
+      "total_ms": 17.8,
+      "answer": "checked",
+      "took_ms": 19.9
+     },
+     {
+      "wall_ms": 25.665832916274667,
+      "total_ms": 17.4,
+      "answer": "checked",
+      "took_ms": 19.5
+     },
+     {
+      "wall_ms": 26.999542023986578,
+      "total_ms": 18.5,
+      "answer": "checked",
+      "took_ms": 21.2
+     },
+     {
+      "wall_ms": 25.75404103845358,
+      "total_ms": 17.8,
+      "answer": "checked",
+      "took_ms": 19.9
+     }
+    ]
+   },
+   "reused": {
+    "base": [
+     {
+      "wall_ms": 6.656041950918734,
+      "answer": "reused",
+      "took_ms": 0.9
+     },
+     {
+      "wall_ms": 7.004292099736631,
+      "answer": "reused",
+      "took_ms": 1.0
+     },
+     {
+      "wall_ms": 6.525957956910133,
+      "answer": "reused",
+      "took_ms": 0.9
+     },
+     {
+      "wall_ms": 6.597957923077047,
+      "answer": "reused",
+      "took_ms": 1.0
+     },
+     {
+      "wall_ms": 6.603041081689298,
+      "answer": "reused",
+      "took_ms": 0.9
+     },
+     {
+      "wall_ms": 6.536750006489456,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.661374936811626,
+      "answer": "reused",
+      "took_ms": 1.2
+     },
+     {
+      "wall_ms": 6.39379199128598,
+      "answer": "reused",
+      "took_ms": 1.0
+     },
+     {
+      "wall_ms": 6.317207938991487,
+      "answer": "reused",
+      "took_ms": 0.9
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 6.433584028854966,
+      "answer": "reused",
+      "took_ms": 0.9
+     },
+     {
+      "wall_ms": 6.478167022578418,
+      "answer": "reused",
+      "took_ms": 1.0
+     },
+     {
+      "wall_ms": 6.364542059600353,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.6728750243783,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.311582983471453,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.457125069573522,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.693792063742876,
+      "answer": "reused",
+      "took_ms": 1.2
+     },
+     {
+      "wall_ms": 6.491082953289151,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.718083051964641,
+      "answer": "reused",
+      "took_ms": 0.9
+     }
+    ]
+   },
+   "server_rss_kib": {
+    "base": 100672,
+    "new": 105088
+   }
+  },
+  "Polly": {
+   "rev": "b00fab782b8021b944034cb2f199dd2c0a20b7eb",
+   "edit": {
+    "base": [
+     {
+      "wall_ms": 39.060042006894946,
+      "total_ms": 27.1,
+      "answer": "checked",
+      "took_ms": 31.6
+     },
+     {
+      "wall_ms": 38.8965830206871,
+      "total_ms": 27.5,
+      "answer": "checked",
+      "took_ms": 31.5
+     },
+     {
+      "wall_ms": 37.67862496897578,
+      "total_ms": 25.6,
+      "answer": "checked",
+      "took_ms": 29.7
+     },
+     {
+      "wall_ms": 37.30633296072483,
+      "total_ms": 25.8,
+      "answer": "checked",
+      "took_ms": 29.6
+     },
+     {
+      "wall_ms": 39.41500000655651,
+      "total_ms": 26.6,
+      "answer": "checked",
+      "took_ms": 31.3
+     },
+     {
+      "wall_ms": 38.37824997026473,
+      "total_ms": 25.9,
+      "answer": "checked",
+      "took_ms": 30.6
+     },
+     {
+      "wall_ms": 38.28820900525898,
+      "total_ms": 25.7,
+      "answer": "checked",
+      "took_ms": 30.5
+     },
+     {
+      "wall_ms": 36.745875026099384,
+      "total_ms": 24.8,
+      "answer": "checked",
+      "took_ms": 29.1
+     },
+     {
+      "wall_ms": 37.53245901316404,
+      "total_ms": 25.4,
+      "answer": "checked",
+      "took_ms": 29.9
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 43.7204169575125,
+      "total_ms": 31.5,
+      "answer": "checked",
+      "took_ms": 36.0
+     },
+     {
+      "wall_ms": 38.93337503541261,
+      "total_ms": 26.9,
+      "answer": "checked",
+      "took_ms": 31.3
+     },
+     {
+      "wall_ms": 40.52320902701467,
+      "total_ms": 28.2,
+      "answer": "checked",
+      "took_ms": 32.9
+     },
+     {
+      "wall_ms": 38.47462497651577,
+      "total_ms": 26.9,
+      "answer": "checked",
+      "took_ms": 30.7
+     },
+     {
+      "wall_ms": 42.712333030067384,
+      "total_ms": 28.7,
+      "answer": "checked",
+      "took_ms": 33.7
+     },
+     {
+      "wall_ms": 37.99358301330358,
+      "total_ms": 25.6,
+      "answer": "checked",
+      "took_ms": 30.4
+     },
+     {
+      "wall_ms": 40.84662499371916,
+      "total_ms": 27.6,
+      "answer": "checked",
+      "took_ms": 32.3
+     },
+     {
+      "wall_ms": 37.146416027098894,
+      "total_ms": 24.8,
+      "answer": "checked",
+      "took_ms": 29.0
+     },
+     {
+      "wall_ms": 37.69737505353987,
+      "total_ms": 25.6,
+      "answer": "checked",
+      "took_ms": 30.3
+     }
+    ]
+   },
+   "violations": {
+    "base": 1705,
+    "new": 1705
+   },
+   "same_violations": true,
+   "cold": {
+    "base": [
+     {
+      "wall_ms": 214.80758395045996,
+      "total_ms": 192.6
+     },
+     {
+      "wall_ms": 212.44416607078165,
+      "total_ms": 189.9
+     },
+     {
+      "wall_ms": 217.38112496677786,
+      "total_ms": 195.2
+     },
+     {
+      "wall_ms": 206.29579201340675,
+      "total_ms": 182.5
+     },
+     {
+      "wall_ms": 218.61270803492516,
+      "total_ms": 196.0
+     },
+     {
+      "wall_ms": 200.83237497601658,
+      "total_ms": 181.8
+     },
+     {
+      "wall_ms": 220.0622910168022,
+      "total_ms": 196.1
+     },
+     {
+      "wall_ms": 208.3327081054449,
+      "total_ms": 185.9
+     },
+     {
+      "wall_ms": 208.88879208359867,
+      "total_ms": 187.0
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 206.94195805117488,
+      "total_ms": 185.6
+     },
+     {
+      "wall_ms": 212.364292005077,
+      "total_ms": 190.1
+     },
+     {
+      "wall_ms": 218.68475002702326,
+      "total_ms": 195.8
+     },
+     {
+      "wall_ms": 215.04033403471112,
+      "total_ms": 195.8
+     },
+     {
+      "wall_ms": 213.95008300896734,
+      "total_ms": 191.5
+     },
+     {
+      "wall_ms": 216.08225000090897,
+      "total_ms": 193.5
+     },
+     {
+      "wall_ms": 212.794333929196,
+      "total_ms": 194.1
+     },
+     {
+      "wall_ms": 217.5574169959873,
+      "total_ms": 195.4
+     },
+     {
+      "wall_ms": 207.96987495850772,
+      "total_ms": 185.8
+     }
+    ]
+   },
+   "declare": {
+    "base": [
+     {
+      "wall_ms": 39.84445799142122,
+      "total_ms": 27.8,
+      "answer": "checked",
+      "took_ms": 32.2
+     },
+     {
+      "wall_ms": 38.93174999393523,
+      "total_ms": 26.4,
+      "answer": "checked",
+      "took_ms": 31.3
+     },
+     {
+      "wall_ms": 39.09658291377127,
+      "total_ms": 26.5,
+      "answer": "checked",
+      "took_ms": 31.5
+     },
+     {
+      "wall_ms": 39.603875018656254,
+      "total_ms": 27.9,
+      "answer": "checked",
+      "took_ms": 32.2
+     },
+     {
+      "wall_ms": 37.58237499278039,
+      "total_ms": 24.7,
+      "answer": "checked",
+      "took_ms": 29.3
+     },
+     {
+      "wall_ms": 40.82895803730935,
+      "total_ms": 28.1,
+      "answer": "checked",
+      "took_ms": 33.1
+     },
+     {
+      "wall_ms": 39.45158305577934,
+      "total_ms": 27.2,
+      "answer": "checked",
+      "took_ms": 31.9
+     },
+     {
+      "wall_ms": 39.52329093590379,
+      "total_ms": 27.0,
+      "answer": "checked",
+      "took_ms": 32.1
+     },
+     {
+      "wall_ms": 37.64270804822445,
+      "total_ms": 25.0,
+      "answer": "checked",
+      "took_ms": 30.0
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 38.21362508460879,
+      "total_ms": 26.5,
+      "answer": "checked",
+      "took_ms": 30.5
+     },
+     {
+      "wall_ms": 38.322624983265996,
+      "total_ms": 26.1,
+      "answer": "checked",
+      "took_ms": 30.6
+     },
+     {
+      "wall_ms": 39.32500001974404,
+      "total_ms": 26.6,
+      "answer": "checked",
+      "took_ms": 31.5
+     },
+     {
+      "wall_ms": 39.624417084269226,
+      "total_ms": 26.7,
+      "answer": "checked",
+      "took_ms": 31.7
+     },
+     {
+      "wall_ms": 43.67666691541672,
+      "total_ms": 30.3,
+      "answer": "checked",
+      "took_ms": 35.1
+     },
+     {
+      "wall_ms": 39.26691703964025,
+      "total_ms": 26.4,
+      "answer": "checked",
+      "took_ms": 31.7
+     },
+     {
+      "wall_ms": 40.39749992080033,
+      "total_ms": 27.8,
+      "answer": "checked",
+      "took_ms": 32.9
+     },
+     {
+      "wall_ms": 37.70816698670387,
+      "total_ms": 25.0,
+      "answer": "checked",
+      "took_ms": 30.1
+     },
+     {
+      "wall_ms": 38.48533297423273,
+      "total_ms": 26.5,
+      "answer": "checked",
+      "took_ms": 31.3
+     }
+    ]
+   },
+   "reused": {
+    "base": [
+     {
+      "wall_ms": 9.979750029742718,
+      "answer": "reused",
+      "took_ms": 2.1
+     },
+     {
+      "wall_ms": 9.311000001616776,
+      "answer": "reused",
+      "took_ms": 2.3
+     },
+     {
+      "wall_ms": 9.08708292990923,
+      "answer": "reused",
+      "took_ms": 2.1
+     },
+     {
+      "wall_ms": 9.445792064070702,
+      "answer": "reused",
+      "took_ms": 2.4
+     },
+     {
+      "wall_ms": 9.146666969172657,
+      "answer": "reused",
+      "took_ms": 2.2
+     },
+     {
+      "wall_ms": 9.318165946751833,
+      "answer": "reused",
+      "took_ms": 2.3
+     },
+     {
+      "wall_ms": 9.063250035978854,
+      "answer": "reused",
+      "took_ms": 2.2
+     },
+     {
+      "wall_ms": 9.195958031341434,
+      "answer": "reused",
+      "took_ms": 2.1
+     },
+     {
+      "wall_ms": 9.438459062948823,
+      "answer": "reused",
+      "took_ms": 2.4
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 9.577499935403466,
+      "answer": "reused",
+      "took_ms": 2.3
+     },
+     {
+      "wall_ms": 8.921624976210296,
+      "answer": "reused",
+      "took_ms": 2.0
+     },
+     {
+      "wall_ms": 9.131166967563331,
+      "answer": "reused",
+      "took_ms": 2.2
+     },
+     {
+      "wall_ms": 9.019916062243283,
+      "answer": "reused",
+      "took_ms": 2.3
+     },
+     {
+      "wall_ms": 9.211749886162579,
+      "answer": "reused",
+      "took_ms": 2.2
+     },
+     {
+      "wall_ms": 9.485832997597754,
+      "answer": "reused",
+      "took_ms": 2.4
+     },
+     {
+      "wall_ms": 9.149583987891674,
+      "answer": "reused",
+      "took_ms": 2.3
+     },
+     {
+      "wall_ms": 9.229082963429391,
+      "answer": "reused",
+      "took_ms": 2.3
+     },
+     {
+      "wall_ms": 9.257000056095421,
+      "answer": "reused",
+      "took_ms": 2.1
+     }
+    ]
+   },
+   "server_rss_kib": {
+    "base": 227200,
+    "new": 225952
+   }
+  },
+  "fzf": {
+   "rev": "ed173e71e44b2a5fa6264ecf232a153dee6994d0",
+   "edit": {
+    "base": [
+     {
+      "wall_ms": 88.37545791175216,
+      "total_ms": 80.2,
+      "answer": "checked",
+      "took_ms": 81.9
+     },
+     {
+      "wall_ms": 85.44570801313967,
+      "total_ms": 77.2,
+      "answer": "checked",
+      "took_ms": 79.0
+     },
+     {
+      "wall_ms": 86.06120792683214,
+      "total_ms": 77.4,
+      "answer": "checked",
+      "took_ms": 79.3
+     },
+     {
+      "wall_ms": 87.00883307028562,
+      "total_ms": 78.3,
+      "answer": "checked",
+      "took_ms": 80.7
+     },
+     {
+      "wall_ms": 85.41595807764679,
+      "total_ms": 77.3,
+      "answer": "checked",
+      "took_ms": 79.1
+     },
+     {
+      "wall_ms": 84.81220796238631,
+      "total_ms": 76.6,
+      "answer": "checked",
+      "took_ms": 78.5
+     },
+     {
+      "wall_ms": 84.75208294112235,
+      "total_ms": 76.6,
+      "answer": "checked",
+      "took_ms": 78.4
+     },
+     {
+      "wall_ms": 85.2096249582246,
+      "total_ms": 76.9,
+      "answer": "checked",
+      "took_ms": 78.8
+     },
+     {
+      "wall_ms": 84.1841249493882,
+      "total_ms": 75.8,
+      "answer": "checked",
+      "took_ms": 77.9
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 85.77204099856317,
+      "total_ms": 77.3,
+      "answer": "checked",
+      "took_ms": 79.6
+     },
+     {
+      "wall_ms": 57.273375103250146,
+      "total_ms": 48.9,
+      "answer": "checked",
+      "took_ms": 50.7
+     },
+     {
+      "wall_ms": 57.23795806989074,
+      "total_ms": 49.5,
+      "answer": "checked",
+      "took_ms": 51.3
+     },
+     {
+      "wall_ms": 53.694500005804,
+      "total_ms": 49.4,
+      "answer": "reused",
+      "took_ms": 47.4
+     },
+     {
+      "wall_ms": 58.04291693493724,
+      "total_ms": 49.7,
+      "answer": "checked",
+      "took_ms": 51.7
+     },
+     {
+      "wall_ms": 57.60016699787229,
+      "total_ms": 49.4,
+      "answer": "checked",
+      "took_ms": 51.3
+     },
+     {
+      "wall_ms": 56.898584007285535,
+      "total_ms": 48.8,
+      "answer": "checked",
+      "took_ms": 50.4
+     },
+     {
+      "wall_ms": 56.02108407765627,
+      "total_ms": 48.3,
+      "answer": "checked",
+      "took_ms": 50.0
+     },
+     {
+      "wall_ms": 58.707250049337745,
+      "total_ms": 50.2,
+      "answer": "checked",
+      "took_ms": 52.4
+     }
+    ]
+   },
+   "violations": {
+    "base": 155,
+    "new": 155
+   },
+   "same_violations": true,
+   "cold": {
+    "base": [
+     {
+      "wall_ms": 98.78491703420877,
+      "total_ms": 87.8
+     },
+     {
+      "wall_ms": 98.43879099935293,
+      "total_ms": 87.9
+     },
+     {
+      "wall_ms": 100.49654101021588,
+      "total_ms": 88.7
+     },
+     {
+      "wall_ms": 113.52200002875179,
+      "total_ms": 101.2
+     },
+     {
+      "wall_ms": 102.51479200087488,
+      "total_ms": 92.4
+     },
+     {
+      "wall_ms": 112.40770807489753,
+      "total_ms": 101.6
+     },
+     {
+      "wall_ms": 109.82166603207588,
+      "total_ms": 97.9
+     },
+     {
+      "wall_ms": 106.80700000375509,
+      "total_ms": 94.7
+     },
+     {
+      "wall_ms": 108.2069999538362,
+      "total_ms": 97.8
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 101.97929199784994,
+      "total_ms": 91.3
+     },
+     {
+      "wall_ms": 120.85945811122656,
+      "total_ms": 108.4
+     },
+     {
+      "wall_ms": 111.58879206050187,
+      "total_ms": 100.0
+     },
+     {
+      "wall_ms": 101.0377500206232,
+      "total_ms": 88.9
+     },
+     {
+      "wall_ms": 104.24887505359948,
+      "total_ms": 93.2
+     },
+     {
+      "wall_ms": 105.2461660001427,
+      "total_ms": 93.9
+     },
+     {
+      "wall_ms": 107.73570800665766,
+      "total_ms": 96.7
+     },
+     {
+      "wall_ms": 99.74562493152916,
+      "total_ms": 88.9
+     },
+     {
+      "wall_ms": 113.25441696681082,
+      "total_ms": 102.2
+     }
+    ]
+   },
+   "declare": {
+    "base": [
+     {
+      "wall_ms": 85.64108400605619,
+      "total_ms": 77.2,
+      "answer": "checked",
+      "took_ms": 79.5
+     },
+     {
+      "wall_ms": 87.25279092323035,
+      "total_ms": 79.2,
+      "answer": "checked",
+      "took_ms": 81.2
+     },
+     {
+      "wall_ms": 86.57133404631168,
+      "total_ms": 78.1,
+      "answer": "checked",
+      "took_ms": 80.1
+     },
+     {
+      "wall_ms": 86.8824579520151,
+      "total_ms": 78.9,
+      "answer": "checked",
+      "took_ms": 80.8
+     },
+     {
+      "wall_ms": 85.15183406416327,
+      "total_ms": 77.3,
+      "answer": "checked",
+      "took_ms": 79.1
+     },
+     {
+      "wall_ms": 87.07624999806285,
+      "total_ms": 78.8,
+      "answer": "checked",
+      "took_ms": 80.8
+     },
+     {
+      "wall_ms": 86.81054098997265,
+      "total_ms": 78.9,
+      "answer": "checked",
+      "took_ms": 80.8
+     },
+     {
+      "wall_ms": 85.95350000541657,
+      "total_ms": 77.2,
+      "answer": "checked",
+      "took_ms": 79.5
+     },
+     {
+      "wall_ms": 86.21254202444106,
+      "total_ms": 77.9,
+      "answer": "checked",
+      "took_ms": 79.8
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 59.09195798449218,
+      "total_ms": 51.2,
+      "answer": "checked",
+      "took_ms": 53.2
+     },
+     {
+      "wall_ms": 53.264625021256506,
+      "total_ms": 49.3,
+      "answer": "reused",
+      "took_ms": 46.9
+     },
+     {
+      "wall_ms": 59.49487502221018,
+      "total_ms": 51.6,
+      "answer": "checked",
+      "took_ms": 53.5
+     },
+     {
+      "wall_ms": 58.727041934616864,
+      "total_ms": 51.3,
+      "answer": "reused",
+      "took_ms": 52.9
+     },
+     {
+      "wall_ms": 57.994790957309306,
+      "total_ms": 50.3,
+      "answer": "checked",
+      "took_ms": 52.1
+     },
+     {
+      "wall_ms": 52.37591709010303,
+      "total_ms": 49.4,
+      "answer": "reused",
+      "took_ms": 45.9
+     },
+     {
+      "wall_ms": 58.244583080522716,
+      "total_ms": 49.9,
+      "answer": "checked",
+      "took_ms": 52.1
+     },
+     {
+      "wall_ms": 58.657667017541826,
+      "total_ms": 51.0,
+      "answer": "checked",
+      "took_ms": 52.7
+     },
+     {
+      "wall_ms": 58.80300002172589,
+      "total_ms": 50.7,
+      "answer": "checked",
+      "took_ms": 52.7
+     }
+    ]
+   },
+   "reused": {
+    "base": [
+     {
+      "wall_ms": 6.339707993902266,
+      "answer": "reused",
+      "took_ms": 0.9
+     },
+     {
+      "wall_ms": 6.831208011135459,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.495917099528015,
+      "answer": "reused",
+      "took_ms": 0.7
+     },
+     {
+      "wall_ms": 18.169916002079844,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.378207937814295,
+      "answer": "reused",
+      "took_ms": 1.0
+     },
+     {
+      "wall_ms": 6.275083986110985,
+      "answer": "reused",
+      "took_ms": 0.7
+     },
+     {
+      "wall_ms": 6.073083030059934,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.42016704659909,
+      "answer": "reused",
+      "took_ms": 0.7
+     },
+     {
+      "wall_ms": 6.711042020469904,
+      "answer": "reused",
+      "took_ms": 1.0
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 6.0529999900609255,
+      "answer": "reused",
+      "took_ms": 0.7
+     },
+     {
+      "wall_ms": 6.495916051790118,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.116583943367004,
+      "answer": "reused",
+      "took_ms": 0.7
+     },
+     {
+      "wall_ms": 6.860333029180765,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.070500006899238,
+      "answer": "reused",
+      "took_ms": 0.6
+     },
+     {
+      "wall_ms": 6.155625102110207,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.256625056266785,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 6.535084103234112,
+      "answer": "reused",
+      "took_ms": 0.8
+     },
+     {
+      "wall_ms": 7.15008401311934,
+      "answer": "reused",
+      "took_ms": 0.8
+     }
+    ]
+   },
+   "server_rss_kib": {
+    "base": 89552,
+    "new": 84064
+   }
+  },
+  "gson": {
+   "rev": "2bc8b5ea5b4a229e07f7823325434c91219633ac",
+   "edit": {
+    "base": [
+     {
+      "wall_ms": 30.990750063210726,
+      "total_ms": 22.0,
+      "answer": "checked",
+      "took_ms": 24.2
+     },
+     {
+      "wall_ms": 28.830041992478073,
+      "total_ms": 21.0,
+      "answer": "checked",
+      "took_ms": 22.9
+     },
+     {
+      "wall_ms": 28.11183303128928,
+      "total_ms": 20.4,
+      "answer": "checked",
+      "took_ms": 22.5
+     },
+     {
+      "wall_ms": 29.00562493596226,
+      "total_ms": 20.4,
+      "answer": "checked",
+      "took_ms": 22.6
+     },
+     {
+      "wall_ms": 27.85008295904845,
+      "total_ms": 19.8,
+      "answer": "checked",
+      "took_ms": 21.9
+     },
+     {
+      "wall_ms": 27.3876249557361,
+      "total_ms": 19.3,
+      "answer": "checked",
+      "took_ms": 21.3
+     },
+     {
+      "wall_ms": 27.3089159745723,
+      "total_ms": 19.2,
+      "answer": "checked",
+      "took_ms": 21.3
+     },
+     {
+      "wall_ms": 28.683124925009906,
+      "total_ms": 20.8,
+      "answer": "checked",
+      "took_ms": 22.7
+     },
+     {
+      "wall_ms": 28.33308302797377,
+      "total_ms": 19.7,
+      "answer": "checked",
+      "took_ms": 21.9
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 28.998709050938487,
+      "total_ms": 20.8,
+      "answer": "checked",
+      "took_ms": 22.8
+     },
+     {
+      "wall_ms": 26.916167000308633,
+      "total_ms": 18.8,
+      "answer": "checked",
+      "took_ms": 21.0
+     },
+     {
+      "wall_ms": 26.634791982360184,
+      "total_ms": 18.9,
+      "answer": "checked",
+      "took_ms": 20.7
+     },
+     {
+      "wall_ms": 27.57600008044392,
+      "total_ms": 19.7,
+      "answer": "checked",
+      "took_ms": 21.8
+     },
+     {
+      "wall_ms": 27.459708973765373,
+      "total_ms": 19.0,
+      "answer": "checked",
+      "took_ms": 21.5
+     },
+     {
+      "wall_ms": 25.94441594555974,
+      "total_ms": 18.7,
+      "answer": "checked",
+      "took_ms": 20.2
+     },
+     {
+      "wall_ms": 25.73625009972602,
+      "total_ms": 18.4,
+      "answer": "checked",
+      "took_ms": 20.1
+     },
+     {
+      "wall_ms": 26.026500039733946,
+      "total_ms": 18.2,
+      "answer": "checked",
+      "took_ms": 20.3
+     },
+     {
+      "wall_ms": 26.686041965149343,
+      "total_ms": 18.1,
+      "answer": "checked",
+      "took_ms": 20.4
+     }
+    ]
+   },
+   "violations": {
+    "base": 126,
+    "new": 126
+   },
+   "same_violations": true,
+   "cold": {
+    "base": [
+     {
+      "wall_ms": 117.68699996173382,
+      "total_ms": 103.5
+     },
+     {
+      "wall_ms": 113.21337497793138,
+      "total_ms": 99.2
+     },
+     {
+      "wall_ms": 120.46241702046245,
+      "total_ms": 107.0
+     },
+     {
+      "wall_ms": 121.4285830501467,
+      "total_ms": 106.8
+     },
+     {
+      "wall_ms": 114.16054202709347,
+      "total_ms": 99.7
+     },
+     {
+      "wall_ms": 126.10808399040252,
+      "total_ms": 111.5
+     },
+     {
+      "wall_ms": 118.5432500205934,
+      "total_ms": 103.9
+     },
+     {
+      "wall_ms": 123.53262503165752,
+      "total_ms": 109.1
+     },
+     {
+      "wall_ms": 123.158875037916,
+      "total_ms": 108.9
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 116.68220907449722,
+      "total_ms": 103.0
+     },
+     {
+      "wall_ms": 117.86749993916601,
+      "total_ms": 104.0
+     },
+     {
+      "wall_ms": 118.41862509027123,
+      "total_ms": 105.1
+     },
+     {
+      "wall_ms": 121.02641607634723,
+      "total_ms": 106.9
+     },
+     {
+      "wall_ms": 118.39829199016094,
+      "total_ms": 104.3
+     },
+     {
+      "wall_ms": 123.35204205010086,
+      "total_ms": 109.1
+     },
+     {
+      "wall_ms": 121.46325001958758,
+      "total_ms": 107.2
+     },
+     {
+      "wall_ms": 120.16129202675074,
+      "total_ms": 106.4
+     },
+     {
+      "wall_ms": 126.08408299274743,
+      "total_ms": 111.9
+     }
+    ]
+   },
+   "declare": {
+    "base": [
+     {
+      "wall_ms": 24.52800003811717,
+      "total_ms": 20.0,
+      "answer": "reused",
+      "took_ms": 18.1
+     },
+     {
+      "wall_ms": 25.619041989557445,
+      "total_ms": 19.6,
+      "answer": "reused",
+      "took_ms": 18.7
+     },
+     {
+      "wall_ms": 28.11800001654774,
+      "total_ms": 19.6,
+      "answer": "checked",
+      "took_ms": 22.1
+     },
+     {
+      "wall_ms": 28.3170830225572,
+      "total_ms": 20.1,
+      "answer": "checked",
+      "took_ms": 22.6
+     },
+     {
+      "wall_ms": 28.46041601151228,
+      "total_ms": 20.3,
+      "answer": "checked",
+      "took_ms": 22.5
+     },
+     {
+      "wall_ms": 27.925541042350233,
+      "total_ms": 20.0,
+      "answer": "checked",
+      "took_ms": 22.3
+     },
+     {
+      "wall_ms": 27.847500052303076,
+      "total_ms": 19.9,
+      "answer": "checked",
+      "took_ms": 22.1
+     },
+     {
+      "wall_ms": 27.423332910984755,
+      "total_ms": 19.5,
+      "answer": "checked",
+      "took_ms": 21.6
+     },
+     {
+      "wall_ms": 28.748749988153577,
+      "total_ms": 20.0,
+      "answer": "checked",
+      "took_ms": 22.4
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 27.536541922017932,
+      "total_ms": 19.1,
+      "answer": "checked",
+      "took_ms": 21.3
+     },
+     {
+      "wall_ms": 26.255334028974175,
+      "total_ms": 18.5,
+      "answer": "checked",
+      "took_ms": 20.4
+     },
+     {
+      "wall_ms": 26.454875012859702,
+      "total_ms": 18.1,
+      "answer": "checked",
+      "took_ms": 20.4
+     },
+     {
+      "wall_ms": 27.320916997268796,
+      "total_ms": 18.9,
+      "answer": "checked",
+      "took_ms": 21.4
+     },
+     {
+      "wall_ms": 26.612916961312294,
+      "total_ms": 18.1,
+      "answer": "checked",
+      "took_ms": 20.6
+     },
+     {
+      "wall_ms": 27.214207919314504,
+      "total_ms": 19.6,
+      "answer": "checked",
+      "took_ms": 21.2
+     },
+     {
+      "wall_ms": 25.871500023640692,
+      "total_ms": 18.1,
+      "answer": "checked",
+      "took_ms": 19.8
+     },
+     {
+      "wall_ms": 26.846125023439527,
+      "total_ms": 18.5,
+      "answer": "checked",
+      "took_ms": 20.9
+     },
+     {
+      "wall_ms": 26.16800006944686,
+      "total_ms": 18.0,
+      "answer": "checked",
+      "took_ms": 20.2
+     }
+    ]
+   },
+   "reused": {
+    "base": [
+     {
+      "wall_ms": 7.3835409712046385,
+      "answer": "reused",
+      "took_ms": 1.4
+     },
+     {
+      "wall_ms": 7.737250067293644,
+      "answer": "reused",
+      "took_ms": 1.7
+     },
+     {
+      "wall_ms": 7.042541983537376,
+      "answer": "reused",
+      "took_ms": 1.5
+     },
+     {
+      "wall_ms": 8.158667013049126,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 8.087583002634346,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.937582977116108,
+      "answer": "reused",
+      "took_ms": 1.2
+     },
+     {
+      "wall_ms": 6.883917027153075,
+      "answer": "reused",
+      "took_ms": 1.6
+     },
+     {
+      "wall_ms": 7.0947089698165655,
+      "answer": "reused",
+      "took_ms": 1.3
+     },
+     {
+      "wall_ms": 7.0361250545829535,
+      "answer": "reused",
+      "took_ms": 1.2
+     }
+    ],
+    "new": [
+     {
+      "wall_ms": 7.499458035454154,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 7.606667000800371,
+      "answer": "reused",
+      "took_ms": 1.2
+     },
+     {
+      "wall_ms": 7.493125041946769,
+      "answer": "reused",
+      "took_ms": 1.3
+     },
+     {
+      "wall_ms": 8.397458004765213,
+      "answer": "reused",
+      "took_ms": 1.4
+     },
+     {
+      "wall_ms": 7.488665985874832,
+      "answer": "reused",
+      "took_ms": 1.2
+     },
+     {
+      "wall_ms": 7.151249912567437,
+      "answer": "reused",
+      "took_ms": 1.2
+     },
+     {
+      "wall_ms": 6.517334026284516,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.632999982684851,
+      "answer": "reused",
+      "took_ms": 1.1
+     },
+     {
+      "wall_ms": 6.690541980788112,
+      "answer": "reused",
+      "took_ms": 1.3
+     }
+    ]
+   },
+   "server_rss_kib": {
+    "base": 94736,
+    "new": 96256
+   }
+  }
+ },
+ "load_after": [
+  7.24072265625,
+  5.4296875,
+  5.46875
+ ]
+}
