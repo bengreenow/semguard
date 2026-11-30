@@ -134,7 +134,7 @@ pub const OF_A_FILE: &[&str] = &["symbol", "parent", "module_of", "defined_at"];
 pub fn facts<F: Frontend>(path: &str, summary: &FileSummary) -> FactSet {
     let ids = ids::decls(path, &summary.decls)
         .into_iter()
-        .map(|id| FactValue::Str(id.into()))
+        .map(FactValue::Str)
         .collect();
     let mut out = Out {
         prefix: F::PREFIX,

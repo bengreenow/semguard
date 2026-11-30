@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use anvil_cache::Digest;
 use anvil_graph::{Graph, Location, NewSymbol, RefKind, Reference, SymbolIx, SymbolKind};
+use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::ids::{self, base_name};
@@ -268,7 +269,7 @@ pub fn resolve<S: Scopes>(
         .iter()
         .map(|unit| {
             graph.add(NewSymbol {
-                id: unit.id.clone(),
+                id: unit.id.as_str().into(),
                 kind: SymbolKind::Namespace(S::UNIT),
                 name: unit.name.clone(),
                 parent: None,
@@ -278,16 +279,13 @@ pub fn resolve<S: Scopes>(
         .collect();
     let mut scopes = S::new(units);
     let mut index = Index::default();
+    let prepared: Vec<Prepared> = files.par_iter().map(Prepared::of).collect();
     let placed: Vec<Placed> = files
         .iter()
-        .map(|file| {
-            place(
-                graph,
-                &mut index,
-                &mut scopes,
-                file,
-                unit_symbols[file.unit],
-            )
+        .zip(prepared)
+        .map(|(file, prepared)| {
+            let unit = unit_symbols[file.unit];
+            place(graph, &mut index, &mut scopes, file, unit, prepared)
         })
         .collect();
     let Replay::From(last) = replay else {
@@ -349,16 +347,34 @@ struct Placed {
 }
 
 /// Adds the file and its declarations to the graph, and to the index.
+/// What placing a file's declarations takes of the file alone: their ids and names, made
+/// for every file at once, before the files are placed in order.
+struct Prepared {
+    ids: Vec<Arc<str>>,
+    names: Vec<String>,
+}
+
+impl Prepared {
+    fn of(file: &File<'_>) -> Self {
+        let decls = &file.summary.decls;
+        Self {
+            ids: ids::decls(file.name, decls),
+            names: decls.iter().map(|decl| decl.name.clone()).collect(),
+        }
+    }
+}
+
 fn place<S: Scopes>(
     graph: &mut Graph,
     index: &mut Index<S::Key>,
     scopes: &mut S,
     file: &File<'_>,
     unit: SymbolIx,
+    prepared: Prepared,
 ) -> Placed {
     let path: Arc<str> = file.name.into();
     let symbol = graph.add(NewSymbol {
-        id: file.name.to_owned(),
+        id: Arc::clone(&path),
         kind: SymbolKind::Namespace(S::FILE),
         name: base_name(file.name).to_owned(),
         parent: Some(unit),
@@ -369,16 +385,17 @@ fn place<S: Scopes>(
     });
     scopes.file(index, file, symbol);
     let summary = file.summary;
-    let ids = ids::decls(file.name, &summary.decls);
-    let mut decls: Vec<SymbolIx> = Vec::with_capacity(ids.len());
-    let mut keys: Vec<Option<S::Key>> = Vec::with_capacity(ids.len());
-    let mut families: Vec<Option<FamilyIx>> = Vec::with_capacity(ids.len());
-    for (decl, id) in summary.decls.iter().zip(ids) {
+    let count = summary.decls.len();
+    let mut decls: Vec<SymbolIx> = Vec::with_capacity(count);
+    let mut keys: Vec<Option<S::Key>> = Vec::with_capacity(count);
+    let mut families: Vec<Option<FamilyIx>> = Vec::with_capacity(count);
+    let named = prepared.ids.into_iter().zip(prepared.names);
+    for (decl, (id, name)) in summary.decls.iter().zip(named) {
         let parent = decl.parent.map_or(symbol, |parent| decls[parent as usize]);
         let ix = graph.add(NewSymbol {
             id,
             kind: SymbolKind::Other(decl.kind.as_str()),
-            name: decl.name.clone(),
+            name,
             parent: Some(parent),
             location: Some(Location {
                 file: Arc::clone(&path),

@@ -90,7 +90,7 @@ mod tests {
         fn new(root: &str) -> Self {
             let mut graph = Graph::new();
             graph.add(NewSymbol {
-                id: root.to_owned(),
+                id: root.into(),
                 kind: SymbolKind::Crate,
                 name: root.to_owned(),
                 parent: None,
@@ -103,7 +103,7 @@ mod tests {
             let (parent, name) = id.rsplit_once("::").unwrap();
             let parent = self.graph.get(parent).unwrap();
             self.graph.add(NewSymbol {
-                id: id.to_owned(),
+                id: id.into(),
                 kind,
                 name: name.to_owned(),
                 parent: Some(parent),

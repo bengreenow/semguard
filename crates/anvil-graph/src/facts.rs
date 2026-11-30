@@ -353,7 +353,7 @@ mod tests {
             .rsplit_once("::")
             .map_or((None, id), |(parent, name)| (graph.get(parent), name));
         graph.add(NewSymbol {
-            id: id.to_owned(),
+            id: id.into(),
             kind,
             name: name.to_owned(),
             parent,

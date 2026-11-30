@@ -158,7 +158,7 @@ pub struct Graph {
 /// A new symbol, for [`Graph::add`].
 #[derive(Debug, Clone)]
 pub struct NewSymbol {
-    pub id: String,
+    pub id: Arc<str>,
     pub kind: SymbolKind,
     pub name: String,
     pub parent: Option<SymbolIx>,
@@ -176,7 +176,7 @@ impl Graph {
     pub fn add(&mut self, symbol: NewSymbol) -> SymbolIx {
         let ix = SymbolIx(u32::try_from(self.symbols.len()).expect("fewer than 2^32 symbols"));
         // One lookup for an id not taken yet, as nearly every one is.
-        let id: Arc<str> = match self.by_id.entry(symbol.id.into()) {
+        let id: Arc<str> = match self.by_id.entry(symbol.id) {
             std::collections::hash_map::Entry::Vacant(vacant) => {
                 let id = Arc::clone(vacant.key());
                 vacant.insert(ix);
@@ -237,7 +237,7 @@ impl Graph {
             parent = Some(match self.by_id.get(id.as_str()) {
                 Some(&ix) => ix,
                 None => self.add(NewSymbol {
-                    id: id.clone(),
+                    id: id.as_str().into(),
                     kind: SymbolKind::External,
                     name: segment.clone(),
                     parent,
@@ -350,7 +350,7 @@ mod tests {
 
     fn module(graph: &mut Graph, id: &str, parent: Option<SymbolIx>) -> SymbolIx {
         graph.add(NewSymbol {
-            id: id.to_owned(),
+            id: id.into(),
             kind: if parent.is_some() {
                 SymbolKind::Module
             } else {
@@ -390,7 +390,7 @@ mod tests {
         let root = module(&mut graph, "app", None);
         let inner = module(&mut graph, "app::inner", Some(root));
         let f = graph.add(NewSymbol {
-            id: "app::inner::f".to_owned(),
+            id: "app::inner::f".into(),
             kind: SymbolKind::Function,
             name: "f".to_owned(),
             parent: Some(inner),

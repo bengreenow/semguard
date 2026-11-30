@@ -403,7 +403,7 @@ impl<'a> Builder<'a> {
                 .expect("every crate has a root instance");
             let symbol = self.add(
                 NewSymbol {
-                    id: spec.id.clone(),
+                    id: spec.id.as_str().into(),
                     kind: SymbolKind::Crate,
                     name: spec.name.clone(),
                     parent: None,
@@ -505,7 +505,7 @@ impl<'a> Builder<'a> {
         };
         let symbol = self.add(
             NewSymbol {
-                id,
+                id: id.into(),
                 kind: symbol_kind(&item.kind),
                 name: item.name.clone(),
                 parent: Some(parent),
@@ -602,7 +602,7 @@ impl<'a> Builder<'a> {
         let krate = self.tree.instances[instance].krate;
         let symbol = self.add(
             NewSymbol {
-                id,
+                id: id.into(),
                 kind: SymbolKind::Impl,
                 name: String::new(),
                 parent: Some(parent),
