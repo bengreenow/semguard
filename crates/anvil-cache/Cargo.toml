@@ -13,7 +13,6 @@ postcard.workspace = true
 rayon.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
-tempfile.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

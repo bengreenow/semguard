@@ -1,8 +1,9 @@
-//! A cache directory: its files are checksummed `postcard`, written atomically.
-//! From `oxc_cache`'s `CacheDir`.
+//! A cache directory: its files are checksummed `postcard`. A file a reader can't use,
+//! however it came to be (written partly, by two writers at once, or corrupted), is a
+//! miss. From `oxc_cache`'s `CacheDir`.
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -44,8 +45,11 @@ impl CacheDir {
         postcard::from_bytes(payload).ok()
     }
 
-    /// Writes `value` to `name` through a temporary file and a rename, so readers see either the
-    /// old or the new file. Failures are ignored: a cache only saves work.
+    /// Writes `value` to `name`, in place: a reader meanwhile reads a file whose checksum
+    /// doesn't hold, a miss. A temporary file and a rename would show it whole, at the cost
+    /// of creating a file and renaming it, twice what writing one costs: on a project's
+    /// first check, most of what writing its cache costs. Failures are ignored: a cache
+    /// only saves work.
     pub fn write(&self, name: &str, value: &impl Serialize) {
         let Ok(payload) = postcard::to_stdvec(value) else {
             return;
@@ -53,13 +57,21 @@ impl CacheDir {
         let path = self.path.join(name);
         let Some(parent) = path.parent() else { return };
         let _ = fs::create_dir_all(parent);
-        let _ = tempfile::NamedTempFile::new_in(parent).and_then(|mut file| {
-            file.write_all(Digest::of_bytes(&payload).as_ref())?;
-            file.write_all(&payload)?;
-            file.persist(&path)?;
-            Ok(())
-        });
+        let mut bytes = Vec::with_capacity(32 + payload.len());
+        bytes.extend_from_slice(Digest::of_bytes(&payload).as_ref());
+        bytes.extend_from_slice(&payload);
+        let _ = create(&path).and_then(|mut file| file.write_all(&bytes));
     }
+}
+
+/// The file at `path`, created or emptied, readable by its owner alone where files have
+/// owners.
+fn create(path: &Path) -> io::Result<fs::File> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
 }
 
 #[cfg(test)]
@@ -83,5 +95,28 @@ mod tests {
         assert_eq!(dir.read::<(u32, String)>("a/value"), None);
         fs::write(&path, &bytes[..10]).unwrap();
         assert_eq!(dir.read::<(u32, String)>("a/value"), None);
+    }
+
+    #[test]
+    fn a_value_written_over_a_longer_one_reads_as_itself() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = CacheDir::open(tmp.path()).unwrap();
+        dir.write("a/value", &"a longer value than the next".to_owned());
+        dir.write("a/value", &"short".to_owned());
+        assert_eq!(dir.read::<String>("a/value"), Some("short".to_owned()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_value_is_readable_by_its_owner_alone() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = CacheDir::open(tmp.path()).unwrap();
+        dir.write("a/value", &1u32);
+        let mode = fs::metadata(tmp.path().join("a/value"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 }
