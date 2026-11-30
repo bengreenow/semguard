@@ -268,8 +268,8 @@ pub struct Comment {
     /// after them.
     pub text: String,
     pub line: u32,
-    /// The first line of the code it leads, if it's alone on its lines.
-    pub code: Option<String>,
+    /// Where it's written among the file's code and its other comments.
+    pub placement: Placement,
 }
 
-pub use anvil_graph::comments::CommentKind;
+pub use anvil_graph::comments::{CommentKind, Placement};

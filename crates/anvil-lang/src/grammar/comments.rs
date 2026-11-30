@@ -45,7 +45,7 @@ pub(super) fn file_comments(text: &str, spans: &[Range<usize>], style: &Comments
                 kind,
                 text: said,
                 line: lines.line_of(span.start),
-                code: comments::code_led(text, spans, at),
+                placement: comments::placement(text, spans, at),
             }
         })
         .collect()

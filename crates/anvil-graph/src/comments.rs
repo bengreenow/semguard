@@ -1,5 +1,5 @@
 //! What comments say, in any language with `//` and `/* */` comments: their text without
-//! their markers, and the code a comment alone on its lines leads.
+//! their markers, and where each is written among the code and the other comments.
 
 use std::ops::Range;
 
@@ -82,33 +82,43 @@ impl Lines {
     }
 }
 
-/// The first line of the code the comment `spans[at]` leads, if it's on lines of its own,
-/// with no other comment right above or below it: nothing but whitespace before it on its
-/// line, nor between it and the comment before it or the code after it, and the code on
-/// a later line. A paragraph of `//` lines is several comments, the last of which would
-/// say little alone: none leads code. `spans` are every comment of `text`, in order.
+/// Where a comment is written among its file's code and its other comments: what a rule
+/// needs to decide which code a comment speaks of. It decides nothing itself (RFD0023).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placement {
+    /// Something is written before it on its first line: code, or another comment.
+    pub text_before: bool,
+    /// Something is written after it on its last line: code, or another comment.
+    pub text_after: bool,
+    /// The next comment follows it with nothing but whitespace between: a paragraph of
+    /// `//` lines is several comments, each running on to the next.
+    pub runs_on: bool,
+    /// The first line of the code right after it, if nothing but whitespace comes between
+    /// and the code starts on a later line.
+    pub code: Option<String>,
+}
+
+/// Where the comment `spans[at]` is written in `text`. `spans` are every comment of
+/// `text`, in order.
 #[must_use]
-pub fn code_led(text: &str, spans: &[Range<usize>], at: usize) -> Option<String> {
+pub fn placement(text: &str, spans: &[Range<usize>], at: usize) -> Placement {
     let span = &spans[at];
-    let previous = at.checked_sub(1).map(|before| &spans[before]);
-    if previous.is_some_and(|other| text[other.end..span.start].trim().is_empty()) {
-        return None;
-    }
-    let own_line = text[..span.start]
+    let text_before = text[..span.start]
         .trim_end_matches([' ', '\t'])
         .chars()
         .last()
-        .is_none_or(|c| c == '\n');
-    if !own_line {
-        return None;
-    }
+        .is_some_and(|c| c != '\n');
     let rest = &text[span.end..];
     let next = span.end + rest.len() - rest.trim_start().len();
-    if spans.get(at + 1).is_some_and(|other| other.start == next) {
-        return None;
-    }
-    let rest = &text[next..];
-    let first = &rest[..rest.find('\n').unwrap_or(rest.len())];
     let later = text[span.end..next].contains('\n');
-    (later && !first.trim().is_empty()).then(|| first.trim().to_owned())
+    let runs_on = spans.get(at + 1).is_some_and(|other| other.start == next);
+    let first = &text[next..];
+    let first = first[..first.find('\n').unwrap_or(first.len())].trim();
+    let code = (later && !runs_on && !first.is_empty()).then(|| first.to_owned());
+    Placement {
+        text_before,
+        text_after: next < text.len() && !later,
+        runs_on,
+        code,
+    }
 }

@@ -4,11 +4,16 @@
 //!   `block` (`/* */`) or `doc` (`/** */`). Its text is without its delimiters, nor a
 //!   block's leading `*`s, trimmed.
 //! - `ts:comment_word(C, Word)`: the words of its text ([`anvil_graph::words`]).
-//! - `ts:comment_code_word(C, Word)`: for a comment on lines of its own, with no other
-//!   comment right above or below it, the words of the first line of the code it leads,
-//!   outside strings ([`anvil_graph::code_words`]). A comment all of whose words but
-//!   filler are among these says what the code already does. A paragraph of `//` lines
-//!   is several comments, the last of which would say little alone: none leads code.
+//! - `ts:comment_beside(C, Side)`: something is written `before` it on its first line,
+//!   or `after` it on its last.
+//! - `ts:comment_run(C, Next)`: `Next` follows it with nothing but whitespace between.
+//! - `ts:comment_code_word(C, Word)`: the words of the first line of the code right after
+//!   it, outside strings ([`anvil_graph::code_words`]), if nothing but whitespace comes
+//!   between and the code starts on a later line.
+//!
+//! Which code a comment speaks of is the rules' to say (RFD0023).
+
+use std::ops::Range;
 
 use oxc_ast::ast::Comment;
 
@@ -19,20 +24,40 @@ pub(crate) fn file(cx: &mut Cx<'_, '_>) {
     let path = cx.ids.path().to_owned();
     let source = cx.source();
     let comments = &cx.nodes.program().comments;
-    for (n, comment) in comments.iter().enumerate() {
-        let id = format!("{path}~c{n}");
+    let spans: Vec<Range<usize>> = comments
+        .iter()
+        .map(|comment| comment.span.start as usize..comment.span.end as usize)
+        .collect();
+    let ids: Vec<String> = (0..comments.len())
+        .map(|n| format!("{path}~c{n}"))
+        .collect();
+    for (comment, (n, id)) in comments.iter().zip(ids.iter().enumerate()) {
         let text = text(
             comment.content_span().source_text(source),
             comment.is_block(),
         );
-        cx.put_at("ts:comment", &[&id, kind(comment), &text], comment.span);
+        cx.put_at("ts:comment", &[id, kind(comment), &text], comment.span);
         for word in anvil_graph::words(&text) {
-            cx.put("ts:comment_word", &[&id, &word]);
+            cx.put("ts:comment_word", &[id, &word]);
         }
-        if let Some(code) = code_led(source, comment).filter(|_| alone(source, comments, n)) {
-            for word in anvil_graph::code_words(code) {
-                cx.put("ts:comment_code_word", &[&id, &word]);
-            }
+        let placement = anvil_graph::comments::placement(source, &spans, n);
+        if placement.text_before {
+            cx.put("ts:comment_beside", &[id, "before"]);
+        }
+        if placement.text_after {
+            cx.put("ts:comment_beside", &[id, "after"]);
+        }
+        if placement.runs_on
+            && let Some(next) = ids.get(n + 1)
+        {
+            cx.put("ts:comment_run", &[id, next]);
+        }
+        for word in placement
+            .code
+            .as_deref()
+            .map_or_else(Vec::new, anvil_graph::code_words)
+        {
+            cx.put("ts:comment_code_word", &[id, &word]);
         }
     }
 }
@@ -57,42 +82,4 @@ fn text(content: &str, block: bool) -> String {
         .map(|line| line.trim().trim_start_matches('*').trim())
         .collect();
     lines.join("\n").trim().to_owned()
-}
-
-/// Whether the comment at `n` is alone: no other comment leads what it leads, nor ends
-/// right before it with nothing but whitespace between.
-fn alone(source: &str, comments: &[Comment], n: usize) -> bool {
-    let comment = &comments[n];
-    let leads_alone = comments
-        .iter()
-        .filter(|other| other.attached_to == comment.attached_to)
-        .count()
-        == 1;
-    let follows = n.checked_sub(1).is_some_and(|previous| {
-        let end = comments[previous].span.end as usize;
-        source[end..comment.span.start as usize].trim().is_empty()
-    });
-    leads_alone && !follows
-}
-
-/// The first line of the code `comment` leads, if it's on lines of its own: nothing but
-/// whitespace before it on its line, and the code on a later line.
-fn code_led<'a>(source: &'a str, comment: &Comment) -> Option<&'a str> {
-    if !comment.is_leading() {
-        return None;
-    }
-    let before = &source[..comment.span.start as usize];
-    let own_line = before
-        .trim_end_matches([' ', '\t'])
-        .chars()
-        .last()
-        .is_none_or(|c| c == '\n');
-    let at = comment.attached_to as usize;
-    let between = source.get(comment.span.end as usize..at)?;
-    if !own_line || !between.contains('\n') {
-        return None;
-    }
-    let rest = &source[at..];
-    let end = rest.find('\n').unwrap_or(rest.len());
-    Some(&rest[..end])
 }

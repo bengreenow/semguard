@@ -9,16 +9,19 @@ use anvil_graph::{Atoms, FactSet, FactValue};
 
 use crate::summary::{Comment, CommentKind};
 
-/// `rust:comment(C, Kind, Text, File, Line)`, `rust:comment_word(C, Word)` and
-/// `rust:comment_code_word(C, Word)` of the file at `path`, as `ts:comment` and its words
+/// `rust:comment(C, Kind, Text, File, Line)`, `rust:comment_word(C, Word)`,
+/// `rust:comment_beside(C, Side)`, `rust:comment_run(C, Next)` and
+/// `rust:comment_code_word(C, Word)` of the file at `path`, as `ts:comment` and the rest
 /// are: `C` is the file and the comment's place in it (`src/lib.rs~c3`).
 #[must_use]
 pub fn facts(path: &str, comments: &[Comment]) -> FactSet {
     let file: Arc<str> = path.into();
     let mut atoms = Atoms::default();
     let mut facts = FactSet::new();
-    for (n, comment) in comments.iter().enumerate() {
-        let id: FactValue = FactValue::Str(format!("{file}~c{n}").into());
+    let ids: Vec<FactValue> = (0..comments.len())
+        .map(|n| FactValue::Str(format!("{file}~c{n}").into()))
+        .collect();
+    for (comment, (n, id)) in comments.iter().zip(ids.iter().enumerate()) {
         facts.insert(
             "rust:comment",
             vec![
@@ -32,7 +35,19 @@ pub fn facts(path: &str, comments: &[Comment]) -> FactSet {
         for word in anvil_graph::words(&comment.text) {
             facts.insert("rust:comment_word", vec![id.clone(), word.as_str().into()]);
         }
-        for word in comment
+        let placement = &comment.placement;
+        if placement.text_before {
+            facts.insert("rust:comment_beside", vec![id.clone(), "before".into()]);
+        }
+        if placement.text_after {
+            facts.insert("rust:comment_beside", vec![id.clone(), "after".into()]);
+        }
+        if placement.runs_on
+            && let Some(next) = ids.get(n + 1)
+        {
+            facts.insert("rust:comment_run", vec![id.clone(), next.clone()]);
+        }
+        for word in placement
             .code
             .as_deref()
             .map_or_else(Vec::new, anvil_graph::code_words)
@@ -59,7 +74,7 @@ pub fn comments(text: &str) -> Vec<Comment> {
             kind: span.kind,
             text: comments::text(&text[span.start..span.end]),
             line: lines.line_of(span.start),
-            code: comments::code_led(text, &ranges, at),
+            placement: comments::placement(text, &ranges, at),
         })
         .collect()
 }
@@ -227,13 +242,17 @@ fn block_kind(comment: &[u8]) -> CommentKind {
 #[cfg(test)]
 mod tests {
     use super::comments;
-    use crate::summary::CommentKind;
+    use crate::summary::{CommentKind, Placement};
 
-    fn found(text: &str) -> Vec<(CommentKind, String, u32, Option<String>)> {
+    fn found(text: &str) -> Vec<(CommentKind, String, u32)> {
         comments(text)
             .into_iter()
-            .map(|c| (c.kind, c.text, c.line, c.code))
+            .map(|c| (c.kind, c.text, c.line))
             .collect()
+    }
+
+    fn placed(text: &str) -> Vec<Placement> {
+        comments(text).into_iter().map(|c| c.placement).collect()
     }
 
     #[test]
@@ -242,38 +261,53 @@ mod tests {
         assert_eq!(
             found(text),
             [
-                (CommentKind::Line, "yes".to_owned(), 2, None),
-                (
-                    CommentKind::Block,
-                    "nested /* still */ one".to_owned(),
-                    3,
-                    None
-                ),
+                (CommentKind::Line, "yes".to_owned(), 2),
+                (CommentKind::Block, "nested /* still */ one".to_owned(), 3),
             ]
         );
     }
 
     #[test]
-    fn only_a_comment_alone_on_its_lines_leads_the_code_after_it() {
-        // Two comments in a row: neither leads the code.
+    fn a_comment_is_placed_by_what_is_beside_it_what_runs_on_from_it_and_the_code_after_it() {
+        // A paragraph runs on, and only its last line has code right after it.
         let text =
             "/// Loads the user.\n// SAFETY: checked.\n#[inline]\nfn load_user() {}\n//! Inner.\n";
         assert_eq!(
-            found(text),
+            placed(text),
             [
-                (CommentKind::Doc, "Loads the user.".to_owned(), 1, None),
-                (CommentKind::Line, "SAFETY: checked.".to_owned(), 2, None),
-                (CommentKind::Doc, "Inner.".to_owned(), 5, None),
+                Placement {
+                    runs_on: true,
+                    ..Placement::default()
+                },
+                Placement {
+                    code: Some("#[inline]".to_owned()),
+                    ..Placement::default()
+                },
+                Placement::default(),
             ]
         );
+        // Code a blank line below is still the code right after it.
         assert_eq!(
-            found("let a = 1;\n\n// Loads it\nfn load() {}\n"),
-            [(
-                CommentKind::Line,
-                "Loads it".to_owned(),
-                3,
-                Some("fn load() {}".to_owned())
-            )]
+            placed("let a = 1;\n\n// Loads it\nfn load() {}\n"),
+            [Placement {
+                code: Some("fn load() {}".to_owned()),
+                ..Placement::default()
+            }]
+        );
+        // Code beside it, before or after, is told apart from code below it.
+        assert_eq!(
+            placed("let a = 1; // one\nlet b = 2;\n/* two */ let c = 3;\n"),
+            [
+                Placement {
+                    text_before: true,
+                    code: Some("let b = 2;".to_owned()),
+                    ..Placement::default()
+                },
+                Placement {
+                    text_after: true,
+                    ..Placement::default()
+                },
+            ]
         );
     }
 }

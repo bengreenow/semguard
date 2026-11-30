@@ -29,6 +29,8 @@ pub const SYNTAX: &[&str] = &[
     "comment",
     "comment_word",
     "comment_code_word",
+    "comment_beside",
+    "comment_run",
 ];
 
 /// A language's syntax relations: those of [`SYNTAX`], named with `$prefix`, then
@@ -115,7 +117,17 @@ macro_rules! syntax_relations {
             $crate::facts::__Relation::new(
                 concat!($prefix, ":comment_code_word"),
                 &["C", "Word"],
-                "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings.",
+                "The words of the first line of the code right after comment `C`, outside strings, if nothing but whitespace comes between and the code starts on a later line.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment_beside"),
+                &["C", "Side"],
+                "Something is written beside comment `C`: `before` it on its first line, or `after` it on its last. Code, or another comment.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment_run"),
+                &["C", "Next"],
+                "Comment `Next` follows comment `C` with nothing but whitespace between: a paragraph of `//` lines is a run of comments.",
             ),
             $($extra,)*
         ]
@@ -324,10 +336,13 @@ impl<'s> Out<'s> {
         }
     }
 
-    /// Each comment, its words, and those of the code it leads.
+    /// Each comment, its words, where it's written, and the words of the code right
+    /// after it.
     fn comments(&mut self, summary: &'s FileSummary) {
-        for (n, comment) in summary.comments.iter().enumerate() {
-            let id = FactValue::Str(format!("{}~c{n}", self.file).into());
+        let ids: Vec<FactValue> = (0..summary.comments.len())
+            .map(|n| FactValue::Str(format!("{}~c{n}", self.file).into()))
+            .collect();
+        for (comment, (n, id)) in summary.comments.iter().zip(ids.iter().enumerate()) {
             let row = vec![
                 id.clone(),
                 comment.kind.as_str().into(),
@@ -339,7 +354,19 @@ impl<'s> Out<'s> {
             for word in anvil_graph::words(&comment.text) {
                 self.insert("comment_word", vec![id.clone(), word.as_str().into()]);
             }
-            let code = comment
+            let placement = &comment.placement;
+            if placement.text_before {
+                self.insert("comment_beside", vec![id.clone(), "before".into()]);
+            }
+            if placement.text_after {
+                self.insert("comment_beside", vec![id.clone(), "after".into()]);
+            }
+            if placement.runs_on
+                && let Some(next) = ids.get(n + 1)
+            {
+                self.insert("comment_run", vec![id.clone(), next.clone()]);
+            }
+            let code = placement
                 .code
                 .as_deref()
                 .map_or_else(Vec::new, anvil_graph::code_words);

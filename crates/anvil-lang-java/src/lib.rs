@@ -39,7 +39,7 @@ impl Grammar for Java {
     const SKIPPED: &'static [&'static str] = &["target", "build", "out", ".gradle", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 4;
+    const VERSION: u32 = 5;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");

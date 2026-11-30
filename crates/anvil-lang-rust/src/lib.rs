@@ -42,6 +42,8 @@ pub const SYNTAX: &[&str] = &[
     "rust:comment",
     "rust:comment_word",
     "rust:comment_code_word",
+    "rust:comment_beside",
+    "rust:comment_run",
 ];
 
 /// Whether `relation` is a file's syntax ([`SYNTAX`]).
@@ -258,7 +260,17 @@ pub const RELATIONS: &[Relation] = &[
     Relation::new(
         "rust:comment_code_word",
         &["C", "Word"],
-        "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings. A comment all of whose words but filler are among these says what the code already does.",
+        "The words of the first line of the code right after comment `C`, outside strings, if nothing but whitespace comes between and the code starts on a later line.",
+    ),
+    Relation::new(
+        "rust:comment_beside",
+        &["C", "Side"],
+        "Something is written beside comment `C`: `before` it on its first line, or `after` it on its last. Code, or another comment.",
+    ),
+    Relation::new(
+        "rust:comment_run",
+        &["C", "Next"],
+        "Comment `Next` follows comment `C` with nothing but whitespace between: a paragraph of `//` lines is a run of comments.",
     ),
     Relation::new(
         "cargo:package",

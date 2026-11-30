@@ -12,6 +12,10 @@ filler("that"). filler("with"). filler("from"). filler("by"). filler("we"). fill
 filler("new"). filler("all"). filler("our"). filler("its"). filler("be"). filler("as").
 said(C, W) :- go:comment_word(C, W), !filler(W).
 unsaid(C) :- said(C, W), go:comment_code_word(C, _), !go:comment_code_word(C, W).
-leads(C) :- go:comment_code_word(C, _).
+% A comment speaks of the code right after it only when it's alone: on lines of
+% its own, with no other comment right above or below it. A paragraph of `//`
+% lines is several comments, the last of which would say little alone.
+alone(C) :- go:comment(C, _, _, _, _), !go:comment_beside(C, _), !go:comment_run(_, C), !go:comment_run(C, _).
+leads(C) :- alone(C), go:comment_code_word(C, _).
 says(C) :- said(C, _).
 go:comment(C, Kind, _, File, Line), Kind != doc, leads(C), says(C), !unsaid(C)

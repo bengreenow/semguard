@@ -12,7 +12,7 @@ use std::ops::Range;
 use anvil_graph::comments::{self, Lines};
 use anvil_lang::extract::{Binds, Extractor, Span, squash};
 use anvil_lang::summary::{
-    Comment, CommentKind, DeclIx, DeclKind, FileSummary, Import, NameUse, Part, Unknown,
+    Comment, CommentKind, DeclIx, DeclKind, FileSummary, Import, NameUse, Part, Placement, Unknown,
 };
 use ruff_python_ast::token::{TokenKind, Tokens};
 use ruff_python_ast::visitor::{self, Visitor};
@@ -682,7 +682,7 @@ impl<'t> Walker<'t, '_> {
                 kind: CommentKind::Line,
                 text: text[span.clone()].trim_start_matches('#').trim().to_owned(),
                 line: self.lines.line_of(span.start),
-                code: comments::code_led(text, &spans, at),
+                placement: comments::placement(text, &spans, at),
             })
             .collect();
         for (range, doc) in mem::take(&mut self.docs) {
@@ -691,7 +691,7 @@ impl<'t> Walker<'t, '_> {
                 kind: CommentKind::Doc,
                 text: lines.join("\n").trim().to_owned(),
                 line: self.lines.line_of(range.start().to_usize()),
-                code: None,
+                placement: Placement::default(),
             });
         }
         all.sort_by_key(|comment| comment.line);

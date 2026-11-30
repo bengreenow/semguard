@@ -226,7 +226,7 @@ fn a_python_summary_has_the_names_it_reads_and_its_comments() {
         ]
     );
     assert_eq!(
-        summary.comments[2].code.as_deref(),
+        summary.comments[2].placement.code.as_deref(),
         Some("store = Store(\"x\")")
     );
     assert_eq!(summary.error, None);

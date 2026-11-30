@@ -41,6 +41,8 @@ pub const SYNTAX: &[&str] = &[
     "ts:comment",
     "ts:comment_word",
     "ts:comment_code_word",
+    "ts:comment_beside",
+    "ts:comment_run",
     "ts:assigned",
     "ts:return",
     "ts:switch",
@@ -127,7 +129,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 6);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 7);
 
 /// What `ts:syntax` has.
 pub const SYNTAX_KINDS: &[&str] = &[bindings::NON_NULL_ASSERTION, bindings::CATCH];
@@ -223,7 +225,17 @@ pub const RELATIONS: &[Relation] = &[
     Relation::new(
         "ts:comment_code_word",
         &["C", "Word"],
-        "For a comment on lines of its own, with no other comment right above or below, the words of the first line of the code it leads, outside strings. A paragraph of `//` lines is several comments, none of which leads code.",
+        "The words of the first line of the code right after comment `C`, outside strings, if nothing but whitespace comes between and the code starts on a later line.",
+    ),
+    Relation::new(
+        "ts:comment_beside",
+        &["C", "Side"],
+        "Something is written beside comment `C`: `before` it on its first line, or `after` it on its last. Code, or another comment.",
+    ),
+    Relation::new(
+        "ts:comment_run",
+        &["C", "Next"],
+        "Comment `Next` follows comment `C` with nothing but whitespace between: a paragraph of `//` lines is a run of comments.",
     ),
     Relation::new(
         "ts:assigned",

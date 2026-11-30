@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 13;
+pub const VERSION: u32 = 14;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -358,8 +358,8 @@ pub struct Comment {
     /// Without its delimiters, nor a block's leading `*`s, trimmed.
     pub text: String,
     pub line: u32,
-    /// The first line of the code it leads, if it's on lines of its own.
-    pub code: Option<String>,
+    /// Where it's written among the file's code and its other comments.
+    pub placement: Placement,
 }
 
-pub use anvil_graph::comments::CommentKind;
+pub use anvil_graph::comments::{CommentKind, Placement};

@@ -12,6 +12,10 @@ filler("that"). filler("with"). filler("from"). filler("by"). filler("we"). fill
 filler("new"). filler("all"). filler("our"). filler("its"). filler("be"). filler("as").
 said(C, W) :- swift:comment_word(C, W), !filler(W).
 unsaid(C) :- said(C, W), swift:comment_code_word(C, _), !swift:comment_code_word(C, W).
-leads(C) :- swift:comment_code_word(C, _).
+% A comment speaks of the code right after it only when it's alone: on lines of
+% its own, with no other comment right above or below it. A paragraph of `//`
+% lines is several comments, the last of which would say little alone.
+alone(C) :- swift:comment(C, _, _, _, _), !swift:comment_beside(C, _), !swift:comment_run(_, C), !swift:comment_run(C, _).
+leads(C) :- alone(C), swift:comment_code_word(C, _).
 says(C) :- said(C, _).
 swift:comment(C, Kind, _, File, Line), Kind != doc, leads(C), says(C), !unsaid(C)

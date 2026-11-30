@@ -347,8 +347,9 @@ fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
          export interface I<T = number> extends Base { m(this: Window, x: T): x is T }\n\
          export function f<T extends object>(this: unknown, { a }: In, ...r: [number]) {\n\
          \x20 const o = { ...r, a, b: a ? 1 : 2 } as const satisfies object;\n\
-         \x20 let n: number = 1;\n\
+         \x20 let n: number = 1; // one\n\
          \x20 n = n.valueOf() + n.valueOf();\n\
+         \x20 // It was given a number,\n\
          \x20 // SAFETY: it's a number.\n\
          \x20 const b: Box<string> = { v: n as unknown as string };\n\
          \x20 const { v } = b;\n\
@@ -407,7 +408,7 @@ fn a_declaration_and_the_function_it_holds_name_their_types_apart() {
 }
 
 #[test]
-fn comments_are_facts_with_their_words_and_the_words_of_the_code_they_lead() {
+fn comments_are_facts_with_their_words_where_they_are_and_the_code_after_them() {
     let tmp = project(&[(
         "src/a.ts",
         "// Get the user\nconst user = getUser(1);\n\
@@ -434,8 +435,9 @@ fn comments_are_facts_with_their_words_and_the_words_of_the_code_they_lead() {
         words.contains(&"src/a.ts~c1 caches".to_owned()),
         "{words:?}"
     );
-    // Only a comment alone on lines of its own leads code: the trailing one doesn't, nor
-    // does one with nothing after it, nor either line of a paragraph.
+    // The code right after a comment, whatever else is around it: the trailing comment
+    // and the paragraph run on into each other, and only the paragraph's last line has
+    // code right after it. Which of them speaks of that code is the rules' call.
     let code: Vec<String> = rows(&facts, "ts:comment_code_word");
     assert_eq!(
         code,
@@ -447,6 +449,18 @@ fn comments_are_facts_with_their_words_and_the_words_of_the_code_they_lead() {
             "src/a.ts~c1 export",
             "src/a.ts~c1 function",
             "src/a.ts~c1 load",
+            "src/a.ts~c5 2",
+            "src/a.ts~c5 const",
+            "src/a.ts~c5 y",
+        ]
+    );
+    assert_eq!(rows(&facts, "ts:comment_beside"), ["src/a.ts~c2 before"]);
+    assert_eq!(
+        rows(&facts, "ts:comment_run"),
+        [
+            "src/a.ts~c2 src/a.ts~c3",
+            "src/a.ts~c3 src/a.ts~c4",
+            "src/a.ts~c4 src/a.ts~c5",
         ]
     );
 }

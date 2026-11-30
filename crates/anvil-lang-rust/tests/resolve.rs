@@ -546,8 +546,9 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
     );
     let led = rows(&facts, "rust:comment_code_word");
     assert!(led.contains(&"src/lib.rs~c0 get".to_owned()), "{led:?}");
-    assert!(
-        !led.iter().any(|row| row.starts_with("src/lib.rs~c1 ")),
-        "{led:?}"
+    // The trailing comment has code beside it: which code it speaks of is the rules' call.
+    assert_eq!(
+        rows(&facts, "rust:comment_beside"),
+        ["src/lib.rs~c1 before"]
     );
 }
