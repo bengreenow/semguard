@@ -8,12 +8,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use anvil_cache::{Home, Inputs};
-use anvil_check::{CacheMode, Report};
+use anvil_check::CacheMode;
 use notify::{RecursiveMode, Watcher as _};
 use rustc_hash::FxHashMap;
 
 use crate::log::log;
-use crate::protocol::{Answer, Checked, ProjectStatus};
+use crate::protocol::{Answer, Answered, ProjectStatus, Serialized};
 
 /// How long after the last change seen a project is checked again: an editor saving, or
 /// an agent writing a few files, is one change.
@@ -45,9 +45,20 @@ struct State {
     reused: u64,
 }
 
-/// A report, and what it was computed from.
+/// Why a project has no report.
+#[derive(Debug, thiserror::Error)]
+pub enum CheckError {
+    /// The check failed, as it would have in a process of its own.
+    #[error(transparent)]
+    Check(#[from] anvil_check::Error),
+    /// Its report couldn't be serialized.
+    #[error("serializing the report: {0}")]
+    Serialize(#[from] serde_json::Error),
+}
+
+/// A report, serialized, and what it was computed from.
 struct Kept {
-    report: Report,
+    report: Serialized,
     inputs: Inputs,
     at: Instant,
 }
@@ -90,7 +101,7 @@ impl Projects {
         &self,
         root: &Path,
         rust_analyzer: Option<PathBuf>,
-    ) -> Result<Checked, anvil_check::Error> {
+    ) -> Result<Answered, CheckError> {
         let project = Arc::clone(
             locked(&self.by_root)
                 .entry(root.to_path_buf())
@@ -133,7 +144,7 @@ impl Project {
         }
     }
 
-    fn check(&self, home: &Home, by: By) -> Result<Checked, anvil_check::Error> {
+    fn check(&self, home: &Home, by: By) -> Result<Answered, CheckError> {
         let started = Instant::now();
         let mut state = locked(&self.state);
         while state.checking {
@@ -160,7 +171,7 @@ impl Project {
                     waited.as_millis()
                 ));
             }
-            return Ok(Checked {
+            return Ok(Answered {
                 report,
                 answer: Answer::Reused,
                 waited,
@@ -177,6 +188,9 @@ impl Project {
             project.rust_analyzer = rust_analyzer;
             project.check(&CacheMode::Home(home.clone()), &inputs)
         });
+        let result = result
+            .map_err(CheckError::from)
+            .and_then(|report| Ok(Serialized::of(&report)?));
         let took = started.elapsed();
         let mut state = locked(&self.state);
         state.checks += 1;
@@ -198,7 +212,7 @@ impl Project {
             waited.as_millis(),
             result.is_ok()
         ));
-        Ok(Checked {
+        Ok(Answered {
             report: result?,
             answer: Answer::Checked,
             waited,

@@ -49,7 +49,8 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 rustc-hash = "2"
 scip = "0.10"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+socket2 = "0.6"
 syn = { version = "2", features = ["full", "visit"] }
 tempfile = "3"
 thiserror = "2"

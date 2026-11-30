@@ -5,9 +5,25 @@ use std::io::{self, BufRead, Read as _, Write};
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 /// The longest message read: a report of a large project is a few MiB.
 pub const MAX_MESSAGE: u64 = 256 * 1024 * 1024;
+
+/// How much a connection buffers each way: a report of a large project in one write and a
+/// few reads, where the kernel's 8 KiB on macOS would take hundreds of each, waiting for the
+/// other end in between. The kernel may keep less.
+pub const BUFFER: usize = 4 * 1024 * 1024;
+
+/// Sizes `stream`'s buffers to [`BUFFER`].
+///
+/// # Errors
+/// If the kernel refuses.
+pub fn buffer(stream: &std::os::unix::net::UnixStream) -> io::Result<()> {
+    let socket = socket2::SockRef::from(stream);
+    socket.set_send_buffer_size(BUFFER)?;
+    socket.set_recv_buffer_size(BUFFER)
+}
 
 /// The `"jsonrpc": "2.0"` every message has.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -41,20 +57,75 @@ pub struct Request<C> {
     pub call: C,
 }
 
-/// A response to the request `id`; `None` if the request couldn't be read.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A response to the request `id`; `None` if the request couldn't be read. Its result is
+/// kept as written: a server writes what it serialized once (a report of a large project
+/// is a few MiB), and a client reads it straight into the type it asked for.
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Response {
     pub jsonrpc: V2,
     pub id: Option<u64>,
-    #[serde(flatten)]
-    pub outcome: Outcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    result: Option<Box<RawValue>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    error: Option<ErrorObject>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// What a request came to.
+#[derive(Debug)]
 pub enum Outcome {
-    Result(Value),
+    /// Its result, as written.
+    Result(Box<RawValue>),
     Error(ErrorObject),
+}
+
+impl Response {
+    /// The response to `id` that answers `result`, as written.
+    #[must_use]
+    pub fn ok(id: Option<u64>, result: Box<RawValue>) -> Self {
+        Self {
+            jsonrpc: V2,
+            id,
+            result: Some(result),
+            error: None,
+        }
+    }
+
+    /// The response to `id` that answers `value`, serialized now.
+    #[must_use]
+    pub fn answering(id: Option<u64>, value: &impl Serialize) -> Self {
+        match serde_json::value::to_raw_value(value) {
+            Ok(result) => Self::ok(id, result),
+            Err(err) => Self::failed(id, INTERNAL_ERROR, err.to_string(), Value::Null),
+        }
+    }
+
+    /// The response to `id` that the request failed.
+    #[must_use]
+    pub fn failed(id: Option<u64>, code: i64, message: String, data: Value) -> Self {
+        Self {
+            jsonrpc: V2,
+            id,
+            result: None,
+            error: Some(ErrorObject {
+                code,
+                message,
+                data,
+            }),
+        }
+    }
+
+    /// What it says: an error if it has one, else its result (`null` if it has none, as
+    /// serde writes `null` as no field at all).
+    #[must_use]
+    pub fn outcome(self) -> Outcome {
+        match (self.error, self.result) {
+            (Some(error), _) => Outcome::Error(error),
+            (None, Some(result)) => Outcome::Result(result),
+            (None, None) => {
+                Outcome::Result(RawValue::from_string("null".to_owned()).expect("`null` is JSON"))
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

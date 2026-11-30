@@ -1,10 +1,12 @@
 //! What a client asks the server, and what it answers (RFD0002, "Protocol").
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anvil_check::Report;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 
 use crate::build::Build;
 
@@ -73,6 +75,35 @@ pub struct Checked {
     pub took: Duration,
 }
 
+/// [`Checked`] as the server writes it: with the report it keeps, serialized once when
+/// it was checked, rather than again for each client that asks (a large project's report
+/// is a few MiB).
+#[derive(Debug, Clone, Serialize)]
+pub struct Answered {
+    pub report: Serialized,
+    pub answer: Answer,
+    pub waited: Duration,
+    pub took: Duration,
+}
+
+/// A report, serialized.
+#[derive(Debug, Clone)]
+pub struct Serialized(Arc<RawValue>);
+
+impl Serialized {
+    /// # Errors
+    /// If it can't be serialized.
+    pub fn of(report: &Report) -> serde_json::Result<Self> {
+        serde_json::value::to_raw_value(report).map(|raw| Self(Arc::from(raw)))
+    }
+}
+
+impl Serialize for Serialized {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Serialize::serialize(&*self.0, serializer)
+    }
+}
+
 /// The error code of a check that failed as it would have without the server: a broken
 /// rule, an unreadable manifest. The client reports it, and doesn't check again.
 pub const CHECK_FAILED: i64 = 1;
@@ -106,4 +137,38 @@ pub struct ProjectStatus {
     pub reused: u64,
     /// Whether changes under its root start a check before one is asked for.
     pub watching: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_report_served_as_it_was_kept_reads_as_checked() {
+        let report: Report = serde_json::from_str(
+            r#"{"violations": [{"rule": "rust/no-unwrap", "severity": "error", "summary": "No unwrap.",
+                "site": {"file": "src/lib.rs", "line": 3}, "bindings": [["File", "src/lib.rs"], ["Line", 3]],
+                "status": "new"}],
+              "rules": [], "files": {"by_stat": 1, "by_content": 0, "computed": 0},
+              "symbols": 2, "facts": 5, "stages": []}"#,
+        )
+        .expect("a report");
+        let answered = Answered {
+            report: Serialized::of(&report).expect("serializes"),
+            answer: Answer::Reused,
+            waited: Duration::from_millis(1),
+            took: Duration::from_millis(2),
+        };
+        let line = serde_json::to_string(&answered).expect("serializes");
+        let checked: Checked = serde_json::from_str(&line).expect("reads as checked");
+        assert_eq!(
+            serde_json::to_value(&checked.report).expect("serializes"),
+            serde_json::to_value(&report).expect("serializes")
+        );
+        assert_eq!(checked.answer, Answer::Reused);
+        assert_eq!(
+            (checked.waited, checked.took),
+            (answered.waited, answered.took)
+        );
+    }
 }

@@ -89,8 +89,10 @@ impl Client {
     /// If none does.
     pub fn connect(home: &Home) -> io::Result<Self> {
         let writer = UnixStream::connect(home.server_socket())?;
+        // Smaller buffers only make a large report slower to read.
+        let _ = jsonrpc::buffer(&writer);
         Ok(Self {
-            reader: BufReader::new(writer.try_clone()?),
+            reader: BufReader::with_capacity(jsonrpc::BUFFER, writer.try_clone()?),
             writer,
             next_id: 1,
         })
@@ -115,10 +117,9 @@ impl Client {
                 response.id
             )));
         }
-        match response.outcome {
-            Outcome::Result(value) => {
-                serde_json::from_value(value).map_err(|err| CallError::Protocol(err.to_string()))
-            }
+        match response.outcome() {
+            Outcome::Result(result) => serde_json::from_str(result.get())
+                .map_err(|err| CallError::Protocol(err.to_string())),
             Outcome::Error(error) => Err(CallError::Server(error)),
         }
     }

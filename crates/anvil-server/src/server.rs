@@ -9,16 +9,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anvil_cache::Home;
-use serde::Serialize;
 use serde_json::Value;
 
 use crate::build::Build;
-use crate::jsonrpc::{
-    self, ErrorObject, INTERNAL_ERROR, INVALID_REQUEST, Outcome, Request, Response, V2,
-};
+use crate::jsonrpc::{self, INTERNAL_ERROR, INVALID_REQUEST, Request, Response};
 use crate::lock::ServerLock;
 use crate::log::log;
-use crate::projects::Projects;
+use crate::projects::{CheckError, Projects};
 use crate::protocol::{About, CHECK_FAILED, Call, CheckFailed, Status};
 
 /// How long the server runs without a request.
@@ -95,6 +92,9 @@ impl Server {
     }
 
     fn connection(&self, stream: UnixStream) {
+        if let Err(err) = jsonrpc::buffer(&stream) {
+            log(format_args!("buffer error={err}"));
+        }
         let Ok(read) = stream.try_clone() else {
             return;
         };
@@ -105,7 +105,8 @@ impl Server {
                 Ok(Some(message)) => message,
                 Ok(None) => return,
                 Err(err) => {
-                    let response = error(None, INVALID_REQUEST, err.to_string(), Value::Null);
+                    let response =
+                        Response::failed(None, INVALID_REQUEST, err.to_string(), Value::Null);
                     let _ = jsonrpc::write(&mut writer, &response);
                     return;
                 }
@@ -118,7 +119,8 @@ impl Server {
             let request = match serde_json::from_value::<Request<Call>>(message) {
                 Ok(request) => request,
                 Err(err) => {
-                    let response = error(id, INVALID_REQUEST, err.to_string(), Value::Null);
+                    let response =
+                        Response::failed(id, INVALID_REQUEST, err.to_string(), Value::Null);
                     if jsonrpc::write(&mut writer, &response).is_err() {
                         return;
                     }
@@ -139,24 +141,28 @@ impl Server {
     fn answer(&self, request: Request<Call>) -> Response {
         let id = Some(request.id);
         match request.call {
-            Call::About => result(id, &self.about()),
-            Call::Status => result(
+            Call::About => Response::answering(id, &self.about()),
+            Call::Status => Response::answering(
                 id,
                 &Status {
                     about: self.about(),
                     projects: self.projects.status(),
                 },
             ),
-            Call::Stop => result(id, &()),
-            Call::Check(params) if params.root.is_relative() => error(
+            Call::Stop => Response::answering(id, &()),
+            Call::Check(params) if params.root.is_relative() => Response::failed(
                 id,
                 INVALID_REQUEST,
                 format!("the root {} isn't absolute", params.root.display()),
                 Value::Null,
             ),
             Call::Check(params) => match self.projects.check(&params.root, params.rust_analyzer) {
-                Ok(checked) => result(id, &checked),
-                Err(err) => {
+                Ok(answered) => Response::answering(id, &answered),
+                // The client checks in its own process, as if no server answered.
+                Err(CheckError::Serialize(err)) => {
+                    Response::failed(id, INTERNAL_ERROR, err.to_string(), Value::Null)
+                }
+                Err(CheckError::Check(err)) => {
                     let mut causes = Vec::new();
                     let mut source = std::error::Error::source(&err);
                     while let Some(cause) = source {
@@ -164,7 +170,7 @@ impl Server {
                         source = cause.source();
                     }
                     let data = serde_json::to_value(CheckFailed { causes }).unwrap_or_default();
-                    error(id, CHECK_FAILED, err.to_string(), data)
+                    Response::failed(id, CHECK_FAILED, err.to_string(), data)
                 }
             },
         }
@@ -191,33 +197,5 @@ impl Server {
         let _ = std::fs::remove_file(self.home.server_socket());
         log(format_args!("stop pid={} why={why:?}", self.about.pid));
         std::process::exit(0)
-    }
-}
-
-fn result(id: Option<u64>, value: &impl Serialize) -> Response {
-    let outcome = match serde_json::to_value(value) {
-        Ok(value) => Outcome::Result(value),
-        Err(err) => Outcome::Error(ErrorObject {
-            code: INTERNAL_ERROR,
-            message: err.to_string(),
-            data: Value::Null,
-        }),
-    };
-    Response {
-        jsonrpc: V2,
-        id,
-        outcome,
-    }
-}
-
-fn error(id: Option<u64>, code: i64, message: String, data: Value) -> Response {
-    Response {
-        jsonrpc: V2,
-        id,
-        outcome: Outcome::Error(ErrorObject {
-            code,
-            message,
-            data,
-        }),
     }
 }
