@@ -10,7 +10,7 @@
 
 ## Summary
 
-RFD0018 took verdicts out of extraction, but not definitions. Eleven
+RFD0018 took verdicts out of extraction, but not definitions. Nine
 relations still compute a definition that one rule depends on. Examples:
 what nests and that `else if` doesn't add a level, which comment belongs
 to which code, and what forwarding looks like. Their rules only compare
@@ -70,9 +70,7 @@ Every relation in `anvil-lang`, `anvil-lang-rust`, `anvil-lang-ts`,
 | `rust:syntax_part(U, trailing \| opening, …)` | `undocumented-unsafe` | which comments lead an `unsafe`, read as clippy reads them |
 | `rust:forwards` | `no-forwarding` | a body that is one call, passing the parameters in order |
 | `rust:delegates` | nothing | the same, for a method of `self` |
-| `rust:code_lines` | `function-size` | the lines that count, "as clippy's `too_many_lines` counts" |
-| `rust:impl_count` | `single-impl-trait` | a count of `rust:trait_impl` |
-| `rust:test_only` | the Rust library, `.anvil` rules | test code: `#[test]`, or inside `#[cfg(test)]` |
+| `rust:impl_count` | `single-impl-trait` | a count of `rust:trait_impl`, across the project |
 | `ts:comment_before` | anti-slop example | a comment right before an assertion |
 | `ts:documented` | anti-slop example | a comment on a line of its own leads the statement |
 | `ts:block_like` | anti-slop example | ESLint's "block-like" statements |
@@ -86,6 +84,13 @@ Some relations stay as they are, because they hold no rule's definition:
 - The graph's derived relations (`within`, `module_of`, `fan_in`, `dep`,
   `scc`) are generic graph algorithms. No rule shapes them, and they stay
   native for speed.
+- `rust:code_lines` counts the lines that hold a token of a function's
+  signature or body. That's a count of what's written. Only its
+  documentation changes: it names clippy's lint.
+- `rust:test_only` is an item's compilation condition: `#[cfg(test)]`, or
+  a test harness's attribute. The resolver uses it too: a `#[cfg(test)]`
+  method can't be called from code that isn't. Defining it again in
+  Datalog would make two definitions that could disagree.
 
 ## The boundary, sharpened
 
@@ -182,15 +187,12 @@ thread_local 4 and tokio 585.
 - `ts:block_like` becomes the example's rule, over a statement's last
   token and the calls it makes.
 
-### Counts and classifications
+### Counts across the project
 
-- `rust:impl_count` becomes `count` over `rust:trait_impl`, in the Rust
-  library.
-- `rust:test_only` becomes the library's, from `rust:attribute` with its
-  arguments, and containment.
-- `rust:code_lines` becomes two counts of what's written:
-  `rust:blank_lines` and `rust:comment_lines`. `function-size` subtracts
-  them from `rust:lines` as a test.
+`rust:impl_count` becomes `count` over `rust:trait_impl`, in the Rust
+library. A count within one construct (a function's parameters, its lines)
+is what's written. A count across the project is a derivation, and
+derivations are Datalog.
 
 ## How it's measured
 
@@ -206,8 +208,7 @@ thread_local 4 and tokio 585.
 
 ## Order
 
-1. Counts and classifications: library rules, plus attribute arguments
-   and two line counts.
+1. Counts across the project: one library rule.
 2. Patterns.
 3. Comments, then `undocumented-unsafe`.
 4. Nesting, one frontend at a time: Go and Java share the grammar walk,
