@@ -102,8 +102,8 @@ A frontend records:
   each comment's first and last line, and whether code shares those lines
   with it;
 - **how constructs nest:** the innermost construct around each one
-  (`syntax_in`), and the field of its parent node it's written in (an
-  `else if` is its `if`'s `alternative`);
+  (`syntax_in`), and the tokens that place one in another: an `if`
+  written after another's `else` has that `else` as its part;
 - **counts of what's written:** parameters, lines, blank lines.
 
 It never records a definition: which kinds nest, which comment leads
@@ -114,29 +114,47 @@ belong in `.dl` files, in the library of the pack that needs them.
 
 ### Nesting
 
-Frontends stop counting. Each records its control-flow constructs as
-`syntax`, with:
-- `syntax_in`, the innermost construct around each;
-- a new `syntax_field(Site, Field)`, the field of its parent node it's
-  written in.
-
-Each pack's library defines nesting:
+Frontends stop counting. Each records its control-flow statements as
+constructs, in `syntax`, and `syntax_in` already says which construct is
+the innermost around each. What makes an `else if` is a shape, and
+`sites.scm` captures shapes: an `if` written after another's `else` has
+that `else` as its part.
 
 ```
-nests(if). nests(for). ...            % the kinds this pack counts
-else_if(X) :- L:syntax(X, _, if, _, _), L:syntax_field(X, alternative).
-counts(X) :- L:syntax(X, _, K, _, _), nests(K), !else_if(X).
-around(X, A) :- L:syntax_in(X, A).
-around(X, A) :- L:syntax_in(X, M), around(M, A).
-depth(X, count(A)) :- counts(X), counted(X, A).
+(if_statement
+  "else" @if.else
+  alternative: (if_statement) @site.if)
 ```
 
-Here `counted(X, A)` holds for `X` and for each counting construct around
-it. A declaration's nesting is the `max` of its constructs' depths.
+A shape works where a field name wouldn't: Swift's `if` has no
+`alternative` field, and its `else if` is an `if` right after an `else`.
 
-The rules and their thresholds don't change. Each language's definition
-must reproduce today's numbers on its fixture and on the comparison
-projects before the frontend's count is deleted.
+Each pack's library defines nesting, as Go's does:
+
+```
+go_nests(if).
+go_nests(for).
+...
+go_else_if(X) :- go:syntax_part(X, else, _, _, _),
+  go:syntax(X, _, if, _, _).
+go_level(X) :- go:syntax(X, _, Kind, _, _), go_nests(Kind),
+  !go_else_if(X).
+go_around(X, X) :- go_level(X).
+go_around(X, A) :- go_around(X, M), go:syntax_in(M, A),
+  go:syntax(M, S, _, _, _), go:syntax(A, S, _, _, _).
+go_depth(X, count(A)) :- go_around(X, A), go_level(A).
+go_nesting(S, max(D)) :- go_depth(X, D), go:syntax(X, S, _, _, _).
+```
+
+A construct's depth is how many levels are around it, itself among them,
+up to the declaration it's written in. A declaration's nesting is its
+deepest construct's. Java's also leaves types out, as the frontend's
+count did: a static initializer's code is its class's.
+
+The rules and their thresholds don't change. The frontend's count stays
+until every summarized language's library reproduces it, declaration by
+declaration, on its fixture and on the comparison projects. Then it's
+deleted in one change.
 
 ### Comments and the code they lead
 

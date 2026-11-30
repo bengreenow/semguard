@@ -20,3 +20,27 @@ java_print(Callee) :- java:call(_, Callee, _, _, _), matchesRegex(Callee, "^Syst
 % `System.exit`, and `Runtime.getRuntime().halt` or `.exit`.
 java_exit(Callee) :- java:call(_, Callee, _, _, _), matchesRegex(Callee, "^(System[.]exit|Runtime[.]getRuntime[(][)][.](halt|exit))$").
 
+
+% How deep control flow nests in each declaration. A level is a statement that holds
+% others: an `if`, a loop, a `switch` or a `try`. An `else if` continues its `if`, so it
+% adds none. A construct's depth is how many levels are around it, itself among them, up
+% to the declaration it's written in; a declaration's nesting is its deepest construct's.
+% A type's isn't measured: the code in its initializers is its own.
+java_nests(if).
+java_nests(for).
+java_nests(enhanced_for).
+java_nests(while).
+java_nests(do).
+java_nests(switch).
+java_nests(try).
+java_nests(try_with_resources).
+java_else_if(X) :- java:syntax_part(X, else, _, _, _), java:syntax(X, _, if, _, _).
+java_level(X) :- java:syntax(X, _, Kind, _, _), java_nests(Kind), !java_else_if(X).
+java_around(X, X) :- java_level(X).
+java_around(X, A) :- java_around(X, M), java:syntax_in(M, A), java:syntax(M, S, _, _, _), java:syntax(A, S, _, _, _).
+java_depth(X, count(A)) :- java_around(X, A), java_level(A).
+java_nesting(S, max(D)) :- java_depth(X, D), java:syntax(X, S, _, _, _), !java_type(S).
+java_type(S) :- symbol(S, Kind, _), java_type_kind(Kind).
+java_type_kind(class).
+java_type_kind(interface).
+java_type_kind(enum).

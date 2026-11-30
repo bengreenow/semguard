@@ -23,7 +23,16 @@ pub type Frontend = Sitter<Go>;
 pub const SYNTAX: &[Relation] = syntax_relations!("go");
 
 /// The kinds of `go:syntax`: what `queries/sites.scm` captures.
-pub const SITES: &[&str] = &["package", "if", "interface", "type_name"];
+pub const SITES: &[&str] = &[
+    "package",
+    "if",
+    "for",
+    "switch",
+    "type_switch",
+    "select",
+    "interface",
+    "type_name",
+];
 
 /// A Go package is a directory: its files see one another's declarations.
 impl Units for Go {
@@ -37,7 +46,7 @@ impl Grammar for Go {
     const SKIPPED: &'static [&'static str] = &["vendor", "testdata", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 7;
+    const VERSION: u32 = 8;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");

@@ -28,3 +28,20 @@ go_empty_interface(File, Line) :- go:syntax(I, _, interface, File, Line), go:syn
   !go_commented(I).
 go_commented(S) :- go:syntax_part(S, comment, _, _, _).
 go_empty_interface(File, Line) :- go:syntax_part(T, name, _, "any", _), go:syntax(T, _, type_name, File, Line).
+
+% How deep control flow nests in each declaration. A level is a statement that holds
+% others: an `if`, a `for`, a `switch` or a `select`. An `else if` continues its `if`,
+% so it adds none. A construct's depth is how many levels are around it, itself among
+% them, up to the declaration it's written in; a declaration's nesting is its deepest
+% construct's.
+go_nests(if).
+go_nests(for).
+go_nests(switch).
+go_nests(type_switch).
+go_nests(select).
+go_else_if(X) :- go:syntax_part(X, else, _, _, _), go:syntax(X, _, if, _, _).
+go_level(X) :- go:syntax(X, _, Kind, _, _), go_nests(Kind), !go_else_if(X).
+go_around(X, X) :- go_level(X).
+go_around(X, A) :- go_around(X, M), go:syntax_in(M, A), go:syntax(M, S, _, _, _), go:syntax(A, S, _, _, _).
+go_depth(X, count(A)) :- go_around(X, A), go_level(A).
+go_nesting(S, max(D)) :- go_depth(X, D), go:syntax(X, S, _, _, _).

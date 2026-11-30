@@ -187,6 +187,7 @@ class App {
             r#"annotation@3 name=identifier:SuppressWarnings/0 arguments=annotation_argument_list:("all")/1"#,
             "method@5 name=identifier:run/0",
             "throws@5 type=type_identifier:Exception/0",
+            "try@6 ",
             "catch@8 type=type_identifier:Exception/0 name=identifier:e/0 body=block:/0",
             "catch@9 type=type_identifier:IllegalStateException/0 type=type_identifier:Throwable/0 name=identifier:t/0 body=block:/1",
             "catch@11 type=type_identifier:NullPointerException/0 name=identifier:ignored/0 body=block:/0",

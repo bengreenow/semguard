@@ -23,3 +23,19 @@
 
 ; A type named: `any`, `Store`, but not a package's (`http.Client`).
 (type_identifier) @site.type_name @type_name.name
+
+; Control flow: each statement that holds others, by its kind. An `else if` is an `if`
+; written after another's `else`, which is its part.
+(if_statement) @site.if
+
+(if_statement
+  "else" @if.else
+  alternative: (if_statement) @site.if)
+
+(for_statement) @site.for
+
+(expression_switch_statement) @site.switch
+
+(type_switch_statement) @site.type_switch
+
+(select_statement) @site.select

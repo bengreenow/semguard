@@ -3,4 +3,4 @@
 % PMD's AvoidDeeplyNestedIfStmts and Checkstyle's NestedIfDepth, NestedForDepth and
 % NestedTryDepth, and Sonar's S134 (with `else if` flat, as here): each extra level is
 % another case the reader holds in mind.
-java:nesting(F, D), D > 4, !java_test(F), defined_at(F, File, Line)
+java_nesting(F, D), D > 4, !java_test(F), defined_at(F, File, Line)
