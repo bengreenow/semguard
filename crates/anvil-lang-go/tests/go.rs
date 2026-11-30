@@ -39,7 +39,7 @@ fn rows(facts: &anvil_graph::FactSet, relation: &str) -> Vec<String> {
 
 fn graph(project: &Project<Frontend>) -> anvil_graph::FactSet {
     let mut graph = Graph::new();
-    project.resolve_into(&mut graph);
+    project.resolve_into(&mut graph, anvil_lang::resolve::Replay::Never);
     core_facts(&graph).facts
 }
 

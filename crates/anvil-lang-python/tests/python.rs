@@ -39,7 +39,7 @@ fn rows(facts: &anvil_graph::FactSet, relation: &str) -> Vec<String> {
 /// Every row of a file's core facts is the project's.
 fn files_facts_are_the_projects(project: &Project<FRONTEND>) -> Vec<String> {
     let mut graph = Graph::new();
-    project.resolve_into(&mut graph);
+    project.resolve_into(&mut graph, anvil_lang::resolve::Replay::Never);
     let all = core_facts(&graph).facts;
     for source in &project.sources {
         let facts = source.facts();
@@ -59,7 +59,7 @@ fn files_facts_are_the_projects(project: &Project<FRONTEND>) -> Vec<String> {
 
 fn refs(project: &Project<FRONTEND>) -> Vec<String> {
     let mut graph = Graph::new();
-    project.resolve_into(&mut graph);
+    project.resolve_into(&mut graph, anvil_lang::resolve::Replay::Never);
     rows(&core_facts(&graph).facts, "ref")
 }
 
@@ -305,7 +305,7 @@ fn a_python_file_is_a_module_and_two_that_import_each_other_are_a_cycle() {
         "from .orders import place\n\ndef total():\n    return place()\n",
     );
     let mut graph = Graph::new();
-    load(root).resolve_into(&mut graph);
+    load(root).resolve_into(&mut graph, anvil_lang::resolve::Replay::Never);
     let facts = core_facts(&graph).facts;
     let symbols = rows(&facts, "symbol");
     assert!(

@@ -102,18 +102,23 @@ pub struct Project<F> {
 
 impl<F: Frontend> Project<F> {
     /// Adds the project's units, files and declarations to `graph`, with what each name
-    /// written resolves to.
-    pub fn resolve_into(&self, graph: &mut Graph) {
+    /// written resolves to: what it found, if `replay` keeps it.
+    pub fn resolve_into(
+        &self,
+        graph: &mut Graph,
+        replay: resolve::Replay<'_>,
+    ) -> Option<resolve::Resolutions> {
         let files: Vec<resolve::File<'_>> = self
             .sources
             .iter()
             .map(|source| resolve::File {
                 name: &source.name,
+                digest: source.digest,
                 unit: source.unit,
                 summary: &source.summary,
             })
             .collect();
-        resolve::resolve::<F::Scopes>(graph, &self.units, &files);
+        resolve::resolve::<F::Scopes>(graph, &self.units, &files, replay)
     }
 }
 

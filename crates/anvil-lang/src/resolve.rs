@@ -13,12 +13,18 @@
 use std::hash::Hash;
 use std::sync::Arc;
 
+use anvil_cache::Digest;
 use anvil_graph::{Graph, Location, NewSymbol, RefKind, Reference, SymbolIx, SymbolKind};
 use rustc_hash::FxHashMap;
 
 use crate::ids::{self, base_name};
+
+mod replay;
+
 use crate::summary::{Decl, DeclIx, DeclKind, FileSummary, Import, NameRef, NameUse, Unknown};
 use crate::unit::Unit;
+pub use replay::Resolutions;
+use replay::{Leaving, Placement, Recording};
 
 /// More methods of a name than this and a call of it is too ambiguous to be an edge
 /// (`Dispose`, `ToString`, `__init__`), as in Rust.
@@ -27,8 +33,20 @@ const MAX_METHOD_CANDIDATES: usize = 8;
 /// A file to resolve.
 pub struct File<'a> {
     pub name: &'a str,
+    /// The digest of its content.
+    pub digest: Digest,
     pub unit: usize,
     pub summary: &'a FileSummary,
+}
+
+/// What a check does with what the last one resolved (RFD0020).
+#[derive(Debug, Clone, Copy)]
+pub enum Replay<'a> {
+    /// Resolves every file, and keeps nothing: a check in its own process.
+    Never,
+    /// Replays what the last check found of each file whose key still holds, resolves the
+    /// rest, and keeps what this one found for the next.
+    From(Option<&'a Resolutions>),
 }
 
 /// A family's index in its [`Index`].
@@ -231,8 +249,15 @@ pub trait Scopes: Sized {
     ) -> Option<Start>;
 }
 
-/// Adds `units` and `files` to `graph`, with every reference their names resolve to.
-pub fn resolve<S: Scopes>(graph: &mut Graph, units: &[Unit], files: &[File<'_>]) {
+/// Adds `units` and `files` to `graph`, with every reference their names resolve to: what
+/// it found, if `replay` keeps it.
+pub fn resolve<S: Scopes>(
+    graph: &mut Graph,
+    units: &[Unit],
+    files: &[File<'_>],
+    replay: Replay<'_>,
+) -> Option<Resolutions> {
+    let first = graph.len();
     let unit_symbols: Vec<SymbolIx> = units
         .iter()
         .map(|unit| {
@@ -259,15 +284,39 @@ pub fn resolve<S: Scopes>(graph: &mut Graph, units: &[Unit], files: &[File<'_>])
             )
         })
         .collect();
+    let placement = Placement {
+        first,
+        end: graph.len(),
+    };
     let mut resolver = Resolver {
         graph,
         index: &index,
         scopes: &scopes,
         unit_symbols: &unit_symbols,
+        placement,
+        recording: None,
     };
-    for (file, placed) in files.iter().zip(&placed) {
+    let Replay::From(last) = replay else {
+        for (file, placed) in files.iter().zip(&placed) {
+            resolver.file(file, placed);
+        }
+        return None;
+    };
+    let keys = replay::keys(units, files, last);
+    let mut leaving = Leaving::default();
+    for ((file, placed), keys) in files.iter().zip(&placed).zip(keys) {
+        if let Some(entry) = replay::entry(last, file.name, keys.key)
+            && replay::replay(resolver.graph, placement, entry, &placed.path)
+        {
+            leaving.replayed(file, keys, Arc::clone(entry));
+            continue;
+        }
+        resolver.recording = Some(Recording::default());
         resolver.file(file, placed);
+        let recording = resolver.recording.take().unwrap_or_default();
+        leaving.resolved(file, keys, recording);
     }
+    Some(leaving.finish())
 }
 
 /// A file's symbols in the graph.
@@ -360,6 +409,10 @@ struct Resolver<'g, 'i, S: Scopes> {
     index: &'i Index<S::Key>,
     scopes: &'i S,
     unit_symbols: &'i [SymbolIx],
+    /// Where the language's symbols are.
+    placement: Placement,
+    /// What resolving the file is recording for the next check, if it keeps it.
+    recording: Option<Recording>,
 }
 
 enum Resolved {
@@ -376,20 +429,12 @@ enum Resolved {
 
 impl<S: Scopes> Resolver<'_, '_, S> {
     fn file(&mut self, file: &File<'_>, placed: &Placed) {
-        let site = |line: u32| Location {
-            file: Arc::clone(&placed.path),
-            line,
-        };
+        let path = &placed.path;
         let scope = |decl: Option<u32>| decl.map_or(placed.file, |d| placed.decls[d as usize]);
         let imports = self.scopes.imports(self.index, file);
         for import in &file.summary.imports {
             if let Some(to) = self.scopes.imported(file, import, self.unit_symbols) {
-                self.graph.add_ref(Reference {
-                    from: placed.file,
-                    to,
-                    kind: RefKind::Use,
-                    site: site(import.line),
-                });
+                self.placed_ref(placed.file, to, RefKind::Use, path, import.line);
             }
         }
         for name in &file.summary.refs {
@@ -405,52 +450,83 @@ impl<S: Scopes> Resolver<'_, '_, S> {
             let named = aliased
                 .as_deref()
                 .map_or(Named::Written(&name.path), Named::Aliased);
-            let path = named.path();
+            let written = named.path();
             let resolved = self.resolve(file, placed, &imports, name, named);
             match resolved {
-                Some(Resolved::Symbol(to)) => self.graph.add_ref(Reference {
-                    from,
-                    to,
-                    kind,
-                    site: site(name.line),
-                }),
+                Some(Resolved::Symbol(to)) => self.placed_ref(from, to, kind, path, name.line),
                 Some(Resolved::Method { on, name: method }) => {
                     if let Some(on) = on {
-                        self.graph.add_ref(Reference {
-                            from,
-                            to: on,
-                            kind: RefKind::Value,
-                            site: site(name.line),
-                        });
+                        self.placed_ref(from, on, RefKind::Value, path, name.line);
                     }
-                    self.methods(from, &method, &site(name.line));
+                    self.methods(from, &method, path, name.line);
                 }
                 None | Some(Resolved::Elsewhere) if name.unknown == Unknown::Outside => {
-                    let to = self.graph.external_in(path, ".");
-                    self.graph.add_ref(Reference {
-                        from,
-                        to,
-                        kind,
-                        site: site(name.line),
-                    });
+                    self.external_ref(from, written, kind, path, name.line);
                 }
                 None | Some(Resolved::Elsewhere) => {
                     if name.kind == NameUse::Call
-                        && let [_, .., last] = path
+                        && let [_, .., last] = written
                     {
-                        self.methods(from, last, &site(name.line));
+                        self.methods(from, last, path, name.line);
                     }
                 }
             }
         }
         for call in &file.summary.calls {
-            self.methods(scope(call.scope), &call.name, &site(call.line));
+            self.methods(scope(call.scope), &call.name, path, call.line);
         }
+    }
+
+    /// A reference from `from` to the project's `to`, at `line` of the file at `path`.
+    fn placed_ref(
+        &mut self,
+        from: SymbolIx,
+        to: SymbolIx,
+        kind: RefKind,
+        path: &Arc<str>,
+        line: u32,
+    ) {
+        if let Some(recording) = &mut self.recording {
+            recording.placed(self.placement, from, to, kind, line);
+        }
+        self.graph.add_ref(Reference {
+            from,
+            to,
+            kind,
+            site: Location {
+                file: Arc::clone(path),
+                line,
+            },
+        });
+    }
+
+    /// A reference from `from` to what `written` names outside the project.
+    fn external_ref(
+        &mut self,
+        from: SymbolIx,
+        written: &[String],
+        kind: RefKind,
+        path: &Arc<str>,
+        line: u32,
+    ) {
+        if let Some(recording) = &mut self.recording {
+            recording.external(self.placement, from, written, kind, line);
+        }
+        let to = self.graph.external_in(written, ".");
+        self.graph.add_ref(Reference {
+            from,
+            to,
+            kind,
+            site: Location {
+                file: Arc::clone(path),
+                line,
+            },
+        });
     }
 
     /// A `method` reference from `from` to each method named `name`, unless more than
     /// [`MAX_METHOD_CANDIDATES`] are.
-    fn methods(&mut self, from: SymbolIx, name: &str, site: &Location) {
+    fn methods(&mut self, from: SymbolIx, name: &str, path: &Arc<str>, line: u32) {
         let Some(methods) = self.index.methods.get(name) else {
             return;
         };
@@ -458,12 +534,7 @@ impl<S: Scopes> Resolver<'_, '_, S> {
             return;
         }
         for &to in methods {
-            self.graph.add_ref(Reference {
-                from,
-                to,
-                kind: RefKind::Method,
-                site: site.clone(),
-            });
+            self.placed_ref(from, to, RefKind::Method, path, line);
         }
     }
 

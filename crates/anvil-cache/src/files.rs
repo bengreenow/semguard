@@ -264,6 +264,28 @@ impl FileCache {
         }
     }
 
+    /// What the last check of this worktree in this process left as `name`: none in a
+    /// check of its own process, nor with a cache that keeps nothing.
+    #[must_use]
+    pub fn left<T: Send + Sync + 'static>(&self, name: &str) -> Option<Arc<T>> {
+        self.memory.as_ref()?.left(&format!("{}.{name}", self.tree))
+    }
+
+    /// Whether a check leaves anything for the next: only one with a memory (in `anvil
+    /// server`) does.
+    #[must_use]
+    pub fn leaves(&self) -> bool {
+        self.memory.is_some()
+    }
+
+    /// Leaves `value` as `name` for the next check of this worktree in this process, if
+    /// there's one to leave it for.
+    pub fn leave<T: Send + Sync + 'static>(&self, name: &str, value: T) {
+        if let Some(memory) = &self.memory {
+            memory.leave(&format!("{}.{name}", self.tree), value);
+        }
+    }
+
     /// Keeps what this run saw of the worktree, if it differs from what the last run saw;
     /// and drops from memory what it didn't use.
     pub fn save(&self) {

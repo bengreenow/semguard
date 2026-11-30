@@ -291,6 +291,14 @@ impl Graph {
         self.symbols.len()
     }
 
+    /// The symbol at `index` in the order they were added, if there's one.
+    #[must_use]
+    pub fn symbol_at(&self, index: usize) -> Option<SymbolIx> {
+        (index < self.symbols.len())
+            .then(|| u32::try_from(index).ok().map(SymbolIx))
+            .flatten()
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.symbols.is_empty()

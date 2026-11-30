@@ -527,9 +527,19 @@ impl Project {
         let project = stages.time(format!("{}.load", F::NAME), || {
             anvil_lang::load::<F>(place.tree, &files, &excluded, inputs)
         });
-        stages.time(format!("{}.resolve", F::NAME), || {
-            project.resolve_into(graph);
+        // What the last check of this worktree resolved, in a process that checks it again.
+        let last = files.left::<anvil_lang::resolve::Resolutions>("resolutions");
+        let replay = if files.leaves() {
+            anvil_lang::resolve::Replay::From(last.as_deref())
+        } else {
+            anvil_lang::resolve::Replay::Never
+        };
+        let resolutions = stages.time(format!("{}.resolve", F::NAME), || {
+            project.resolve_into(graph, replay)
         });
+        if let Some(resolutions) = resolutions {
+            files.leave("resolutions", resolutions);
+        }
         let started = Instant::now();
         let language = F::LANGUAGE;
         let checks = FileChecks::new(&self.library, wanted.files.of_language(language), language);

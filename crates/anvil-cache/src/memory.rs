@@ -3,10 +3,12 @@
 //! an edit reads from disk only what the edit changed. `anvil server` keeps one per
 //! project; a check in its own process has none, and reads everything from disk.
 //!
-//! It holds what the disk holds, never anything else: a file's result is kept by the
-//! digest of its content, so it's valid for as long as the key is; a worktree's own
-//! results (`kept`) are checked by whoever reads them against what they were computed
-//! from. Whatever a check of a cache didn't use, it drops when it saves.
+//! It holds what the disk holds: a file's result is kept by the digest of its content, so
+//! it's valid for as long as the key is; a worktree's own results (`kept`) are checked by
+//! whoever reads them against what they were computed from. Whatever a check of a cache
+//! didn't use, it drops when it saves. Besides, a check may leave something for the next
+//! one in this process, never on disk ([`Memory::leave`]): what it found, under a key its
+//! reader checks, as a resolution's (RFD0020).
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -46,6 +48,8 @@ impl Memories {
 #[derive(Default)]
 pub struct Memory {
     kept: Mutex<FxHashMap<String, Kept>>,
+    /// What each check left for the next, by name: never swept, only replaced.
+    left: Mutex<FxHashMap<String, Arc<dyn Any + Send + Sync>>>,
 }
 
 impl std::fmt::Debug for Memory {
@@ -76,6 +80,18 @@ impl Memory {
     /// Keeps `value` at `key`.
     pub fn put<T: Send + Sync + 'static>(&self, key: &str, value: Arc<T>) {
         locked(&self.kept).insert(key.to_owned(), Kept { value, used: true });
+    }
+
+    /// What the last check left as `name` for this one, if it's a `T`.
+    #[must_use]
+    pub fn left<T: Send + Sync + 'static>(&self, name: &str) -> Option<Arc<T>> {
+        let left = Arc::clone(locked(&self.left).get(name)?);
+        left.downcast::<T>().ok()
+    }
+
+    /// Leaves `value` as `name` for the next check, in place of what the last one left.
+    pub fn leave<T: Send + Sync + 'static>(&self, name: &str, value: T) {
+        locked(&self.left).insert(name.to_owned(), Arc::new(value));
     }
 
     /// Drops what wasn't used since the last sweep, and starts the next.
@@ -116,5 +132,24 @@ mod tests {
             "unused since the first sweep"
         );
         assert!(memory.get::<String>("a").is_none(), "kept as another type");
+    }
+
+    #[test]
+    fn what_a_check_leaves_is_the_next_one_s_until_another_leaves_more() {
+        let memory = Memory::default();
+        assert!(memory.left::<u32>("found").is_none());
+        memory.leave("found", 1_u32);
+        memory.sweep();
+        assert_eq!(
+            memory.left::<u32>("found").as_deref(),
+            Some(&1),
+            "never swept"
+        );
+        memory.leave("found", 2_u32);
+        assert_eq!(memory.left::<u32>("found").as_deref(), Some(&2));
+        assert!(
+            memory.left::<String>("found").is_none(),
+            "left as another type"
+        );
     }
 }
