@@ -41,7 +41,7 @@ pub struct UnitScopes<U> {
     types: FxHashMap<usize, FxHashMap<String, FamilyIx>>,
     /// Each unit's other top-level declarations, by name.
     top: FxHashMap<usize, FxHashMap<String, Vec<SymbolIx>>>,
-    units_are: PhantomData<U>,
+    units_are: PhantomData<fn() -> U>,
 }
 
 /// The units a file imports, and the names its imports bind to them.
@@ -90,7 +90,7 @@ impl<U: Units> UnitScopes<U> {
     }
 }
 
-impl<U: Units> Scopes for UnitScopes<U> {
+impl<U: Units + 'static> Scopes for UnitScopes<U> {
     type Key = Key;
     type Imports = UnitImports;
     const UNIT: &'static str = U::UNIT;

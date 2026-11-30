@@ -16,7 +16,7 @@ use std::sync::Arc;
 use anvil_cache::Digest;
 use anvil_graph::{Graph, Location, NewSymbol, RefKind, Reference, SymbolIx, SymbolKind};
 use rayon::prelude::*;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxBuildHasher, FxHashMap};
 
 use crate::ids::{self, base_name};
 
@@ -86,6 +86,16 @@ impl<K> Default for Index<K> {
 }
 
 impl<K: Eq + Hash> Index<K> {
+    /// An index with room for `families` families.
+    fn with_capacity(families: usize) -> Self {
+        Self {
+            families: Vec::with_capacity(families),
+            by_key: FxHashMap::with_capacity_and_hasher(families, FxBuildHasher),
+            family_of: FxHashMap::with_capacity_and_hasher(families, FxBuildHasher),
+            methods: FxHashMap::default(),
+        }
+    }
+
     /// The family of `key`, added if it's new.
     pub fn family(&mut self, key: K) -> FamilyIx {
         if let Some(&ix) = self.by_key.get(&key) {
@@ -189,10 +199,10 @@ pub struct Here<'a> {
 }
 
 /// How a language looks names up.
-pub trait Scopes: Sized {
+pub trait Scopes: Sized + Send + 'static {
     /// What makes two declarations parts of one type: in Swift, its name in its module;
     /// in C#, its full name.
-    type Key: Clone + Eq + Hash;
+    type Key: Clone + Eq + Hash + Send + 'static;
     /// What a file's imports bring into scope.
     type Imports;
     /// What a unit is: `module`, `project`, `package`.
@@ -265,6 +275,7 @@ pub fn resolve<S: Scopes>(
     replay: Replay<'_>,
 ) -> Option<Resolutions> {
     let first = graph.len();
+    let mut index = make_room(graph, units, files);
     let unit_symbols: Vec<SymbolIx> = units
         .iter()
         .map(|unit| {
@@ -278,7 +289,6 @@ pub fn resolve<S: Scopes>(
         })
         .collect();
     let mut scopes = S::new(units);
-    let mut index = Index::default();
     let prepared: Vec<Prepared> = files.par_iter().map(Prepared::of).collect();
     let placed: Vec<Placed> = files
         .iter()
@@ -300,6 +310,7 @@ pub fn resolve<S: Scopes>(
         for (file, placed) in files.iter().zip(&placed) {
             resolver.file(file, placed);
         }
+        free_later(index, scopes, placed);
         return None;
     };
     let layout = Layout::new(first, &unit_symbols, files, &placed);
@@ -333,7 +344,27 @@ pub fn resolve<S: Scopes>(
             leaving.resolved(at, file, recording);
         }
     }
-    Some(leaving.finish())
+    let resolutions = leaving.finish();
+    free_later(index, scopes, placed);
+    Some(resolutions)
+}
+
+/// Makes room in `graph` for `units`, `files` and their declarations, and an index with
+/// room for their families: a file is one when it's a module (Python), and a type always
+/// is one. Placing them then doesn't grow the tables one doubling at a time.
+fn make_room<K: Eq + Hash>(graph: &mut Graph, units: &[Unit], files: &[File<'_>]) -> Index<K> {
+    let decls = files.iter().flat_map(|file| &file.summary.decls);
+    let (count, types) = decls.fold((0, 0), |(count, types), decl| {
+        (count + 1, types + usize::from(decl.kind.is_type()))
+    });
+    graph.reserve(units.len() + files.len() + count);
+    Index::with_capacity(files.len() + types)
+}
+
+/// Frees what resolving built on the side on another thread: nothing waits for a large
+/// project's index and scopes to be freed, one allocation at a time.
+fn free_later<S: Scopes>(index: Index<S::Key>, scopes: S, placed: Vec<Placed>) {
+    std::thread::spawn(move || drop((index, scopes, placed)));
 }
 
 /// A file's symbols in the graph.

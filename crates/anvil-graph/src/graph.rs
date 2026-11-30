@@ -171,6 +171,13 @@ impl Graph {
         Self::default()
     }
 
+    /// Makes room for `additional` more symbols, so adding them doesn't grow the graph's
+    /// tables one doubling at a time.
+    pub fn reserve(&mut self, additional: usize) {
+        self.symbols.reserve(additional);
+        self.by_id.reserve(additional);
+    }
+
     /// Adds a symbol. An id already taken gets ` #2`, ` #3`... appended, so two items
     /// the frontend can't tell apart (`cfg` variants of one function) both stay.
     pub fn add(&mut self, symbol: NewSymbol) -> SymbolIx {
