@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use crate::digest::Digest;
 
 /// A cache's directory.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CacheDir {
     /// Where it is: every name read or written is relative to it.
     path: PathBuf,

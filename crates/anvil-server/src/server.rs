@@ -195,6 +195,8 @@ impl Server {
     /// socket finds the lock free, or about to be.
     fn exit(&self, why: &str) -> ! {
         let _ = std::fs::remove_file(self.home.server_socket());
+        // What its checks kept, for the next process to read.
+        anvil_cache::flush();
         log(format_args!("stop pid={} why={why:?}", self.about.pid));
         std::process::exit(0)
     }

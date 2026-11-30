@@ -13,6 +13,7 @@ use crate::digest::Digest;
 use crate::dir::CacheDir;
 use crate::home::Home;
 use crate::inputs::Inputs;
+use crate::later;
 use crate::memory::{Memories, Memory};
 use crate::project::ProjectId;
 use crate::stat::{Observation, Stat, Timestamp};
@@ -162,10 +163,14 @@ impl FileCache {
         key: &str,
         value: &Arc<T>,
     ) {
-        dir.write(key, &**value);
-        if let Some(memory) = &self.memory {
-            memory.put(key, Arc::clone(value));
-        }
+        let Some(memory) = &self.memory else {
+            dir.write(key, &**value);
+            return;
+        };
+        memory.put(key, Arc::clone(value));
+        // A server answers before its disk is written: its next check reads its memory.
+        let (dir, key, value) = (dir.clone(), key.to_owned(), Arc::clone(value));
+        later::later(move || dir.write(&key, &*value));
     }
 
     /// The result for the file at `path` (named `name`, relative to the worktree's root):
@@ -298,7 +303,12 @@ impl FileCache {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if *now != self.before {
-            dir.write(&self.tree, &*now);
+            if self.memory.is_some() {
+                let (dir, tree, now) = (dir.clone(), self.tree.clone(), now.clone());
+                later::later(move || dir.write(&tree, &now));
+            } else {
+                dir.write(&self.tree, &*now);
+            }
         }
     }
 }
@@ -334,6 +344,7 @@ mod tests {
         let first = cache(home.path(), root.path()).remembering(Some(&memories));
         assert_eq!(len(&first, root.path(), "x.rs"), (9, Found::Computed));
         first.save();
+        crate::flush();
 
         // The disk forgets it: the memory doesn't, so it isn't computed again.
         fs::remove_dir_all(home.path().join("cache")).unwrap();
@@ -355,6 +366,31 @@ mod tests {
             .remembering(Some(&memories))
             .save();
         assert!(memories.is_empty());
+    }
+
+    #[test]
+    fn what_a_server_keeps_is_on_disk_once_its_writes_are_flushed() {
+        let home = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("x.rs"), "fn x() {}").unwrap();
+        let memories = Memories::default();
+        let served = cache(home.path(), root.path()).remembering(Some(&memories));
+        assert_eq!(len(&served, root.path(), "x.rs"), (9, Found::Computed));
+        served.keep("answers", vec![1_u8, 2, 3]);
+        served.save();
+        crate::flush();
+
+        // Another process reads it from the disk.
+        let other = cache(home.path(), root.path());
+        assert_eq!(len(&other, root.path(), "x.rs"), (9, Found::ByContent));
+        assert_eq!(
+            other.kept::<Vec<u8>>("answers").as_deref(),
+            Some(&vec![1, 2, 3])
+        );
+        assert!(
+            other.before.contains_key("x.rs"),
+            "and what it saw of the worktree"
+        );
     }
 
     #[test]
