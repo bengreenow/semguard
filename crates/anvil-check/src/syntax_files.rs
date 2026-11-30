@@ -3,6 +3,8 @@
 //! summary has. What each finds in a file is kept by the file's path and content, so a
 //! check evaluates them again only in files that changed.
 
+use std::sync::Arc;
+
 use anvil_cache::{Digest, FileCache};
 use anvil_graph::FactSet;
 use anvil_lang_rust::resolve::LoadedFile;
@@ -103,7 +105,7 @@ pub fn check<S: Summarized>(
     if checks.is_empty() {
         return Ok(checked);
     }
-    let kept: Kept = cache.kept(kept_as).unwrap_or_default();
+    let kept: Arc<Kept> = cache.kept(kept_as).unwrap_or_default();
     let keys = checks.keys();
     let found: Vec<(Vec<Vec<Answer>>, bool)> = sources
         .par_iter()
@@ -135,7 +137,7 @@ pub fn check<S: Summarized>(
                 (source.name().to_owned(), file)
             })
             .collect();
-        cache.keep(kept_as, &keep);
+        cache.keep(kept_as, keep);
     }
     for (answers, _) in found {
         checked.add(checks, answers);

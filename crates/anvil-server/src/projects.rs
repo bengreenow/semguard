@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use anvil_cache::{Home, Inputs};
+use anvil_cache::{Home, Inputs, Memories};
 use anvil_check::CacheMode;
 use notify::{RecursiveMode, Watcher as _};
 use rustc_hash::FxHashMap;
@@ -34,6 +34,9 @@ struct Project {
     watcher: OnceLock<Option<notify::RecommendedWatcher>>,
     /// The rust-analyzer the last client to ask would run: the watcher's checks run it too.
     rust_analyzer: Mutex<Option<PathBuf>>,
+    /// What its checks read and computed, kept for the next: one after an edit reads
+    /// from disk only what changed (RFD0019).
+    memory: Arc<Memories>,
 }
 
 #[derive(Default)]
@@ -141,6 +144,7 @@ impl Project {
             done: Condvar::new(),
             watcher: OnceLock::new(),
             rust_analyzer: Mutex::new(None),
+            memory: Arc::default(),
         }
     }
 
@@ -186,6 +190,7 @@ impl Project {
         let rust_analyzer = locked(&self.rust_analyzer).clone();
         let result = anvil_check::Project::open(&self.root, &inputs).and_then(|mut project| {
             project.rust_analyzer = rust_analyzer;
+            project.memory = Some(Arc::clone(&self.memory));
             project.check(&CacheMode::Home(home.clone()), &inputs)
         });
         let result = result

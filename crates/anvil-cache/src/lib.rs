@@ -5,6 +5,7 @@
 //! - [`ProjectId`]: which project a checkout is.
 //! - [`FileCache`]: per-file results by content, and a worktree's stat index.
 //! - [`Inputs`]: what a check read of a project, and whether any of it changed.
+//! - [`Memories`]: what a server keeps in memory of a project's caches between checks.
 //!
 //! The mechanisms ([`CacheDir`], [`Digest`], [`Stat`], [`Observation`]) follow `oxc_cache`.
 //! A cache never changes an answer by failing: anything unreadable is a miss, anything
@@ -15,6 +16,7 @@ mod dir;
 mod files;
 mod home;
 mod inputs;
+mod memory;
 mod project;
 mod stat;
 pub mod walk;
@@ -24,5 +26,6 @@ pub use dir::CacheDir;
 pub use files::{FileCache, Found, Loaded, extractor_key};
 pub use home::{Home, ServerMode, github_step_summary, rust_analyzer_from_env};
 pub use inputs::{Inputs, Kind, Look};
+pub use memory::{Memories, Memory};
 pub use project::ProjectId;
 pub use stat::{Observation, Stat, Timestamp};

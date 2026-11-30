@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anvil_cache::{FileCache, Home, Inputs};
+use anvil_cache::{FileCache, Home, Inputs, Memories};
 use anvil_graph::{FactSet, Graph, REFERENCE_RELATIONS, core_facts_of};
 use anvil_lang::Frontend;
 use anvil_lang_csharp::CSharp;
@@ -94,6 +94,9 @@ pub struct Project {
     pub rules: Vec<Rule>,
     /// The violations it accepts: its baseline.
     pub baseline: Baseline,
+    /// What the process keeps of its caches between checks, if it keeps anything: the
+    /// server's (RFD0019).
+    pub memory: Option<Arc<Memories>>,
 }
 
 /// How long each stage of a check took, in the order they ran.
@@ -294,6 +297,7 @@ impl Project {
             library,
             rules,
             baseline,
+            memory: None,
         })
     }
 
@@ -373,7 +377,9 @@ impl Project {
                 let id = stages.time("cache.project_id", || {
                     home.project_id(&self.root, configured)
                 });
-                let files = stages.time("cache.open", || FileCache::open(home, &id, tree, &key));
+                let files = stages.time("cache.open", || {
+                    FileCache::open(home, &id, tree, &key).remembering(self.memory.as_deref())
+                });
                 (files, Some((home, id)))
             }
             CacheMode::Disabled => (FileCache::disabled(), None),
@@ -513,6 +519,7 @@ impl Project {
         let files = match place.home {
             Some((home, id)) => {
                 FileCache::open(home, id, place.tree, &anvil_lang::extractor_key::<F>())
+                    .remembering(self.memory.as_deref())
             }
             None => FileCache::disabled(),
         };
@@ -738,7 +745,7 @@ impl Project {
         };
         let key = anvil_lang_rust::extractor_key();
         let id = home.project_id(&self.root, self.config.project_id.as_deref());
-        FileCache::open(home, &id, &self.root, &key)
+        FileCache::open(home, &id, &self.root, &key).remembering(self.memory.as_deref())
     }
 
     /// Every fact of the TypeScript file at `path` (relative to the root), its syntax too,

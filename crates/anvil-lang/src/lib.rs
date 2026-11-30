@@ -68,7 +68,8 @@ pub struct Source<F> {
     /// Its path from the root, with `/`.
     pub name: Arc<str>,
     pub digest: Digest,
-    pub summary: FileSummary,
+    /// Shared with the cache's memory, where a server keeps it between checks.
+    pub summary: Arc<FileSummary>,
     /// Its unit's index in [`Project::units`].
     pub unit: usize,
     frontend: PhantomData<fn() -> F>,

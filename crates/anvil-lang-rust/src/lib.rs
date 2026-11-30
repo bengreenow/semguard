@@ -399,7 +399,7 @@ pub fn analyze(
     let tree = loader.tree(&workspace);
     let load = started.elapsed();
     let started = Instant::now();
-    let previous: resolve::Resolutions = cache.kept(RESOLUTIONS).unwrap_or_default();
+    let previous: Arc<resolve::Resolutions> = cache.kept(RESOLUTIONS).unwrap_or_default();
     let mut resolved = resolve::resolve(&tree, &previous, wanted);
     let unchanged = resolved.resolutions.len() == previous.len()
         && resolved
@@ -407,7 +407,7 @@ pub fn analyze(
             .keys()
             .all(|key| previous.contains_key(key));
     if !unchanged {
-        cache.keep(RESOLUTIONS, &resolved.resolutions);
+        cache.keep(RESOLUTIONS, resolved.resolutions);
     }
     cargo_facts(root, &workspace, &mut resolved.facts);
     let sources = tree.files.clone();
@@ -444,7 +444,7 @@ struct Loader<'a> {
 struct Summarized {
     /// The file's path relative to the project root.
     rel: String,
-    summary: FileSummary,
+    summary: Arc<FileSummary>,
     how: Found,
     digest: anvil_cache::Digest,
 }
@@ -596,7 +596,7 @@ impl Loader<'_> {
             self.by_path.insert(path, Some(self.files.len()));
             self.files.push(LoadedFile {
                 name: rel.into(),
-                summary: Arc::new(summary),
+                summary,
                 digest,
             });
         }

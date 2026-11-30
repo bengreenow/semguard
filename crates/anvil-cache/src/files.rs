@@ -3,7 +3,7 @@
 
 use std::io;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use rustc_hash::FxHashMap;
 use serde::Serialize;
@@ -13,6 +13,7 @@ use crate::digest::Digest;
 use crate::dir::CacheDir;
 use crate::home::Home;
 use crate::inputs::Inputs;
+use crate::memory::{Memories, Memory};
 use crate::project::ProjectId;
 use crate::stat::{Observation, Stat, Timestamp};
 
@@ -77,6 +78,8 @@ pub struct FileCache {
     started: Timestamp,
     before: FxHashMap<String, Seen>,
     now: Mutex<FxHashMap<String, Seen>>,
+    /// What a server keeps of this cache between checks, if one does.
+    memory: Option<Arc<Memory>>,
 }
 
 impl FileCache {
@@ -104,7 +107,19 @@ impl FileCache {
             started,
             before,
             now: Mutex::default(),
+            memory: None,
         }
+    }
+
+    /// The cache, reading through what `memories` keeps of it, and keeping there what it
+    /// reads and computes (RFD0019): a check after an edit reads from disk only what
+    /// changed. Without `memories`, or if the cache keeps nothing, it's as it was.
+    #[must_use]
+    pub fn remembering(mut self, memories: Option<&Memories>) -> Self {
+        if self.dir.is_some() {
+            self.memory = memories.map(|memories| memories.of(&self.tree));
+        }
+        self
     }
 
     /// A cache that keeps nothing: every result is computed.
@@ -117,6 +132,39 @@ impl FileCache {
             started: Timestamp::now(),
             before: FxHashMap::default(),
             now: Mutex::default(),
+            memory: None,
+        }
+    }
+
+    /// The result kept at `key` in `dir`: in memory if it's there, else read (and then
+    /// kept in memory).
+    fn read<T: DeserializeOwned + Send + Sync + 'static>(
+        &self,
+        dir: &CacheDir,
+        key: &str,
+    ) -> Option<Arc<T>> {
+        if let Some(memory) = &self.memory
+            && let Some(value) = memory.get::<T>(key)
+        {
+            return Some(value);
+        }
+        let value = Arc::new(dir.read::<T>(key)?);
+        if let Some(memory) = &self.memory {
+            memory.put(key, Arc::clone(&value));
+        }
+        Some(value)
+    }
+
+    /// Writes `value` at `key` in `dir`, and keeps it in memory.
+    fn write<T: Serialize + Send + Sync + 'static>(
+        &self,
+        dir: &CacheDir,
+        key: &str,
+        value: &Arc<T>,
+    ) {
+        dir.write(key, &**value);
+        if let Some(memory) = &self.memory {
+            memory.put(key, Arc::clone(value));
         }
     }
 
@@ -125,13 +173,13 @@ impl FileCache {
     ///
     /// # Errors
     /// If the file can't be read.
-    pub fn load<T: Serialize + DeserializeOwned>(
+    pub fn load<T: Serialize + DeserializeOwned + Send + Sync + 'static>(
         &self,
         name: &str,
         path: &Path,
         inputs: &Inputs,
         compute: impl FnOnce(&[u8]) -> T,
-    ) -> io::Result<Loaded<T>> {
+    ) -> io::Result<Loaded<Arc<T>>> {
         let stat = match std::fs::metadata(path) {
             Ok(meta) => Stat::of(&meta),
             Err(err) => {
@@ -142,7 +190,7 @@ impl FileCache {
         if let Some(dir) = &self.dir
             && let Some(seen) = self.before.get(name)
             && seen.observation.holds_for(&stat)
-            && let Some(value) = dir.read(&self.blob(seen.digest))
+            && let Some(value) = self.read(dir, &self.blob(seen.digest))
         {
             self.remember(name, seen.clone());
             inputs.saw_read(path, stat, seen.digest);
@@ -171,7 +219,7 @@ impl FileCache {
             },
         );
         if let Some(dir) = &self.dir
-            && let Some(value) = dir.read(&self.blob(digest))
+            && let Some(value) = self.read(dir, &self.blob(digest))
         {
             return Ok(Loaded {
                 value,
@@ -179,9 +227,9 @@ impl FileCache {
                 digest,
             });
         }
-        let value = compute(&bytes);
+        let value = Arc::new(compute(&bytes));
         if let Some(dir) = &self.dir {
-            dir.write(&self.blob(digest), &value);
+            self.write(dir, &self.blob(digest), &value);
         }
         Ok(Loaded {
             value,
@@ -205,19 +253,23 @@ impl FileCache {
     /// What was kept as `name` for this worktree by [`Self::keep`]: a result of the whole
     /// worktree, not of one file. `None` if nothing was, or it can't be read.
     #[must_use]
-    pub fn kept<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
-        self.dir.as_ref()?.read(&format!("{}.{name}", self.tree))
+    pub fn kept<T: DeserializeOwned + Send + Sync + 'static>(&self, name: &str) -> Option<Arc<T>> {
+        self.read(self.dir.as_ref()?, &format!("{}.{name}", self.tree))
     }
 
     /// Keeps `value` as `name` for this worktree, if the cache keeps anything.
-    pub fn keep(&self, name: &str, value: &impl Serialize) {
+    pub fn keep<T: Serialize + Send + Sync + 'static>(&self, name: &str, value: T) {
         if let Some(dir) = &self.dir {
-            dir.write(&format!("{}.{name}", self.tree), value);
+            self.write(dir, &format!("{}.{name}", self.tree), &Arc::new(value));
         }
     }
 
-    /// Keeps what this run saw of the worktree, if it differs from what the last run saw.
+    /// Keeps what this run saw of the worktree, if it differs from what the last run saw;
+    /// and drops from memory what it didn't use.
     pub fn save(&self) {
+        if let Some(memory) = &self.memory {
+            memory.sweep();
+        }
         let Some(dir) = &self.dir else { return };
         let now = self
             .now
@@ -248,7 +300,39 @@ mod tests {
         let loaded = cache
             .load(name, &root.join(name), &Inputs::new(), <[u8]>::len)
             .unwrap();
-        (loaded.value, loaded.found)
+        (*loaded.value, loaded.found)
+    }
+
+    #[test]
+    fn a_remembered_result_is_read_from_memory_not_the_disk() {
+        let home = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("x.rs"), "fn x() {}").unwrap();
+        let memories = Memories::default();
+        let first = cache(home.path(), root.path()).remembering(Some(&memories));
+        assert_eq!(len(&first, root.path(), "x.rs"), (9, Found::Computed));
+        first.save();
+
+        // The disk forgets it: the memory doesn't, so it isn't computed again.
+        fs::remove_dir_all(home.path().join("cache")).unwrap();
+        let second = cache(home.path(), root.path()).remembering(Some(&memories));
+        let computed = std::sync::atomic::AtomicBool::new(false);
+        let loaded = second
+            .load("x.rs", &root.path().join("x.rs"), &Inputs::new(), |bytes| {
+                computed.store(true, std::sync::atomic::Ordering::Relaxed);
+                bytes.len()
+            })
+            .unwrap();
+        assert_eq!((*loaded.value, loaded.found), (9, Found::ByContent));
+        assert!(!computed.into_inner());
+        second.save();
+        assert_eq!(memories.len(), 1, "it was used, so it's kept");
+
+        // A check that doesn't read it drops it.
+        cache(home.path(), root.path())
+            .remembering(Some(&memories))
+            .save();
+        assert!(memories.is_empty());
     }
 
     #[test]
