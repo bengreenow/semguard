@@ -3,4 +3,4 @@
 % mattpocock's codebase-design: "One adapter means a hypothetical seam. Two adapters
 % means a real one." microsoft/rust-guidelines M-DI-HIERARCHY: "Prefer types over
 % generics, generics over dyn traits".
-symbol(T, trait, _), rust:impl_count(T, 1), !rust:visibility(T, pub), !rust_test_code(T), defined_at(T, File, Line)
+symbol(T, trait, _), rust_impls(T, 1), !rust:visibility(T, pub), !rust_test_code(T), defined_at(T, File, Line)

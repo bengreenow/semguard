@@ -136,11 +136,6 @@ pub const RELATIONS: &[Relation] = &[
         "`Impl` is an inherent impl of `Type`.",
     ),
     Relation::new(
-        "rust:impl_count",
-        &["Trait", "N"],
-        "A trait of the workspace with `N` impls in the workspace.",
-    ),
-    Relation::new(
         "rust:attribute",
         &["S", "Path"],
         "`S` has the attribute `#[Path...]`: `test`, `allow`, `cfg`, `tokio::main`.",
@@ -183,7 +178,7 @@ pub const RELATIONS: &[Relation] = &[
     Relation::new(
         "rust:code_lines",
         &["F", "N"],
-        "Of those, the `N` lines with code on them: not blank, nor only a comment, as clippy's `too_many_lines` counts.",
+        "Of those, the `N` lines that hold a token of its signature or body: none is blank or only a comment.",
     ),
     Relation::new(
         "rust:params",

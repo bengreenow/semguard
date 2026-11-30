@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use anvil_graph::{Atoms, FactValue, SymbolIx, SymbolKind};
-use rustc_hash::{FxHashMap, FxHashSet};
+use anvil_graph::{Atoms, FactValue, SymbolIx};
+use rustc_hash::FxHashSet;
 
 use super::{Builder, Origin, Target, TraitImpl, ns_of};
 use crate::summary::{Forward, Function, ItemKind, PathKind};
@@ -229,17 +229,8 @@ impl<'a> Builder<'a> {
     }
 
     pub(super) fn impl_facts(&mut self) {
-        if !self
-            .wanted
-            .any(&["rust:trait_impl", "rust:inherent_impl", "rust:impl_count"])
-        {
+        if !self.wanted.any(&["rust:trait_impl", "rust:inherent_impl"]) {
             return;
-        }
-        let mut counts: FxHashMap<SymbolIx, usize> = FxHashMap::default();
-        for (ix, symbol) in self.graph.symbols() {
-            if symbol.kind == SymbolKind::Trait {
-                counts.insert(ix, 0);
-            }
         }
         let trait_impls = std::mem::take(&mut self.trait_impls);
         for TraitImpl {
@@ -248,9 +239,6 @@ impl<'a> Builder<'a> {
             trait_,
         } in &trait_impls
         {
-            if let Target::Symbol(trait_symbol) = trait_ {
-                *counts.entry(*trait_symbol).or_default() += 1;
-            }
             let row = vec![
                 Arc::clone(&self.graph.symbol(*symbol).id).into(),
                 self.target_id(self_type).as_str().into(),
@@ -265,15 +253,6 @@ impl<'a> Builder<'a> {
                 self.target_id(ty).as_str().into(),
             ];
             self.fact("rust:inherent_impl", || row);
-        }
-        let mut counts: Vec<(SymbolIx, usize)> = counts.into_iter().collect();
-        counts.sort_unstable();
-        for (trait_, count) in counts {
-            let row = vec![
-                Arc::clone(&self.graph.symbol(trait_).id).into(),
-                count.into(),
-            ];
-            self.fact("rust:impl_count", || row);
         }
     }
 }

@@ -13,6 +13,9 @@ rust_library_code(S) :- rust:crate(C, _, lib), within(S, C), !rust_test_code(S).
 % A package that builds a binary: an application, which may print and exit.
 rust_application(P) :- rust:crate(_, P, bin).
 
+% How many impls each trait of the workspace has, in the workspace.
+rust_impls(Trait, count(Impl)) :- rust:trait_impl(Impl, _, Trait).
+
 % A function written in a trait impl: its signature is the trait's.
 rust_in_trait_impl(F) :- parent(F, I), rust:trait_impl(I, _, _).
 

@@ -229,7 +229,6 @@ fn rust_facts_describe_impls_tests_and_visibility() {
     assert!(rows(&facts, "rust:trait_impl").contains(
         &"impl app::graph::node::Visit for app::graph::node::Node app::graph::node::Node app::graph::node::Visit".to_owned()
     ));
-    assert!(rows(&facts, "rust:impl_count").contains(&"app::graph::node::Visit 1".to_owned()));
     let test_only = rows(&facts, "rust:test_only");
     assert!(
         test_only.contains(&"app::tests".to_owned())
