@@ -63,6 +63,7 @@ fn main() {
     let (mut same, mut differ, mut unsupported) = (0usize, 0usize, FxHashSet::default());
     let repeat: usize = std::env::var("REPEAT").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
     let fast_only = std::env::var_os("FAST_ONLY").is_some();
+    let datafox_only = std::env::var_os("DATAFOX_ONLY").is_some();
     let extracted: Vec<(String, anvil_graph::FactSet)> = files
         .iter()
         .filter_map(|f| Some((f.clone(), project.file_facts(f, &inputs).ok()?)))
@@ -75,6 +76,9 @@ fn main() {
         let t = Instant::now();
         let expected = if fast_only { vec![Vec::new(); running.len()] } else { checks.check(&facts).expect("datafox checks") };
         slow += t.elapsed();
+        if datafox_only {
+            continue;
+        }
 
         let t = Instant::now();
         // Kept from file to file, as a server would keep it from turn to turn.
