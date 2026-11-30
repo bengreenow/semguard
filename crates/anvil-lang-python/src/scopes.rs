@@ -204,6 +204,7 @@ impl Scopes for PythonScopes {
     const UNIT: &'static str = "package";
     const FILE: &'static str = "module";
     const MEMBERS_IN_SCOPE: bool = false;
+    const FILES_ARE_MODULES: bool = true;
 
     fn new(units: &[Unit]) -> Self {
         Self {

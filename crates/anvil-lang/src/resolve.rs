@@ -24,7 +24,7 @@ mod replay;
 use crate::summary::{Decl, DeclIx, DeclKind, FileSummary, Import, NameRef, NameUse, Unknown};
 use crate::unit::Unit;
 pub use replay::Resolutions;
-use replay::{Leaving, Placement, Recording};
+use replay::{Layout, Leaving, Plan, Recording, Replayed};
 
 /// More methods of a name than this and a call of it is too ambiguous to be an edge
 /// (`Dispose`, `ToString`, `__init__`), as in Rust.
@@ -36,7 +36,8 @@ pub struct File<'a> {
     /// The digest of its content.
     pub digest: Digest,
     pub unit: usize,
-    pub summary: &'a FileSummary,
+    /// Shared with the project's sources: what replaying keeps of a file it was made of.
+    pub summary: &'a Arc<FileSummary>,
 }
 
 /// What a check does with what the last one resolved (RFD0020).
@@ -202,6 +203,11 @@ pub trait Scopes: Sized {
     /// Whether a name written in a type may name its members unqualified (Swift, C#),
     /// or only through its instance (`self.x`, Python).
     const MEMBERS_IN_SCOPE: bool = true;
+    /// Whether each file is a module of its own, which other files import by its name and
+    /// whose imports are its members (Python): a package re-exports what its
+    /// `__init__.py` imports. Elsewhere a file is found by what it declares alone, and its
+    /// imports are seen by it alone.
+    const FILES_ARE_MODULES: bool = false;
 
     fn new(units: &[Unit]) -> Self;
 
@@ -284,37 +290,50 @@ pub fn resolve<S: Scopes>(
             )
         })
         .collect();
-    let placement = Placement {
-        first,
-        end: graph.len(),
-    };
-    let mut resolver = Resolver {
-        graph,
-        index: &index,
-        scopes: &scopes,
-        unit_symbols: &unit_symbols,
-        placement,
-        recording: None,
-    };
     let Replay::From(last) = replay else {
+        let mut resolver = Resolver {
+            graph,
+            index: &index,
+            scopes: &scopes,
+            unit_symbols: &unit_symbols,
+            layout: None,
+            recording: None,
+        };
         for (file, placed) in files.iter().zip(&placed) {
             resolver.file(file, placed);
         }
         return None;
     };
-    let keys = replay::keys(units, files, last);
-    let mut leaving = Leaving::default();
-    for ((file, placed), keys) in files.iter().zip(&placed).zip(keys) {
-        if let Some(entry) = replay::entry(last, file.name, keys.key)
-            && replay::replay(resolver.graph, placement, entry, &placed.path)
-        {
-            leaving.replayed(file, keys, Arc::clone(entry));
-            continue;
+    let layout = Layout::new(first, &unit_symbols, files, &placed);
+    let mut resolver = Resolver {
+        graph,
+        index: &index,
+        scopes: &scopes,
+        unit_symbols: &unit_symbols,
+        layout: Some(&layout),
+        recording: None,
+    };
+    let mut leaving = Leaving::new(Plan::new(units, files, last, S::FILES_ARE_MODULES));
+    for (at, (file, placed)) in files.iter().zip(&placed).enumerate() {
+        if let Some(entry) = leaving.plan().entry(at, file) {
+            let replayed = replay::replay(resolver.graph, &layout, leaving.plan(), at, entry);
+            match replayed {
+                Some(Replayed::Same) => {
+                    leaving.replayed(at, file, Arc::clone(entry));
+                    continue;
+                }
+                Some(Replayed::Moved(entry)) => {
+                    leaving.replayed(at, file, Arc::new(entry));
+                    continue;
+                }
+                None => {}
+            }
         }
-        resolver.recording = Some(Recording::default());
+        resolver.recording = Some(Recording::of(at));
         resolver.file(file, placed);
-        let recording = resolver.recording.take().unwrap_or_default();
-        leaving.resolved(file, keys, recording);
+        if let Some(recording) = resolver.recording.take() {
+            leaving.resolved(at, file, recording);
+        }
     }
     Some(leaving.finish())
 }
@@ -414,8 +433,8 @@ struct Resolver<'g, 'i, S: Scopes> {
     index: &'i Index<S::Key>,
     scopes: &'i S,
     unit_symbols: &'i [SymbolIx],
-    /// Where the language's symbols are.
-    placement: Placement,
+    /// Where the language's symbols are, if what's resolved is recorded.
+    layout: Option<&'i Layout<'i>>,
     /// What resolving the file is recording for the next check, if it keeps it.
     recording: Option<Recording>,
 }
@@ -491,8 +510,8 @@ impl<S: Scopes> Resolver<'_, '_, S> {
         path: &Arc<str>,
         line: u32,
     ) {
-        if let Some(recording) = &mut self.recording {
-            recording.placed(self.placement, from, to, kind, line);
+        if let (Some(recording), Some(layout)) = (&mut self.recording, self.layout) {
+            recording.placed(layout, from, to, kind, line);
         }
         self.graph.add_ref(Reference {
             from,
@@ -514,8 +533,8 @@ impl<S: Scopes> Resolver<'_, '_, S> {
         path: &Arc<str>,
         line: u32,
     ) {
-        if let Some(recording) = &mut self.recording {
-            recording.external(self.placement, from, written, kind, line);
+        if let (Some(recording), Some(layout)) = (&mut self.recording, self.layout) {
+            recording.external(layout, from, written, kind, line);
         }
         let to = self.graph.external_in(written, ".");
         self.graph.add_ref(Reference {
