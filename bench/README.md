@@ -64,8 +64,8 @@ on both, each on its own copy of the project with its own server.
 python3 bench/turns.py --base <anvil> --new target/release/anvil --targets <dir> --label L
 ```
 
-`<dir>` has a checkout of each target `turns.py` names, with an `anvil.toml`
-naming its pack. Django is the large one: 3,052 files, where whatever a turn does
+`<dir>` has a checkout of each target `turns.py` names, with the `anvil.toml`
+`anvil init` writes for it: what a project that adopts anvil checks. Django is the large one: 3,052 files, where whatever a turn does
 for every file shows. Results, every sample and its provenance, go to
 `bench/results/<time>-<label>.json`.
 

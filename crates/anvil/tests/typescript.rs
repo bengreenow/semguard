@@ -305,3 +305,41 @@ fn a_rule_reads_one_file_or_the_project_not_both() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("fan_in"), "{stderr}");
 }
+
+/// A project of Python and TypeScript: the rules read Python's facts in memory and
+/// TypeScript's in the database, together, whichever holds more of them.
+#[test]
+fn a_rule_reads_the_facts_in_memory_and_the_database_together() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "package.json", "{ \"name\": \"demo\" }\n");
+    write(
+        root,
+        "web/app.ts",
+        "export function start() { return 1; }\n",
+    );
+    write(root, "pyproject.toml", "[project]\nname = \"demo\"\n");
+    for module in ["one", "two", "three"] {
+        write(
+            root,
+            &format!("demo/{module}.py"),
+            "def a():\n    return 1\n\ndef b():\n    return a()\n\nclass C:\n    def d(self):\n        return b()\n",
+        );
+    }
+    write(
+        root,
+        ".anvil/rules/functions.dl",
+        "% Every function, wherever it's defined.\nsymbol(S, function, _), defined_at(S, File, Line)\n",
+    );
+    let home = tempfile::tempdir().unwrap();
+    let (found, _) = checked(root, home.path());
+    let files: std::collections::BTreeSet<&str> = found
+        .iter()
+        .filter_map(|v| v.split("\"File\":\"").nth(1)?.split('"').next())
+        .collect();
+    assert_eq!(
+        files.into_iter().collect::<Vec<_>>(),
+        ["demo/one.py", "demo/three.py", "demo/two.py", "web/app.ts"],
+        "{found:#?}"
+    );
+}

@@ -108,10 +108,19 @@ impl Store {
     /// they don't read, nor in the library's until [`Store::evaluate_library`].
     #[must_use]
     pub fn new(facts: &FactSet, rules: &[&Rule], db: Option<Reader>) -> Self {
-        let relations = rules
+        let relations: Vec<&str> = rules
             .iter()
-            .flat_map(|rule| rule.relations.iter().map(String::as_str));
-        let storage = FactIndex::new(facts, relations);
+            .flat_map(|rule| rule.relations.iter().map(String::as_str))
+            .collect();
+        let (storage, db) = match db {
+            Some(db) if stored_rows(&db, &relations) <= memory_rows(facts, &relations) => {
+                match read_stored(facts, &relations, &db) {
+                    Some(storage) => (storage, None),
+                    None => (FactIndex::new(facts, relations), Some(db)),
+                }
+            }
+            db => (FactIndex::new(facts, relations), db),
+        };
         let mut definitions = FxHashMap::default();
         for row in facts.get("defined_at") {
             if let [
@@ -283,6 +292,45 @@ impl Store {
             Binding::Int(_) => None,
         })
     }
+}
+
+/// How many rows of `relations` the database holds.
+fn stored_rows(db: &Reader, relations: &[&str]) -> usize {
+    relations
+        .iter()
+        .filter_map(|relation| {
+            let any = vec![None; db.arity(relation)?];
+            db.estimate_matches(relation, &any)
+        })
+        .map(|estimate| estimate.rows)
+        .sum()
+}
+
+/// How many rows of `relations` are in memory.
+fn memory_rows(facts: &FactSet, relations: &[&str]) -> usize {
+    relations
+        .iter()
+        .map(|relation| facts.get(relation).len())
+        .sum()
+}
+
+/// `relations` of `facts` and of the database together, in memory, so the rules are
+/// evaluated there; `None` if the database can't be read, and the rules read it as they
+/// go (and fail as it does). Read when the database holds no more of them than memory
+/// does: then reading it costs no more than the facts in memory already did, and the
+/// rules are evaluated in memory, which is many times faster than reading as they go.
+fn read_stored(facts: &FactSet, relations: &[&str], db: &Reader) -> Option<FactIndex> {
+    let mut failed = false;
+    let storage = FactIndex::with(facts, relations.iter().copied(), |relation| {
+        let Some(arity) = db.arity(relation) else {
+            return Vec::new();
+        };
+        db.rows(relation, &vec![None; arity]).unwrap_or_else(|_| {
+            failed = true;
+            Vec::new()
+        })
+    });
+    (!failed).then_some(storage)
 }
 
 fn answers<S: FactStore + Sync>(
