@@ -74,7 +74,7 @@ The relations (\`anvil facts <relation>\` prints them; \`anvil query '<query>'\`
 - \`ref(From, To, Kind, File, Line)\`: kinds use, call, type, value, macro, impl, method.
   Method calls are matched by name only.
 - \`dep(Parent, From, To)\`, \`scc(Parent, Scc, Size)\`, \`scc_member(Scc, S)\`, \`fan_in(S, N)\`
-- \`rust:crate\`, \`rust:visibility\`, \`rust:trait_impl\`, \`rust:inherent_impl\`, \`rust:impl_count\`,
+- \`rust:crate\`, \`rust:visibility\`, \`rust:trait_impl\`, \`rust:inherent_impl\`,
   \`rust:attribute\`, \`rust:derive\`, \`rust:test_only\`, \`rust:unsafe\`, \`rust:method_call\`,
   \`rust:unresolved\`
 - Bodies and signatures: \`rust:lines\`, \`rust:params\`, \`rust:param\`, \`rust:returns\`,
