@@ -36,22 +36,20 @@ pub fn layout<F: Frontend>(
 ) -> Layout {
     let mut found: Vec<(String, PathBuf)> = Vec::new();
     let mut markers: Vec<String> = Vec::new();
-    let mut file = |path: &Path, name: String| {
-        let base = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if F::is_marker(base) {
-            markers.push(name.clone());
-        }
-        if F::reads(&name) {
-            found.push((name, path.to_path_buf()));
-        }
-    };
     let skipped = |name: &str| F::SKIPPED.contains(&name);
-    let mut wanted = Wanted {
+    let wanted = Wanted {
         excluded,
         skipped: &skipped,
-        found: &mut file,
     };
-    walk::walk(root, inputs, &mut wanted);
+    for file in walk::walk(root, inputs, &wanted) {
+        let base = file.path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if F::is_marker(base) {
+            markers.push(file.relative.clone());
+        }
+        if F::reads(&file.relative) {
+            found.push((file.relative, file.path));
+        }
+    }
     found.sort_unstable_by(|a, b| a.0.cmp(&b.0));
     markers.sort_unstable();
 

@@ -49,19 +49,17 @@ pub struct Walk {
 /// looked in.
 pub fn walk(root: &Path, excluded: &(dyn Fn(&str) -> bool + Sync), inputs: &Inputs) -> Walk {
     let mut found = Walk::default();
-    let mut file = |path: &Path, relative: String| {
-        if is_source(path) {
-            found.sources.push(relative);
-        } else if is_config(path) {
-            found.configs.push(relative);
-        }
-    };
-    let mut wanted = anvil_cache::walk::Wanted {
+    let wanted = anvil_cache::walk::Wanted {
         excluded,
         skipped: &|name| name == "node_modules",
-        found: &mut file,
     };
-    anvil_cache::walk::walk(root, inputs, &mut wanted);
+    for file in anvil_cache::walk::walk(root, inputs, &wanted) {
+        if is_source(&file.path) {
+            found.sources.push(file.relative);
+        } else if is_config(&file.path) {
+            found.configs.push(file.relative);
+        }
+    }
     found.sources.sort_unstable();
     found.configs.sort_unstable();
     found

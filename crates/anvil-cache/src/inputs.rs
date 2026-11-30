@@ -9,7 +9,7 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHasher};
@@ -71,7 +71,13 @@ pub struct Inputs {
     /// by the racy window.
     started: Timestamp,
     seen: Looks,
+    /// Each directory listed with [`Inputs::entries`], as it was: every frontend walks the
+    /// tree, and a check lists each directory once.
+    listed: Mutex<FxHashMap<PathBuf, Listing>>,
 }
+
+/// A directory's entries, sorted, each with its kind.
+pub type Listing = Arc<[(PathBuf, Kind)]>;
 
 /// How many locks what was seen is spread over: a parallel walk records from every thread
 /// at once, and one lock had them waiting on each other.
@@ -110,8 +116,8 @@ impl Looks {
     }
 }
 
-fn lock(shard: &Mutex<Shard>) -> MutexGuard<'_, Shard> {
-    shard.lock().unwrap_or_else(PoisonError::into_inner)
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Default for Inputs {
@@ -126,6 +132,7 @@ impl Inputs {
         Self {
             started: Timestamp::now(),
             seen: Looks::default(),
+            listed: Mutex::default(),
         }
     }
 
@@ -256,14 +263,20 @@ impl Inputs {
 
     /// The entries of the directory at `path`, sorted, each with its kind (not following
     /// symlinks: a symlink is [`Kind::Other`]). One input: the names and kinds together,
-    /// as the directory gives them, without a `stat` per entry.
+    /// as the directory gives them, without a `stat` per entry. Listed once per check:
+    /// asked again, it's what it was.
     ///
     /// # Errors
     /// If it can't be listed; what is at `path` is recorded instead.
-    pub fn entries(&self, path: &Path) -> io::Result<Vec<(PathBuf, Kind)>> {
+    pub fn entries(&self, path: &Path) -> io::Result<Listing> {
+        if let Some(entries) = lock(&self.listed).get(path) {
+            return Ok(Arc::clone(entries));
+        }
         match typed_list(path) {
             Ok((entries, digest)) => {
                 self.record(path, Look::Entries, Seen::Listed(digest));
+                let entries: Listing = entries.into();
+                lock(&self.listed).insert(path.to_path_buf(), Arc::clone(&entries));
                 Ok(entries)
             }
             Err(err) => {
@@ -383,7 +396,7 @@ mod tests {
         fs::write(tmp.path().join("a"), "").unwrap();
         let inputs = Inputs::new();
         let entries = inputs.entries(tmp.path()).unwrap();
-        assert_eq!(entries, [(tmp.path().join("a"), Kind::File)]);
+        assert_eq!(&*entries, [(tmp.path().join("a"), Kind::File)]);
         assert_eq!(inputs.changed(), None);
         fs::remove_file(tmp.path().join("a")).unwrap();
         fs::create_dir(tmp.path().join("a")).unwrap();
@@ -392,6 +405,21 @@ mod tests {
             Some(tmp.path().to_path_buf()),
             "a file became a directory"
         );
+    }
+
+    #[test]
+    fn a_directory_is_listed_once_per_check_and_a_change_to_it_still_shows() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("a"), "").unwrap();
+        let inputs = Inputs::new();
+        let first = inputs.entries(tmp.path()).unwrap();
+        fs::write(tmp.path().join("b"), "").unwrap();
+        let again = inputs.entries(tmp.path()).unwrap();
+        assert_eq!(
+            first, again,
+            "every frontend reads the listing the check started with"
+        );
+        assert_eq!(inputs.changed(), Some(tmp.path().to_path_buf()));
     }
 
     #[test]
