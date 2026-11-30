@@ -234,7 +234,11 @@ impl<'t> Extractor<'t> {
 
     /// Visits the items of a module that starts at `starts`, or of a file.
     fn module_items(&mut self, items: &[syn::Item], starts: Option<Span>) {
-        let mut floors = Floors::module(starts);
+        self.visit_items(items, Floors::module(starts));
+    }
+
+    /// Visits `items`, the first under `floors` and each other after the one before it.
+    fn visit_items(&mut self, items: &[syn::Item], mut floors: Floors) {
         for item in items {
             self.floored(floors, |this| this.visit_item(item));
             floors = floors.after(item);
@@ -492,6 +496,21 @@ impl<'t> Extractor<'t> {
     }
 }
 
+/// What the call `mac` is written with, if its tokens are items of kind `T`: what `cfg_*!`
+/// macros and their like pass on as they are.
+fn written_as<T: syn::parse::Parse>(mac: &syn::Macro) -> Option<Vec<T>> {
+    let items = many::<T>.parse2(mac.tokens.clone()).ok()?;
+    (!items.is_empty()).then_some(items)
+}
+
+fn many<T: syn::parse::Parse>(input: syn::parse::ParseStream<'_>) -> syn::Result<Vec<T>> {
+    let mut found = Vec::new();
+    while !input.is_empty() {
+        found.push(input.parse()?);
+    }
+    Ok(found)
+}
+
 /// `self` in a use tree names the prefix itself; any other name is appended to it.
 /// The alias is `None` for a `self` with no prefix, which names nothing.
 fn self_or_named(prefix: &[String], ident: &syn::Ident) -> (Vec<String>, Option<String>) {
@@ -730,7 +749,14 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
                     this.unsafe_in_transcribers(item.mac.tokens.clone(), floors);
                 });
             }
-            None => self.visit_macro(&item.mac),
+            None => {
+                if let Some(items) = written_as::<syn::Item>(&item.mac) {
+                    self.record(&item.mac.path, PathKind::Macro);
+                    self.visit_items(&items, self.floors);
+                } else {
+                    self.visit_macro(&item.mac);
+                }
+            }
         }
     }
 
@@ -1073,7 +1099,16 @@ impl Extractor<'_> {
                     }
                 });
             }
-            syn::TraitItem::Macro(mac) => self.visit_macro(&mac.mac),
+            syn::TraitItem::Macro(mac) => {
+                if let Some(items) = written_as::<syn::TraitItem>(&mac.mac) {
+                    self.record(&mac.mac.path, PathKind::Macro);
+                    for item in &items {
+                        self.trait_item(item, vis);
+                    }
+                } else {
+                    self.visit_macro(&mac.mac);
+                }
+            }
             _ => {}
         }
     }
@@ -1101,7 +1136,16 @@ impl Extractor<'_> {
                 let ix = self.add_item(declared(&ty.ident, ItemKind::Type, &ty.vis), &ty.attrs);
                 self.inside(ix, FxHashSet::default(), |this| this.visit_type(&ty.ty));
             }
-            syn::ImplItem::Macro(mac) => self.visit_macro(&mac.mac),
+            syn::ImplItem::Macro(mac) => {
+                if let Some(items) = written_as::<syn::ImplItem>(&mac.mac) {
+                    self.record(&mac.mac.path, PathKind::Macro);
+                    for item in &items {
+                        self.impl_item(item);
+                    }
+                } else {
+                    self.visit_macro(&mac.mac);
+                }
+            }
             _ => {}
         }
     }

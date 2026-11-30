@@ -484,6 +484,15 @@ as_written! {
             ORDERS
         }
     }
+
+    pub fn orders_as_written_in_a_statement() -> u32 {
+        // SAFETY: ORDERS is only written before any thread starts.
+        let orders =
+            unsafe { ORDERS };
+        orders
+    }
+
+    mod written;
 }
 
 // SAFETY: only what the macro writes can say why.
@@ -492,3 +501,43 @@ macro_rules! sendable_in_a_line { ($name:ident) => { unsafe impl Send for $name 
 #[derive(Debug)]
 pub struct Parcel(pub *const u32);
 sendable_in_a_line!(Parcel);
+
+macro_rules! reads {
+    ($name:ident => $body:block) => {
+        pub fn $name() -> u32 $body
+    };
+}
+
+reads!(orders_through_a_macro => {
+    unsafe { ORDERS }
+});
+
+reads!(orders_through_a_macro_explained => {
+    // SAFETY: ORDERS is only written before any thread starts.
+    unsafe { ORDERS }
+});
+
+#[derive(Debug)]
+pub struct Shelf;
+
+impl Shelf {
+    as_written! {
+        pub fn orders_on_the_shelf(&self) -> u32 {
+            // SAFETY: ORDERS is only written before any thread starts.
+            let orders =
+                unsafe { ORDERS };
+            orders
+        }
+    }
+}
+
+pub trait Stocked {
+    as_written! {
+        fn orders_in_stock(&self) -> u32 {
+            // SAFETY: ORDERS is only written before any thread starts.
+            let orders =
+                unsafe { ORDERS };
+            orders
+        }
+    }
+}

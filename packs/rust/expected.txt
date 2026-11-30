@@ -74,5 +74,7 @@ rust/undocumented-unsafe src/lib.rs:436
 rust/undocumented-unsafe src/lib.rs:440
 rust/undocumented-unsafe src/lib.rs:457
 rust/undocumented-unsafe src/lib.rs:473
-rust/undocumented-unsafe src/lib.rs:490
+rust/undocumented-unsafe src/lib.rs:499
 rust/undocumented-unsafe src/lib.rs:51
+rust/undocumented-unsafe src/lib.rs:512
+rust/undocumented-unsafe src/written.rs:4
