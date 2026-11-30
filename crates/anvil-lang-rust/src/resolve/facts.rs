@@ -143,7 +143,6 @@ impl<'a> Builder<'a> {
             self.facts.insert("rust:returns", row);
         }
         let Some(body) = &function.body else { return };
-        self.fact("rust:nesting", || vec![id.clone(), body.nesting.into()]);
         self.fact("rust:body_hash", || {
             vec![id.clone(), body.hash.as_str().into()]
         });
@@ -192,20 +191,24 @@ impl<'a> Builder<'a> {
         {
             return;
         }
+        let mut atoms = Atoms::default();
         for instance in 0..self.tree.instances.len() {
             let summary = self.summary(instance);
             let file = self.file(instance);
-            let id = |n: usize| -> FactValue { FactValue::Str(format!("{file}~s{n}").into()) };
-            for (n, site) in summary.syntax.iter().enumerate() {
+            // Each construct's id, made once for every row that names it.
+            let ids: Vec<FactValue> = (0..summary.syntax.len())
+                .map(|n| FactValue::Str(format!("{file}~s{n}").into()))
+                .collect();
+            for (site, id) in summary.syntax.iter().zip(&ids) {
                 let Some(symbol) = self.scope_symbol(instance, site.scope) else {
                     continue;
                 };
                 let scope: FactValue = Arc::clone(&self.graph.symbol(symbol).id).into();
                 self.fact("rust:syntax", || {
                     vec![
-                        id(n),
+                        id.clone(),
                         scope,
-                        site.kind.as_str().into(),
+                        atoms.get(site.kind.as_str()),
                         Arc::clone(&file).into(),
                         site.line.into(),
                     ]
@@ -213,16 +216,17 @@ impl<'a> Builder<'a> {
                 for part in &site.parts {
                     self.fact("rust:syntax_part", || {
                         vec![
-                            id(n),
-                            part.role.as_str().into(),
-                            part.node.as_str().into(),
-                            part.text.as_str().into(),
+                            id.clone(),
+                            atoms.get(&part.role),
+                            atoms.get(&part.node),
+                            atoms.get(&part.text),
                             part.children.into(),
                         ]
                     });
                 }
                 if let Some(outer) = site.outer {
-                    self.fact("rust:syntax_in", || vec![id(n), id(outer as usize)]);
+                    let outer = ids[outer as usize].clone();
+                    self.fact("rust:syntax_in", || vec![id.clone(), outer]);
                 }
             }
         }
@@ -268,13 +272,12 @@ const ITEM_RELATIONS: [&str; 6] = [
 ];
 
 /// The relations [`Builder::function_facts`] writes.
-const FUNCTION_RELATIONS: [&str; 10] = [
+const FUNCTION_RELATIONS: [&str; 9] = [
     "rust:lines",
     "rust:code_lines",
     "rust:params",
     "rust:param",
     "rust:returns",
-    "rust:nesting",
     "rust:body_hash",
     "rust:body_shape",
     "rust:forwards",

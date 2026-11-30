@@ -25,3 +25,26 @@ rust_tuple_type(T) :- rust_written_type(T), matchesRegex(T, "(^|[^\w])\([^()]*,"
 rust_written_type(T) :- rust:field(_, _, _, T).
 rust_written_type(T) :- rust:param(_, _, _, T).
 rust_written_type(T) :- rust:returns(_, T).
+
+% How deep a function's code nests: a level is each block (written as an
+% expression, `{ … }` or `'a: { … }`, or as an `if`'s branch), each arm of a
+% `match`, each loop and closure, and each `unsafe` and `async` block. An arm's
+% or a closure's block, unlabeled, is theirs: no level of its own. Code written in
+% a macro call's arguments isn't counted, nor code in an item of its own, as a
+% function in a function.
+rust_nests(block).
+rust_nests(match_arm).
+rust_nests(loop).
+rust_nests(while).
+rust_nests(for).
+rust_nests(closure).
+rust_nests(async).
+rust_body_block(B) :- rust:syntax_part(B, body_of, _, _, _), !rust:syntax_part(B, label, _, _, _).
+rust_may_nest(X) :- rust:syntax(X, _, Kind, _, _), rust_nests(Kind), !rust_body_block(X).
+rust_may_nest(X) :- rust:syntax(X, _, unsafe, _, _), rust:syntax_part(X, of, block, _, _).
+rust_around(X, X) :- rust_may_nest(X).
+rust_around(X, A) :- rust_around(X, M), rust:syntax_in(M, A), rust:syntax(M, S, _, _, _), rust:syntax(A, S, _, _, _).
+rust_in_macro(X) :- rust_around(X, M), rust:syntax(M, _, macro, _, _).
+rust_level(X) :- rust_may_nest(X), !rust_in_macro(X).
+rust_depth(X, count(A)) :- rust_level(X), rust_around(X, A), rust_level(A).
+rust_nesting(F, max(D)) :- rust_depth(X, D), rust:syntax(X, F, _, _, _), symbol(F, function, _).

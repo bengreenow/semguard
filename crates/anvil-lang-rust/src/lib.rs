@@ -198,11 +198,6 @@ pub const RELATIONS: &[Relation] = &[
         "`F`'s return type as written, without spaces; `()` when none.",
     ),
     Relation::new(
-        "rust:nesting",
-        &["F", "N"],
-        "`F`'s deepest nesting of blocks, branches, loops and closures.",
-    ),
-    Relation::new(
         "rust:body_hash",
         &["F", "H"],
         "The hash of `F`'s body's tokens: two functions with one hash have the same body.",
@@ -235,12 +230,12 @@ pub const RELATIONS: &[Relation] = &[
     Relation::new(
         "rust:syntax",
         &["Site", "S", "Kind", "File", "Line"],
-        "A construct of Rust written in `S` (a function or module), by its kind (`match_arm`, `glob_use`, `unsafe`, ...): what's written, never a verdict on it.",
+        "A construct of Rust written in `S` (a function or module), by its kind (`match_arm`, `glob_use`, `unsafe`, `block`, `closure`, `macro`, ...): what's written, never a verdict on it.",
     ),
     Relation::new(
         "rust:syntax_part",
         &["Site", "Role", "Node", "Text", "Children"],
-        "A part of construct `Site` by its role (`pattern`, `guard`, `literal`, `path`, `base`, `comment`): its kind of node (`wild`, `ident`, `call`), its text if on one line (else empty), and how many nodes it holds.",
+        "A part of construct `Site` by its role (`pattern`, `guard`, `literal`, `path`, `base`, `comment`, `label`, `body_of`): its kind of node (`wild`, `ident`, `call`), its text if on one line (else empty), and how many nodes it holds.",
     ),
     Relation::new(
         "rust:syntax_in",

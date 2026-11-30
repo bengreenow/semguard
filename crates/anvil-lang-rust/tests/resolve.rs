@@ -448,7 +448,6 @@ impl Point {
     has("rust:param", "app::Wrapper::first 0 self &Self");
     has("rust:returns", "app::area f64");
     has("rust:lines", "app::area 6");
-    has("rust:nesting", "app::area 1");
     has("rust:forwards", "app::measure app::area");
     has("rust:delegates", "app::Wrapper::first first");
     has("rust:field", "app::Point 1 1 u8");
@@ -507,28 +506,36 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
         rows(&facts, "rust:syntax"),
         [
             "src/lib.rs~s0 app::get_value local_use src/lib.rs 6",
-            "src/lib.rs~s1 app::get_value rest_pattern src/lib.rs 14",
-            "src/lib.rs~s2 app::get_value ref_binding src/lib.rs 15",
-            "src/lib.rs~s3 app::get_value struct_base src/lib.rs 16",
-            "src/lib.rs~s4 app::get_value struct_base src/lib.rs 17",
-            "src/lib.rs~s5 app::get_value match src/lib.rs 18",
-            "src/lib.rs~s6 app::get_value match_arm src/lib.rs 19",
-            "src/lib.rs~s7 app::get_value match_arm src/lib.rs 20",
+            // A `let … else`'s block, and each `if`'s branch.
+            "src/lib.rs~s1 app::get_value block src/lib.rs 8",
+            "src/lib.rs~s2 app::get_value block src/lib.rs 9",
+            "src/lib.rs~s3 app::get_value block src/lib.rs 10",
+            "src/lib.rs~s4 app::get_value rest_pattern src/lib.rs 14",
+            "src/lib.rs~s5 app::get_value ref_binding src/lib.rs 15",
+            "src/lib.rs~s6 app::get_value struct_base src/lib.rs 16",
+            "src/lib.rs~s7 app::get_value struct_base src/lib.rs 17",
+            "src/lib.rs~s8 app::get_value match src/lib.rs 18",
+            "src/lib.rs~s9 app::get_value match_arm src/lib.rs 19",
+            "src/lib.rs~s10 app::get_value match_arm src/lib.rs 20",
         ]
     );
     assert_eq!(
         rows(&facts, "rust:syntax_part"),
         [
-            "src/lib.rs~s2 binding ident ref r 0",
-            "src/lib.rs~s3 base call Default::default() 0",
-            "src/lib.rs~s4 base struct S { a: 2, b: *r } 0",
-            "src/lib.rs~s6 pattern tuple_struct Some(_) 1",
-            "src/lib.rs~s7 pattern wild _ 0",
+            "src/lib.rs~s5 binding ident ref r 0",
+            "src/lib.rs~s6 base call Default::default() 0",
+            "src/lib.rs~s7 base struct S { a: 2, b: *r } 0",
+            "src/lib.rs~s9 pattern tuple_struct Some(_) 1",
+            "src/lib.rs~s10 pattern wild _ 0",
         ]
     );
     assert_eq!(
         rows(&facts, "rust:syntax_in"),
-        ["src/lib.rs~s6 src/lib.rs~s5", "src/lib.rs~s7 src/lib.rs~s5"]
+        [
+            "src/lib.rs~s3 src/lib.rs~s2",
+            "src/lib.rs~s9 src/lib.rs~s8",
+            "src/lib.rs~s10 src/lib.rs~s8",
+        ]
     );
     assert!(
         facts.get("rust:comment").is_empty(),
