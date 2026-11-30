@@ -90,19 +90,19 @@ before, as its build does.
 <!-- defects:start -->
 ## How fast, after every edit
 
-The time from an edit to the report, with the whole project checked.
+The time from an edit to the report, with the whole project checked by each tool's rules for the defects planted below, its import-cycle rule too if it has one.
 
 | project | files | anvil | its language's linters |
 | --- | --: | --: | --- |
-| ripgrep (Rust) | 105 | 74 ms | clippy 554 ms |
-| zod (TypeScript) | 517 | 169 ms | ESLint 528 ms, oxlint 169 ms, Biome 220 ms |
-| Alamofire (Swift) | 101 | 50 ms | SwiftLint 102 ms |
-| swift-nio (Swift) | 558 | 153 ms | SwiftLint 189 ms |
-| httpx (Python) | 60 | 25 ms | Ruff 15 ms |
-| django (Python) | 2,943 | 1.09 s | Ruff 155 ms |
-| uv (Rust) | 772 | 382 ms | clippy 3.76 s |
+| ripgrep (Rust) | 105 | 50 ms | clippy 552 ms |
+| zod (TypeScript) | 517 | 126 ms | ESLint 545 ms, oxlint 776 ms, Biome 1.67 s |
+| Alamofire (Swift) | 101 | 26 ms | SwiftLint 103 ms |
+| swift-nio (Swift) | 558 | 64 ms | SwiftLint 191 ms |
+| httpx (Python) | 60 | 16 ms | Ruff 15 ms |
+| django (Python) | 2,943 | 205 ms | Ruff 183 ms |
+| uv (Rust) | 772 | 254 ms | clippy 3.68 s |
 
-Medians of 7 runs on an Apple M1 Ultra, 2026-11-27.
+Medians of 7 runs on an Apple M1 Ultra, 2026-11-30.
 
 ## What it sees that linters can't
 

@@ -95,7 +95,7 @@ ${speedupList(BENCHMARK, 3)}
   </section>
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">How fast, after every edit</h2>
-    <p>The time from an edit to the report, checking the whole project, for defects every tool here has a rule for. Between an agent's edits each tool keeps what it keeps from its last run; a first run in CI (cold) keeps nothing. anvil is faster than clippy, ESLint and SwiftLint, about as fast as oxlint and Biome, and slower than Ruff.</p>
+    <p>The time from an edit to the report, checking the whole project with each tool's rules for the defects planted below, its import-cycle rule too if it has one, timed on the defects every tool here has a rule for. Between an agent's edits each tool keeps what it keeps from its last run; a first run in CI (cold) keeps nothing. anvil is faster than clippy, ESLint, oxlint, Biome and SwiftLint; between edits it takes 7–12% longer than Ruff, and Ruff is four to five times faster on a first run. On zod, oxlint's and Biome's cycle rules follow imports into its installed dependencies.</p>
 ${speedTable(BENCHMARK)}
     <p class="note">${provenance(BENCHMARK)}</p>
   </section>

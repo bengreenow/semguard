@@ -319,7 +319,7 @@ function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
   const lines = [
     "## How fast, after every edit",
     "",
-    "The time from an edit to the report, with the whole project checked.",
+    "The time from an edit to the report, with the whole project checked by each tool's rules for the defects planted below, its import-cycle rule too if it has one.",
     "",
     "| project | files | anvil | its language's linters |",
     "| --- | --: | --: | --- |",
