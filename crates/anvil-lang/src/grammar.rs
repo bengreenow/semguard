@@ -22,12 +22,13 @@ use std::marker::PhantomData;
 use std::ops::Range;
 
 mod comments;
+mod walk;
 
 use comments::file_comments;
 pub use comments::{C_COMMENTS, Comments, HASH_COMMENTS, Said, read_comment};
+use walk::{Kinds, walk};
 
 use anvil_graph::Relation;
-use rustc_hash::FxHashMap;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Language, Node, Query, QueryCursor, Tree};
 
@@ -50,6 +51,7 @@ use crate::units::{UnitScopes, Units};
 pub struct Queries {
     names: Query,
     sites: Option<Patterns>,
+    kinds: Kinds,
 }
 
 impl Queries {
@@ -72,6 +74,22 @@ impl Queries {
         Self {
             names,
             sites: (!sites.trim().is_empty()).then(|| patterns::compile(language, sites)),
+            kinds: Kinds::default(),
+        }
+    }
+
+    /// The queries, and the kinds of node a walk of a tree looks for: those that nest
+    /// control flow, and comments.
+    #[must_use]
+    pub fn walking(
+        self,
+        language: &Language,
+        nests: &'static [&'static str],
+        comments: &'static [&'static str],
+    ) -> Self {
+        Self {
+            kinds: Kinds::new(language, nests, comments),
+            ..self
         }
     }
 }
@@ -130,11 +148,17 @@ macro_rules! grammar_queries {
         static QUERIES: ::std::sync::OnceLock<$crate::grammar::Queries> =
             ::std::sync::OnceLock::new();
         QUERIES.get_or_init(|| {
+            let language = <Self as $crate::grammar::Grammar>::language();
             $crate::grammar::Queries::new(
-                &<Self as $crate::grammar::Grammar>::language(),
+                &language,
                 <Self as $crate::grammar::Grammar>::TAGS,
                 <Self as $crate::grammar::Grammar>::IMPORTS,
                 <Self as $crate::grammar::Grammar>::SITES_QUERY,
+            )
+            .walking(
+                &language,
+                <Self as $crate::grammar::Grammar>::NESTS,
+                <Self as $crate::grammar::Grammar>::COMMENT_NODES,
             )
         })
     }};
@@ -199,15 +223,21 @@ pub fn unquote(written: &str) -> &str {
 /// `path`'s names, split at any of `separators`, without empty ones.
 #[must_use]
 pub fn split_path(path: &str, separators: &[&str]) -> Vec<String> {
-    let mut names = vec![path.to_owned()];
+    // At each separator in turn: the order matters where one separator holds another.
+    let mut names = vec![path];
     for separator in separators {
-        names = names
-            .iter()
-            .flat_map(|name| name.split(separator).map(str::to_owned).collect::<Vec<_>>())
-            .collect();
+        if names.iter().any(|name| name.contains(separator)) {
+            names = names
+                .into_iter()
+                .flat_map(|name| name.split(separator))
+                .collect();
+        }
     }
-    names.retain(|name| !name.is_empty());
     names
+        .into_iter()
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// A definition `tags.scm` found.
@@ -268,7 +298,11 @@ fn summary_of<G: Grammar>(text: &str, tree: &Tree) -> FileSummary {
         record_import::<G>(&mut summary, text, import);
     }
     summary.decls = decls;
-    let walked = walk::<G>(tree, &defs);
+    let walked = walk(
+        tree,
+        defs.iter().map(|def| def.range.clone()),
+        &queries.kinds,
+    );
     for (def, nesting) in walked.nesting.into_iter().enumerate() {
         summary.decls[decl_of[def] as usize].nesting = nesting;
     }
@@ -644,77 +678,6 @@ fn record_import<G: Grammar>(summary: &mut FileSummary, text: &str, import: Impo
     });
 }
 
-/// What a walk of the tree finds.
-struct Walked {
-    /// Each declaration's nesting.
-    nesting: Vec<u32>,
-    comments: Vec<Range<usize>>,
-    error: Option<u32>,
-}
-
-/// Walks `tree` once, by an explicit stack (a tree can be deeper than a thread's stack):
-/// each declaration's nesting, the comments and the first error.
-fn walk<G: Grammar>(tree: &Tree, defs: &[Def<'_>]) -> Walked {
-    let at: FxHashMap<(usize, usize), usize> = defs
-        .iter()
-        .enumerate()
-        .map(|(ix, def)| ((def.range.start, def.range.end), ix))
-        .collect();
-    let mut walked = Walked {
-        nesting: vec![0; defs.len()],
-        comments: Vec::new(),
-        error: None,
-    };
-    // Each open node: whether it opened a declaration, and whether it nests.
-    let mut frames: Vec<(Option<usize>, u32)> = vec![(None, 0)];
-    let mut open: Vec<(bool, bool)> = Vec::new();
-    let mut cursor = tree.root_node().walk();
-    loop {
-        let node = cursor.node();
-        let decl = at.get(&(node.start_byte(), node.end_byte())).copied();
-        if let Some(decl) = decl {
-            frames.push((Some(decl), 0));
-        }
-        // `else if` is as deep as its `if`.
-        let else_if = cursor.field_name() == Some("alternative")
-            && node
-                .parent()
-                .is_some_and(|parent| parent.kind() == node.kind());
-        let nests = G::NESTS.contains(&node.kind()) && !else_if;
-        if nests {
-            let frame = frames.last_mut().expect("the file's frame is never left");
-            frame.1 += 1;
-            if let Some(decl) = frame.0 {
-                walked.nesting[decl] = walked.nesting[decl].max(frame.1);
-            }
-        }
-        if G::COMMENT_NODES.contains(&node.kind()) {
-            walked.comments.push(node.byte_range());
-        } else if walked.error.is_none() && node.is_error() {
-            walked.error = Some(Span::from(node).line);
-        }
-        open.push((decl.is_some(), nests));
-        if cursor.goto_first_child() {
-            continue;
-        }
-        loop {
-            let (opened, nested) = open.pop().expect("a node is open");
-            if nested {
-                frames.last_mut().expect("the file's frame is never left").1 -= 1;
-            }
-            if opened {
-                frames.pop();
-            }
-            if cursor.goto_next_sibling() {
-                break;
-            }
-            if !cursor.goto_parent() {
-                return walked;
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Queries, split_path, unquote};
@@ -754,5 +717,17 @@ mod tests {
             ["java", "util", "List"]
         );
         assert_eq!(split_path("a::b", &["::"]), ["a", "b"]);
+    }
+
+    #[test]
+    fn a_path_is_split_at_each_separator_in_turn_without_empty_names() {
+        let call = &[".", "::", "->", ":"];
+        assert_eq!(split_path("a.b::c->d:e", call), ["a", "b", "c", "d", "e"]);
+        assert_eq!(split_path("::a:::b..c", call), ["a", "b", "c"]);
+        assert_eq!(split_path("a", call), ["a"]);
+        assert_eq!(split_path("", call), Vec::<String>::new());
+        // Split at `b` first, `xab` holds no `ab` left to split at.
+        assert_eq!(split_path("xab", &["b", "ab"]), ["xa"]);
+        assert_eq!(split_path("xab", &["ab", "b"]), ["x"]);
     }
 }

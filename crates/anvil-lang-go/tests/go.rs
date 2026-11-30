@@ -286,3 +286,10 @@ fn a_files_facts_name_its_symbols_as_the_projects_do() {
         }
     }
 }
+
+#[test]
+fn a_go_file_that_does_not_parse_says_where_it_first_does_not() {
+    let summary =
+        summarize::<Go>("package main\n\nfunc ok() {}\n\nfunc main() {\n\tx := ]\n}\n\nfunc (\n");
+    assert_eq!(summary.error.as_deref(), Some("doesn't parse at line 5"));
+}
