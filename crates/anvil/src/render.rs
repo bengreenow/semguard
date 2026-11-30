@@ -3,10 +3,14 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use anvil_check::{Binding, Report, RuleInfo, Severity, Stages, Status, Violation};
+use anvil_check::{Binding, Report, Severity, Status, Violation};
 use anvil_graph::FactValue;
 use anvil_server::Answer;
-use serde_json::{Value, json};
+use serde_json::Value;
+
+mod json;
+
+pub use json::{json, write_json};
 
 fn millis(duration: Duration) -> f64 {
     (duration.as_secs_f64() * 10_000.0).round() / 10.0
@@ -211,104 +215,6 @@ pub fn violation(out: &mut String, violation: &Violation) {
     out.push('\n');
 }
 
-fn binding_json(value: &Binding) -> Value {
-    match value {
-        Binding::Str(text) => json!(text),
-        Binding::Int(number) => json!(number),
-    }
-}
-
-fn bindings_json(bindings: &[(String, Binding)]) -> Value {
-    Value::Object(
-        bindings
-            .iter()
-            .map(|(name, value)| (name.clone(), binding_json(value)))
-            .collect(),
-    )
-}
-
-/// A report as one JSON object: `server` says how the server answered, or is `null` if it
-/// was checked in this process.
-pub fn json(report: &Report, served: Option<&Served>) -> Value {
-    json!({
-        "passed": report.passed(),
-        "violations": report.violations.iter().map(violation_json).collect::<Vec<_>>(),
-        "counts": {
-            "errors": report.count(Severity::Deny),
-            "warnings": report.count(Severity::Warn),
-            "baselined": report.count_status(Status::Baselined),
-        },
-        "gone": report
-            .gone
-            .iter()
-            .map(|gone| json!({
-                "rule": gone.identity.rule,
-                "bindings": gone.identity.bindings,
-                "count": gone.count,
-            }))
-            .collect::<Vec<_>>(),
-        "rules": report.rules.iter().map(rule_json).collect::<Vec<_>>(),
-        "files": {
-            "total": report.files.total(),
-            "by_stat": report.files.by_stat,
-            "by_content": report.files.by_content,
-            "computed": report.files.computed,
-        },
-        "symbols": report.symbols,
-        "facts": report.facts,
-        "timings_ms": timings_json(report),
-        "stages_ms": millis_json(&report.stages),
-        "rules_ms": millis_json(&report.by_rule),
-        "server": served.map(|served| json!({
-            "answer": served.answer.as_str(),
-            "waited_ms": millis(served.waited),
-            "took_ms": millis(served.took),
-        })),
-    })
-}
-
-fn violation_json(violation: &Violation) -> Value {
-    json!({
-        "rule": violation.rule,
-        "severity": violation.severity.as_str(),
-        "summary": violation.summary,
-        "file": violation.site.as_ref().map(|site| &site.file),
-        "line": violation.site.as_ref().map(|site| site.line),
-        "bindings": bindings_json(&violation.bindings),
-        "status": violation.status.as_str(),
-    })
-}
-
-fn rule_json(rule: &RuleInfo) -> Value {
-    json!({
-        "name": rule.name,
-        "severity": rule.severity.as_str(),
-        "summary": rule.summary,
-        "help": rule.help,
-        "path": rule.path.to_string_lossy(),
-    })
-}
-
-fn timings_json(report: &Report) -> Value {
-    json!({
-        "extract": millis(report.extract()),
-        "derive": millis(report.derive()),
-        "types": millis(report.types()),
-        "evaluate": millis(report.evaluate()),
-        "total": millis(report.total()),
-    })
-}
-
-/// Durations by name, in milliseconds.
-fn millis_json(stages: &Stages) -> Value {
-    Value::Object(
-        stages
-            .iter()
-            .map(|(stage, took)| (stage.to_owned(), json!(millis(took))))
-            .collect(),
-    )
-}
-
 /// Answers to a query, one per line.
 pub fn answers(answers: &[Vec<(String, Binding)>]) -> String {
     let mut out = String::new();
@@ -324,7 +230,12 @@ pub fn answers(answers: &[Vec<(String, Binding)>]) -> String {
 }
 
 pub fn answers_json(answers: &[Vec<(String, Binding)>]) -> Value {
-    Value::Array(answers.iter().map(|answer| bindings_json(answer)).collect())
+    Value::Array(
+        answers
+            .iter()
+            .map(|answer| json::bindings(answer))
+            .collect(),
+    )
 }
 
 /// A fact as Datalog: `ref("a", "b", "call", "src/lib.rs", 3).`

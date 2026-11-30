@@ -187,7 +187,12 @@ fn check(
     let (report, served) = checked(root, cache, place)?;
     match format {
         CheckFormat::Human => print!("{}", render::human(&report, served.as_ref())),
-        CheckFormat::Json => println!("{}", render::json(&report, served.as_ref())),
+        CheckFormat::Json => {
+            // Written whole: stdout's own buffer would write a large report a KiB at a time.
+            let mut out = Vec::new();
+            render::write_json(&mut out, &report, served.as_ref())?;
+            std::io::stdout().lock().write_all(&out)?;
+        }
         CheckFormat::Github => {
             print!("{}", render::github(&report, served.as_ref()));
             if let Some(path) = anvil_cache::github_step_summary() {
