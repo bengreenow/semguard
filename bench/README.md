@@ -52,6 +52,22 @@ node bench/report.ts bench/results/<run>.json  # tables from the data
 The first run clones the targets into `bench/.targets/`. Results go to
 `bench/results/<time>-<label>.json` after every point.
 
+## Two builds, in turns
+
+`turns.py` compares two builds of anvil on one project per language, the way an
+agent's turn runs them: whether they find the same violations, a cold check, a
+check through a warm server asked right after an edit, and a reused report
+(RFD0019). Both builds run every point in turn, so the machine's drift lands
+on both, each on its own copy of the project with its own server.
+
+```sh
+python3 bench/turns.py --base <anvil> --new target/release/anvil --targets <dir> --label L
+```
+
+`<dir>` has a checkout of each target `turns.py` names, with an `anvil.toml`
+naming its pack. Results, every sample and its provenance, go to
+`bench/results/<time>-<label>.json`.
+
 ## Caveats
 
 These are local numbers from one laptop: they say what one person's check
