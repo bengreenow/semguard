@@ -1,0 +1,18 @@
+% Shared predicates for the Zig pack.
+
+zig_test_file(File) :- zig:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]zig$").
+zig_test(S) :- defined_at(S, File, _), zig_test_file(File).
+zig_bin_file(File) :- zig:file(File), matchesRegex(File, "(^|/)main[.]zig$").
+
+zig_nests("if_statement").
+zig_nests("if_expression").
+zig_nests("for_statement").
+zig_nests("for_expression").
+zig_nests("while_statement").
+zig_nests("while_expression").
+zig_nests("switch_expression").
+zig_level(X) :- zig:node(X, Kind, _, _, _), zig_nests(Kind).
+zig_anc(X, X) :- zig_level(X).
+zig_anc(X, P) :- zig_anc(X, M), zig:parent(M, P, _, _), !zig:decl_node(_, M).
+zig_depth(X, count(A)) :- zig_anc(X, A), zig_level(A).
+zig_nesting(S, max(D)) :- zig_depth(X, D), zig_anc(X, DNode), zig:decl_node(S, DNode).

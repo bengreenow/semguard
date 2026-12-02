@@ -1,0 +1,13 @@
+% Shared predicates for the Odin pack.
+
+odin_test_file(File) :- odin:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]odin$").
+odin_bin_file(File) :- odin:file(File), matchesRegex(File, "(^|/)main[.]odin$").
+
+odin_nests("if_statement").
+odin_nests("for_statement").
+odin_nests("switch_statement").
+odin_level(X) :- odin:node(X, Kind, _, _, _), odin_nests(Kind).
+odin_anc(X, X) :- odin_level(X).
+odin_anc(X, P) :- odin_anc(X, M), odin:parent(M, P, _, _), !odin:decl_node(_, M).
+odin_depth(X, count(A)) :- odin_anc(X, A), odin_level(A).
+odin_nesting(S, max(D)) :- odin_depth(X, D), odin_anc(X, DNode), odin:decl_node(S, DNode).

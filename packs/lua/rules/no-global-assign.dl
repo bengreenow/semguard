@@ -1,0 +1,13 @@
+% Top-level assignment without `local` leaks into `_G`.
+global_assign(File, Line, Name) :-
+  lua:file(File),
+  lua:node(A, "assignment_statement", Line, _, _),
+  lua:parent(A, Chunk, _, _),
+  lua:node(Chunk, "chunk", _, _, _),
+  lua:parent(VL, A, _, 0),
+  lua:node(VL, "variable_list", _, _, _),
+  lua:parent(Id, VL, _, _),
+  lua:node(Id, "identifier", _, _, _),
+  lua:text(Id, Name).
+
+global_assign(File, Line, Name)

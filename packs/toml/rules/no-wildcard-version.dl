@@ -1,0 +1,8 @@
+% Wildcard "*" version constraint allows breaking upgrades silently.
+wildcard_ver(File, Line, Text) :-
+  toml:file(File),
+  toml:node(S, "string", Line, _, _),
+  toml:text(S, Text),
+  matchesRegex(Text, "^[\"\'][*][\"\']$").
+
+wildcard_ver(File, Line, Text)

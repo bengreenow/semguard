@@ -13,16 +13,32 @@ export const LANGUAGES = [
   'PHP',
   'Ruby',
   'Bash',
+  'Zsh',
   'Kotlin',
   'OCaml',
   'Erlang',
   'Elixir',
   'Haskell',
   'Lean',
+  'Zig',
+  'Lua',
+  'Protobuf',
+  'Gleam',
+  'Julia',
+  'Nix',
+  'Odin',
+  'Datalog',
+  'Prolog',
+  'ReScript',
+  'SQL',
+  'Spock',
+  'TOML',
+  'YAML',
+  'JSON',
 ];
 
 /** Every rule of every pack semguard ships. */
-export const RULES = 425;
+export const RULES = 685;
 
 /** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */
 export function languageList(last: 'and' | 'or' = 'and'): string {

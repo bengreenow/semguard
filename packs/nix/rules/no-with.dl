@@ -1,0 +1,6 @@
+% `with` obscures where names come from and shadows outer bindings silently.
+has_with(File, Line, "with") :-
+  nix:file(File),
+  nix:node(N, "with_expression", Line, _, _).
+
+has_with(File, Line, Msg)

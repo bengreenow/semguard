@@ -201,10 +201,7 @@ impl<G: Grammar> Frontend for Sitter<G> {
 /// directory, named by its last part, or the root's.
 #[must_use]
 pub fn directory_unit(path: &str, root_name: &str) -> Place {
-    match path.rsplit_once('/') {
-        Some((dir, _)) => Place::new(dir, dir.rsplit('/').next().unwrap_or(dir)),
-        None => Place::new(".", root_name),
-    }
+    Place::directory(path, root_name)
 }
 
 /// The parent directory segments of a dotted module import: `Shop.Pricing.Prices` names
@@ -219,6 +216,27 @@ pub fn dotted_parent(written: &str) -> Vec<String> {
         .map(str::to_owned)
         .collect();
     if parts.len() > 1 {
+        parts.pop();
+    }
+    parts
+}
+
+/// The parent directory segments of a slash-separated path import, stripping quotes,
+/// leading `.`/`..`, and any file name ending in one of `exts`.
+#[must_use]
+pub fn slash_parent(written: &str, exts: &[&str]) -> Vec<String> {
+    let cleaned = unquote(written).trim();
+    let mut parts: Vec<String> = cleaned
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && *part != "." && *part != ".." && !part.starts_with('$'))
+        .map(str::to_owned)
+        .collect();
+    if parts.last().is_some_and(|last| {
+        std::path::Path::new(last)
+            .extension()
+            .is_some_and(|ext| exts.iter().any(|e| ext.eq_ignore_ascii_case(e)))
+    }) {
         parts.pop();
     }
     parts

@@ -1,0 +1,8 @@
+% `@panic(...)` aborts the process instead of returning an error union.
+has_panic(File, Line, "@panic") :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig:node(N, "builtin_identifier", Line, _, _),
+  zig:text(N, "@panic").
+
+has_panic(File, Line, Msg)

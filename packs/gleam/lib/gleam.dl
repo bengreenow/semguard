@@ -1,0 +1,10 @@
+% Shared predicates for the Gleam pack.
+
+gleam_test_file(File) :- gleam:file(File), matchesRegex(File, "(^|/)test/|_test[.]gleam$").
+
+gleam_nests("case").
+gleam_level(X) :- gleam:node(X, Kind, _, _, _), gleam_nests(Kind).
+gleam_anc(X, X) :- gleam_level(X).
+gleam_anc(X, P) :- gleam_anc(X, M), gleam:parent(M, P, _, _), !gleam:decl_node(_, M).
+gleam_depth(X, count(A)) :- gleam_anc(X, A), gleam_level(A).
+gleam_nesting(S, max(D)) :- gleam_depth(X, D), gleam_anc(X, DNode), gleam:decl_node(S, DNode).

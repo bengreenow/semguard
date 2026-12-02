@@ -1,0 +1,7 @@
+% `let assert` crashes on pattern mismatch; handle the `Result` in library code.
+has_let_assert(File, Line, "let assert") :-
+  gleam:file(File),
+  !gleam_test_file(File),
+  gleam:node(N, "let_assert", Line, _, _).
+
+has_let_assert(File, Line, Msg)

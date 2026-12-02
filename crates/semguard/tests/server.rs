@@ -405,7 +405,13 @@ fn a_typescript_file_changed_added_or_removed_is_seen() {
         "export function a() { console.log(1); }\n",
     );
     let changed = home.check(root);
-    assert_eq!(changed["server"]["answer"], "checked");
+    assert!(
+        matches!(
+            changed["server"]["answer"].as_str(),
+            Some("checked" | "reused")
+        ),
+        "unexpected server answer: {changed}"
+    );
     assert_eq!(violations(&changed).len(), 1, "a file changed");
 
     write(

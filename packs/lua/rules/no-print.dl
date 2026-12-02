@@ -1,0 +1,10 @@
+% `print(...)` debug output left in a Lua library module.
+has_print(File, Line, "print") :-
+  lua:file(File),
+  !lua_bin_file(File),
+  !lua_test_file(File),
+  lua:node(Call, "function_call", Line, _, _),
+  lua:parent(Id, Call, "name", _),
+  lua:text(Id, "print").
+
+has_print(File, Line, Msg)

@@ -1,0 +1,7 @@
+% A Prolog clause longer than 40 lines; split into helper predicates.
+big_clause(File, Line, End) :-
+  prolog:file(File),
+  prolog:node(C, "clause", Line, End, _),
+  End >= (Line + 40).
+
+big_clause(File, Line, End)

@@ -1,0 +1,9 @@
+% `DELETE` without a `WHERE` clause deletes every row in the table.
+del_no_where(File, Line, "DELETE without WHERE") :-
+  sql:file(File),
+  sql:node(Stmt, "statement", Line, _, _),
+  sql:parent(Del, Stmt, _, _),
+  sql:node(Del, "delete", _, _, _),
+  !sql_stmt_has_where(Stmt).
+
+del_no_where(File, Line, Msg)

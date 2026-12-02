@@ -1,0 +1,27 @@
+summary = "Datalog: empty rule bodies, negation-only unsafe rules, self-negating rules, oversized rules, and comment hygiene."
+languages = [
+    "datalog",
+]
+sources = [
+    "https://github.com/leostera/datafox",
+    "https://souffle-lang.github.io/",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "no-empty-rule-body",
+    "no-negated-only-rule",
+    "no-self-negation",
+    "no-wide-rule",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

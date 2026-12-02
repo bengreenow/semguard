@@ -1,0 +1,10 @@
+% Insecure `http://` URL in YAML (outside localhost); prefer `https://`.
+http_url(File, Line, Text) :-
+  yaml:file(File),
+  yaml:node(S, Kind, Line, _, _),
+  matchesRegex(Kind, "^(string_scalar|double_quote_scalar|single_quote_scalar)$"),
+  yaml:text(S, Text),
+  matchesRegex(Text, "http://"),
+  !matchesRegex(Text, "http://(localhost|127[.]0[.]0[.]1)").
+
+http_url(File, Line, Text)

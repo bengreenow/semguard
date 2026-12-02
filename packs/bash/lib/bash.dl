@@ -1,6 +1,6 @@
 % Shared predicates for the Bash pack.
 
-bash_test_file(File) :- bash:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.](sh|bash|zsh)$|(^|/)test_[^/]+[.](sh|bash|zsh)$").
+bash_test_file(File) :- bash:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.](sh|bash)$|(^|/)test_[^/]+[.](sh|bash)$").
 bash_test(S) :- defined_at(S, File, _), bash_test_file(File).
 
 % Control-flow nesting depth per shell function (`elif_clause` stays flat).

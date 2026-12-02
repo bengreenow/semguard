@@ -1,0 +1,11 @@
+% `time.sleep` in an Odin test slows down and flakes test runs.
+test_sleep(File, Line, "time.sleep") :-
+  odin_test_file(File),
+  odin:node(Mem, "member_expression", Line, _, _),
+  odin:parent(Pkg, Mem, _, 0),
+  odin:text(Pkg, "time"),
+  odin:parent(Call, Mem, _, _),
+  odin:parent(Id, Call, "function", _),
+  odin:text(Id, "sleep").
+
+test_sleep(File, Line, Msg)

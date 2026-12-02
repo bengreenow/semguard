@@ -1,0 +1,6 @@
+% `SELECT *` couples queries to column ordering and fetches unnecessary data.
+select_star(File, Line, "SELECT *") :-
+  sql:file(File),
+  sql:node(N, "all_fields", Line, _, _).
+
+select_star(File, Line, Msg)

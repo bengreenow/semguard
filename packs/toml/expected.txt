@@ -1,0 +1,17 @@
+toml/comment-ai-vocabulary comments.toml:17
+toml/comment-banner comments.toml:3
+toml/comment-change-narration comments.toml:7
+toml/comment-commented-out-code comments.toml:21
+toml/comment-em-dash comments.toml:19
+toml/comment-emoji comments.toml:15
+toml/comment-emoji config.toml:8
+toml/comment-empty-label comments.toml:11
+toml/comment-legacy comments.toml:13
+toml/comment-restates-code comments.toml:25
+toml/comment-tracker-reference comments.toml:9
+toml/comment-vague-todo comments.toml:5
+toml/comment-vague-todo config.toml:2
+toml/no-deep-inline-table config.toml:13
+toml/no-duplicate-table config.toml:15
+toml/no-http-url config.toml:11
+toml/no-wildcard-version config.toml:12

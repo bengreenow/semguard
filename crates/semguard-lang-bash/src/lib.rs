@@ -27,7 +27,7 @@ impl Units for Bash {
 impl Grammar for Bash {
     const NAME: &'static str = "bash";
     const PREFIX: &'static str = "bash";
-    const EXTENSIONS: &'static [&'static str] = &["sh", "bash", "zsh"];
+    const EXTENSIONS: &'static [&'static str] = &["sh", "bash"];
     const SKIPPED: &'static [&'static str] = &["node_modules", "vendor", "target", ".git"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const VERSION: u32 = 1;

@@ -1,0 +1,6 @@
+% `goto` statements make Lua control flow hard to follow.
+has_goto(File, Line, "goto") :-
+  lua:file(File),
+  lua:node(N, "goto_statement", Line, _, _).
+
+has_goto(File, Line, Msg)

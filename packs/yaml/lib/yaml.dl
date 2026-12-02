@@ -1,0 +1,6 @@
+% Shared predicates for the YAML pack.
+
+yaml_map(X) :- yaml:node(X, "block_mapping", _, _, _).
+yaml_anc(X, X) :- yaml_map(X).
+yaml_anc(X, P) :- yaml_anc(X, M), yaml:parent(M, P, _, _).
+yaml_depth(X, count(A)) :- yaml_anc(X, A), yaml_map(A).

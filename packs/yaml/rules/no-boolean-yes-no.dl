@@ -1,0 +1,11 @@
+% YAML 1.1 `yes`/`no`/`on`/`off` scalars parse differently across YAML 1.1 and 1.2; use `true`/`false` or quote them.
+yes_no(File, Line, Text) :-
+  yaml:file(File),
+  yaml:node(S, Kind, Line, _, _),
+  matchesRegex(Kind, "^(boolean_scalar|string_scalar)$"),
+  yaml:parent(S, Plain, _, _),
+  yaml:node(Plain, "plain_scalar", _, _, _),
+  yaml:text(S, Text),
+  matchesRegex(Text, "^(yes|no|on|off|YES|NO|ON|OFF|Yes|No|On|Off)$").
+
+yes_no(File, Line, Text)

@@ -1,0 +1,29 @@
+summary = "ReScript: `Obj.magic`, `%raw`, `Js.log`/`Console.log`, `assert(false)`, `Js.Exn.raiseError`, deep nesting, oversized functions, and comment hygiene."
+languages = [
+    "rescript",
+]
+sources = [
+    "https://rescript-lang.org/docs/manual/latest/introduction",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "deep-nesting",
+    "function-size",
+    "no-assert-false",
+    "no-console-log",
+    "no-obj-magic",
+    "no-raise-error",
+    "no-raw-js",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

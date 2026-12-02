@@ -26,4 +26,14 @@ impl Place {
             name: name.into(),
         }
     }
+
+    /// A unit per directory: the file's directory, named for its last segment, or `.`
+    /// named `root_name` for files at the project root.
+    #[must_use]
+    pub fn directory(path: &str, root_name: &str) -> Self {
+        match path.rsplit_once('/') {
+            Some((dir, _)) => Self::new(dir, dir.rsplit('/').next().unwrap_or(dir)),
+            None => Self::new(".", root_name),
+        }
+    }
 }

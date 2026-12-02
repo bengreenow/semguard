@@ -1,0 +1,10 @@
+% `Obj.magic` bypasses the ReScript type system unsafely.
+has_magic(File, Line, "Obj.magic") :-
+  rescript:file(File),
+  rescript:node(P, "value_identifier_path", Line, _, _),
+  rescript:parent(M, P, _, _),
+  rescript:text(M, "Obj"),
+  rescript:parent(V, P, _, _),
+  rescript:text(V, "magic").
+
+has_magic(File, Line, Msg)

@@ -1,0 +1,7 @@
+% Impure `<nixpkgs>` search path depends on ambient `NIX_PATH`.
+has_spath(File, Line, Text) :-
+  nix:file(File),
+  nix:node(N, "spath_expression", Line, _, _),
+  nix:text(N, Text).
+
+has_spath(File, Line, Text)

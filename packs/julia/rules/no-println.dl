@@ -1,0 +1,17 @@
+% `println` / `@show` debug output left in a Julia library module.
+has_debug(File, Line, "println") :-
+  julia:file(File),
+  !julia_bin_file(File),
+  !julia_test_file(File),
+  julia:node(Call, "call_expression", Line, _, _),
+  julia:parent(Id, Call, _, 0),
+  julia:text(Id, "println").
+
+has_debug(File, Line, "@show") :-
+  julia:file(File),
+  !julia_test_file(File),
+  julia:node(M, "macro_identifier", Line, _, _),
+  julia:parent(Id, M, _, _),
+  julia:text(Id, "show").
+
+has_debug(File, Line, Msg)

@@ -1,0 +1,44 @@
+% ============ GRAPH ============
+% TODO: fix later
+% Refactored reachability
+% JIRA-42
+% Note:
+% Legacy predicate
+% Reachable nodes
+% 🚀 ship it
+% old(X) :- edge(X, Y).
+empty_head(X) :- .
+unsafe_neg(X) :- !edge(X, _).
+paradox(X) :- edge(X, _), !paradox(X).
+wide_pred(X) :-
+  a1(X),
+  a2(X),
+  a3(X),
+  a4(X),
+  a5(X),
+  a6(X),
+  a7(X),
+  a8(X),
+  a9(X),
+  a10(X),
+  a11(X),
+  a12(X),
+  a13(X),
+  a14(X),
+  a15(X),
+  a16(X),
+  a17(X),
+  a18(X),
+  a19(X),
+  a20(X),
+  a21(X),
+  a22(X),
+  a23(X),
+  a24(X),
+  a25(X),
+  a26(X),
+  a27(X),
+  a28(X),
+  a29(X),
+  a30(X),
+  a31(X).

@@ -1,0 +1,8 @@
+% `eval(...)` defeats Julia compilation and opens code injection risks.
+has_eval(File, Line, "eval") :-
+  julia:file(File),
+  julia:node(Call, "call_expression", Line, _, _),
+  julia:parent(Id, Call, _, 0),
+  julia:text(Id, "eval").
+
+has_eval(File, Line, Msg)

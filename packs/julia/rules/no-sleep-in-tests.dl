@@ -1,0 +1,8 @@
+% `sleep(...)` in a Julia test makes the test suite slow and flaky.
+test_sleep(File, Line, "sleep") :-
+  julia_test_file(File),
+  julia:node(Call, "call_expression", Line, _, _),
+  julia:parent(Id, Call, _, 0),
+  julia:text(Id, "sleep").
+
+test_sleep(File, Line, Msg)

@@ -1,0 +1,14 @@
+% Shared predicates for the JSON pack.
+
+json_obj(X) :- json:node(X, "object", _, _, _).
+json_anc(X, X) :- json_obj(X).
+json_anc(X, P) :- json_anc(X, M), json:parent(M, P, _, _).
+json_depth(X, count(A)) :- json_anc(X, A), json_obj(A).
+
+json_pair_key(Obj, Pair, Key, Line) :-
+  json:node(Pair, "pair", Line, _, _),
+  json:parent(Pair, Obj, _, _),
+  json:parent(Str, Pair, "key", _),
+  json:parent(C, Str, _, _),
+  json:node(C, "string_content", _, _, _),
+  json:text(C, Key).

@@ -1,0 +1,3 @@
+[rules]
+packs = ["sql"]
+warn = ["sql/comment-ai-vocabulary", "sql/comment-em-dash"]

@@ -1,0 +1,14 @@
+% Shared predicates for the Lua pack.
+
+lua_test_file(File) :- lua:file(File), matchesRegex(File, "(^|/)tests?/|(_spec|_test)[.]lua$").
+lua_bin_file(File) :- lua:file(File), matchesRegex(File, "(^|/)main[.]lua$|(^|/)bin/").
+
+lua_nests("if_statement").
+lua_nests("for_statement").
+lua_nests("while_statement").
+lua_nests("repeat_statement").
+lua_level(X) :- lua:node(X, Kind, _, _, _), lua_nests(Kind).
+lua_anc(X, X) :- lua_level(X).
+lua_anc(X, P) :- lua_anc(X, M), lua:parent(M, P, _, _), !lua:decl_node(_, M).
+lua_depth(X, count(A)) :- lua_anc(X, A), lua_level(A).
+lua_nesting(S, max(D)) :- lua_depth(X, D), lua_anc(X, DNode), lua:decl_node(S, DNode).

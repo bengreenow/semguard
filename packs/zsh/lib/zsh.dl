@@ -1,0 +1,15 @@
+% Shared predicates for the Zsh pack.
+
+zsh_test_file(File) :- zsh:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.]zsh$|(^|/)test_[^/]+[.]zsh$").
+zsh_test(S) :- defined_at(S, File, _), zsh_test_file(File).
+
+zsh_nests("if_statement").
+zsh_nests("for_statement").
+zsh_nests("c_style_for_statement").
+zsh_nests("while_statement").
+zsh_nests("case_statement").
+zsh_level(X) :- zsh:node(X, Kind, _, _, _), zsh_nests(Kind).
+zsh_anc(X, X) :- zsh_level(X).
+zsh_anc(X, P) :- zsh_anc(X, M), zsh:parent(M, P, _, _), !zsh:decl_node(_, M).
+zsh_depth(X, count(A)) :- zsh_anc(X, A), zsh_level(A).
+zsh_nesting(S, max(D)) :- zsh_depth(X, D), zsh_anc(X, DNode), zsh:decl_node(S, DNode).

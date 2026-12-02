@@ -1,0 +1,10 @@
+% `panic` / `unimplemented` aborts the process instead of returning an error.
+has_panic(File, Line, Name) :-
+  odin:file(File),
+  !odin_test_file(File),
+  odin:node(Call, "call_expression", Line, _, _),
+  odin:parent(Fn, Call, "function", _),
+  odin:text(Fn, Name),
+  matchesRegex(Name, "^(panic|unimplemented|unreachable)$").
+
+has_panic(File, Line, Name)

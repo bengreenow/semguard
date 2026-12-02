@@ -1,0 +1,8 @@
+% A Datalog rule (`:-`) with no body atoms should be written as a plain fact.
+empty_body(File, Line, Name) :-
+  datalog:decl_node(S, Rule),
+  datalog:node(Rule, "rule", Line, _, 0),
+  symbol(S, _, Name),
+  defined_at(S, File, _).
+
+empty_body(File, Line, Name)

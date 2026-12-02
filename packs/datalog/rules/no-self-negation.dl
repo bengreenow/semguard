@@ -1,0 +1,11 @@
+% A Datalog rule that negates its own head predicate is unstratifiable.
+self_neg(File, Line, Name) :-
+  datalog:decl_node(S, Rule),
+  datalog:node(Rule, "rule", Line, _, _),
+  symbol(S, _, Name),
+  datalog:parent(A, Rule, "atom", _),
+  datalog:node(A, "negated_atom", _, _, _),
+  datalog:text(A, Name),
+  defined_at(S, File, _).
+
+self_neg(File, Line, Name)

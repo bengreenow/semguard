@@ -1,0 +1,11 @@
+% `write`/`writeln`/`print` debug output left in Prolog predicates.
+has_write(File, Line, Name) :-
+  prolog:file(File),
+  !prolog_test_file(File),
+  prolog:node(C, "compound_term", Line, _, _),
+  prolog:parent(F, C, "functor", _),
+  prolog:parent(A, F, _, _),
+  prolog:text(A, Name),
+  matchesRegex(Name, "^(write|writeln|writeq|print)$").
+
+has_write(File, Line, Name)

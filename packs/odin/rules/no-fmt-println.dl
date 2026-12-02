@@ -1,0 +1,14 @@
+% `fmt.println` / `fmt.printf` left in an Odin library package.
+has_fmt(File, Line, Fn) :-
+  odin:file(File),
+  !odin_bin_file(File),
+  !odin_test_file(File),
+  odin:node(Mem, "member_expression", Line, _, _),
+  odin:parent(Pkg, Mem, _, 0),
+  odin:text(Pkg, "fmt"),
+  odin:parent(Call, Mem, _, _),
+  odin:parent(Id, Call, "function", _),
+  odin:text(Id, Fn),
+  matchesRegex(Fn, "^(println|printf|print)$").
+
+has_fmt(File, Line, Fn)

@@ -22,6 +22,22 @@ macro_rules! each_grammar {
             Elixir: semguard_lang_elixir::Frontend, "elixir", "Elixir", "lang-elixir", ["mix.exs", "*.ex"];
             Haskell: semguard_lang_haskell::Frontend, "haskell", "Haskell", "lang-haskell", ["stack.yaml", "cabal.project", "package.yaml", "*.cabal", "*.hs"];
             Lean: semguard_lang_lean::Frontend, "lean", "Lean", "lang-lean", ["lakefile.lean", "lakefile.toml", "lean-toolchain", "*.lean"];
+            Zig: semguard_lang_zig::Frontend, "zig", "Zig", "lang-zig", ["build.zig", "build.zig.zon", "*.zig"];
+            Lua: semguard_lang_lua::Frontend, "lua", "Lua", "lang-lua", [".luacheckrc", ".luarc.json", "*.lua"];
+            Proto: semguard_lang_proto::Frontend, "proto", "Protobuf", "lang-proto", ["buf.yaml", "buf.gen.yaml", "*.proto"];
+            Gleam: semguard_lang_gleam::Frontend, "gleam", "Gleam", "lang-gleam", ["gleam.toml", "*.gleam"];
+            Julia: semguard_lang_julia::Frontend, "julia", "Julia", "lang-julia", ["Project.toml", "*.jl"];
+            Nix: semguard_lang_nix::Frontend, "nix", "Nix", "lang-nix", ["flake.nix", "default.nix", "shell.nix", "*.nix"];
+            Odin: semguard_lang_odin::Frontend, "odin", "Odin", "lang-odin", ["ols.json", "*.odin"];
+            Datalog: semguard_lang_datalog::Frontend, "datalog", "Datalog", "lang-datalog", ["*.dl"];
+            Prolog: semguard_lang_prolog::Frontend, "prolog", "Prolog", "lang-prolog", ["pack.pl", "*.pl", "*.pro"];
+            Rescript: semguard_lang_rescript::Frontend, "rescript", "ReScript", "lang-rescript", ["rescript.json", "bsconfig.json", "*.res"];
+            Sql: semguard_lang_sql::Frontend, "sql", "SQL", "lang-sql", ["*.sql"];
+            Spock: semguard_lang_spock::Frontend, "spock", "Spock", "lang-spock", ["*.spock"];
+            Toml: semguard_lang_toml::Frontend, "toml", "TOML", "lang-toml", [];
+            Yaml: semguard_lang_yaml::Frontend, "yaml", "YAML", "lang-yaml", [];
+            Json: semguard_lang_json::Frontend, "json", "JSON", "lang-json", [];
+            Zsh: semguard_lang_zsh::Frontend, "zsh", "Zsh", "lang-zsh", [".zshrc", "*.zsh"];
         }
     };
 }

@@ -1,0 +1,2 @@
+% A Datalog rule spanning more than 30 lines; factor out helper predicates.
+datalog:lines(R, N), N > 30, defined_at(R, File, Line)

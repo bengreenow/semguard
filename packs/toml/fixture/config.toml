@@ -1,0 +1,16 @@
+# ============ CONFIG ============
+# TODO: fix later
+# Refactored settings
+# JIRA-42
+# Note:
+# Legacy endpoint
+# Service config
+# 🚀 ship it
+# old = "x"
+[service]
+url = "http://api.example.com"
+version = "*"
+nested = { inner = { deep = 1 } }
+
+[service]
+retries = 3

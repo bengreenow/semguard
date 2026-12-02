@@ -1,0 +1,7 @@
+% A ReScript function nested more than four `if`/`switch`/`try` expressions deep.
+deep_nesting(File, Line, Name) :-
+  rescript_nesting(S, D), D > 4,
+  symbol(S, _, Name),
+  defined_at(S, File, Line).
+
+deep_nesting(File, Line, Name)

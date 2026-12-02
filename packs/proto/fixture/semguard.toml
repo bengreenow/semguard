@@ -1,0 +1,3 @@
+[rules]
+packs = ["proto"]
+warn = ["proto/comment-ai-vocabulary", "proto/comment-em-dash"]

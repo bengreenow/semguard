@@ -1,0 +1,6 @@
+% Shared predicates for the TOML pack.
+
+toml_table_key(Tbl, Key, Line) :-
+  toml:node(Tbl, "table", Line, _, _),
+  toml:parent(K, Tbl, _, 0),
+  toml:text(K, Key).

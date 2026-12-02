@@ -18,6 +18,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
+name = "annotate-snippets"
+version = "0.12.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0258346f92c78dbc5b336b9a5b27c64447aa10643bc64e651db2edb145361564"
+dependencies = [
+ "anstyle",
+ "memchr",
+ "unicode-width",
+]
+
+[[package]]
 name = "anstream"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -74,6 +85,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "523e5e187fff36fcb8d1d19ccf0ca4ca43ec3d158316057f66dc6f72716bc5ec"
 dependencies = [
  "object",
+]
+
+[[package]]
+name = "arborium-rescript"
+version = "2.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "344fe3c77fbf2d8dfd6e4047b000d9d0d316f0218d818bee353226e011606431"
+dependencies = [
+ "arborium-sysroot",
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "arborium-sysroot"
+version = "2.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddd9d120dd5df8b918cd96676a88f1233a66f10687d415b69f70b3396acddddf"
+dependencies = [
+ "cc",
+ "dlmalloc",
 ]
 
 [[package]]
@@ -442,6 +474,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlmalloc"
+version = "0.2.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad5208a115eaba24916f7456929832e310a81518c641f93fee4f89aa93aa3675"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "drop_bomb"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -516,6 +559,12 @@ checksum = "b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8"
 dependencies = [
  "num-traits",
 ]
+
+[[package]]
+name = "fnv"
+version = "1.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "foldhash"
@@ -1029,6 +1078,38 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "logos"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb2c55a318a87600ea870ff8c2012148b44bf18b74fad48d0f835c38c7d07c5f"
+dependencies = [
+ "logos-derive",
+]
+
+[[package]]
+name = "logos-codegen"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "58b3ffaa284e1350d017a57d04ada118c4583cf260c8fb01e0fe28a2e9cf8970"
+dependencies = [
+ "fnv",
+ "proc-macro2",
+ "quote",
+ "regex-automata",
+ "regex-syntax",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "logos-derive"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "52d3a9855747c17eaf4383823f135220716ab49bea5fbea7dd42cc9a92f8aa31"
+dependencies = [
+ "logos-codegen",
+]
 
 [[package]]
 name = "manyhow"
@@ -2050,20 +2131,36 @@ dependencies = [
  "semguard-lang",
  "semguard-lang-bash",
  "semguard-lang-csharp",
+ "semguard-lang-datalog",
  "semguard-lang-elixir",
  "semguard-lang-erlang",
+ "semguard-lang-gleam",
  "semguard-lang-go",
  "semguard-lang-haskell",
  "semguard-lang-java",
+ "semguard-lang-json",
+ "semguard-lang-julia",
  "semguard-lang-kotlin",
  "semguard-lang-lean",
+ "semguard-lang-lua",
+ "semguard-lang-nix",
  "semguard-lang-ocaml",
+ "semguard-lang-odin",
  "semguard-lang-php",
+ "semguard-lang-prolog",
+ "semguard-lang-proto",
  "semguard-lang-python",
+ "semguard-lang-rescript",
  "semguard-lang-ruby",
  "semguard-lang-rust",
+ "semguard-lang-spock",
+ "semguard-lang-sql",
  "semguard-lang-swift",
+ "semguard-lang-toml",
  "semguard-lang-ts",
+ "semguard-lang-yaml",
+ "semguard-lang-zig",
+ "semguard-lang-zsh",
  "semguard-scip",
  "serde",
  "serde_json",
@@ -2129,6 +2226,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-datalog"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+]
+
+[[package]]
 name = "semguard-lang-elixir"
 version = "0.1.0"
 dependencies = [
@@ -2150,6 +2259,18 @@ dependencies = [
  "tempfile",
  "tree-sitter",
  "tree-sitter-erlang",
+]
+
+[[package]]
+name = "semguard-lang-gleam"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-gleam",
 ]
 
 [[package]]
@@ -2189,6 +2310,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-json"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-json",
+]
+
+[[package]]
+name = "semguard-lang-julia"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-julia",
+]
+
+[[package]]
 name = "semguard-lang-kotlin"
 version = "0.1.0"
 dependencies = [
@@ -2213,6 +2358,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-lua"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-lua",
+]
+
+[[package]]
+name = "semguard-lang-nix"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-nix",
+]
+
+[[package]]
 name = "semguard-lang-ocaml"
 version = "0.1.0"
 dependencies = [
@@ -2222,6 +2391,18 @@ dependencies = [
  "tempfile",
  "tree-sitter",
  "tree-sitter-ocaml",
+]
+
+[[package]]
+name = "semguard-lang-odin"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-odin",
 ]
 
 [[package]]
@@ -2237,6 +2418,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-prolog"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-prolog",
+]
+
+[[package]]
+name = "semguard-lang-proto"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-proto",
+]
+
+[[package]]
 name = "semguard-lang-python"
 version = "0.1.0"
 dependencies = [
@@ -2249,6 +2454,18 @@ dependencies = [
  "semguard-graph",
  "semguard-lang",
  "tempfile",
+]
+
+[[package]]
+name = "semguard-lang-rescript"
+version = "0.1.0"
+dependencies = [
+ "arborium-rescript",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
 ]
 
 [[package]]
@@ -2284,6 +2501,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-spock"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "spock_syntax",
+ "tempfile",
+]
+
+[[package]]
+name = "semguard-lang-sql"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-sequel",
+]
+
+[[package]]
 name = "semguard-lang-swift"
 version = "0.1.0"
 dependencies = [
@@ -2294,6 +2536,18 @@ dependencies = [
  "tempfile",
  "tree-sitter",
  "tree-sitter-swift",
+]
+
+[[package]]
+name = "semguard-lang-toml"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-toml-ng",
 ]
 
 [[package]]
@@ -2315,6 +2569,42 @@ dependencies = [
  "semguard-graph",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "semguard-lang-yaml"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-yaml",
+]
+
+[[package]]
+name = "semguard-lang-zig"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-zig",
+]
+
+[[package]]
+name = "semguard-lang-zsh"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-zsh",
 ]
 
 [[package]]
@@ -2501,6 +2791,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
 dependencies = [
  "lock_api",
+]
+
+[[package]]
+name = "spock_syntax"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12739a5bec49d3082270bed73773249f50f1ff3b711df76a7a3544834685da58"
+dependencies = [
+ "annotate-snippets",
+ "logos",
 ]
 
 [[package]]
@@ -2825,6 +3125,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-gleam"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0175c53793bda5d444360dd5add25463d18d66afb7f521d6791e2fc61bf2fb3"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-go"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2849,6 +3159,26 @@ name = "tree-sitter-java"
 version = "0.23.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0aa6cbcdc8c679b214e616fd3300da67da0e492e066df01bcf5a5921a71e90d6"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-json"
+version = "0.24.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4d727acca406c0020cffc6cf35516764f36c8e3dc4408e5ebe2cb35a947ec471"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-julia"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4144731a178812ee867619b1e98b3b91e54c1652304b26e5ebe3175b701de323"
 dependencies = [
  "cc",
  "tree-sitter-language",
@@ -2881,10 +3211,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-lua"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8daaf5f4235188a58603c39760d5fa5d4b920d36a299c934adddae757f32a10c"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-nix"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4952a9733f3a98f6683a0ccd1035d84ab7a52f7e84eeed58548d86765ad92de3"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-ocaml"
 version = "0.26.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43adb10fcccbcbbce0f4adc9dab7cd55f0a5eafc2d71bd4c03fcc5d6767066e0"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-odin"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24db210fe9ba2237c71c5030d7b146c7025420ba72dd8013d13cd822c3a8d77a"
 dependencies = [
  "cc",
  "tree-sitter-language",
@@ -2901,6 +3261,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-prolog"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d475fc08c018acb005af5a1030fe9752c918c65d7d263ad5edafe8488157f02"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-proto"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "968b11baece8316bb26363c0c2c54900c35b71d4e85e5617dda2687bc4368c2d"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-ruby"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2911,10 +3291,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-sequel"
+version = "0.3.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "711e236e1ae0708f911d8413c3b5656f522416cba683ea91589aebc49eda1b5a"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-swift"
 version = "0.7.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2688c06564afa397313e0db17d140a73e2c6a47f3884794614246167c9dd5dfd"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-toml-ng"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e9adc2c898ae49730e857d75be403da3f92bb81d8e37a2f918a08dd10de5ebb1"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-yaml"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53c223db85f05e34794f065454843b0668ebc15d240ada63e2b5939f43ce7c97"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-zig"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab11fc124851b0db4dd5e55983bbd9631192e93238389dcd44521715e5d53e28"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-zsh"
+version = "0.64.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6754e5a3ccff5f019acbf5c5f6ed249ab1381ca73677751f7acdcd4dc101c7c"
 dependencies = [
  "cc",
  "tree-sitter-language",

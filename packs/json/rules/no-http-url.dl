@@ -1,0 +1,9 @@
+% Insecure `http://` URL in JSON (outside localhost); prefer `https://`.
+http_url(File, Line, Text) :-
+  json:file(File),
+  json:node(C, "string_content", Line, _, _),
+  json:text(C, Text),
+  matchesRegex(Text, "http://"),
+  !matchesRegex(Text, "http://(localhost|127[.]0[.]0[.]1)").
+
+http_url(File, Line, Text)

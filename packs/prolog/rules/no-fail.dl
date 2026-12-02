@@ -1,0 +1,7 @@
+% Bare `fail` inside a failure-driven loop hides side effects.
+has_fail(File, Line, "fail") :-
+  prolog:file(File),
+  prolog:node(N, "unquoted_atom", Line, _, _),
+  prolog:text(N, "fail").
+
+has_fail(File, Line, Msg)

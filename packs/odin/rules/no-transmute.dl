@@ -1,0 +1,6 @@
+% `transmute` reinterprets raw bits without type safety.
+has_transmute(File, Line, "transmute") :-
+  odin:file(File),
+  odin:node(N, "transmute", Line, _, _).
+
+has_transmute(File, Line, Msg)

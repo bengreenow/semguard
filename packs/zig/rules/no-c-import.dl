@@ -1,0 +1,7 @@
+% `@cImport` couples Zig modules directly to C headers; isolate it in an FFI wrapper.
+has_cimport(File, Line, "@cImport") :-
+  zig:file(File),
+  zig:node(N, "builtin_identifier", Line, _, _),
+  zig:text(N, "@cImport").
+
+has_cimport(File, Line, Msg)

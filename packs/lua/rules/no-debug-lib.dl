@@ -1,0 +1,9 @@
+% `debug.*` bypasses Lua encapsulation and hurts LuaJIT performance.
+uses_debug(File, Line, "debug") :-
+  lua:file(File),
+  !lua_test_file(File),
+  lua:node(Dot, "dot_index_expression", Line, _, _),
+  lua:parent(Tbl, Dot, "table", _),
+  lua:text(Tbl, "debug").
+
+uses_debug(File, Line, Msg)

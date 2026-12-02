@@ -1,0 +1,6 @@
+% `rec { ... }` hinders overriding; prefer `let ... in { ... }` or `finalAttrs`.
+has_rec(File, Line, "rec { ... }") :-
+  nix:file(File),
+  nix:node(N, "rec_attrset_expression", Line, _, _).
+
+has_rec(File, Line, Msg)

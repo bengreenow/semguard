@@ -1,0 +1,12 @@
+% `builtins.trace` debug output left in a Nix expression.
+has_trace(File, Line, "builtins.trace") :-
+  nix:file(File),
+  nix:node(Sel, "select_expression", Line, _, _),
+  nix:parent(V, Sel, "expression", _),
+  nix:parent(B, V, _, _),
+  nix:text(B, "builtins"),
+  nix:parent(Ap, Sel, "attrpath", _),
+  nix:parent(Attr, Ap, _, _),
+  nix:text(Attr, "trace").
+
+has_trace(File, Line, Msg)

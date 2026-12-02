@@ -1,0 +1,9 @@
+% `sleep` in a Zsh test makes tests slow and flaky.
+test_sleep(File, Line, "sleep") :-
+  zsh_test_file(File),
+  zsh:node(Cmd, "command", Line, _, _),
+  zsh:parent(Name, Cmd, "name", _),
+  zsh:parent(W, Name, _, _),
+  zsh:text(W, "sleep").
+
+test_sleep(File, Line, Msg)

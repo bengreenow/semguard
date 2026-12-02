@@ -1,0 +1,8 @@
+% A Spock `model` block with no entries checks nothing.
+empty_model(File, Line, Name) :-
+  spock:decl_node(S, Node),
+  spock:node(Node, "model_item", Line, _, 1),
+  symbol(S, _, Name),
+  defined_at(S, File, Line).
+
+empty_model(File, Line, Name)

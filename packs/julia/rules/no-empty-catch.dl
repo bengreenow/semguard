@@ -1,0 +1,13 @@
+% Empty `catch` clause silently swallows exceptions.
+has_catch_stmt(C) :-
+  julia:node(C, "catch_clause", _, _, _),
+  julia:parent(Ch, C, _, _),
+  !julia:node(Ch, "identifier", _, _, _),
+  !julia:node(Ch, "catch", _, _, _).
+
+empty_catch(File, Line, "empty catch") :-
+  julia:file(File),
+  julia:node(C, "catch_clause", Line, _, _),
+  !has_catch_stmt(C).
+
+empty_catch(File, Line, Msg)

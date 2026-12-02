@@ -1,0 +1,6 @@
+% Every `.proto` file should declare a `package` to prevent global symbol collisions.
+missing_pkg(File, 1, "missing package declaration") :-
+  proto:file(File),
+  !proto_has_package(File).
+
+missing_pkg(File, Line, Msg)

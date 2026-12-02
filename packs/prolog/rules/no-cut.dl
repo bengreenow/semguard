@@ -1,0 +1,6 @@
+% Cut (`!`) prunes backtracking silently; prefer guards, `dif/2`, or deterministic indexing.
+has_cut(File, Line, "!") :-
+  prolog:file(File),
+  prolog:node(N, "cut", Line, _, _).
+
+has_cut(File, Line, Msg)

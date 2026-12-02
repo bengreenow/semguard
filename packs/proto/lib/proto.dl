@@ -1,0 +1,4 @@
+% Shared predicates for the Protobuf pack.
+proto_has_package(File) :-
+  proto:file(File),
+  proto:node(_, "package", _, _, _).

@@ -1,0 +1,8 @@
+% `google.protobuf.Any` hides the schema contract behind dynamic type URLs.
+uses_any(File, Line, "google.protobuf.Any") :-
+  proto:file(File),
+  proto:node(N, "message_or_enum_type", Line, _, _),
+  proto:parent(Id, N, _, _),
+  proto:text(Id, "Any").
+
+uses_any(File, Line, Msg)

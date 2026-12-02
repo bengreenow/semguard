@@ -1,0 +1,9 @@
+% Duplicate `[table]` header in the same TOML file.
+dup_table(File, Line2, Key) :-
+  toml:file(File),
+  toml_table_key(T1, Key, Line1),
+  toml_table_key(T2, Key, Line2),
+  T1 != T2,
+  Line2 > Line1.
+
+dup_table(File, Line, Key)

@@ -1,0 +1,9 @@
+% Floating `:latest` container/image tag makes builds non-reproducible.
+latest_tag(File, Line, Text) :-
+  yaml:file(File),
+  yaml:node(S, Kind, Line, _, _),
+  matchesRegex(Kind, "^(string_scalar|double_quote_scalar|single_quote_scalar)$"),
+  yaml:text(S, Text),
+  matchesRegex(Text, ":latest[\"\']?$").
+
+latest_tag(File, Line, Text)

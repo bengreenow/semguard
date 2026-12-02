@@ -1,0 +1,7 @@
+% `panic` crashes the BEAM/JS process instead of returning a `Result`.
+has_panic(File, Line, "panic") :-
+  gleam:file(File),
+  !gleam_test_file(File),
+  gleam:node(N, "panic", Line, _, _).
+
+has_panic(File, Line, Msg)

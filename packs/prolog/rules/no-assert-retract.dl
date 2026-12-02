@@ -1,0 +1,10 @@
+% Dynamic database mutation (`assert*`/`retract*`) breaks pure declarative reasoning.
+has_dyn(File, Line, Name) :-
+  prolog:file(File),
+  prolog:node(C, "compound_term", Line, _, _),
+  prolog:parent(F, C, "functor", _),
+  prolog:parent(A, F, _, _),
+  prolog:text(A, Name),
+  matchesRegex(Name, "^(assert|asserta|assertz|retract|retractall)$").
+
+has_dyn(File, Line, Name)

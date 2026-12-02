@@ -34,8 +34,19 @@ pub const HASH_COMMENTS: Comments = Comments {
 
 /// What each comment of `text` at `spans` says, read with `style`'s markers.
 pub(super) fn file_comments(text: &str, spans: &[Range<usize>], style: &Comments) -> Vec<Comment> {
+    let bytes = text.as_bytes();
+    let trimmed: Vec<Range<usize>> = spans
+        .iter()
+        .map(|span| {
+            let mut end = span.end.min(bytes.len());
+            while end > span.start && matches!(bytes[end - 1], b'\n' | b'\r') {
+                end -= 1;
+            }
+            span.start..end
+        })
+        .collect();
     let lines = Lines::of(text);
-    spans
+    trimmed
         .iter()
         .enumerate()
         .map(|(at, span)| {
@@ -45,7 +56,7 @@ pub(super) fn file_comments(text: &str, spans: &[Range<usize>], style: &Comments
                 kind,
                 text: said,
                 line: lines.line_of(span.start),
-                placement: comments::placement(text, spans, at),
+                placement: comments::placement(text, &trimmed, at),
             }
         })
         .collect()

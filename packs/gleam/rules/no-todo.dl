@@ -1,0 +1,6 @@
+% `todo` placeholder expression crashes at runtime.
+has_todo(File, Line, "todo") :-
+  gleam:file(File),
+  gleam:node(N, "todo", Line, _, _).
+
+has_todo(File, Line, Msg)

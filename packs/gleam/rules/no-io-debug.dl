@@ -1,0 +1,12 @@
+% `io.debug` / `io.println` left in library code.
+has_io(File, Line, Fn) :-
+  gleam:file(File),
+  !gleam_test_file(File),
+  gleam:node(FA, "field_access", Line, _, _),
+  gleam:parent(Mod, FA, "record", _),
+  gleam:text(Mod, "io"),
+  gleam:parent(Lbl, FA, "field", _),
+  gleam:text(Lbl, Fn),
+  matchesRegex(Fn, "^(debug|println)$").
+
+has_io(File, Line, Fn)

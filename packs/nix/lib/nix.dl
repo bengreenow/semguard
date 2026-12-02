@@ -1,0 +1,9 @@
+% Shared predicates for the Nix pack.
+
+nix_nests("if_expression").
+nix_nests("let_expression").
+nix_nests("with_expression").
+nix_level(X) :- nix:node(X, Kind, _, _, _), nix_nests(Kind).
+nix_anc(X, X) :- nix_level(X).
+nix_anc(X, P) :- nix_anc(X, M), nix:parent(M, P, _, _).
+nix_depth(X, count(A)) :- nix_anc(X, A), nix_level(A).

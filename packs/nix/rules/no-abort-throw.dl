@@ -1,0 +1,11 @@
+% `abort` / `throw` terminates Nix evaluation abruptly.
+has_abort(File, Line, Name) :-
+  nix:file(File),
+  nix:node(App, "apply_expression", Line, _, _),
+  nix:parent(Fn, App, "function", _),
+  nix:node(Fn, "variable_expression", _, _, _),
+  nix:parent(Id, Fn, _, _),
+  nix:text(Id, Name),
+  matchesRegex(Name, "^(abort|throw)$").
+
+has_abort(File, Line, Name)

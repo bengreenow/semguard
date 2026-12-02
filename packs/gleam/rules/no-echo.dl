@@ -1,0 +1,7 @@
+% `echo` debug printing left in Gleam code.
+has_echo(File, Line, "echo") :-
+  gleam:file(File),
+  gleam:node(N, Kind, Line, _, _),
+  matchesRegex(Kind, "^(echo|pipeline_echo)$").
+
+has_echo(File, Line, Msg)

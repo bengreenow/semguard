@@ -1,0 +1,2 @@
+% A Protobuf message definition longer than 80 lines.
+proto:lines(M, N), N > 80, symbol(M, struct, _), defined_at(M, File, Line)

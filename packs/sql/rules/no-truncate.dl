@@ -1,0 +1,6 @@
+% `TRUNCATE` empties an entire table immediately.
+has_trunc(File, Line, "TRUNCATE") :-
+  sql:file(File),
+  sql:node(N, "keyword_truncate", Line, _, _).
+
+has_trunc(File, Line, Msg)

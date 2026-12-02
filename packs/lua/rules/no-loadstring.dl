@@ -1,0 +1,9 @@
+% `load` / `loadstring` / `dofile` evaluates arbitrary Lua code at runtime.
+dyn_load(File, Line, Name) :-
+  lua:file(File),
+  lua:node(Call, "function_call", Line, _, _),
+  lua:parent(Id, Call, "name", _),
+  lua:text(Id, Name),
+  matchesRegex(Name, "^(load|loadstring|dofile)$").
+
+dyn_load(File, Line, Name)

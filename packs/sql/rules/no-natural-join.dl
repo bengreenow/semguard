@@ -1,0 +1,6 @@
+% `NATURAL JOIN` silently joins on matching column names and breaks on schema changes.
+has_natural(File, Line, "NATURAL JOIN") :-
+  sql:file(File),
+  sql:node(N, "keyword_natural", Line, _, _).
+
+has_natural(File, Line, Msg)

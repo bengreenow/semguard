@@ -1,0 +1,7 @@
+% `halt` terminates the Prolog runtime immediately.
+has_halt(File, Line, "halt") :-
+  prolog:file(File),
+  prolog:node(N, "unquoted_atom", Line, _, _),
+  prolog:text(N, "halt").
+
+has_halt(File, Line, Msg)

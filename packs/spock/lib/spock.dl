@@ -1,0 +1,12 @@
+% Shared predicates for the Spock pack.
+
+spock_nests("if_expr").
+spock_nests("match_expr").
+spock_nests("quant_all").
+spock_nests("quant_any").
+spock_nests("quant_choose").
+spock_level(X) :- spock:node(X, Kind, _, _, _), spock_nests(Kind).
+spock_anc(X, X) :- spock_level(X).
+spock_anc(X, P) :- spock_anc(X, M), spock:parent(M, P, _, _), !spock:decl_node(_, M).
+spock_depth(X, count(A)) :- spock_anc(X, A), spock_level(A).
+spock_nesting(S, max(D)) :- spock_depth(X, D), spock_anc(X, DNode), spock:decl_node(S, DNode).

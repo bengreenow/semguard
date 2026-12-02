@@ -1,0 +1,15 @@
+syntax = "proto2";
+
+// ============ ORDERS ============
+// TODO: fix later
+// Refactored payload
+// JIRA-42
+// Note:
+// Legacy wire format
+// Order message
+// 🚀 ship it
+message Order {
+  // optional string old_id = 99;
+  optional string id = 1 [deprecated = true];
+  optional google.protobuf.Any payload = 2;
+}

@@ -237,11 +237,14 @@ impl Config {
         path: &Path,
         detect: impl FnOnce() -> Languages,
     ) -> Result<Self, ConfigError> {
-        let languages = raw
+        let mut languages = raw
             .project
             .languages
             .as_deref()
             .map_or_else(detect, Languages::of);
+        if raw.project.languages.is_none() {
+            add_pack_grammars(&mut languages, &raw.rules.packs);
+        }
         let mut builder = GlobSetBuilder::new();
         for glob in &raw.files.exclude {
             let parsed = Glob::new(glob).map_err(|source| ConfigError::Glob {
@@ -321,6 +324,17 @@ impl Config {
     #[must_use]
     pub fn given(&self, rule: &str) -> Option<Severity> {
         self.severities.get(rule).copied()
+    }
+}
+
+fn add_pack_grammars(languages: &mut Languages, packs: &[String]) {
+    let grammars = packs
+        .iter()
+        .filter_map(|name| crate::packs::find(name))
+        .flat_map(|pack| pack.manifest.languages.iter().copied())
+        .filter_map(Grammar::of_id);
+    for grammar in grammars {
+        languages.grammars.insert(grammar);
     }
 }
 

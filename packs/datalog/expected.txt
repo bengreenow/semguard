@@ -1,0 +1,17 @@
+datalog/comment-ai-vocabulary comments.dl:17
+datalog/comment-banner comments.dl:3
+datalog/comment-change-narration comments.dl:7
+datalog/comment-commented-out-code comments.dl:21
+datalog/comment-em-dash comments.dl:19
+datalog/comment-emoji comments.dl:15
+datalog/comment-emoji rules.dl:8
+datalog/comment-empty-label comments.dl:11
+datalog/comment-legacy comments.dl:13
+datalog/comment-restates-code comments.dl:25
+datalog/comment-tracker-reference comments.dl:9
+datalog/comment-vague-todo comments.dl:5
+datalog/comment-vague-todo rules.dl:2
+datalog/no-empty-rule-body rules.dl:10
+datalog/no-negated-only-rule rules.dl:11
+datalog/no-self-negation rules.dl:12
+datalog/no-wide-rule rules.dl:13

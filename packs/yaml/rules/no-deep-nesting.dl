@@ -1,0 +1,7 @@
+% YAML mapping nested more than 6 levels deep.
+deep_yaml(File, Line, D) :-
+  yaml:file(File),
+  yaml_depth(X, D), D > 6,
+  yaml:node(X, "block_mapping", Line, _, _).
+
+deep_yaml(File, Line, D)

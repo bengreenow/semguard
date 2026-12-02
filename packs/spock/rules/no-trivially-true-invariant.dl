@@ -1,0 +1,13 @@
+% A Spock `fn` whose body is the bare literal `true` verifies nothing.
+trivial_true(File, Line, Name) :-
+  spock:decl_node(S, Fn),
+  spock:node(Fn, "fn_item", Line, _, _),
+  spock:parent(Blk, Fn, "body", _),
+  spock:node(Blk, "block", _, _, 1),
+  spock:parent(Tail, Blk, "tail", _),
+  spock:node(Tail, "bool", _, _, _),
+  spock:text(Tail, "true"),
+  symbol(S, _, Name),
+  defined_at(S, File, Line).
+
+trivial_true(File, Line, Name)

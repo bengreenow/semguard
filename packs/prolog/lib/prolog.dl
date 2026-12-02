@@ -1,0 +1,2 @@
+% Shared predicates for the Prolog pack.
+prolog_test_file(File) :- prolog:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]plt)$").

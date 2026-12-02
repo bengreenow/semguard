@@ -1,0 +1,9 @@
+% `Js.Exn.raiseError` throws untyped JS exceptions instead of returning `result`.
+has_raise(File, Line, "raiseError") :-
+  rescript:file(File),
+  !rescript_test_file(File),
+  rescript:node(P, "value_identifier_path", Line, _, _),
+  rescript:parent(V, P, _, _),
+  rescript:text(V, "raiseError").
+
+has_raise(File, Line, Msg)

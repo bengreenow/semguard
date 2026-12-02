@@ -1,0 +1,9 @@
+% Hardcoded `sudo` inside a Zsh script breaks non-interactive runs.
+has_sudo(File, Line, "sudo") :-
+  zsh:file(File),
+  zsh:node(Cmd, "command", Line, _, _),
+  zsh:parent(Name, Cmd, "name", _),
+  zsh:parent(W, Name, _, _),
+  zsh:text(W, "sudo").
+
+has_sudo(File, Line, Msg)

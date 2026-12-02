@@ -1,0 +1,14 @@
+summary = "JSON: duplicate object keys, wildcard `*` versions, insecure `http://` URLs, empty `{}` objects, and deeply nested objects."
+languages = [
+    "json",
+]
+sources = [
+    "https://datatracker.ietf.org/doc/html/rfc8259",
+]
+warn = [
+    "no-deep-nesting",
+    "no-duplicate-keys",
+    "no-empty-object",
+    "no-http-url",
+    "no-wildcard-version",
+]

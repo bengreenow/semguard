@@ -1,0 +1,14 @@
+% Shared predicates for the Julia pack.
+
+julia_test_file(File) :- julia:file(File), matchesRegex(File, "(^|/)tests?/|(_test|runtests)[.]jl$").
+julia_bin_file(File) :- julia:file(File), matchesRegex(File, "(^|/)main[.]jl$|(^|/)bin/").
+
+julia_nests("if_statement").
+julia_nests("for_statement").
+julia_nests("while_statement").
+julia_nests("try_statement").
+julia_level(X) :- julia:node(X, Kind, _, _, _), julia_nests(Kind).
+julia_anc(X, X) :- julia_level(X).
+julia_anc(X, P) :- julia_anc(X, M), julia:parent(M, P, _, _), !julia:decl_node(_, M).
+julia_depth(X, count(A)) :- julia_anc(X, A), julia_level(A).
+julia_nesting(S, max(D)) :- julia_depth(X, D), julia_anc(X, DNode), julia:decl_node(S, DNode).

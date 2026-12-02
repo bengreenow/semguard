@@ -1,0 +1,13 @@
+% Fields marked `[deprecated = true]` linger in schemas; reserve the tag once removed.
+dep_field(File, Line, "deprecated = true") :-
+  proto:file(File),
+  proto:node(Opt, "field_option", Line, _, _),
+  proto:parent(Id, Opt, _, _),
+  proto:text(Id, "deprecated"),
+  proto:parent(Val, Opt, _, _),
+  proto:node(Val, "constant", _, _, _),
+  proto:parent(B, Val, _, _),
+  proto:parent(T, B, _, _),
+  proto:text(T, "true").
+
+dep_field(File, Line, Msg)

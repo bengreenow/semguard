@@ -1,0 +1,3 @@
+[rules]
+packs = ["yaml"]
+warn = ["yaml/comment-ai-vocabulary", "yaml/comment-em-dash"]

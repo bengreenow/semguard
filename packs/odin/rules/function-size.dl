@@ -1,0 +1,2 @@
+% A odin function longer than 80 lines.
+odin:lines(F, N), N > 80, defined_at(F, File, Line)

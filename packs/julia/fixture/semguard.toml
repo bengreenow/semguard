@@ -1,0 +1,3 @@
+[rules]
+packs = ["julia"]
+warn = ["julia/comment-ai-vocabulary", "julia/comment-em-dash"]

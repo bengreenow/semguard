@@ -1,0 +1,26 @@
+summary = "TOML: duplicate tables, wildcard `*` versions, insecure `http://` URLs, nested inline tables, and comment hygiene."
+languages = [
+    "toml",
+]
+sources = [
+    "https://toml.io/en/v1.0.0",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "no-deep-inline-table",
+    "no-duplicate-table",
+    "no-http-url",
+    "no-wildcard-version",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

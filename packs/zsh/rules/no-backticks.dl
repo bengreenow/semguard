@@ -1,0 +1,12 @@
+% Legacy backtick command substitution; use `$(...)`.
+modern_sub(Sub) :-
+  zsh:node(Sub, "command_substitution", _, _, _),
+  zsh:parent(Open, Sub, _, _),
+  zsh:node(Open, "$(", _, _, _).
+
+legacy_sub(File, Line, "backticks") :-
+  zsh:file(File),
+  zsh:node(Sub, "command_substitution", Line, _, _),
+  !modern_sub(Sub).
+
+legacy_sub(File, Line, Msg)

@@ -1,0 +1,7 @@
+% A Nix expression nested more than five `if`/`let`/`with` levels deep.
+deep_nesting(File, Line, D) :-
+  nix:file(File),
+  nix_depth(X, D), D > 5,
+  nix:node(X, _, Line, _, _).
+
+deep_nesting(File, Line, D)

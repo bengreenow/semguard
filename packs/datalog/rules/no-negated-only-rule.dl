@@ -1,0 +1,10 @@
+% A Datalog rule whose body only contains negated atoms is unsafe / ungrounded.
+neg_only(File, Line, Name) :-
+  datalog:decl_node(S, Rule),
+  datalog:node(Rule, "rule", Line, _, _),
+  datalog_has_neg_atom(Rule),
+  !datalog_has_pos_atom(Rule),
+  symbol(S, _, Name),
+  defined_at(S, File, _).
+
+neg_only(File, Line, Name)

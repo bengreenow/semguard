@@ -1,0 +1,6 @@
+% Untyped `global` bindings hurt type stability and thread safety in Julia.
+has_global(File, Line, "global") :-
+  julia:file(File),
+  julia:node(N, "global_statement", Line, _, _).
+
+has_global(File, Line, Msg)

@@ -1,0 +1,7 @@
+% Wildcard `"*"` version constraint allows unpinned upgrades.
+wildcard_ver(File, Line, "*") :-
+  json:file(File),
+  json:node(C, "string_content", Line, _, _),
+  json:text(C, "*").
+
+wildcard_ver(File, Line, Msg)

@@ -1,0 +1,14 @@
+% `std.debug.print` left in library code writes directly to stderr.
+debug_print(File, Line, "std.debug.print") :-
+  zig:file(File),
+  !zig_bin_file(File),
+  !zig_test_file(File),
+  zig:node(Field, "field_expression", Line, _, _),
+  zig:parent(Id, Field, _, _),
+  zig:text(Id, "print"),
+  zig:parent(Inner, Field, _, _),
+  zig:node(Inner, "field_expression", _, _, _),
+  zig:parent(Dbg, Inner, _, _),
+  zig:text(Dbg, "debug").
+
+debug_print(File, Line, Msg)

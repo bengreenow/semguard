@@ -29,6 +29,22 @@ off = ["swift/one-type-per-file"]
 | [elixir](elixir) | 19 | Leftover `IO.inspect`/`dbg`/`IEx.pry`, `String.to_atom`/`List.to_atom`, `Code.eval_string`, `Process.sleep` in tests, deep nesting, and oversized functions. |
 | [haskell](haskell) | 19 | `unsafePerformIO`/`unsafeCoerce`, `undefined`/`error` placeholders, partial list functions (`head`/`tail`/`fromJust`), `Debug.Trace`, `putStrLn` in libraries, `threadDelay` in tests, deep nesting, and oversized functions. |
 | [lean](lean) | 18 | Unfinished `sorry`, unverified `axiom`, `admit` tactic, soundness escape hatches (`unsafe`/`native_decide`/`implemented_by`), leftover `dbg_trace`, deep nesting, and oversized definitions. |
+| [zig](zig) | 18 | `std.debug.print`, `unreachable`, `@panic`, `@cImport`, empty or `unreachable` `catch`, deep nesting, and oversized functions. |
+| [lua](lua) | 18 | Leftover `print`, `load`/`loadstring`/`dofile`, `goto`, `debug.*`, implicit top-level globals, deep nesting, and oversized functions. |
+| [proto](proto) | 16 | Legacy `proto2`, `[deprecated = true]` fields, `google.protobuf.Any`, missing `package`, and oversized messages. |
+| [gleam](gleam) | 18 | `todo`, `panic`, `echo`, `io.debug`/`io.println`, `let assert` in libraries, deep nesting, and oversized functions. |
+| [julia](julia) | 18 | `eval`, `println`/`@show`, `global` state, empty `catch`, `sleep` in tests, deep nesting, and oversized functions. |
+| [nix](nix) | 17 | `with` scope pollution, `rec { ... }`, impure `<nixpkgs>` channel paths, `builtins.trace`, `abort`/`throw`, and deep nesting. |
+| [odin](odin) | 18 | `fmt.println`, `panic`/`unimplemented`, `transmute`, `using` scope pollution, `time.sleep` in tests, deep nesting, and oversized procedures. |
+| [datalog](datalog) | 15 | Empty rule bodies, negation-only unsafe rules, self-negating unstratifiable rules, and wide rules. |
+| [prolog](prolog) | 17 | Cuts (`!`), dynamic `assert`/`retract`, `write`/`writeln` debug output, `halt`, `fail`, and oversized clauses. |
+| [rescript](rescript) | 18 | `Obj.magic`, `%raw`, `Js.log`/`Console.log`, `assert(false)`, `Js.Exn.raiseError`, deep nesting, and oversized bindings. |
+| [sql](sql) | 17 | `SELECT *`, `DELETE`/`UPDATE` without `WHERE`, `DROP TABLE`, `TRUNCATE`, and `NATURAL JOIN`. |
+| [spock](spock) | 16 | Placeholder `_` holes, empty `model` blocks, trivially true invariants, deep nesting, and oversized actions/functions. |
+| [toml](toml) | 15 | Duplicate `[table]` headers, wildcard `"*"` versions, insecure `http://` URLs, and nested inline tables. |
+| [yaml](yaml) | 16 | Floating `:latest` tags, insecure `http://` URLs, YAML 1.1 `yes`/`no`/`on`/`off` booleans, empty `{}` mappings, and deep nesting. |
+| [json](json) | 5 | Duplicate object keys, wildcard `"*"` versions, insecure `http://` URLs, empty `{}` objects, and deep nesting. |
+| [zsh](zsh) | 18 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, and oversized functions. |
 | [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 

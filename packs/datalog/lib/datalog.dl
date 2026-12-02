@@ -1,0 +1,9 @@
+% Shared predicates for the Datalog pack.
+
+datalog_has_pos_atom(Rule) :-
+  datalog:parent(A, Rule, "atom", _),
+  datalog:node(A, "atom", _, _, _).
+
+datalog_has_neg_atom(Rule) :-
+  datalog:parent(A, Rule, "atom", _),
+  datalog:node(A, "negated_atom", _, _, _).

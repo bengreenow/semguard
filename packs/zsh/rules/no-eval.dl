@@ -1,0 +1,9 @@
+% `eval` executes arbitrary strings as Zsh commands.
+has_eval(File, Line, "eval") :-
+  zsh:file(File),
+  zsh:node(Cmd, "command", Line, _, _),
+  zsh:parent(Name, Cmd, "name", _),
+  zsh:parent(W, Name, _, _),
+  zsh:text(W, "eval").
+
+has_eval(File, Line, Msg)

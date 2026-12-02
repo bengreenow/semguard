@@ -1,0 +1,9 @@
+% Nested inline table `{ a = { b = 1 } }` hurts readability; use a `[table]` section.
+nested_inline(File, Line, "nested inline table") :-
+  toml:file(File),
+  toml:node(Inner, "inline_table", Line, _, _),
+  toml:parent(Inner, Pair, _, _),
+  toml:parent(Pair, Outer, _, _),
+  toml:node(Outer, "inline_table", _, _, _).
+
+nested_inline(File, Line, Msg)

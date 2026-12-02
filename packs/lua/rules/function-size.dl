@@ -1,0 +1,2 @@
+% A lua function longer than 80 lines.
+lua:lines(F, N), N > 80, defined_at(F, File, Line)

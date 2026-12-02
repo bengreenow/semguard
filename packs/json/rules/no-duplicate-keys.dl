@@ -1,0 +1,9 @@
+% Duplicate key inside the same JSON object silently drops the earlier value.
+dup_key(File, Line2, Key) :-
+  json:file(File),
+  json_pair_key(Obj, P1, Key, Line1),
+  json_pair_key(Obj, P2, Key, Line2),
+  P1 != P2,
+  Line2 > Line1.
+
+dup_key(File, Line, Key)

@@ -27,8 +27,24 @@ default = [
     "lang-elixir",
     "lang-haskell",
     "lang-lean",
+    "lang-zig",
+    "lang-lua",
+    "lang-proto",
+    "lang-gleam",
+    "lang-julia",
+    "lang-nix",
+    "lang-odin",
+    "lang-datalog",
+    "lang-prolog",
+    "lang-rescript",
+    "lang-sql",
+    "lang-spock",
+    "lang-toml",
+    "lang-yaml",
+    "lang-json",
+    "lang-zsh",
 ]
-# Each language read with its tree-sitter grammar (RFD0016).
+# Each language read with its tree-sitter or native frontend (RFD0016).
 lang-go = ["dep:semguard-lang-go"]
 lang-java = ["dep:semguard-lang-java"]
 lang-php = ["dep:semguard-lang-php"]
@@ -40,6 +56,22 @@ lang-erlang = ["dep:semguard-lang-erlang"]
 lang-elixir = ["dep:semguard-lang-elixir"]
 lang-haskell = ["dep:semguard-lang-haskell"]
 lang-lean = ["dep:semguard-lang-lean"]
+lang-zig = ["dep:semguard-lang-zig"]
+lang-lua = ["dep:semguard-lang-lua"]
+lang-proto = ["dep:semguard-lang-proto"]
+lang-gleam = ["dep:semguard-lang-gleam"]
+lang-julia = ["dep:semguard-lang-julia"]
+lang-nix = ["dep:semguard-lang-nix"]
+lang-odin = ["dep:semguard-lang-odin"]
+lang-datalog = ["dep:semguard-lang-datalog"]
+lang-prolog = ["dep:semguard-lang-prolog"]
+lang-rescript = ["dep:semguard-lang-rescript"]
+lang-sql = ["dep:semguard-lang-sql"]
+lang-spock = ["dep:semguard-lang-spock"]
+lang-toml = ["dep:semguard-lang-toml"]
+lang-yaml = ["dep:semguard-lang-yaml"]
+lang-json = ["dep:semguard-lang-json"]
+lang-zsh = ["dep:semguard-lang-zsh"]
 
 [dependencies]
 semguard-cache.workspace = true
@@ -47,20 +79,36 @@ semguard-graph.workspace = true
 semguard-lang.workspace = true
 semguard-lang-bash = { workspace = true, optional = true }
 semguard-lang-csharp.workspace = true
+semguard-lang-datalog = { workspace = true, optional = true }
 semguard-lang-elixir = { workspace = true, optional = true }
 semguard-lang-erlang = { workspace = true, optional = true }
+semguard-lang-gleam = { workspace = true, optional = true }
 semguard-lang-go = { workspace = true, optional = true }
 semguard-lang-haskell = { workspace = true, optional = true }
 semguard-lang-java = { workspace = true, optional = true }
+semguard-lang-json = { workspace = true, optional = true }
+semguard-lang-julia = { workspace = true, optional = true }
 semguard-lang-kotlin = { workspace = true, optional = true }
 semguard-lang-lean = { workspace = true, optional = true }
+semguard-lang-lua = { workspace = true, optional = true }
+semguard-lang-nix = { workspace = true, optional = true }
 semguard-lang-ocaml = { workspace = true, optional = true }
+semguard-lang-odin = { workspace = true, optional = true }
 semguard-lang-php = { workspace = true, optional = true }
+semguard-lang-prolog = { workspace = true, optional = true }
+semguard-lang-proto = { workspace = true, optional = true }
 semguard-lang-python.workspace = true
+semguard-lang-rescript = { workspace = true, optional = true }
 semguard-lang-ruby = { workspace = true, optional = true }
 semguard-lang-rust.workspace = true
+semguard-lang-spock = { workspace = true, optional = true }
+semguard-lang-sql = { workspace = true, optional = true }
 semguard-lang-swift.workspace = true
+semguard-lang-toml = { workspace = true, optional = true }
 semguard-lang-ts.workspace = true
+semguard-lang-yaml = { workspace = true, optional = true }
+semguard-lang-zig = { workspace = true, optional = true }
+semguard-lang-zsh = { workspace = true, optional = true }
 semguard-scip.workspace = true
 datafox.workspace = true
 globset.workspace = true

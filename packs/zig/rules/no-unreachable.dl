@@ -1,0 +1,7 @@
+% `unreachable` invokes undefined behavior in ReleaseFast/ReleaseSmall if reached.
+has_unreachable(File, Line, "unreachable") :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig:node(N, "unreachable", Line, _, _).
+
+has_unreachable(File, Line, Msg)

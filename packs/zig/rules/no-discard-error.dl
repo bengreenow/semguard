@@ -1,0 +1,15 @@
+% `catch unreachable` or an empty `catch {}` discards a Zig error instead of handling it.
+discarded_err(File, Line, "catch unreachable") :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig:node(C, "catch_expression", Line, _, _),
+  zig:parent(U, C, _, _),
+  zig:node(U, "unreachable", _, _, _).
+
+discarded_err(File, Line, "empty catch") :-
+  zig:file(File),
+  zig:node(C, "catch_expression", Line, _, _),
+  zig:parent(B, C, _, _),
+  zig:node(B, "block", _, _, 0).
+
+discarded_err(File, Line, Msg)

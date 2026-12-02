@@ -1,0 +1,12 @@
+% Shared predicates for the ReScript pack.
+
+rescript_test_file(File) :- rescript:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.]resi?$").
+
+rescript_nests("if_expression").
+rescript_nests("switch_expression").
+rescript_nests("try_expression").
+rescript_level(X) :- rescript:node(X, Kind, _, _, _), rescript_nests(Kind).
+rescript_anc(X, X) :- rescript_level(X).
+rescript_anc(X, P) :- rescript_anc(X, M), rescript:parent(M, P, _, _), !rescript:decl_node(_, M).
+rescript_depth(X, count(A)) :- rescript_anc(X, A), rescript_level(A).
+rescript_nesting(S, max(D)) :- rescript_depth(X, D), rescript_anc(X, DNode), rescript:decl_node(S, DNode).

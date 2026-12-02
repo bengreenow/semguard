@@ -1,0 +1,12 @@
+% `Js.log` / `Console.log` debug output left in ReScript code.
+has_log(File, Line, Mod) :-
+  rescript:file(File),
+  !rescript_test_file(File),
+  rescript:node(P, "value_identifier_path", Line, _, _),
+  rescript:parent(M, P, _, _),
+  rescript:text(M, Mod),
+  matchesRegex(Mod, "^(Js|Console)$"),
+  rescript:parent(V, P, _, _),
+  rescript:text(V, "log").
+
+has_log(File, Line, Mod)

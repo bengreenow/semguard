@@ -1,0 +1,7 @@
+% `UPDATE` without a `WHERE` clause overwrites every row in the table.
+upd_no_where(File, Line, "UPDATE without WHERE") :-
+  sql:file(File),
+  sql:node(Upd, "update", Line, _, _),
+  !sql_stmt_has_where(Upd).
+
+upd_no_where(File, Line, Msg)

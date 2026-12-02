@@ -1,0 +1,3 @@
+[rules]
+packs = ["lua"]
+warn = ["lua/comment-ai-vocabulary", "lua/comment-em-dash"]

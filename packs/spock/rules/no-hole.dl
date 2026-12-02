@@ -1,0 +1,6 @@
+% Placeholder hole `_` left in a Spock specification.
+has_hole(File, Line, "_") :-
+  spock:file(File),
+  spock:node(N, "hole", Line, _, _).
+
+has_hole(File, Line, Msg)

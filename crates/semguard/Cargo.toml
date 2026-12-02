@@ -20,8 +20,24 @@ default = [
     "lang-elixir",
     "lang-haskell",
     "lang-lean",
+    "lang-zig",
+    "lang-lua",
+    "lang-proto",
+    "lang-gleam",
+    "lang-julia",
+    "lang-nix",
+    "lang-odin",
+    "lang-datalog",
+    "lang-prolog",
+    "lang-rescript",
+    "lang-sql",
+    "lang-spock",
+    "lang-toml",
+    "lang-yaml",
+    "lang-json",
+    "lang-zsh",
 ]
-# Each language read with its tree-sitter grammar (RFD0016): `cargo install
+# Each language read with its tree-sitter or native frontend (RFD0016): `cargo install
 # --no-default-features --features lang-go` builds a semguard with only the ones named.
 lang-go = ["semguard-check/lang-go"]
 lang-java = ["semguard-check/lang-java"]
@@ -34,6 +50,22 @@ lang-erlang = ["semguard-check/lang-erlang"]
 lang-elixir = ["semguard-check/lang-elixir"]
 lang-haskell = ["semguard-check/lang-haskell"]
 lang-lean = ["semguard-check/lang-lean"]
+lang-zig = ["semguard-check/lang-zig"]
+lang-lua = ["semguard-check/lang-lua"]
+lang-proto = ["semguard-check/lang-proto"]
+lang-gleam = ["semguard-check/lang-gleam"]
+lang-julia = ["semguard-check/lang-julia"]
+lang-nix = ["semguard-check/lang-nix"]
+lang-odin = ["semguard-check/lang-odin"]
+lang-datalog = ["semguard-check/lang-datalog"]
+lang-prolog = ["semguard-check/lang-prolog"]
+lang-rescript = ["semguard-check/lang-rescript"]
+lang-sql = ["semguard-check/lang-sql"]
+lang-spock = ["semguard-check/lang-spock"]
+lang-toml = ["semguard-check/lang-toml"]
+lang-yaml = ["semguard-check/lang-yaml"]
+lang-json = ["semguard-check/lang-json"]
+lang-zsh = ["semguard-check/lang-zsh"]
 
 [dependencies]
 semguard-cache.workspace = true

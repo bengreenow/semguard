@@ -1,0 +1,6 @@
+% `using` injects fields into the surrounding scope and hides name origins.
+has_using(File, Line, "using") :-
+  odin:file(File),
+  odin:node(N, "using_statement", Line, _, _).
+
+has_using(File, Line, Msg)

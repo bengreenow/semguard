@@ -1,0 +1,6 @@
+% `DROP TABLE` destroys data irreversibly; require explicit migration review.
+has_drop(File, Line, "DROP TABLE") :-
+  sql:file(File),
+  sql:node(N, "drop_table", Line, _, _).
+
+has_drop(File, Line, Msg)

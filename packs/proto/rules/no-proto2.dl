@@ -1,0 +1,9 @@
+% Legacy `syntax = "proto2"` schema; prefer `proto3` or Editions.
+is_proto2(File, Line, "proto2") :-
+  proto:file(File),
+  proto:node(Syn, "syntax", Line, _, _),
+  proto:parent(Str, Syn, _, _),
+  proto:parent(Content, Str, _, _),
+  proto:text(Content, "proto2").
+
+is_proto2(File, Line, Msg)

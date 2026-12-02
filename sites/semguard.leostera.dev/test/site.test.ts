@@ -99,7 +99,14 @@ test('the page says as many rules as the packs have, and a pack for each languag
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => readdirSync(join(packs, entry.name, 'rules')).filter((file) => file.endsWith('.dl')));
   expect(rules.length).toBe(RULES);
-  const pack = { Rust: 'rust', TypeScript: 'typescript', Swift: 'swift', 'C#': 'csharp', Python: 'python' } as Record<string, string>;
+  const pack = {
+    Rust: 'rust',
+    TypeScript: 'typescript',
+    Swift: 'swift',
+    'C#': 'csharp',
+    Python: 'python',
+    Protobuf: 'proto',
+  } as Record<string, string>;
   for (const language of LANGUAGES) {
     expect(readdirSync(packs)).toContain(pack[language] ?? language.toLowerCase());
   }

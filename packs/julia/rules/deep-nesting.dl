@@ -1,0 +1,7 @@
+% A Julia function nested more than four control-flow blocks deep.
+deep_nesting(File, Line, Name) :-
+  julia_nesting(S, D), D > 4,
+  symbol(S, _, Name),
+  defined_at(S, File, Line).
+
+deep_nesting(File, Line, Name)

@@ -1,0 +1,3 @@
+[rules]
+packs = ["rescript"]
+warn = ["rescript/comment-ai-vocabulary", "rescript/comment-em-dash"]

@@ -1,0 +1,14 @@
+% `cd` without `|| exit` / `|| return` keeps running in the wrong directory if it fails.
+checked_cd(Cmd) :-
+  zsh:parent(Cmd, List, _, _),
+  zsh:node(List, "list", _, _, _).
+
+unchecked_cd(File, Line, "cd") :-
+  zsh:file(File),
+  zsh:node(Cmd, "command", Line, _, _),
+  zsh:parent(Name, Cmd, "name", _),
+  zsh:parent(W, Name, _, _),
+  zsh:text(W, "cd"),
+  !checked_cd(Cmd).
+
+unchecked_cd(File, Line, Msg)

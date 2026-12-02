@@ -1,0 +1,6 @@
+% Empty `{}` object left in JSON configuration.
+empty_obj(File, Line, "{}") :-
+  json:file(File),
+  json:node(N, "object", Line, _, 0).
+
+empty_obj(File, Line, Msg)

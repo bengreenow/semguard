@@ -1,0 +1,18 @@
+% `assert(false)` crashes at runtime; return an explicit `result` or `option`.
+assert_false_arg(A) :-
+  rescript:parent(B, A, _, _),
+  rescript:text(B, "false").
+
+assert_false_arg(A) :-
+  rescript:parent(P, A, _, _),
+  rescript:node(P, "parenthesized_expression", _, _, _),
+  rescript:parent(B, P, _, _),
+  rescript:text(B, "false").
+
+has_assert_false(File, Line, "assert(false)") :-
+  rescript:file(File),
+  !rescript_test_file(File),
+  rescript:node(A, "assert_expression", Line, _, _),
+  assert_false_arg(A).
+
+has_assert_false(File, Line, Msg)

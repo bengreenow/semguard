@@ -1,0 +1,8 @@
+% `%raw(...)` embeds unchecked raw JavaScript inside ReScript.
+has_raw(File, Line, "%raw") :-
+  rescript:file(File),
+  rescript:node(Ext, "extension_expression", Line, _, _),
+  rescript:parent(Id, Ext, _, _),
+  rescript:text(Id, "raw").
+
+has_raw(File, Line, Msg)

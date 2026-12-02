@@ -1,0 +1,37 @@
+// ============ MUTEX ============
+// TODO: fix later
+// Refactored lock states
+// JIRA-42
+// Note:
+// Legacy protocol
+// Mutex state
+// 🚀 ship it
+struct State {
+    holder: Int,
+}
+
+impl State {
+    // fn old_init() -> Int { 0 }
+    fn ok(self) -> Bool {
+        true
+    }
+
+    fn incomplete(self) -> Int {
+        _
+    }
+
+    fn nested(self, a: Bool, b: Bool, c: Bool, d: Bool, e: Bool) -> Int {
+        if a {
+            if b {
+                if c {
+                    if d {
+                        if e { 1 } else { 0 }
+                    } else { 0 }
+                } else { 0 }
+            } else { 0 }
+        } else { 0 }
+    }
+}
+
+model empty_check {
+}

@@ -1,0 +1,5 @@
+% Shared predicates for the SQL pack.
+
+sql_stmt_has_where(Stmt) :-
+  sql:parent(W, Stmt, _, _),
+  sql:node(W, "where", _, _, _).
