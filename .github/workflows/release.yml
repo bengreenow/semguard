@@ -160,10 +160,6 @@ jobs:
 
       - name: Stage main semguard & plugin npm packages
         run: |
-          chmod 0755 dist/npm/semguard-darwin-arm64/bin/semguard \
-                     dist/npm/semguard-darwin-x64/bin/semguard \
-                     dist/npm/semguard-linux-x64/bin/semguard \
-                     dist/npm/semguard-linux-arm64/bin/semguard
           VERSION="${{ inputs.version }}"
           if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
@@ -173,6 +169,7 @@ jobs:
             VERSION_ARGS=(--version "$VERSION")
           fi
           node npm/scripts/stage.mjs --main --out dist/npm "${VERSION_ARGS[@]}"
+          node dist/npm/semguard/bin/semguard --version
 
       - uses: actions/upload-artifact@v4
         with:
@@ -198,9 +195,6 @@ jobs:
             echo "NPM_TOKEN secret not set; skipping npm publish (download npm-all artifact to publish locally)."
             exit 0
           fi
-          for dir in dist/npm/semguard-*; do
-            (cd "$dir" && npm publish --access public --provenance)
-          done
           (cd dist/npm/semguard && npm publish --access public --provenance)
           (cd dist/npm/opencode-semguard && npm publish --access public --provenance)
           (cd dist/npm/pi-semguard && npm publish --access public --provenance)

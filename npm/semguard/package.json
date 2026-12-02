@@ -24,16 +24,10 @@
   },
   "files": [
     "bin",
+    "vendor",
     "README.md",
     "LICENSE"
   ],
-  "optionalDependencies": {
-    "@leostera/semguard-darwin-arm64": "0.1.0",
-    "@leostera/semguard-darwin-x64": "0.1.0",
-    "@leostera/semguard-linux-x64": "0.1.0",
-    "@leostera/semguard-linux-arm64": "0.1.0",
-    "@leostera/semguard-win32-x64": "0.1.0"
-  },
   "engines": {
     "node": ">=18"
   },
