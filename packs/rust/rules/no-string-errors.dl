@@ -5,4 +5,4 @@
 % err-custom-type. A private helper's message, which its caller wraps, and a program's,
 % which a person reads, are left alone.
 rust:returns(S, Type), matchesRegex(Type, "Result<.*,(String|&'static str|&str)>$"),
-rust:visibility(S, pub), rust_library_code(S), defined_at(S, File, Line)
+rust_public_api(S), defined_at(S, File, Line)

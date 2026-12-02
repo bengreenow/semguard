@@ -10,4 +10,4 @@ primitive("usize"). primitive("i8"). primitive("i16"). primitive("i32"). primiti
 primitive("i128"). primitive("isize"). primitive("f32"). primitive("f64"). primitive("char").
 primitive("&str"). primitive("String"). primitive("&String").
 twice(F) :- rust:param(F, I, _, T), rust:param(F, J, _, T), I < J, primitive(T).
-twice(F), rust:visibility(F, pub), rust_library_code(F), !rust_in_trait_impl(F), defined_at(F, File, Line)
+twice(F), rust_public_api(F), !rust_in_trait_impl(F), defined_at(F, File, Line)

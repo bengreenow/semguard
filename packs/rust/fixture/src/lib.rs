@@ -541,3 +541,17 @@ pub trait Stocked {
         }
     }
 }
+
+mod private_internal {
+    pub struct InternalOnly {
+        pub count: u32,
+    }
+
+    pub fn internal_str_err(a: u64, b: u64, flag: bool) -> Result<u64, String> {
+        if flag {
+            Ok(a + b)
+        } else {
+            Err("internal".to_owned())
+        }
+    }
+}

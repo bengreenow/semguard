@@ -167,6 +167,11 @@ pub const RELATIONS: &[Relation] = &[
         "`S`'s visibility: `pub`, `pub(crate)`, `pub(super)`, `pub(in path)` or `private`.",
     ),
     Relation::new(
+        "rust:reexport",
+        &["Module", "Target", "Kind"],
+        "`Module` re-exports `Target` via `pub use`: `Kind` is `named` or `glob`.",
+    ),
+    Relation::new(
         "rust:trait_impl",
         &["Impl", "Type", "Trait"],
         "`Impl` implements `Trait` for `Type`.",

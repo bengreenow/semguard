@@ -9,4 +9,4 @@
 takes_self(S) :- rust:param(S, 0, "self", _).
 among_others(S) :- rust:params(S, N), takes_self(S), N >= 3.
 among_others(S) :- rust:params(S, N), !takes_self(S), N >= 2.
-rust:param(S, _, _, "bool"), among_others(S), rust:visibility(S, pub), rust_library_code(S), defined_at(S, File, Line)
+rust:param(S, _, _, "bool"), among_others(S), rust_public_api(S), defined_at(S, File, Line)

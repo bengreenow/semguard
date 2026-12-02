@@ -10,6 +10,20 @@ rust_test_code(S) :- rust:crate(C, _, example), within(S, C).
 % A library's code, not its tests: what other crates call.
 rust_library_code(S) :- rust:crate(C, _, lib), within(S, C), !rust_test_code(S).
 
+% Modules reachable from outside their library crate (crate root, `pub mod`
+% chains, and modules re-exported via `pub use`).
+rust_public_scope(C) :- rust:crate(C, _, lib).
+rust_public_scope(M) :- rust_public_scope(P), parent(M, P), symbol(M, module, _), rust:visibility(M, pub), !rust_test_code(M).
+rust_public_scope(T) :- rust_public_scope(M), rust:reexport(M, T, _), symbol(T, module, _), !rust_test_code(T).
+
+% A symbol reachable from outside its library crate: `pub` inside a reachable
+% module, re-exported via `pub use`, an inherent `pub` method on a reachable
+% type, or an item of a reachable trait.
+rust_public_api(S) :- rust_public_scope(M), parent(S, M), rust:visibility(S, pub), !rust_test_code(S).
+rust_public_api(S) :- rust_public_scope(M), rust:reexport(M, S, named), !rust_test_code(S).
+rust_public_api(F) :- rust:inherent_impl(I, T), rust_public_api(T), parent(F, I), rust:visibility(F, pub), !rust_test_code(F).
+rust_public_api(M) :- rust_public_api(T), symbol(T, trait, _), parent(M, T), !rust_test_code(M).
+
 % A package that builds a binary: an application, which may print and exit.
 rust_application(P) :- rust:crate(_, P, bin).
 

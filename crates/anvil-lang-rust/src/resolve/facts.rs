@@ -6,8 +6,8 @@ use std::sync::Arc;
 use anvil_graph::{Atoms, FactValue, SymbolIx};
 use rustc_hash::FxHashSet;
 
-use super::{Builder, Origin, Target, TraitImpl, ns_of};
-use crate::summary::{Forward, Function, ItemKind, PathKind};
+use super::{Builder, Ns, Origin, Target, TraitImpl, UseAt, ns_of};
+use crate::summary::{Forward, Function, ItemKind, PathKind, UseKind, Visibility};
 
 impl<'a> Builder<'a> {
     pub(super) fn item_facts(&mut self, test_only: &FxHashSet<SymbolIx>) {
@@ -206,6 +206,48 @@ impl<'a> Builder<'a> {
                 self.target_id(ty).as_str().into(),
             ];
             self.fact("rust:inherent_impl", || row);
+        }
+    }
+
+    pub(super) fn reexport_facts(&mut self) {
+        if !self.wanted.wants("rust:reexport") {
+            return;
+        }
+        let uses = self.uses.clone();
+        for UseAt {
+            instance,
+            index,
+            scope,
+        } in uses
+        {
+            let use_item = &self.summary(instance).uses[index];
+            if use_item.visibility != Visibility::Public {
+                continue;
+            }
+            let path = use_item.path.clone();
+            let scope_id: FactValue = Arc::clone(&self.graph.symbol(scope).id).into();
+            match use_item.kind {
+                UseKind::Named { .. } => {
+                    for ns in [Ns::Type, Ns::Value, Ns::Macro] {
+                        if let Some(Target::Symbol(target)) = self.resolve_path(scope, &path, ns) {
+                            let target_id: FactValue =
+                                Arc::clone(&self.graph.symbol(target).id).into();
+                            self.facts.insert(
+                                "rust:reexport",
+                                vec![scope_id.clone(), target_id, "named".into()],
+                            );
+                        }
+                    }
+                }
+                UseKind::Glob => {
+                    if let Some(Target::Symbol(target)) = self.resolve_path(scope, &path, Ns::Type)
+                    {
+                        let target_id: FactValue = Arc::clone(&self.graph.symbol(target).id).into();
+                        self.facts
+                            .insert("rust:reexport", vec![scope_id, target_id, "glob".into()]);
+                    }
+                }
+            }
         }
     }
 }

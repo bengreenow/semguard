@@ -591,3 +591,45 @@ fn a_file_s_context_digest_changes_when_its_enclosing_module_becomes_cfg_test() 
         "child's items are now rust:test_only"
     );
 }
+
+#[test]
+fn pub_use_reexports_are_facts_and_private_uses_are_not() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(
+        root,
+        "src/lib.rs",
+        r"mod inner {
+    pub struct Kept;
+    pub fn shown() {}
+    pub fn hidden() {}
+}
+mod bulk {
+    pub fn via_glob() {}
+}
+pub use inner::Kept;
+pub use inner::shown;
+pub use bulk::*;
+use inner::hidden;
+",
+    );
+    let analysis = analyze(root);
+    let reexports = rows(&analysis.facts, "rust:reexport");
+    assert!(
+        reexports.iter().any(|r| r == "app app::inner::Kept named"),
+        "named type re-export: {reexports:?}"
+    );
+    assert!(
+        reexports.iter().any(|r| r == "app app::inner::shown named"),
+        "named fn re-export: {reexports:?}"
+    );
+    assert!(
+        reexports.iter().any(|r| r == "app app::bulk glob"),
+        "glob module re-export: {reexports:?}"
+    );
+    assert!(
+        !reexports.iter().any(|r| r.contains("hidden")),
+        "private use is not a re-export: {reexports:?}"
+    );
+}

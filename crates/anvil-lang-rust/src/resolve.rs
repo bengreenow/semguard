@@ -284,6 +284,7 @@ pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: &crate::Wanted) -> R
     builder.item_facts(&test_only);
     builder.body_facts();
     builder.impl_facts();
+    builder.reexport_facts();
     let file_contexts = builder.file_contexts(&test_only);
     builder.graph.dedup_refs();
     Resolved {
