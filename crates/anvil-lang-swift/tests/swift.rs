@@ -87,20 +87,7 @@ fn a_swift_summary_has_its_declarations_names_and_patterns() {
         ]
     );
     assert_eq!(summary.decls[2].modifiers, ["mutating"]);
-    let sites: Vec<String> = summary.sites.iter().map(written).collect();
-    assert_eq!(
-        sites,
-        [
-            "type_annotation@4 type=type_annotation:: [T]/1",
-            "if@6",
-            "if@6 in 1",
-            "call@6 name=simple_identifier:append/0 in 2",
-            "force_unwrap@11",
-            "try@11 operator=try_operator:try!/0",
-            "call@11 name=simple_identifier:run/0",
-            "cast@11 operator=as_operator:as!/0 in 6",
-        ]
-    );
+    assert_eq!(summary.sites.len(), 0);
     let inherits: Vec<&[String]> = summary
         .refs
         .iter()
@@ -180,56 +167,14 @@ fn names_resolve_through_extensions_and_imports() {
 }
 
 /// A construct as `kind@line role=node:text/children ... in <outer>`.
-fn written(site: &anvil_lang::summary::Site) -> String {
-    let parts: Vec<String> = site
-        .parts
-        .iter()
-        .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
-        .collect();
-    let outer = site.outer.map_or_else(String::new, |o| format!(" in {o}"));
-    format!("{}@{}{}{outer}", site.kind, site.line, parts.concat())
-}
-
 #[test]
-fn a_swift_summary_has_its_constructs_as_written() {
-    let summary = FRONTEND::summarize(
-        "final class C: @unchecked Sendable, Equatable {\n  var a: String!\n  func f() {\n    do { try g() } catch {\n      // ignore\n    }\n    Text(\"x\").onAppear { Task { await load() } }\n  }\n}\n",
-    );
-    let sites: Vec<String> = summary.sites.iter().map(written).collect();
-    assert_eq!(
-        sites,
-        [
-            "conformance@1 attribute=attribute:@unchecked/1 type=inheritance_specifier:Sendable/1",
-            "type_annotation@2 type=type_annotation:: String!/1",
-            "do@4",
-            "try@4 operator=try_operator:try/0 in 2",
-            "call@4 name=simple_identifier:g/0 in 2",
-            "catch@4 in 2",
-            "call@7 name=simple_identifier:onAppear/0",
-            "call@7 name=simple_identifier:Text/0 in 6",
-            "closure@7 in 6",
-            "call@7 name=simple_identifier:Task/0 in 8",
-            "closure@7 in 9",
-            "call@7 name=simple_identifier:load/0 in 10",
-        ]
-    );
-    let scopes: Vec<Option<u32>> = summary.sites.iter().map(|s| s.scope).collect();
-    assert_eq!(
-        scopes,
-        [
-            Some(0),
-            Some(1),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-        ],
-        "each in the innermost declaration around it"
-    );
+fn a_swift_file_emits_full_ast_facts() {
+    let source = "final class C: @unchecked Sendable, Equatable {\n  var a: String!\n  func f() {\n    do { try g() } catch {\n      // ignore\n    }\n    Text(\"x\").onAppear { Task { await load() } }\n  }\n}\n";
+    let summary = FRONTEND::summarize(source);
+    assert_eq!(summary.sites.len(), 0);
+    let facts = anvil_lang::file_facts::<FRONTEND>("C.swift", source);
+    assert_ne!(facts.get("swift:node").len(), 0);
+    assert_ne!(facts.get("swift:parent").len(), 0);
+    assert_ne!(facts.get("swift:text").len(), 0);
+    assert_ne!(facts.get("swift:decl_node").len(), 0);
 }

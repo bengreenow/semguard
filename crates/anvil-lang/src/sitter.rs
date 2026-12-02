@@ -9,7 +9,7 @@ use tree_sitter::{InputEdit, Language, Node, Parser, Point, Tree};
 
 use crate::extract::{Extractor, Span};
 use crate::frontend::Summarized;
-use crate::summary::{Comment, CommentKind, FileSummary, Site};
+use crate::summary::{Comment, CommentKind, FileSummary};
 
 /// `text` parsed with `language`, if tree-sitter could (it gives up only when cancelled).
 pub fn parse(text: &str, language: &Language) -> Option<Tree> {
@@ -197,40 +197,6 @@ impl<'t> Extractor<'t> {
 
     pub fn line(node: Node<'_>) -> u32 {
         u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX)
-    }
-
-    /// The constructs `patterns` captures in `tree` (RFD0018), each in the innermost
-    /// declaration around it.
-    pub fn constructs(&mut self, patterns: &crate::patterns::Patterns, tree: &Tree) {
-        let found = patterns.constructs(tree, self.text);
-        // The declarations, outer before inner, swept with the constructs in order.
-        let mut decls: Vec<usize> = (0..self.decl_bytes.len()).collect();
-        decls.sort_by_key(|&d| {
-            (
-                self.decl_bytes[d].0,
-                std::cmp::Reverse(self.decl_bytes[d].1),
-            )
-        });
-        let mut next = decls.into_iter().peekable();
-        let mut open: Vec<usize> = Vec::new();
-        let base = self.summary.sites.len();
-        let index = |at: usize| u32::try_from(at).unwrap_or(u32::MAX);
-        for construct in found {
-            let at = u32::try_from(construct.node.start_byte()).unwrap_or(u32::MAX);
-            while let Some(&d) = next.peek().filter(|&&d| self.decl_bytes[d].0 <= at) {
-                open.push(d);
-                next.next();
-            }
-            open.retain(|&d| at < self.decl_bytes[d].1);
-            let scope = open.last().map(|&d| index(d));
-            self.summary.sites.push(Site {
-                scope,
-                kind: construct.kind.to_owned(),
-                line: Self::line(construct.node),
-                parts: construct.parts,
-                outer: construct.outer.map(|outer| index(base + outer)),
-            });
-        }
     }
 
     /// The summary, with the comments `tree` has (nodes of a kind in `kinds`) and where

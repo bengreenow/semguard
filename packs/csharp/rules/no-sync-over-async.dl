@@ -1,10 +1,12 @@
-% Await a task; don't block on it with `.Result`, `.Wait()` or
-% `.GetAwaiter().GetResult()`.
-%
-% Blocking deadlocks where a synchronization context waits for the thread you hold.
-% awesome-copilot dotnet-best-practices: "Never block on async code (no `.Result` or
-% `.Wait()`)". Aaronontheweb: "Never use `.Wait()`, `.Result`, or
-% `.GetAwaiter().GetResult()` in async code".
+% Blocking on a Task with `.Result`, `.Wait()`, or `.GetAwaiter().GetResult()` starves
+% the thread pool and deadlocks under synchronization contexts. `await` it instead.
+
 blocks(File, Line) :- cs:call(_, Callee, _, File, Line), matchesRegex(Callee, "(^|[.])(Wait|GetResult)$").
-blocks(File, Line) :- cs:syntax_part(M, name, _, "Result", _), cs:syntax(M, _, member_of_call, File, Line).
+blocks(File, Line) :-
+  cs:file(File),
+  cs:node(M, "member_access_expression", Line, _, _),
+  cs:parent(Expr, M, "expression", _),
+  cs:node(Expr, "invocation_expression", _, _, _),
+  cs:parent(Name, M, "name", _),
+  cs:text(Name, "Result").
 blocks(File, Line)

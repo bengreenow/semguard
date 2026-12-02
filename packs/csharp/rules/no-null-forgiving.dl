@@ -1,6 +1,17 @@
-% No `x!`: make the type say it's never null, or check it.
-%
-% dotnet/skills csharp-expert: "Do **not** use `!` as a general fix for warnings. Prefer
-% refactoring control flow, adding attributes, or proper member initialization."
-found(S, File, Line) :- cs:syntax(P, S, postfix_unary, File, Line), cs:syntax_part(P, expression, _, Written, _), endsWith(Written, "!"), !csharp_test(S).
+% The null-forgiving operator (`!`) silences nullable flow analysis without checking at runtime.
+% Guard against null or fix the nullability annotation instead.
+
+bang_expr(P) :-
+  cs:node(P, "postfix_unary_expression", _, _, _),
+  cs:parent(Op, P, _, _),
+  cs:node(Op, "!", _, _, _).
+up(P, P) :- bang_expr(P).
+up(P, Parent) :- up(P, M), cs:parent(M, Parent, _, _), !cs:decl_node(_, M).
+found(S, File, Line) :-
+  cs:file(File),
+  bang_expr(P),
+  cs:node(P, "postfix_unary_expression", Line, _, _),
+  up(P, D),
+  cs:decl_node(S, D),
+  !csharp_test(S).
 found(S, File, Line)

@@ -1,5 +1,12 @@
-% No `as!` outside tests: `as?` and handle the other case.
-%
-% SwiftLint's `force_cast`. A failed `as!` crashes.
-found(S, File, Line) :- swift:syntax_part(C, operator, _, "as!", _), swift:syntax(C, S, cast, File, Line), !swift_test(S).
+% Force cast (`as!`) traps if the runtime type differs. Use `as?` and handle nil.
+
+up(C, C) :- swift:node(C, "as_operator", _, _, _), swift:text(C, "as!").
+up(C, P) :- up(C, M), swift:parent(M, P, _, _), !swift:decl_node(_, M).
+found(S, File, Line) :-
+  swift:file(File),
+  swift:node(C, "as_operator", Line, _, _),
+  swift:text(C, "as!"),
+  up(C, D),
+  swift:decl_node(S, D),
+  !swift_test(S).
 found(S, File, Line)

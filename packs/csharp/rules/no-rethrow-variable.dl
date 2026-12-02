@@ -1,11 +1,23 @@
-% `throw;`, not `throw ex;`: rethrowing the variable loses where it was thrown.
-%
-% CA2200. dotnet/skills csharp-expert. Wrap it in a new exception if you add context.
-% A throw in a catch's body, not in a lambda or local function in it, which runs later.
-% Up from each `throw` of a name, through what it's in, to a lambda or a local function.
-up(T, O) :- cs:syntax_part(T, expression, identifier, _, _), cs:syntax_in(T, O).
-up(T, O) :- up(T, M), !cs:syntax(M, _, function, _, _), cs:syntax_in(M, O).
-in_catch(T, C) :- up(T, C), cs:syntax(C, _, catch, _, _).
-found(File, Line) :- cs:syntax(T, _, throw, File, Line), cs:syntax_part(T, expression, identifier, Name, _), in_catch(T, C),
-  cs:syntax_part(C, name, _, Name, _).
+% `throw ex;` inside a `catch (Exception ex)` block resets the stack trace. Use bare
+% `throw;` to rethrow, or wrap `ex` as the inner exception of a new one.
+
+boundary(M) :- cs:node(M, "lambda_expression", _, _, _).
+boundary(M) :- cs:node(M, "local_function_statement", _, _, _).
+throw_ident(T, Name) :-
+  cs:node(T, "throw_statement", _, _, _),
+  cs:parent(Id, T, _, _),
+  cs:node(Id, "identifier", _, _, _),
+  cs:text(Id, Name).
+up(T, P) :- throw_ident(T, _), cs:parent(T, P, _, _).
+up(T, P) :- up(T, M), !boundary(M), cs:parent(M, P, _, _).
+in_catch(T, C) :- up(T, C), cs:node(C, "catch_clause", _, _, _).
+found(File, Line) :-
+  cs:file(File),
+  throw_ident(T, Name),
+  cs:node(T, "throw_statement", Line, _, _),
+  in_catch(T, C),
+  cs:parent(Decl, C, _, _),
+  cs:node(Decl, "catch_declaration", _, _, _),
+  cs:parent(CatchName, Decl, "name", _),
+  cs:text(CatchName, Name).
 found(File, Line)

@@ -9,18 +9,19 @@
 use anvil_graph::Relation;
 use anvil_lang::sitter;
 use anvil_lang::units::{UnitScopes, Units};
-use anvil_lang::{FileSummary, Frontend, Place, Summarized, syntax_relations};
+use anvil_lang::{FileSummary, Frontend, NumberedFile, Place, Summarized, ast_relations};
 
 pub mod summarize;
 
-pub use summarize::SITES;
+/// Unused for full-AST languages.
+pub const SITES: &[&str] = &[];
 
 /// Swift, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Swift;
 
 /// Swift's syntax relations: a rule that reads one is checked one file at a time.
-pub const SYNTAX: &[Relation] = syntax_relations!("swift");
+pub const SYNTAX: &[Relation] = ast_relations!("swift");
 
 /// A Swift module: a target's directory, whose files see one another's declarations.
 impl Units for Swift {
@@ -34,7 +35,8 @@ impl Frontend for Swift {
     const SKIPPED: &'static [&'static str] = &["node_modules", "Pods", "Carthage", "DerivedData"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 7;
+    const VERSION: u32 = 8;
+    const USES_AST: bool = true;
 
     type Scopes = UnitScopes<Self>;
 
@@ -46,10 +48,38 @@ impl Frontend for Swift {
         })
     }
 
+    fn summarize_with_parsed(text: &str) -> Summarized<Self::Parsed> {
+        sitter::summarize_with_parsed(text, &tree_sitter_swift::LANGUAGE.into(), |tree| {
+            summarize::summary(text, tree)
+        })
+    }
+
     fn summarize_again(text: &str, before: Option<Self::Parsed>) -> Summarized<Self::Parsed> {
         sitter::summarize_again(text, &tree_sitter_swift::LANGUAGE.into(), before, |tree| {
             summarize::summary(text, tree)
         })
+    }
+
+    fn is_reusable(parsed: &Self::Parsed) -> bool {
+        parsed.is_reusable()
+    }
+
+    fn parse_file(text: &str) -> Option<Self::Parsed> {
+        sitter::parse_file(text, &tree_sitter_swift::LANGUAGE.into())
+    }
+
+    fn numbered_facts(
+        path: &str,
+        summary: &FileSummary,
+        parsed: &Self::Parsed,
+    ) -> Option<NumberedFile> {
+        Some(anvil_lang::ast::numbered::<Self>(
+            path,
+            summary,
+            parsed.tree(),
+            parsed.text(),
+            &tree_sitter_swift::LANGUAGE.into(),
+        ))
     }
 
     fn unit(path: &str, _markers: &[String], root_name: &str) -> Place {

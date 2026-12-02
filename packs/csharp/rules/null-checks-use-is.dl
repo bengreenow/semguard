@@ -1,7 +1,14 @@
-% `is null` and `is not null`, not `== null`.
-%
-% `==` can be overloaded; `is` can't. awesome-copilot csharp.instructions: "Always use
-% `is null` or `is not null` instead of `== null` or `!= null`."
+% `x == null` and `x != null` invoke overloaded `==`/`!=` operators, which can lie or throw.
+% Use `x is null` or `x is not null`.
+
 equality("=="). equality("!=").
-found(File, Line) :- cs:syntax(N, _, null_comparison, File, Line), cs:syntax_part(N, operator, _, Operator, _), equality(Operator).
+has_null(N) :- cs:parent(Side, N, "right", _), cs:node(Side, "null_literal", _, _, _).
+has_null(N) :- cs:parent(Side, N, "left", _), cs:node(Side, "null_literal", _, _, _).
+found(File, Line) :-
+  cs:file(File),
+  cs:node(N, "binary_expression", Line, _, _),
+  has_null(N),
+  cs:parent(Op, N, "operator", _),
+  cs:text(Op, Operator),
+  equality(Operator).
 found(File, Line)

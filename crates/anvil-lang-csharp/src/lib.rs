@@ -8,19 +8,20 @@
 
 use anvil_graph::Relation;
 use anvil_lang::sitter;
-use anvil_lang::{FileSummary, Frontend, Place, Summarized, syntax_relations};
+use anvil_lang::{FileSummary, Frontend, NumberedFile, Place, Summarized, ast_relations};
 
 pub mod scopes;
 pub mod summarize;
 
-pub use summarize::SITES;
+/// Unused for full-AST languages.
+pub const SITES: &[&str] = &[];
 
 /// C#, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CSharp;
 
 /// C#'s syntax relations; `cs:namespace` names the namespace of each type outside any.
-pub const SYNTAX: &[Relation] = syntax_relations!(
+pub const SYNTAX: &[Relation] = ast_relations!(
     "cs",
     Relation::new(
         "cs:namespace",
@@ -36,7 +37,8 @@ impl Frontend for CSharp {
     const SKIPPED: &'static [&'static str] = &["node_modules", "bin", "obj", "packages"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 7;
+    const VERSION: u32 = 8;
+    const USES_AST: bool = true;
 
     type Scopes = scopes::CSharpScopes;
 
@@ -48,6 +50,12 @@ impl Frontend for CSharp {
         })
     }
 
+    fn summarize_with_parsed(text: &str) -> Summarized<Self::Parsed> {
+        sitter::summarize_with_parsed(text, &tree_sitter_c_sharp::LANGUAGE.into(), |tree| {
+            summarize::summary(text, tree)
+        })
+    }
+
     fn summarize_again(text: &str, before: Option<Self::Parsed>) -> Summarized<Self::Parsed> {
         sitter::summarize_again(
             text,
@@ -55,6 +63,28 @@ impl Frontend for CSharp {
             before,
             |tree| summarize::summary(text, tree),
         )
+    }
+
+    fn is_reusable(parsed: &Self::Parsed) -> bool {
+        parsed.is_reusable()
+    }
+
+    fn parse_file(text: &str) -> Option<Self::Parsed> {
+        sitter::parse_file(text, &tree_sitter_c_sharp::LANGUAGE.into())
+    }
+
+    fn numbered_facts(
+        path: &str,
+        summary: &FileSummary,
+        parsed: &Self::Parsed,
+    ) -> Option<NumberedFile> {
+        Some(anvil_lang::ast::numbered::<Self>(
+            path,
+            summary,
+            parsed.tree(),
+            parsed.text(),
+            &tree_sitter_c_sharp::LANGUAGE.into(),
+        ))
     }
 
     fn is_marker(name: &str) -> bool {

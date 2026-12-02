@@ -21,8 +21,6 @@ use rayon::prelude::*;
 
 #[cfg(feature = "tree-sitter")]
 pub mod ast;
-#[cfg(feature = "tree-sitter")]
-pub mod constructs;
 pub mod extract;
 pub mod facts;
 mod frontend;
@@ -33,8 +31,6 @@ pub mod layout;
 #[cfg(feature = "tree-sitter")]
 pub mod oracle;
 mod parses;
-#[cfg(feature = "tree-sitter")]
-pub mod patterns;
 pub mod resolve;
 #[cfg(feature = "tree-sitter")]
 pub mod sitter;

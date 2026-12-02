@@ -1,9 +1,26 @@
-% No `@unchecked Sendable`: make the type safe to share, or an actor.
-%
-% AvdLee's Swift Concurrency skill: "Do not suggest `@unchecked Sendable` to fix
-% compiler errors. It silences the diagnostic without fixing the underlying race."
-% twostraws: "prefer immutable values and explicit boundaries over `@unchecked
-% Sendable`".
-found(File, Line) :- swift:syntax_part(C, attribute, _, "@unchecked", _), swift:syntax(C, _, conformance, File, Line),
-  swift:syntax_part(C, type, _, "Sendable", _).
+% `@unchecked Sendable` opts out of Swift's data-race checking. Prefer an actor, a value type,
+% or `@MainActor` isolation.
+
+desc(A, A) :- swift:node(A, "attribute", _, _, _).
+desc(A, A) :- swift:node(A, "inheritance_specifier", _, _, _).
+desc(Root, C) :- desc(Root, P), swift:parent(C, P, _, _).
+unchecked_attr(A) :-
+  swift:node(A, "attribute", _, _, _),
+  desc(A, T),
+  swift:node(T, "type_identifier", _, _, _),
+  swift:text(T, "unchecked").
+sendable_inh(I) :-
+  swift:node(I, "inheritance_specifier", _, _, _),
+  desc(I, T),
+  swift:node(T, "type_identifier", _, _, _),
+  swift:text(T, "Sendable").
+found(File, Line) :-
+  swift:file(File),
+  swift:node(Cls, "class_declaration", _, _, _),
+  swift:parent(A, Cls, _, I1),
+  unchecked_attr(A),
+  swift:parent(Inh, Cls, _, I2),
+  (I1 + 1) = I2,
+  sendable_inh(Inh),
+  swift:node(A, "attribute", Line, _, _).
 found(File, Line)

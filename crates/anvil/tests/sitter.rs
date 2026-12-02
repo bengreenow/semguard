@@ -123,7 +123,7 @@ fn a_rule_that_reads_swifts_syntax_checks_each_file_and_keeps_what_it_finds() {
     write(
         root,
         ".anvil/rules/no-force.dl",
-        "% No force unwraps.\nswift:syntax(_, _, force_unwrap, File, Line)\n",
+        "% No force unwraps.\nswift:file(File), swift:node(E, \"postfix_expression\", Line, _, _), swift:parent(Op, E, \"operation\", _), swift:node(Op, \"bang\", _, _, _)\n",
     );
     assert_eq!(
         found(root, home.path(), "no-force"),
@@ -148,23 +148,15 @@ fn a_rule_that_reads_swifts_syntax_checks_each_file_and_keeps_what_it_finds() {
     let facts = anvil(
         root,
         home.path(),
-        &[
-            "facts",
-            "--file",
-            "Sources/Models/User.swift",
-            "swift:syntax",
-        ],
+        &["facts", "--file", "Sources/Models/User.swift", "swift:node"],
     );
     let facts = String::from_utf8_lossy(&facts.stdout);
-    assert!(
-        facts.contains("\"Sources/Models/User.swift#User.first\", \"force_unwrap\", \"Sources/Models/User.swift\", 3)."),
-        "{facts}"
-    );
+    assert!(facts.contains("\"postfix_expression\", 3, 3,"), "{facts}");
 
     write(
         root,
         ".anvil/rules/mixed.dl",
-        "% Mixed.\nswift:syntax(_, S, _, File, Line), ref(S, _, _, File, Line)\n",
+        "% Mixed.\nswift:node(_, _, Line, _, _), ref(_, _, _, File, Line)\n",
     );
     let mixed = anvil(root, home.path(), &["check"]);
     assert!(
@@ -253,7 +245,7 @@ fn a_rule_that_reads_csharps_syntax_checks_each_file() {
     write(
         root,
         ".anvil/rules/swallowed.dl",
-        "% Don't swallow exceptions.\ncs:syntax(C, _, catch, File, Line), cs:syntax_part(C, body, _, _, 0)\n",
+        "% Don't swallow exceptions.\ncs:file(File), cs:node(C, \"catch_clause\", Line, _, _), cs:parent(B, C, \"body\", _), cs:node(B, \"block\", _, _, 0)\n",
     );
     write(
         root,

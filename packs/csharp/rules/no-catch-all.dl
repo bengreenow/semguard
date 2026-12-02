@@ -1,12 +1,40 @@
-% Catch the exceptions you can handle, not `Exception`.
-%
-% A catch-all hides the bug you didn't expect. Aaronontheweb's csharp-coding-standards;
-% dotnet/skills: "`catch { throw; }` — use `when` guard or let exceptions propagate". A
-% filter (`when`) is left alone.
-typed(C) :- cs:syntax_part(C, type, _, _, _).
-filtered(C) :- cs:syntax_part(C, filter, _, _, _).
-everything(C) :- cs:syntax(C, _, catch, _, _), !typed(C).
-everything(C) :- cs:syntax_part(C, type, _, "Exception", _).
-everything(C) :- cs:syntax_part(C, type, _, "System.Exception", _).
-found(S, File, Line) :- cs:syntax(C, S, catch, File, Line), everything(C), !filtered(C), !csharp_test(S).
+% Catching `Exception` or bare `catch {}` without a `when` filter swallows failures that
+% should propagate. Catch specific exception types or narrow with `when`.
+
+typed(C) :-
+  cs:node(C, "catch_clause", _, _, _),
+  cs:parent(Decl, C, _, _),
+  cs:node(Decl, "catch_declaration", _, _, _),
+  cs:parent(_, Decl, "type", _).
+filtered(C) :-
+  cs:node(C, "catch_clause", _, _, _),
+  cs:parent(F, C, _, _),
+  cs:node(F, "catch_filter_clause", _, _, _).
+everything(C) :- cs:node(C, "catch_clause", _, _, _), !typed(C).
+everything(C) :-
+  cs:node(C, "catch_clause", _, _, _),
+  cs:parent(Decl, C, _, _),
+  cs:node(Decl, "catch_declaration", _, _, _),
+  cs:parent(Ty, Decl, "type", _),
+  cs:text(Ty, "Exception").
+everything(C) :-
+  cs:node(C, "catch_clause", _, _, _),
+  cs:parent(Decl, C, _, _),
+  cs:node(Decl, "catch_declaration", _, _, _),
+  cs:parent(Ty, Decl, "type", _),
+  cs:node(Ty, "qualified_name", _, _, _),
+  cs:parent(Q, Ty, "qualifier", _),
+  cs:text(Q, "System"),
+  cs:parent(N, Ty, "name", _),
+  cs:text(N, "Exception").
+up(C, C) :- everything(C), !filtered(C).
+up(C, P) :- up(C, M), cs:parent(M, P, _, _), !cs:decl_node(_, M).
+found(S, File, Line) :-
+  cs:file(File),
+  everything(C),
+  !filtered(C),
+  cs:node(C, "catch_clause", Line, _, _),
+  up(C, D),
+  cs:decl_node(S, D),
+  !csharp_test(S).
 found(S, File, Line)

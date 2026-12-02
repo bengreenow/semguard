@@ -6,51 +6,11 @@ use anvil_lang::extract::{Binds, Extractor, is_capitalized, squash};
 use anvil_lang::sitter::{self, children, fields};
 use anvil_lang::summary::{DeclIx, DeclKind, FileSummary, Import, NameUse, Unknown};
 
-/// What `cs:syntax` has: the constructs `queries/sites.scm` captures (RFD0018).
-pub const SITES: &[&str] = &[
-    "postfix_unary",
-    "pragma",
-    "nullable",
-    "preproc_if",
-    "null_comparison",
-    "catch",
-    "throw",
-    "function",
-    "lock",
-    "goto",
-    "member_of_call",
-    "type_name",
-    "if",
-    "for",
-    "foreach",
-    "while",
-    "do",
-    "switch",
-    "switch_expression",
-    "try",
-    "using",
-    "lambda",
-    "anonymous_method",
-];
-
-/// `queries/sites.scm`, compiled once.
-fn sites() -> &'static anvil_lang::patterns::Patterns {
-    static PATTERNS: std::sync::OnceLock<anvil_lang::patterns::Patterns> =
-        std::sync::OnceLock::new();
-    PATTERNS.get_or_init(|| {
-        anvil_lang::patterns::compile(
-            &tree_sitter_c_sharp::LANGUAGE.into(),
-            include_str!("../queries/sites.scm"),
-        )
-    })
-}
-
 /// The summary of the C# file `text`, parsed as `tree`.
 #[must_use]
 pub fn summary(text: &str, tree: &Tree) -> FileSummary {
     let mut x = Extractor::new(text);
     visit(&mut x, tree.root_node());
-    x.constructs(sites(), tree);
     x.finish_tree(tree, &["comment"])
 }
 

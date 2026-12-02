@@ -1,11 +1,25 @@
-% `.task { }`, not `Task { }` in `.onAppear`: it's cancelled when the view goes.
-%
-% twostraws' Swift Concurrency Pro: "Never create a `Task` inside a SwiftUI
-% `onAppear()`. Use the `.task()` modifier instead, because it handles cancellation on
-% disappear automatically." AvdLee says the same.
-% Up from each `Task { }`, through what it's in.
-up(T, O) :- swift:syntax_part(T, name, _, "Task", _), swift:syntax_in(T, O).
-up(T, O) :- up(T, M), swift:syntax_in(M, O).
-in_on_appear(T) :- up(T, O), swift:syntax_part(O, name, _, "onAppear", _).
-found(File, Line) :- in_on_appear(T), swift:syntax(T, _, call, File, Line).
+% Spawning `Task {}` inside `.onAppear` leaks work when the view disappears. Use `.task {}`
+% so SwiftUI cancels the work with the view's lifetime.
+
+call_name(C, Name) :-
+  swift:node(C, "call_expression", _, _, _),
+  swift:parent(Id, C, _, 0),
+  swift:node(Id, "simple_identifier", _, _, _),
+  swift:text(Id, Name).
+call_name(C, Name) :-
+  swift:node(C, "call_expression", _, _, _),
+  swift:parent(Nav, C, _, 0),
+  swift:node(Nav, "navigation_expression", _, _, _),
+  swift:parent(Suf, Nav, "suffix", _),
+  swift:node(Suf, "navigation_suffix", _, _, _),
+  swift:parent(Id, Suf, "suffix", _),
+  swift:node(Id, "simple_identifier", _, _, _),
+  swift:text(Id, Name).
+up(T, P) :- call_name(T, "Task"), swift:parent(T, P, _, _).
+up(T, P) :- up(T, M), swift:parent(M, P, _, _).
+in_on_appear(T) :- up(T, O), call_name(O, "onAppear").
+found(File, Line) :-
+  swift:file(File),
+  in_on_appear(T),
+  swift:node(T, "call_expression", Line, _, _).
 found(File, Line)

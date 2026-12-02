@@ -86,11 +86,7 @@ fn a_csharp_summary_has_its_declarations_names_and_patterns() {
     );
     assert_eq!(summary.decls[0].namespace.as_deref(), Some("App.Services"));
     assert_eq!(summary.decls[0].modifiers, ["public", "partial"]);
-    let sites: Vec<&str> = summary.sites.iter().map(|s| s.kind.as_str()).collect();
-    assert_eq!(
-        sites,
-        ["type_name", "type_name", "type_name", "member_of_call"]
-    );
+    assert_eq!(summary.sites.len(), 0);
     assert_eq!(summary.imports.len(), 2);
     assert!(summary.imports[1].is_static);
     assert_eq!(summary.comments[0].text, "TODO: retry");
@@ -139,9 +135,8 @@ fn names_resolve_through_namespaces_and_usings() {
 }
 
 #[test]
-fn a_csharp_summary_has_its_constructs_as_written() {
-    let summary = FRONTEND::summarize(
-        r"#nullable disable
+fn a_csharp_file_emits_full_ast_facts() {
+    let source = r"#nullable disable
 #pragma warning disable CS0168
 #region X
 class A {
@@ -156,41 +151,12 @@ class A {
   }
 }
 #endregion
-",
-    );
-    let sites: Vec<String> = summary
-        .sites
-        .iter()
-        .map(|site| {
-            let parts: Vec<String> = site
-                .parts
-                .iter()
-                .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
-                .collect();
-            let outer = site.outer.map_or_else(String::new, |o| format!(" in {o}"));
-            format!("{}@{}{}{outer}", site.kind, site.line, parts.concat())
-        })
-        .collect();
-    assert_eq!(
-        sites,
-        [
-            "nullable@1 directive=preproc_nullable:#nullable disable/0",
-            "pragma@2 directive=preproc_pragma:#pragma warning disable CS0168/1",
-            "type_name@5 name=identifier:dynamic/0",
-            "type_name@5 name=identifier:dynamic/0",
-            "postfix_unary@6 expression=postfix_unary_expression:y!/1",
-            "if@7",
-            "null_comparison@7 subject=identifier:x/0 operator===:==/0 in 5",
-            "lock@8 expression=this:this/0",
-            "goto@8 in 7",
-            "try@9",
-            "catch@9 type=identifier:Exception/0 name=identifier:e/0 filter=catch_filter_clause:when (e != null)/1 body=block:{ throw e; }/1 in 9",
-            "type_name@9 name=identifier:Exception/0 in 10",
-            "null_comparison@9 subject=identifier:e/0 operator=!=:!=/0 in 10",
-            "throw@9 expression=identifier:e/0 in 10",
-            "catch@9 body=block:{ }/0 in 9",
-            "member_of_call@10 name=identifier:Result/0",
-            "preproc_if@11 condition=boolean_literal:false/0",
-        ]
-    );
+";
+    let summary = FRONTEND::summarize(source);
+    assert_eq!(summary.sites.len(), 0);
+    let facts = anvil_lang::file_facts::<FRONTEND>("A.cs", source);
+    assert_ne!(facts.get("cs:node").len(), 0);
+    assert_ne!(facts.get("cs:parent").len(), 0);
+    assert_ne!(facts.get("cs:text").len(), 0);
+    assert_ne!(facts.get("cs:decl_node").len(), 0);
 }

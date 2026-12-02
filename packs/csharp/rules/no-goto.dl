@@ -1,4 +1,3 @@
-% No `goto`: a loop, a `return`, or a method of its own.
-%
-% Each `goto` is a jump a reader has to follow.
-cs:syntax(_, _, goto, File, Line)
+% `goto` jumps past structured control flow. Use loops, early returns, or helper methods.
+
+cs:file(File), cs:node(_, "goto_statement", Line, _, _)

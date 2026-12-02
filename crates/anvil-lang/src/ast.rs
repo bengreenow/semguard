@@ -426,7 +426,11 @@ fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstT
         {
             kind_nums[id] = builder.str(kind);
             is_keyword[id] = !language.node_kind_is_named(raw)
-                && kind.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+                && !kind.is_empty()
+                && !matches!(
+                    kind,
+                    "(" | ")" | "{" | "}" | "[" | "]" | "," | ";" | ":" | "." | "\"" | "'" | "`"
+                );
         }
     }
     let field_count = language.field_count();

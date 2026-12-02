@@ -1,6 +1,17 @@
-% No force unwraps outside tests: `guard let`, `if let`, or `??`.
-%
-% Each `!` is a crash where the value is missing. twostraws' SwiftUI Pro: "Avoid force
-% unwraps (`!`) and force `try` unless the failure is truly unrecoverable". SwiftLint's
-% `force_unwrapping`.
-swift:syntax(_, S, force_unwrap, File, Line), !swift_test(S)
+% Force unwrap (`value!`) traps at runtime on nil. Use optional binding (`if let`, `guard let`),
+% `??`, or optional chaining.
+
+force(E) :-
+  swift:node(E, "postfix_expression", _, _, _),
+  swift:parent(Op, E, "operation", _),
+  swift:node(Op, "bang", _, _, _).
+up(E, E) :- force(E).
+up(E, P) :- up(E, M), swift:parent(M, P, _, _), !swift:decl_node(_, M).
+found(S, File, Line) :-
+  swift:file(File),
+  force(E),
+  swift:node(E, "postfix_expression", Line, _, _),
+  up(E, D),
+  swift:decl_node(S, D),
+  !swift_test(S).
+found(S, File, Line)

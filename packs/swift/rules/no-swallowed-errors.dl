@@ -1,7 +1,10 @@
-% No empty `catch`: handle the error, show it, or let it propagate with `throws`.
-%
-% twostraws' SwiftUI Pro: "Flag instances where errors triggered by a user action are
-% swallowed silently". Slopwatch SW003.
-has_statements(C) :- swift:syntax_part(C, statements, _, _, _).
-found(File, Line) :- swift:syntax(C, _, catch, File, Line), !has_statements(C).
+% Empty `catch {}` blocks silently drop errors. Log, recover, or rethrow.
+
+has_statements(C) :-
+  swift:parent(Stmts, C, _, _),
+  swift:node(Stmts, "statements", _, _, _).
+found(File, Line) :-
+  swift:file(File),
+  swift:node(C, "catch_block", Line, _, _),
+  !has_statements(C).
 found(File, Line)

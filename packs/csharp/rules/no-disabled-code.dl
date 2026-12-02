@@ -1,5 +1,8 @@
-% No `#if false`: delete the code; the history keeps it.
-%
-% Slopwatch SW001: "Disabled tests (`Skip=`, `Ignore`, `#if false`)".
-found(File, Line) :- cs:syntax_part(I, condition, _, "false", _), cs:syntax(I, _, preproc_if, File, Line).
+% `#if false` leaves dead code behind. Delete it; git keeps the history.
+
+found(File, Line) :-
+  cs:file(File),
+  cs:node(I, "preproc_if", Line, _, _),
+  cs:parent(Cond, I, "condition", _),
+  cs:text(Cond, "false").
 found(File, Line)

@@ -31,25 +31,21 @@ use anvil_graph::Relation;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Language, Node, Query, QueryCursor, Tree};
 
-use crate::constructs::Construct;
 use crate::extract::Span;
 use crate::frontend::{Frontend, Summarized};
-use crate::patterns::{self, Patterns};
 use crate::sitter::{self, Parsed};
 use crate::summary::{
-    Callee, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef, NameUse, Site,
-    Unknown,
+    Callee, Decl, DeclIx, DeclKind, FileSummary, Import, MemberCall, NameRef, NameUse, Unknown,
 };
 use crate::unit::Place;
 use crate::units::{UnitScopes, Units};
 
 /// The queries a grammar is read with, compiled once: `tags.scm` and `imports.scm` by
 /// tree-sitter, as one query (their captures are named apart), so a file's tree is walked
-/// once for both; `sites.scm` by anvil ([`Patterns`], RFD0019).
+/// once for both.
 #[derive(Debug)]
 pub struct Queries {
     names: Query,
-    sites: Option<Patterns>,
     kinds: Kinds,
 }
 
@@ -58,10 +54,9 @@ impl Queries {
     ///
     /// # Panics
     ///
-    /// If a query doesn't compile, or `sites.scm` judges text ([`constructs::check`]): a
-    /// crate's tests compile its queries.
+    /// If a query doesn't compile: a crate's tests compile its queries.
     #[must_use]
-    pub fn new(language: &Language, tags: &str, imports: &str, sites: &str) -> Self {
+    pub fn new(language: &Language, tags: &str, imports: &str) -> Self {
         // `imports.scm` starts on the row after `tags.scm`'s last.
         let after_tags = format!("{tags}\n").lines().count();
         let names = Query::new(language, &format!("{tags}\n{imports}"))
@@ -72,7 +67,6 @@ impl Queries {
             .expect("a grammar's tags.scm and imports.scm compile");
         Self {
             names,
-            sites: (!sites.trim().is_empty()).then(|| patterns::compile(language, sites)),
             kinds: Kinds::default(),
         }
     }
@@ -97,9 +91,9 @@ pub trait Grammar: Units + Send + Sync + 'static {
     const EXTENSIONS: &'static [&'static str];
     /// Directories that hold what's built or fetched: `vendor`, `node_modules`.
     const SKIPPED: &'static [&'static str];
-    /// Its syntax relations, made with [`crate::syntax_relations!`].
+    /// Its syntax relations, made with [`crate::ast_relations!`].
     const SYNTAX: &'static [Relation];
-    /// The kinds its `sites.scm` captures: `@site.<kind>`.
+    /// Unused for full-AST languages.
     const SITES: &'static [&'static str];
     /// Its summary format's version: bump it whenever what's extracted changes.
     const VERSION: u32;
@@ -108,8 +102,6 @@ pub trait Grammar: Units + Send + Sync + 'static {
     const TAGS: &'static str;
     /// What its imports name: `@import.path`, `@import.alias`.
     const IMPORTS: &'static str = "";
-    /// The patterns its pack names: `@site.<kind>`.
-    const SITES_QUERY: &'static str = "";
     /// What separates an import path's names: `/`, `.`, `::`.
     const SEPARATORS: &'static [&'static str];
     /// The kinds of its comment nodes.
@@ -144,7 +136,6 @@ macro_rules! grammar_queries {
                 &language,
                 <Self as $crate::grammar::Grammar>::TAGS,
                 <Self as $crate::grammar::Grammar>::IMPORTS,
-                <Self as $crate::grammar::Grammar>::SITES_QUERY,
             )
             .walking(&language, <Self as $crate::grammar::Grammar>::COMMENT_NODES)
         })
@@ -163,7 +154,7 @@ impl<G: Grammar> Frontend for Sitter<G> {
     const SYNTAX: &'static [Relation] = G::SYNTAX;
     const SITES: &'static [&'static str] = G::SITES;
     const VERSION: u32 = G::VERSION;
-    const USES_AST: bool = G::SITES_QUERY.is_empty();
+    const USES_AST: bool = true;
 
     type Scopes = UnitScopes<G>;
     type Parsed = Parsed;
@@ -195,9 +186,6 @@ impl<G: Grammar> Frontend for Sitter<G> {
         summary: &FileSummary,
         parsed: &Parsed,
     ) -> Option<crate::frontend::NumberedFile> {
-        if !Self::USES_AST {
-            return None;
-        }
         Some(crate::ast::numbered::<Self>(
             path,
             summary,
@@ -270,7 +258,7 @@ struct Def<'t> {
 }
 
 /// Something written at a place whose declaration is wanted.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 enum Item<'t> {
     /// A call of `name`, in `callee`, on `receiver` where tags.scm captures what it's
     /// called on (Java's `user.save()`, whose call node is the whole call).
@@ -283,7 +271,6 @@ enum Item<'t> {
         name: Node<'t>,
         kind: NameUse,
     },
-    Site(Construct<'t>),
 }
 
 /// The summary of `text` in `G`.
@@ -302,9 +289,6 @@ fn summary_of<G: Grammar>(text: &str, tree: &Tree) -> FileSummary {
         imports,
     } = tags(&queries.names, tree, text);
     let Declared { decls, decl_of } = declare(&defs);
-    if let Some(patterns) = &queries.sites {
-        sites(patterns, tree, text, &mut items);
-    }
     items.sort_by_key(|(at, _)| *at);
     let scopes = scope_of(&defs, items.iter().map(|(at, _)| *at));
     for ((_, item), scope) in items.into_iter().zip(scopes) {
@@ -433,7 +417,7 @@ fn without_repeats<'t>(items: Vec<(usize, Item<'t>)>, defs: &[Def<'_>]) -> Vec<(
         .iter()
         .filter_map(|(_, item)| match item {
             Item::Name { name, .. } => Some(name.byte_range()),
-            _ => None,
+            Item::Call { .. } => None,
         })
         .collect();
     let inherited: rustc_hash::FxHashSet<(usize, usize)> = items
@@ -563,18 +547,6 @@ fn scope_of(defs: &[Def<'_>], places: impl Iterator<Item = usize>) -> Vec<Option
         .collect()
 }
 
-/// `sites.scm`'s constructs.
-fn sites<'t>(
-    patterns: &'t Patterns,
-    tree: &'t Tree,
-    text: &'t str,
-    items: &mut Vec<(usize, Item<'t>)>,
-) {
-    for construct in patterns.constructs(tree, text) {
-        items.push((construct.node.start_byte(), Item::Site(construct)));
-    }
-}
-
 /// Records `item`, written in `scope`.
 fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<DeclIx>) {
     match item {
@@ -632,15 +604,6 @@ fn record(summary: &mut FileSummary, text: &str, item: Item<'_>, scope: Option<D
                 });
             }
         }
-        Item::Site(construct) => summary.sites.push(Site {
-            scope,
-            kind: construct.kind.to_owned(),
-            line: Span::from(construct.node).line,
-            parts: construct.parts,
-            outer: construct
-                .outer
-                .map(|outer| u32::try_from(outer).unwrap_or(u32::MAX)),
-        }),
     }
 }
 
@@ -693,7 +656,7 @@ mod tests {
     use super::{Queries, split_path, unquote};
 
     fn queries(tags: &str, imports: &str) -> Queries {
-        Queries::new(&tree_sitter_java::LANGUAGE.into(), tags, imports, "")
+        Queries::new(&tree_sitter_java::LANGUAGE.into(), tags, imports)
     }
 
     #[test]

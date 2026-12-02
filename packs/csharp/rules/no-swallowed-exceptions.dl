@@ -1,6 +1,13 @@
-% No empty `catch`: handle the exception, or let it propagate.
-%
-% Slopwatch SW003: "Empty catch blocks that swallow exceptions". awesome-copilot: "Avoid
-% swallowing exceptions in async methods".
-found(File, Line) :- cs:syntax(C, _, catch, File, Line), cs:syntax_part(C, body, _, _, 0).
+% Empty `catch {}` blocks silently swallow failures. Log, handle, or rethrow.
+
+has_stmt(B) :-
+  cs:parent(Child, B, _, _),
+  cs:node(Child, Kind, _, _, _),
+  Kind != "comment".
+found(File, Line) :-
+  cs:file(File),
+  cs:node(C, "catch_clause", Line, _, _),
+  cs:parent(Body, C, "body", _),
+  cs:node(Body, "block", _, _, _),
+  !has_stmt(Body).
 found(File, Line)

@@ -1,6 +1,9 @@
-% No `#nullable disable`: annotate the code.
-%
-% dotnet/skills migrate-nullable-references: "Avoid disabling nullability except around
-% unavoidable legacy code, scoped as narrowly as possible."
-found(File, Line) :- cs:syntax(N, _, nullable, File, Line), cs:syntax_part(N, directive, _, Directive, _), contains(Directive, "disable").
+% `#nullable disable` turns off nullable reference checking for the file or region. Fix
+% the annotations instead of turning the checker off.
+
+found(File, Line) :-
+  cs:file(File),
+  cs:node(N, "preproc_nullable", Line, _, _),
+  cs:text(N, Directive),
+  contains(Directive, "disable").
 found(File, Line)

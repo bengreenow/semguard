@@ -1,7 +1,11 @@
-% No `#pragma warning disable`: fix the warning.
-%
-% Slopwatch SW002: "Warning suppression (`#pragma warning disable`, `SuppressMessage`)".
-% dotnet/skills: "Fix the design or add attributes rather than suppressing with `!` or
-% `#pragma warning disable`."
-found(File, Line) :- cs:syntax(P, _, pragma, File, Line), cs:syntax_part(P, directive, _, Directive, _), contains(Directive, "warning disable").
+% `#pragma warning disable` silences compiler and analyzer warnings across whole regions.
+% Fix the warning instead of suppressing it.
+
+found(File, Line) :-
+  cs:file(File),
+  cs:node(P, "preproc_pragma", Line, _, _),
+  cs:parent(W, P, _, _),
+  cs:node(W, "warning", _, _, _),
+  cs:parent(D, P, _, _),
+  cs:node(D, "disable", _, _, _).
 found(File, Line)

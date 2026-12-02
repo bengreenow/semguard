@@ -1,6 +1,9 @@
-% Lock a private object, not `this`.
-%
-% Anyone holding a reference can take the same lock. Microsoft's lock statement
-% guidance: "Avoid using ... `this` ... as lock objects".
-found(File, Line) :- cs:syntax_part(L, expression, _, "this", _), cs:syntax(L, _, lock, File, Line).
+% `lock (this)` shares a monitor with any external caller that holds the instance, inviting
+% deadlocks. Lock on a private `readonly object` field (or `System.Threading.Lock`).
+
+found(File, Line) :-
+  cs:file(File),
+  cs:node(L, "lock_statement", Line, _, _),
+  cs:parent(E, L, _, _),
+  cs:node(E, "this", _, _, _).
 found(File, Line)

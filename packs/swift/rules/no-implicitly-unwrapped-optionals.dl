@@ -1,7 +1,19 @@
-% No `T!` properties but outlets: make it optional, or set it in `init`.
-%
-% SwiftLint's `implicitly_unwrapped_optional`. An `@IBOutlet` is the one place Swift
-% needs it.
+% Implicitly unwrapped optionals (`Type!`) defer force-unwrapping to every use. Use a regular
+% optional (`Type?`) or initialize the value in `init`. `@IBOutlet` is allowed.
+
 outlet(S) :- swift:modifier(S, M), startsWith(M, "@IBOutlet").
-found(S, File, Line) :- swift:syntax(T, S, type_annotation, File, Line), swift:syntax_part(T, type, _, Type, _), endsWith(Type, "!"), !outlet(S), !swift_test(S).
+iuo(T) :-
+  swift:node(T, "type_annotation", _, _, _),
+  swift:parent(Bang, T, "type", _),
+  swift:node(Bang, "!", _, _, _).
+up(T, T) :- iuo(T).
+up(T, P) :- up(T, M), swift:parent(M, P, _, _), !swift:decl_node(_, M).
+found(S, File, Line) :-
+  swift:file(File),
+  iuo(T),
+  swift:node(T, "type_annotation", Line, _, _),
+  up(T, D),
+  swift:decl_node(S, D),
+  !outlet(S),
+  !swift_test(S).
 found(S, File, Line)

@@ -1,6 +1,12 @@
-% No `try!` outside tests: `try` and `throws`, or `do`/`catch`.
-%
-% twostraws' SwiftUI Pro: "Avoid force unwraps (`!`) and force `try`". SwiftLint's
-% `force_try`.
-found(S, File, Line) :- swift:syntax_part(T, operator, _, "try!", _), swift:syntax(T, S, try, File, Line), !swift_test(S).
+% Force try (`try!`) traps on any thrown error. Propagate with `try` or handle with `do`/`catch`.
+
+up(T, T) :- swift:node(T, "try_operator", _, _, _), swift:text(T, "try!").
+up(T, P) :- up(T, M), swift:parent(M, P, _, _), !swift:decl_node(_, M).
+found(S, File, Line) :-
+  swift:file(File),
+  swift:node(T, "try_operator", Line, _, _),
+  swift:text(T, "try!"),
+  up(T, D),
+  swift:decl_node(S, D),
+  !swift_test(S).
 found(S, File, Line)

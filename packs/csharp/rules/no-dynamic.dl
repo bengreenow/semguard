@@ -1,6 +1,15 @@
-% No `dynamic`: give the value a type.
-%
-% It turns the compiler off for every use. Aaronontheweb's csharp-coding-standards:
-% "Avoid Reflection-Based Metaprogramming".
-found(File, Line) :- cs:syntax_part(T, name, _, "dynamic", _), cs:syntax(T, _, type_name, File, Line).
+% `dynamic` turns compile-time type errors into runtime binder exceptions. Use a concrete
+% type, interface, or generic.
+
+type_field("type"). type_field("returns").
+type_parent("type_argument_list"). type_parent("base_list"). type_parent("type_parameter_constraint").
+type_cast("as_expression"). type_cast("is_expression").
+is_type_pos(T) :- cs:parent(T, _, Field, _), type_field(Field).
+is_type_pos(T) :- cs:parent(T, P, _, _), cs:node(P, Kind, _, _, _), type_parent(Kind).
+is_type_pos(T) :- cs:parent(T, P, "right", _), cs:node(P, Kind, _, _, _), type_cast(Kind).
+found(File, Line) :-
+  cs:file(File),
+  cs:node(T, "identifier", Line, _, _),
+  cs:text(T, "dynamic"),
+  is_type_pos(T).
 found(File, Line)
