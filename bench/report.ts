@@ -25,7 +25,7 @@ interface Results {
   schemaVersion: number;
   generatedAt: string;
   label: string;
-  anvil: { commit: string; dirty: boolean };
+  semguard: { commit: string; dirty: boolean };
   machine: { cpu: string; cores: number };
   points: { target: string; scenario: string; loadAvg?: number[]; runs: Run[]; serverRssBytes?: number | null }[];
 }
@@ -82,7 +82,7 @@ for (const path of process.argv.slice(2)) {
   }
   const runs = results.points[0]?.runs.length ?? 0;
   console.log(
-    `### ${results.label}: ${basename(path)}\n\nanvil ${results.anvil.commit.slice(0, 7)}${results.anvil.dirty ? " (dirty)" : ""}, ` +
+    `### ${results.label}: ${basename(path)}\n\nsemguard ${results.semguard.commit.slice(0, 7)}${results.semguard.dirty ? " (dirty)" : ""}, ` +
       `${results.machine.cpu} (${results.machine.cores} cores), ${runs} runs per point.\n`,
   );
   console.log(`${table(results)}\n`);

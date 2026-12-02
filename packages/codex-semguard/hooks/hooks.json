@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${SEMGUARD_BIN:-semguard} hook codex",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${SEMGUARD_BIN:-semguard} hook codex",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

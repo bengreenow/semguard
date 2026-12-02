@@ -1,5 +1,5 @@
-// anvil-server report freshness and watcher settling protocol
-// (crates/anvil-server/src/projects.rs, RFD0002).
+// semguard-server report freshness and watcher settling protocol
+// (crates/semguard-server/src/projects.rs, RFD0002).
 //
 // Models:
 // - Disk state: source file version (`src_ver`) and config/rules version (`cfg_ver`).
@@ -76,13 +76,13 @@ impl State {
         Self { ..self, src_ver: self.src_ver + 1, fs_pending: true }
     }
 
-    // An editor or agent modifies `anvil.toml` or a `.dl` rule.
+    // An editor or agent modifies `semguard.toml` or a `.dl` rule.
     action edit_config(self) -> State {
         require self.cfg_ver < MAX_VER;
         Self { ..self, cfg_ver: self.cfg_ver + 1, fs_pending: true }
     }
 
-    // A client invokes `anvil check`, recording the disk versions visible at call time.
+    // A client invokes `semguard check`, recording the disk versions visible at call time.
     action client_ask(self, c: Client) -> State {
         require self.clients[c] == Idle;
         Self {
@@ -342,7 +342,7 @@ model liveness {
     terminal = State::is_done;
 }
 
-// Bug model 1: forgetting `opened.holds()` returns a stale report after editing anvil.toml.
+// Bug model 1: forgetting `opened.holds()` returns a stale report after editing semguard.toml.
 model bug_skip_opened_check {
     ..fixed;
     const CHECK_OPENED = false;

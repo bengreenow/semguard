@@ -68,233 +68,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "anvil"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-check",
- "anvil-graph",
- "anvil-lang-ts",
- "anvil-server",
- "clap",
- "datafox",
- "protobuf",
- "rmcp",
- "rquickjs",
- "scip",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "anvil-cache"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "ignore",
- "postcard",
- "rayon",
- "rustc-hash",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "anvil-check"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "anvil-lang",
- "anvil-lang-csharp",
- "anvil-lang-go",
- "anvil-lang-java",
- "anvil-lang-python",
- "anvil-lang-rust",
- "anvil-lang-swift",
- "anvil-lang-ts",
- "anvil-scip",
- "datafox",
- "globset",
- "postcard",
- "rayon",
- "rustc-hash",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "anvil-fsevents"
-version = "0.1.0"
-dependencies = [
- "tempfile",
-]
-
-[[package]]
-name = "anvil-graph"
-version = "0.1.0"
-dependencies = [
- "rustc-hash",
- "serde",
-]
-
-[[package]]
-name = "anvil-lang"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "datafox",
- "memchr",
- "rayon",
- "rustc-hash",
- "serde",
- "streaming-iterator",
- "tree-sitter",
- "tree-sitter-java",
-]
-
-[[package]]
-name = "anvil-lang-csharp"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "anvil-lang",
- "rustc-hash",
- "tempfile",
- "tree-sitter",
- "tree-sitter-c-sharp",
-]
-
-[[package]]
-name = "anvil-lang-go"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "anvil-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-go",
-]
-
-[[package]]
-name = "anvil-lang-java"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "anvil-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-java",
-]
-
-[[package]]
-name = "anvil-lang-python"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "anvil-lang",
- "datafox",
- "ruff_python_ast",
- "ruff_python_parser",
- "ruff_text_size",
- "rustc-hash",
- "tempfile",
-]
-
-[[package]]
-name = "anvil-lang-rust"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "datafox",
- "glob",
- "postcard",
- "proc-macro2",
- "quote",
- "rayon",
- "rustc-hash",
- "serde",
- "syn 2.0.119",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "anvil-lang-swift"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "anvil-lang",
- "rustc-hash",
- "tempfile",
- "tree-sitter",
- "tree-sitter-swift",
-]
-
-[[package]]
-name = "anvil-lang-ts"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-graph",
- "ignore",
- "oxc_allocator",
- "oxc_ast",
- "oxc_ast_visit",
- "oxc_parser",
- "oxc_resolver",
- "oxc_semantic",
- "oxc_span",
- "oxc_syntax",
- "rayon",
- "rustc-hash",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "anvil-scip"
-version = "0.1.0"
-dependencies = [
- "anvil-graph",
- "protobuf",
- "scip",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "anvil-server"
-version = "0.1.0"
-dependencies = [
- "anvil-cache",
- "anvil-check",
- "anvil-fsevents",
- "notify",
- "rustc-hash",
- "serde",
- "serde_json",
- "socket2",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "ar_archive_writer"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -631,8 +404,9 @@ dependencies = [
 
 [[package]]
 name = "datafox"
-version = "0.2.0"
-source = "git+https://github.com/leostera/datafox?rev=ba4ff2e#ba4ff2e9c22c5cd140514f23e093596ca6fa20db"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ed9dbb05e0b7f1da77061f7bcded6109eacb633d4ae9e72ecb9658b003df36f"
 dependencies = [
  "async-trait",
  "hashbrown 0.15.5",
@@ -2228,6 +2002,233 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813"
 
 [[package]]
+name = "semguard"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "datafox",
+ "protobuf",
+ "rmcp",
+ "rquickjs",
+ "scip",
+ "semguard-cache",
+ "semguard-check",
+ "semguard-graph",
+ "semguard-lang-ts",
+ "semguard-server",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "semguard-cache"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "ignore",
+ "postcard",
+ "rayon",
+ "rustc-hash",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "semguard-check"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "globset",
+ "postcard",
+ "rayon",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "semguard-lang-csharp",
+ "semguard-lang-go",
+ "semguard-lang-java",
+ "semguard-lang-python",
+ "semguard-lang-rust",
+ "semguard-lang-swift",
+ "semguard-lang-ts",
+ "semguard-scip",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "semguard-fsevents"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
+name = "semguard-graph"
+version = "0.1.0"
+dependencies = [
+ "rustc-hash",
+ "serde",
+]
+
+[[package]]
+name = "semguard-lang"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "memchr",
+ "rayon",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "serde",
+ "streaming-iterator",
+ "tree-sitter",
+ "tree-sitter-java",
+]
+
+[[package]]
+name = "semguard-lang-csharp"
+version = "0.1.0"
+dependencies = [
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-c-sharp",
+]
+
+[[package]]
+name = "semguard-lang-go"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-go",
+]
+
+[[package]]
+name = "semguard-lang-java"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-java",
+]
+
+[[package]]
+name = "semguard-lang-python"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "ruff_python_ast",
+ "ruff_python_parser",
+ "ruff_text_size",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+]
+
+[[package]]
+name = "semguard-lang-rust"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "glob",
+ "postcard",
+ "proc-macro2",
+ "quote",
+ "rayon",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "serde",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "semguard-lang-swift"
+version = "0.1.0"
+dependencies = [
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-swift",
+]
+
+[[package]]
+name = "semguard-lang-ts"
+version = "0.1.0"
+dependencies = [
+ "ignore",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_resolver",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_syntax",
+ "rayon",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-graph",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "semguard-scip"
+version = "0.1.0"
+dependencies = [
+ "protobuf",
+ "scip",
+ "semguard-graph",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "semguard-server"
+version = "0.1.0"
+dependencies = [
+ "notify",
+ "rustc-hash",
+ "semguard-cache",
+ "semguard-check",
+ "semguard-fsevents",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2306,9 +2307,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures",

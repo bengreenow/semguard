@@ -1,61 +1,206 @@
-# A tag `v<version>` builds anvil for each platform setup-anvil installs on, and
-# publishes the archives, with their SHA-256, as that tag's release.
+# A tag `v<version>` builds semguard for every supported platform, smoke-tests each
+# native binary, publishes archives + SHA-256 checksums to GitHub Releases, and stages
+# (and publishes, when NPM_TOKEN is set) the npm packages (`semguard`, platform
+# binaries, `opencode-semguard`, `pi-semguard`).
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stage/publish (defaults to Cargo.toml workspace version)"
+        required: false
+        type: string
+      publish_npm:
+        description: "Publish staged packages to npm (requires NPM_TOKEN secret)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { target: aarch64-apple-darwin, os: macos-15 }
-          - { target: x86_64-apple-darwin, os: macos-15 }
-    runs-on: ${{ matrix.os }}
+          - os: macos-15
+            target: aarch64-apple-darwin
+            bin: semguard
+            archive: tar.gz
+          - os: macos-15
+            target: x86_64-apple-darwin
+            bin: semguard
+            archive: tar.gz
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            bin: semguard
+            archive: tar.gz
+            musl: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            bin: semguard
+            archive: tar.gz
+            musl: true
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: semguard.exe
+            archive: zip
+
     steps:
       - uses: actions/checkout@v5
+
       - name: The tag is the crate's version
+        if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
           [ "$GITHUB_REF_NAME" = "v$version" ] ||
             { echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
-      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-      - run: cargo build --release --locked -p anvil --target ${{ matrix.target }}
-      - name: Package
+
+      - name: Install musl tools
+        if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build semguard
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+        run: cargo build --release --locked -p semguard --target ${{ matrix.target }}
+
+      - name: Smoke test native binary
+        if: matrix.target != 'x86_64-apple-darwin'
         shell: bash
         run: |
-          name="anvil-${{ matrix.target }}"
-          mkdir "$name"
-          cp "target/${{ matrix.target }}/release/anvil" README.md "$name/"
-          tar -czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+          "./target/${{ matrix.target }}/release/${{ matrix.bin }}" --version
+          "./target/${{ matrix.target }}/release/${{ matrix.bin }}" check --no-cache --no-server --root .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Stage npm package & release archive
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+          VERSION_ARGS=()
+          if [ -n "$VERSION" ]; then
+            VERSION_ARGS=(--version "$VERSION")
+          fi
+          node npm/scripts/stage.mjs \
+            --target "${{ matrix.target }}" \
+            --binary "target/${{ matrix.target }}/release/${{ matrix.bin }}" \
+            --out dist/npm \
+            "${VERSION_ARGS[@]}"
+
+          name="semguard-${{ matrix.target }}"
+          mkdir -p "dist/release" "$name"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" README.md LICENSE "$name/"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            7z a "dist/release/$name.zip" "$name"
+            (cd dist/release && sha256sum "$name.zip" > "$name.zip.sha256")
+          else
+            tar -czf "dist/release/$name.tar.gz" "$name"
+            (cd dist/release && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.target }}
-          path: anvil-${{ matrix.target }}.tar.gz*
+          name: npm-${{ matrix.target }}
+          path: dist/npm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/release
 
   publish:
+    name: Publish GitHub Release & npm
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
       - uses: actions/download-artifact@v4
         with:
-          path: dist
+          pattern: npm-*
+          path: dist/npm
           merge-multiple: true
-      - env:
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist/release
+          merge-multiple: true
+
+      - name: Stage main semguard & plugin npm packages
+        run: |
+          chmod 0755 dist/npm/semguard-darwin-arm64/bin/semguard \
+                     dist/npm/semguard-darwin-x64/bin/semguard \
+                     dist/npm/semguard-linux-x64/bin/semguard \
+                     dist/npm/semguard-linux-arm64/bin/semguard
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+          VERSION_ARGS=()
+          if [ -n "$VERSION" ]; then
+            VERSION_ARGS=(--version "$VERSION")
+          fi
+          node npm/scripts/stage.mjs --main --out dist/npm "${VERSION_ARGS[@]}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-all
+          path: dist/npm
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          cd dist/release
+          sha256sum semguard-*.tar.gz semguard-*.zip > SHA256SUMS.txt
+          gh release create "${GITHUB_REF_NAME}" * \
+            --repo "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag
+
+      - name: Publish packages to npm
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN secret not set; skipping npm publish (download npm-all artifact to publish locally)."
+            exit 0
+          fi
+          for dir in dist/npm/semguard-*; do
+            (cd "$dir" && npm publish --access public --provenance)
+          done
+          (cd dist/npm/semguard && npm publish --access public --provenance)
+          (cd dist/npm/opencode-semguard && npm publish --access public --provenance)
+          (cd dist/npm/pi-semguard && npm publish --access public --provenance)

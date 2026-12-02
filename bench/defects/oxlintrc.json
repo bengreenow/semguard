@@ -11,9 +11,9 @@
   },
   "overrides": [
     {
-      "files": ["**/anvil-core.ts"],
+      "files": ["**/semguard-core.ts"],
       "rules": {
-        "no-restricted-imports": ["error", { "patterns": [{ "group": ["./anvil-http*"], "message": "The core doesn't depend on the handlers." }] }]
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["./semguard-http*"], "message": "The core doesn't depend on the handlers." }] }]
       }
     }
   ]

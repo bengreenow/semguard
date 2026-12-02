@@ -1,6 +1,6 @@
-name: setup-anvil
+name: setup-semguard
 description: >-
-  Install anvil, which checks a project's rules (Datalog over its program graph and
+  Install semguard, which checks a project's rules (Datalog over its program graph and
   syntax), and check the project: each new violation is an annotation on its line, and
   those in the project's baseline don't fail it.
 author: leostera
@@ -10,23 +10,23 @@ branding:
 
 inputs:
   version:
-    description: A release tag of anvil (`v0.1.0`), or `latest`.
+    description: A release tag of semguard (`v0.1.0`), or `latest`.
     default: latest
   cache:
     description: >-
-      Keep anvil's home (each file's facts) between runs with actions/cache, so a check
+      Keep semguard's home (each file's facts) between runs with actions/cache, so a check
       reads only the files that changed.
     default: "true"
   token:
-    description: A token that can read anvil's releases.
+    description: A token that can read semguard's releases.
     default: ${{ github.token }}
   check:
     description: >-
-      Run `anvil check --format github` after installing it. `false` only installs, for
+      Run `semguard check --format github` after installing it. `false` only installs, for
       steps of your own.
     default: "true"
   args:
-    description: More arguments to `anvil check`, such as `--root crates/app`.
+    description: More arguments to `semguard check`, such as `--root crates/app`.
     default: ""
   working-directory:
     description: Where to run the check.
@@ -34,10 +34,10 @@ inputs:
 
 outputs:
   version:
-    description: The version installed, as `anvil --version` says it.
+    description: The version installed, as `semguard --version` says it.
     value: ${{ steps.install.outputs.version }}
   path:
-    description: Where `anvil` is.
+    description: Where `semguard` is.
     value: ${{ steps.install.outputs.path }}
 
 runs:
@@ -47,39 +47,39 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
-        ANVIL_VERSION: ${{ inputs.version }}
-        ANVIL_INSTALL_DIR: ${{ runner.temp }}/anvil/bin
+        SEMGUARD_VERSION: ${{ inputs.version }}
+        SEMGUARD_INSTALL_DIR: ${{ runner.temp }}/semguard/bin
       run: |
         "$GITHUB_ACTION_PATH/scripts/install.sh"
-        echo "$ANVIL_INSTALL_DIR" >> "$GITHUB_PATH"
-        echo "ANVIL_HOME=$RUNNER_TEMP/anvil/home" >> "$GITHUB_ENV"
-        version="$("$ANVIL_INSTALL_DIR/anvil" --version | cut -d ' ' -f 2)"
+        echo "$SEMGUARD_INSTALL_DIR" >> "$GITHUB_PATH"
+        echo "SEMGUARD_HOME=$RUNNER_TEMP/semguard/home" >> "$GITHUB_ENV"
+        version="$("$SEMGUARD_INSTALL_DIR/semguard" --version | cut -d ' ' -f 2)"
         echo "version=$version" >> "$GITHUB_OUTPUT"
-        echo "path=$ANVIL_INSTALL_DIR/anvil" >> "$GITHUB_OUTPUT"
+        echo "path=$SEMGUARD_INSTALL_DIR/semguard" >> "$GITHUB_OUTPUT"
     # Installing only: the cache is saved when the job ends, with what its steps computed.
     - if: inputs.cache == 'true' && inputs.check != 'true'
       uses: actions/cache@v4
       with:
-        path: ${{ runner.temp }}/anvil/home
+        path: ${{ runner.temp }}/semguard/home
         # A run saves what it computed under its commit; the next restores the newest.
-        key: anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
+        key: semguard-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
         restore-keys: |
-          anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-
+          semguard-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-
     # Checking: the cache is saved after the check even if it fails, which is when the
     # next run, after a fix, needs it.
     - if: inputs.cache == 'true' && inputs.check == 'true'
       uses: actions/cache/restore@v4
       with:
-        path: ${{ runner.temp }}/anvil/home
-        key: anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
+        path: ${{ runner.temp }}/semguard/home
+        key: semguard-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
         restore-keys: |
-          anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-
+          semguard-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-
     - id: check
       if: inputs.check == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        ANVIL_ARGS: ${{ inputs.args }}
+        SEMGUARD_ARGS: ${{ inputs.args }}
       run: |
         status=0
         "$GITHUB_ACTION_PATH/scripts/check.sh" || status=$?
@@ -87,8 +87,8 @@ runs:
     - if: always() && inputs.cache == 'true' && inputs.check == 'true' && steps.install.outcome == 'success'
       uses: actions/cache/save@v4
       with:
-        path: ${{ runner.temp }}/anvil/home
-        key: anvil-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
+        path: ${{ runner.temp }}/semguard/home
+        key: semguard-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ github.sha }}
     - if: inputs.check == 'true' && steps.check.outputs.status != '0'
       shell: bash
       run: exit ${{ steps.check.outputs.status }}

@@ -14,11 +14,11 @@
   },
   "overrides": [
     {
-      "includes": ["**/anvil-core.ts"],
+      "includes": ["**/semguard-core.ts"],
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": { "level": "error", "options": { "paths": { "./anvil-http.js": "The core doesn't depend on the handlers." } } }
+            "noRestrictedImports": { "level": "error", "options": { "paths": { "./semguard-http.js": "The core doesn't depend on the handlers." } } }
           }
         }
       }

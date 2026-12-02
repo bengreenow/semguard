@@ -1,7 +1,7 @@
 % A file is at most 2,000 lines.
 %
 % deslop-please's long-file: "Past 2,000, a file holds parts that want files of their
-% own." desloppify: large files. anvil sees where declarations start: a file is long
+% own." desloppify: large files. semguard sees where declarations start: a file is long
 % where its first declaration past line 2,000 starts.
 first_late(File, min(Line)) :- defined_at(_, File, Line), Line > 2000.
 first_late(File, Line)

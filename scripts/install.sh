@@ -1,21 +1,21 @@
 #!/bin/sh
-# Installs anvil from a GitHub release, checking its SHA-256.
+# Installs semguard from a GitHub release, checking its SHA-256.
 #
 #   install.sh [VERSION] [DIR]
 #
-# VERSION is a release tag (`v0.1.0`) or `latest` (the default); DIR is where `anvil`
-# goes (default `~/.local/bin`). `ANVIL_VERSION`, `ANVIL_INSTALL_DIR` and `ANVIL_REPO`
+# VERSION is a release tag (`v0.1.0`) or `latest` (the default); DIR is where `semguard`
+# goes (default `~/.local/bin`). `SEMGUARD_VERSION`, `SEMGUARD_INSTALL_DIR` and `SEMGUARD_REPO`
 # say the same. With `gh` and a token (`GH_TOKEN`), the release is downloaded through
 # GitHub's API, which a private repository needs; else from its public URL.
 #
-# `ANVIL_DOWNLOAD_URL` replaces `https://github.com/<repo>/releases`: the archives are
+# `SEMGUARD_DOWNLOAD_URL` replaces `https://github.com/<repo>/releases`: the archives are
 # looked for at `<url>/download/<tag>/` (or `<url>/latest/download/`), as GitHub has them.
 
 set -eu
 
-repo="${ANVIL_REPO:-leostera/anvil}"
-version="${1:-${ANVIL_VERSION:-latest}}"
-dir="${2:-${ANVIL_INSTALL_DIR:-$HOME/.local/bin}}"
+repo="${SEMGUARD_REPO:-leostera/semguard}"
+version="${1:-${SEMGUARD_VERSION:-latest}}"
+dir="${2:-${SEMGUARD_INSTALL_DIR:-$HOME/.local/bin}}"
 
 fail() {
   echo "install.sh: $*" >&2
@@ -25,18 +25,18 @@ fail() {
 os="$(uname -s)"
 arch="$(uname -m)"
 case "$os/$arch" in
-  Linux/x86_64) target=x86_64-unknown-linux-gnu ;;
-  Linux/aarch64 | Linux/arm64) target=aarch64-unknown-linux-gnu ;;
+  Linux/x86_64) target=x86_64-unknown-linux-musl ;;
+  Linux/aarch64 | Linux/arm64) target=aarch64-unknown-linux-musl ;;
   Darwin/arm64) target=aarch64-apple-darwin ;;
   Darwin/x86_64) target=x86_64-apple-darwin ;;
-  *) fail "anvil has no release for $os on $arch: build it with \`cargo install --git https://github.com/$repo anvil\`" ;;
+  *) fail "semguard has no release for $os on $arch: build it with \`cargo install semguard\`" ;;
 esac
 
-archive="anvil-$target.tar.gz"
+archive="semguard-$target.tar.gz"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
 
-if [ -z "${ANVIL_DOWNLOAD_URL:-}" ] && command -v gh >/dev/null 2>&1 && [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]; then
+if [ -z "${SEMGUARD_DOWNLOAD_URL:-}" ] && command -v gh >/dev/null 2>&1 && [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]; then
   # `gh release download` takes no tag for the latest release.
   tag=""
   [ "$version" = latest ] || tag="$version"
@@ -45,7 +45,7 @@ if [ -z "${ANVIL_DOWNLOAD_URL:-}" ] && command -v gh >/dev/null 2>&1 && [ -n "${
     --pattern "$archive" --pattern "$archive.sha256" ||
     fail "no $archive in release ${tag:-latest} of $repo"
 else
-  base="${ANVIL_DOWNLOAD_URL:-https://github.com/$repo/releases}"
+  base="${SEMGUARD_DOWNLOAD_URL:-https://github.com/$repo/releases}"
   if [ "$version" = latest ]; then
     url="$base/latest/download"
   else
@@ -68,5 +68,5 @@ fi
 
 tar -xzf "$work/$archive" -C "$work"
 mkdir -p "$dir"
-install -m 0755 "$work/anvil-$target/anvil" "$dir/anvil"
-echo "Installed $("$dir/anvil" --version) to $dir/anvil"
+install -m 0755 "$work/semguard-$target/semguard" "$dir/semguard"
+echo "Installed $("$dir/semguard" --version) to $dir/semguard"

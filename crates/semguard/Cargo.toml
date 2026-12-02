@@ -1,0 +1,38 @@
+[package]
+name = "semguard"
+description = "Keep your program's shape: rules over its graph, checked on every change."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["lang-go", "lang-java"]
+# Each language read with its tree-sitter grammar (RFD0016): `cargo install
+# --no-default-features --features lang-go` builds an semguard with only the ones named.
+lang-go = ["semguard-check/lang-go"]
+lang-java = ["semguard-check/lang-java"]
+
+[dependencies]
+semguard-cache.workspace = true
+semguard-check.workspace = true
+datafox.workspace = true
+semguard-graph.workspace = true
+semguard-server.workspace = true
+semguard-lang-ts.workspace = true
+clap.workspace = true
+rmcp.workspace = true
+rquickjs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-std", "macros"] }
+
+[dev-dependencies]
+protobuf.workspace = true
+scip.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

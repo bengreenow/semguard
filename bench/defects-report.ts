@@ -20,7 +20,7 @@ const BENCH = dirname(new URL(import.meta.url).pathname);
 
 /** Each tool as the tables name it, in the order they list them. */
 const TOOLS: Record<string, string> = {
-  anvil: "anvil",
+  semguard: "semguard",
   clippy: "clippy",
   eslint: "ESLint",
   oxlint: "oxlint",
@@ -45,10 +45,10 @@ const CATEGORIES: { category: Category; check: string; example: string }[] = [
 /**
  * How each tool was configured for the `layer` defects, where it wasn't its own rule
  * (bench/defects.ts): the others match a file's path and an import's text, or a regular
- * expression; anvil matches what names resolve to.
+ * expression; semguard matches what names resolve to.
  */
 const LAYER_HOW: Record<string, string> = {
-  anvil: "a project rule",
+  semguard: "a project rule",
   eslint: "by path",
   oxlint: "by path",
   biome: "by path",
@@ -65,7 +65,7 @@ const no = (how?: string) => ({ cell: "no" as const, how });
  * What a rule of each tool can see, which the benchmark doesn't measure: from each tool's
  * documentation, `--help` and rule list at the versions the benchmark ran.
  *
- * - anvil: its relations (`anvil facts`); types are as written (`ts:type`,
+ * - semguard: its relations (`semguard facts`); types are as written (`ts:type`,
  *   `ts:binding_type`, parameters), and Rust's method calls by rust-analyzer's types
  *   (`rust:method_target`). It has no control-flow graph and fixes nothing.
  * - clippy: rustc's types, MIR, name resolution and `--fix`, a crate at a time.
@@ -87,7 +87,7 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
     check: "Types",
     example: "what `x.save()` calls; an unawaited promise",
     cells: {
-      anvil: some("as written; Rust's inferred, by rust-analyzer"),
+      semguard: some("as written; Rust's inferred, by rust-analyzer"),
       clippy: yes("rustc's"),
       eslint: yes("typescript-eslint"),
       oxlint: yes("--type-aware"),
@@ -100,7 +100,7 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
     check: "Control flow",
     example: "unreachable code; a path that doesn't return",
     cells: {
-      anvil: no("nesting and order only"),
+      semguard: no("nesting and order only"),
       clippy: yes("MIR"),
       eslint: yes("code paths"),
       oxlint: yes(),
@@ -113,7 +113,7 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
     check: "Imports and exports, resolved",
     example: "what `import { x } from './a'` names",
     cells: {
-      anvil: yes("to files and symbols"),
+      semguard: yes("to files and symbols"),
       clippy: yes("rustc's"),
       eslint: yes("import-x"),
       oxlint: yes("import plugin"),
@@ -126,7 +126,7 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
     check: "Rules over many files",
     example: "unused exports; a layer; a cycle",
     cells: {
-      anvil: yes("any, whole program"),
+      semguard: yes("any, whole program"),
       clippy: some("a crate at a time"),
       eslint: some("import-x's rules"),
       oxlint: some("import plugin's"),
@@ -138,18 +138,18 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
   {
     check: "The call graph, transitively",
     example: "nothing a handler calls reads the clock",
-    cells: { anvil: yes(), clippy: no(), eslint: no(), oxlint: no(), biome: no(), swiftlint: no(), ruff: no() },
+    cells: { semguard: yes(), clippy: no(), eslint: no(), oxlint: no(), biome: no(), swiftlint: no(), ruff: no() },
   },
   {
     check: "One rule for every language",
     example: "no module cycles, in every language",
-    cells: { anvil: yes("all it reads"), clippy: no("one"), eslint: no("one"), oxlint: no("one"), biome: no("one"), swiftlint: no("one"), ruff: no("one") },
+    cells: { semguard: yes("all it reads"), clippy: no("one"), eslint: no("one"), oxlint: no("one"), biome: no("one"), swiftlint: no("one"), ruff: no("one") },
   },
   {
     check: "Only what a change introduced",
     example: "no new callers of `legacy`",
     cells: {
-      anvil: some("baseline file"),
+      semguard: some("baseline file"),
       clippy: no(),
       eslint: some("suppressions file"),
       oxlint: no(),
@@ -162,7 +162,7 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
     check: "A rule of your own",
     example: "in your repo, checked with the rest",
     cells: {
-      anvil: yes("Datalog, whole program"),
+      semguard: yes("Datalog, whole program"),
       clippy: no(),
       eslint: some("JS plugin, per file"),
       oxlint: some("JS plugin, per file"),
@@ -174,7 +174,7 @@ const SEES: { check: string; example: string; cells: Seen }[] = [
   {
     check: "Fixes what it finds",
     example: "`--fix`",
-    cells: { anvil: no(), clippy: yes(), eslint: yes(), oxlint: yes(), biome: yes(), swiftlint: yes(), ruff: yes() },
+    cells: { semguard: no(), clippy: yes(), eslint: yes(), oxlint: yes(), biome: yes(), swiftlint: yes(), ruff: yes() },
   },
 ];
 
@@ -197,7 +197,7 @@ type Cell = "yes" | "some" | "no" | "missed" | "n/a";
 
 /** What a reader of the capability table needs to read it right. */
 const NOTES = [
-  "The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to.",
+  "The linters keep a layer by path: a file glob and the text of an import, or a regex. semguard's rule is about what the names resolve to.",
 ];
 
 interface Capability {
@@ -304,7 +304,7 @@ function provenanceOf(results: Results[], sources: string[]): Provenance {
 
 /**
  * The README's tables: how fast, then what each tool sees. The README is for people
- * deciding to use anvil, so it says where the numbers come from in a line and links no raw
+ * deciding to use semguard, so it says where the numbers come from in a line and links no raw
  * data; the harness and the results are in `bench/`.
  */
 function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
@@ -313,7 +313,7 @@ function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
     `| ${c.check} | ${c.example} | ${tools.map((t) => [MARK[c.cells[t]!.cell], c.cells[t]!.how].filter(Boolean).join(", ")).join(" | ")} |`;
   const others = (times: Record<string, number>) =>
     Object.entries(times)
-      .filter(([t]) => t !== "anvil")
+      .filter(([t]) => t !== "semguard")
       .map(([t, ms]) => `${TOOLS[t]} ${seconds(ms)}`)
       .join(", ");
   const lines = [
@@ -321,11 +321,11 @@ function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
     "",
     "The time from an edit to the report, with the whole project checked by each tool's rules for the defects planted below, its import-cycle rule too if it has one.",
     "",
-    "| project | files | anvil | its language's linters |",
+    "| project | files | semguard | its language's linters |",
     "| --- | --: | --: | --- |",
     ...speed.map(
       (s) =>
-        `| ${s.target} (${LANGUAGES[s.language]}) | ${s.files?.toLocaleString("en-US") ?? ""} | ${s.warm.anvil ? seconds(s.warm.anvil) : ""} | ${others(s.warm)} |`,
+        `| ${s.target} (${LANGUAGES[s.language]}) | ${s.files?.toLocaleString("en-US") ?? ""} | ${s.warm.semguard ? seconds(s.warm.semguard) : ""} | ${others(s.warm)} |`,
     ),
     "",
     `Medians of ${p.runs} runs on an ${p.machine.cpu}, ${p.generatedAt.slice(0, 10)}.`,

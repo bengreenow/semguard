@@ -1,0 +1,17 @@
+% `semguard_server`'s modules stay in their layers.
+%
+% The wire (`jsonrpc`, `protocol`) and what's under it know nothing of the
+% server that answers or the client that asks, and neither of those knows
+% the other. Method calls are left out, as `dep` leaves them out: they're
+% resolved by name alone.
+layer("semguard_server::build", 0).
+layer("semguard_server::lock", 0).
+layer("semguard_server::log", 0).
+layer("semguard_server::jsonrpc", 0).
+layer("semguard_server::protocol", 1).
+layer("semguard_server::projects", 2).
+layer("semguard_server::server", 3).
+layer("semguard_server::client", 3).
+in_layer(S, M, L) :- layer(M, L), within(S, M).
+ref(From, To, Kind, File, Line), Kind != method, in_layer(From, A, Low),
+in_layer(To, B, High), A != B, High >= Low

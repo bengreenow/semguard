@@ -2,7 +2,7 @@
 """Where one build's edit turn goes, stage by stage, on each project turns.py names
 (RFD0021, RFD0022).
 
-    python3 bench/stages.py --anvil <anvil> --targets <dir> [--turns 7] [--label L]
+    python3 bench/stages.py --semguard <semguard> --targets <dir> [--turns 7] [--label L]
         [--only name,...]
 
 For each target, on its own copy (an APFS clone) and through a warm server of its own,
@@ -28,24 +28,24 @@ import time
 
 import turns
 
-# anvil trusts a file's stat once the file is older than its racy window (2 s), and a
+# semguard trusts a file's stat once the file is older than its racy window (2 s), and a
 # copy's files are new.
 RACY_WINDOW_S = 2.5
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--anvil", required=True)
+    parser.add_argument("--semguard", required=True)
     parser.add_argument("--targets", required=True)
     parser.add_argument("--turns", type=int, default=7)
     parser.add_argument("--label", default="stages")
     parser.add_argument("--only", default="")
     parser.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"))
     options = parser.parse_args()
-    anvil = os.path.abspath(options.anvil)
+    semguard = os.path.abspath(options.semguard)
     only = set(filter(None, options.only.split(",")))
-    home = tempfile.mkdtemp(prefix="anvil-stages-")
-    env = dict(os.environ, ANVIL_HOME=home, ANVIL_SERVER="on")
+    home = tempfile.mkdtemp(prefix="semguard-stages-")
+    env = dict(os.environ, SEMGUARD_HOME=home, SEMGUARD_SERVER="on")
     started_at = datetime.datetime.now(datetime.timezone.utc)
     results = {
         "label": options.label,
@@ -55,8 +55,8 @@ def main():
         "load_before": os.getloadavg(),
         "turns": options.turns,
         "build": {
-            "path": anvil.replace(os.path.expanduser("~"), "~"),
-            "version": subprocess.run([anvil, "--version"], capture_output=True, text=True).stdout.strip(),
+            "path": semguard.replace(os.path.expanduser("~"), "~"),
+            "version": subprocess.run([semguard, "--version"], capture_output=True, text=True).stdout.strip(),
         },
         "targets": {},
     }
@@ -75,13 +75,13 @@ def main():
             time.sleep(RACY_WINDOW_S)
             # The first check summarizes every file; the second finds each by its stat.
             for _ in range(2):
-                turns.run(anvil, root, ["check", "--format", "json"], env)
+                turns.run(semguard, root, ["check", "--format", "json"], env)
             comment = turns.COMMENT[os.path.splitext(edited)[1]]
             checked = []
             for at in range(options.turns):
                 with open(os.path.join(root, edited), "a") as file:
-                    file.write(f"\n{comment} anvil stages {at}\n")
-                wall, report, done = turns.run(anvil, root, ["check", "--format", "json"], env)
+                    file.write(f"\n{comment} semguard stages {at}\n")
+                wall, report, done = turns.run(semguard, root, ["check", "--format", "json"], env)
                 if report is None:
                     raise SystemExit(f"{target}: {done.stderr.decode()[-2000:]}")
                 checked.append({
@@ -91,7 +91,7 @@ def main():
                     "answer": (report.get("server") or {}).get("answer"),
                     "files": report["files"],
                 })
-            subprocess.run([anvil, "server", "stop"], cwd=root, env=env, capture_output=True)
+            subprocess.run([semguard, "server", "stop"], cwd=root, env=env, capture_output=True)
 
             stages = {}
             for turn in checked:

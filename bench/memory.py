@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Builds of anvil, run in turns on one project: how much memory each build's server
+"""Builds of semguard, run in turns on one project: how much memory each build's server
 holds after the turns bench/turns.py times (RFD0021).
 
-    python3 bench/memory.py --builds <anvil>,<anvil>... --target <dir> --edit <file>
+    python3 bench/memory.py --builds <semguard>,<semguard>... --target <dir> --edit <file>
         [--rounds 5] [--label L]
 
 For each round, each build in turn (base first, then the other way round) gets its own
-copy of the target (an APFS clone) and its own ANVIL_HOME, and its server is asked for
+copy of the target (an APFS clone) and its own SEMGUARD_HOME, and its server is asked for
 two warm checks, then 9 edit turns, 9 turns that add a function, and 9 reused answers,
 as bench/turns.py asks. Then it records the server's:
 
@@ -42,18 +42,18 @@ def footprint_mib(summary, label):
     return float(found.group(1)) * UNITS[found.group(2)] if found else None
 
 
-def sample(anvil, source, edited):
-    """The memory of `anvil`'s server after a turn's worth of checks on a copy of `source`."""
+def sample(semguard, source, edited):
+    """The memory of `semguard`'s server after a turn's worth of checks on a copy of `source`."""
     # One level under the temporary directory, as turns.py's: a server's socket is in its
     # home, and a socket's path has at most 104 bytes.
-    home = tempfile.mkdtemp(prefix="anvil-memory-")
+    home = tempfile.mkdtemp(prefix="semguard-memory-")
     root = os.path.join(home, "tree")
-    env = dict(os.environ, ANVIL_HOME=os.path.join(home, "anvil"), ANVIL_SERVER="on")
+    env = dict(os.environ, SEMGUARD_HOME=os.path.join(home, "semguard"), SEMGUARD_SERVER="on")
     try:
         subprocess.run(["cp", "-c", "-R", source, root], check=True)
         # Outside the racy window: the server trusts a file's stat only after it.
         time.sleep(2.5)
-        check = lambda: turns.run(anvil, root, ["check", "--format", "json"], env)
+        check = lambda: turns.run(semguard, root, ["check", "--format", "json"], env)
         comment = turns.COMMENT[os.path.splitext(edited)[1]]
         check()
         check()
@@ -66,23 +66,23 @@ def sample(anvil, source, edited):
             check()
         for _ in range(9):
             check()
-        status = subprocess.run([anvil, "server", "status"], cwd=root, env=env, capture_output=True, text=True).stdout
+        status = subprocess.run([semguard, "server", "status"], cwd=root, env=env, capture_output=True, text=True).stdout
         pid = status.split("pid ", 1)[1].split(",", 1)[0]
         summary = subprocess.run(["vmmap", "--summary", pid], capture_output=True, text=True).stdout
         taken = {
-            "rss_mib": turns.server_rss_kib(anvil, root, env) / 1024,
+            "rss_mib": turns.server_rss_kib(semguard, root, env) / 1024,
             "footprint_mib": footprint_mib(summary, "Physical footprint"),
             "peak_footprint_mib": footprint_mib(summary, "Physical footprint (peak)"),
         }
         return taken
     finally:
-        subprocess.run([anvil, "server", "stop"], cwd=home, env=env, capture_output=True)
+        subprocess.run([semguard, "server", "stop"], cwd=home, env=env, capture_output=True)
         shutil.rmtree(home, ignore_errors=True)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--builds", required=True, help="comma-separated anvil binaries")
+    parser.add_argument("--builds", required=True, help="comma-separated semguard binaries")
     parser.add_argument("--target", required=True)
     parser.add_argument("--edit", required=True, help="the file a turn edits, relative to --target")
     parser.add_argument("--rounds", type=int, default=5)

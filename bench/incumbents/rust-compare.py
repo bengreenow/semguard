@@ -1,10 +1,10 @@
-# Compares anvil's Rust pack with clippy's lints on one project (RFD0017):
-#   python3 rust-compare.py <root> <clippy.json> <anvil.json> <spans.json> <tests.json> [shown]
+# Compares semguard's Rust pack with clippy's lints on one project (RFD0017):
+#   python3 rust-compare.py <root> <clippy.json> <semguard.json> <spans.json> <tests.json> [shown]
 # clippy.json: `cargo clippy --all-targets --message-format=json -- -A clippy::all -W <each lint in rust-clippy-lints.txt>`,
-# with rust-clippy.toml as clippy.toml. anvil.json: `anvil check --format json`. spans.json and tests.json:
-# `anvil query --format json "rust:lines(F, N), defined_at(F, File, Line)"` and "rust_test_code(F), defined_at(F, File, Line)".
+# with rust-clippy.toml as clippy.toml. semguard.json: `semguard check --format json`. spans.json and tests.json:
+# `semguard query --format json "rust:lines(F, N), defined_at(F, File, Line)"` and "rust_test_code(F), defined_at(F, File, Line)".
 import json,collections,sys,os
-root,clippy,anvil,spans,tests=sys.argv[1:6]; show=int(sys.argv[6]) if len(sys.argv)>6 else 4
+root,clippy,semguard,spans,tests=sys.argv[1:6]; show=int(sys.argv[6]) if len(sys.argv)>6 else 4
 lints={l.split()[0]:l.split()[1:] for l in open(os.path.join(os.path.dirname(__file__), 'rust-clippy-lints.txt'))}
 S=collections.defaultdict(list)
 for r in json.load(open(spans)): S[r['File']].append((r['Line'],r['Line']+r['N']-1,r['F']))
@@ -27,7 +27,7 @@ for l in open(clippy):
         f=os.path.relpath(f,root)
     C[m['message']['code']['code']].add((f,sp[0]['line_start']))
 A=collections.defaultdict(set)
-for v in json.load(open(anvil))['violations']: A[v['rule']].add((v['file'],v['line']))
+for v in json.load(open(semguard))['violations']: A[v['rule']].add((v['file'],v['line']))
 def line(f,l):
     try: return open(os.path.join(root,f)).read().split('\n')[l-1].strip()[:80]
     except Exception: return '?'
@@ -42,6 +42,6 @@ for rule,ls in lints.items():
         key='functions'
     else: key='sites'
     if not a and not c: continue
-    print(f'== {rule} ({key}): anvil {len(a)}, clippy {len(c2)} outside tests (+{len(ct)} in tests), both {len(a&c2)}')
-    for x in sorted(a-c2, key=str)[:show]: print('   anvil only ', x, '' if rule in per_fn else line(*x))
+    print(f'== {rule} ({key}): semguard {len(a)}, clippy {len(c2)} outside tests (+{len(ct)} in tests), both {len(a&c2)}')
+    for x in sorted(a-c2, key=str)[:show]: print('   semguard only ', x, '' if rule in per_fn else line(*x))
     for x in sorted(c2-a, key=str)[:show]: print('   clippy only', x, '' if rule in per_fn else line(*x))

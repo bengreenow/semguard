@@ -1,0 +1,43 @@
+{
+  "name": "semguard",
+  "version": "0.1.0",
+  "description": "Faster semantic lints for every agent turn — whole-program Datalog rules over your codebase.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leostera/semguard.git"
+  },
+  "homepage": "https://github.com/leostera/semguard",
+  "bugs": {
+    "url": "https://github.com/leostera/semguard/issues"
+  },
+  "keywords": [
+    "semguard",
+    "linter",
+    "datalog",
+    "static-analysis",
+    "architecture",
+    "agents"
+  ],
+  "bin": {
+    "semguard": "bin/semguard"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "optionalDependencies": {
+    "@leostera/semguard-darwin-arm64": "0.1.0",
+    "@leostera/semguard-darwin-x64": "0.1.0",
+    "@leostera/semguard-linux-x64": "0.1.0",
+    "@leostera/semguard-linux-arm64": "0.1.0",
+    "@leostera/semguard-win32-x64": "0.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

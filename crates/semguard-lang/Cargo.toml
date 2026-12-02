@@ -1,0 +1,29 @@
+[package]
+name = "semguard-lang"
+description = "What semguard's frontends of summarized languages share: the summary format, its facts, the walk's state, layouts and name resolution."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# What frontends that parse with tree-sitter share.
+tree-sitter = ["dep:tree-sitter", "dep:streaming-iterator", "dep:memchr"]
+
+[dependencies]
+semguard-cache.workspace = true
+semguard-graph.workspace = true
+datafox.workspace = true
+memchr = { workspace = true, optional = true }
+rayon.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+streaming-iterator = { workspace = true, optional = true }
+tree-sitter = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tree-sitter-java = "0.23"

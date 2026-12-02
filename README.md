@@ -1,8 +1,8 @@
-# anvil
+# semguard
 
 Faster lints for every agent turn.
 
-Your agent edits; anvil checks the whole project and hands it what broke
+Your agent edits; semguard checks the whole project and hands it what broke
 before its next turn, so it's fixed now, not in review. It's faster than
 clippy, ESLint, oxlint, Biome, SwiftLint and Ruff after an edit, and its
 rules see what a linter's can't: which layer calls which, import cycles,
@@ -12,7 +12,7 @@ It ships 257 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
 Go and Java, and your project's own take a few lines.
 
 ```console
-$ anvil check
+$ semguard check
 error[env-chokepoint]: Only `config` reads environment variables.
   --> src/server.rs:5
    = From: app::server::start, To: std::env::var
@@ -26,28 +26,30 @@ error[layers]: Nothing refers to a layer above its own.
 
 ## Get started
 
-Install it:
+Install it with Cargo, npm, or the release script:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leostera/anvil/main/scripts/install.sh | sh
+cargo install semguard
 ```
 
-or build it with Cargo:
+```sh
+npm install -g semguard   # or: npx semguard check
+```
 
 ```sh
-cargo install --git https://github.com/leostera/anvil anvil
+curl -fsSL https://raw.githubusercontent.com/leostera/semguard/main/scripts/install.sh | sh
 ```
 
 Then, in your project:
 
 ```sh
-anvil init     # turns on the rule packs for the project's languages
-anvil check    # checks the whole project
+semguard init     # turns on the rule packs for the project's languages
+semguard check    # checks the whole project
 ```
 
-`anvil init` writes an `anvil.toml` with the packs for the languages it
-finds. A project that already has violations adopts anvil without fixing
-them first: `anvil baseline` accepts what a check finds now, and only new
+`semguard init` writes an `semguard.toml` with the packs for the languages it
+finds. A project that already has violations adopts semguard without fixing
+them first: `semguard baseline` accepts what a check finds now, and only new
 violations fail after that.
 
 ### In your agent
@@ -56,21 +58,21 @@ Each plugin records the project's violations when a turn starts, and
 before the turn ends it hands the agent the ones the turn introduced, with
 why each rule exists.
 
-- **Claude Code:** `/plugin marketplace add leostera/anvil`, then
-  `/plugin install anvil@anvil`.
-- **Codex:** `codex plugin marketplace add leostera/anvil`, then
-  `codex plugin add anvil@anvil`.
-- **opencode** (2.3 or later): add `"plugins": ["opencode-anvil"]` to
+- **Claude Code:** `/plugin marketplace add leostera/semguard`, then
+  `/plugin install semguard@semguard`.
+- **Codex:** `codex plugin marketplace add leostera/semguard`, then
+  `codex plugin add semguard@semguard`.
+- **opencode** (2.3 or later): add `"plugins": ["opencode-semguard"]` to
   `opencode.json`.
-- **pi:** `pi install ./packages/pi-anvil`.
+- **pi:** `pi install npm:pi-semguard`.
 
-Or let the agent ask anvil itself, over MCP. It can ask what the project's
+Or let the agent ask semguard itself, over MCP. It can ask what the project's
 rules are and why, check the project, and try a rule before writing it:
 
 ```sh
-claude mcp add anvil -- anvil mcp
-codex mcp add anvil -- anvil mcp
-pi mcp add anvil -- anvil mcp
+claude mcp add semguard -- semguard mcp
+codex mcp add semguard -- semguard mcp
+pi mcp add semguard -- semguard mcp
 ```
 
 ### In CI
@@ -81,10 +83,10 @@ fail it:
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: leostera/anvil@v0
+- uses: leostera/semguard@v0
 ```
 
-anvil reads the project as it is, so install its dependencies in a step
+semguard reads the project as it is, so install its dependencies in a step
 before, as its build does.
 
 <!-- defects:start -->
@@ -92,7 +94,7 @@ before, as its build does.
 
 The time from an edit to the report, with the whole project checked by each tool's rules for the defects planted below, its import-cycle rule too if it has one.
 
-| project | files | anvil | its language's linters |
+| project | files | semguard | its language's linters |
 | --- | --: | --: | --- |
 | ripgrep (Rust) | 105 | 44 ms | clippy 560 ms |
 | zod (TypeScript) | 517 | 104 ms | ESLint 526 ms, oxlint 761 ms, Biome 1.59 s |
@@ -106,7 +108,7 @@ Medians of 7 runs on an Apple M1 Ultra, 2026-11-30.
 
 ## What it sees that linters can't
 
-| check | example | anvil | clippy | ESLint | oxlint | Biome | SwiftLint | Ruff |
+| check | example | semguard | clippy | ESLint | oxlint | Biome | SwiftLint | Ruff |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | **What a rule can see** | |  |  |  |  |  |  |  |
 | Types | what `x.save()` calls; an unawaited promise | ◐, as written; Rust's inferred, by rust-analyzer | ✓, rustc's | ✓, typescript-eslint | ✓, --type-aware | ◐, its own inference | ◐, analyze, from a build | ◐, local inference |
@@ -127,7 +129,7 @@ Medians of 7 runs on an Apple M1 Ultra, 2026-11-30.
 | A layer that depends on the one above it | `core` calls into `http` | ✓, a project rule | — | ✓, by path | ✓, by path | ✓, by path | ✓, a regex | ✓, by path |
 | What a function reaches through others | a handler → `core.settings()` → `os.environ` | ✓ | — | — | — | — | — | — |
 
-- The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to.
+- The linters keep a layer by path: a file glob and the text of an import, or a regex. semguard's rule is about what the names resolve to.
 <!-- defects:end -->
 
 ## Your own rules
@@ -137,7 +139,7 @@ types and functions, and what refers to what. Its comment says what must
 hold, and every answer is a violation:
 
 ```prolog
-% .anvil/rules/env-chokepoint.dl
+% .semguard/rules/env-chokepoint.dl
 % Only `config` reads environment variables.
 ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
 !within(From, "app::config")
@@ -146,18 +148,18 @@ ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
 Rules can be about the whole program, which a linter's can't:
 
 ```prolog
-% .anvil/lib/layers.dl
+% .semguard/lib/layers.dl
 layer("app::http", 3).
 layer("app::domain", 2).
 in_layer(S, L) :- layer(M, L), within(S, M).
 
-% .anvil/rules/layers.dl
+% .semguard/rules/layers.dl
 % Nothing refers to a layer above its own.
 ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 ```
 
-`anvil rules` lists a project's rules with what each one checks, and
-`anvil query` answers a draft rule before you save it.
+`semguard rules` lists a project's rules with what each one checks, and
+`semguard query` answers a draft rule before you save it.
 
 ## Rule packs
 
@@ -175,7 +177,7 @@ ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
 
 Each language pack also checks comments the way agents write them:
 comments that narrate a change or restate the code, vague TODOs, banners
-and commented-out code. Turn packs and rules on and off in `anvil.toml`:
+and commented-out code. Turn packs and rules on and off in `semguard.toml`:
 
 ```toml
 [rules]

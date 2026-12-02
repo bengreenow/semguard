@@ -1,0 +1,13 @@
+% Untyped JSON stays at the edges.
+%
+% `serde_json::Value` frames the socket (`semguard_server::jsonrpc` and the
+% server's dispatch) and MCP's messages (`semguard mcp`, which parses each tool's
+% arguments into a type of its own), and shapes the CLI's output; everything
+% else has types.
+edge("semguard_server::jsonrpc").
+edge("semguard_server::server").
+edge("bin:semguard::mcp").
+edge("bin:semguard::render").
+at_edge(S) :- edge(M), within(S, M).
+ref(From, To, _, File, Line), startsWith(To, "serde_json::Value"),
+!at_edge(From), !test_code(From)

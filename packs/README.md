@@ -1,7 +1,7 @@
 # Rule packs
 
-The rules anvil ships, compiled into the binary. A project turns a pack on in
-`anvil.toml`, and its rules are checked with the project's own
+The rules semguard ships, compiled into the binary. A project turns a pack on in
+`semguard.toml`, and its rules are checked with the project's own
 ([RFD0010](../docs/rfds/RFD0010-rule-packs.md)):
 
 ```toml
@@ -27,7 +27,7 @@ Each language pack also has 11 rules about comments (stamped into a new language
 banners, emoji, empty labels, tracker links, commented-out code, comments that restate
 the code, legacy scaffolding, AI vocabulary and em dashes (the last two off).
 
-`anvil rules --packs` lists the packs, and `anvil rules` lists a project's rules with
+`semguard rules --packs` lists the packs, and `semguard rules` lists a project's rules with
 what each does. Each rule's file says why it exists and where that comes from.
 
 ## A pack
@@ -35,13 +35,13 @@ what each does. Each rule's file says why it exists and where that comes from.
 ```
 <pack>/
   pack.toml        summary, languages, sources, and which rules warn or are off
-  rules/<rule>.dl  a rule, as a project's .anvil/rules/<rule>.dl
+  rules/<rule>.dl  a rule, as a project's .semguard/rules/<rule>.dl
   lib/<pack>.dl    the relations its rules share, named after the pack
   fixture/         a project that breaks each rule, and keeps some ways each leaves alone
   expected.txt     every `rule file:line` a check of the fixture finds
 ```
 
 A rule is an error unless `pack.toml` says it warns (a heuristic, or a direction a
-project adopts over time) or is off (one project's taste). `crates/anvil/tests/packs.rs`
+project adopts over time) or is off (one project's taste). `crates/semguard/tests/packs.rs`
 checks that each fixture finds exactly `expected.txt`, and that every rule finds
-something; `ANVIL_BLESS=1 cargo test -p anvil --test packs` rewrites `expected.txt`.
+something; `SEMGUARD_BLESS=1 cargo test -p semguard --test packs` rewrites `expected.txt`.

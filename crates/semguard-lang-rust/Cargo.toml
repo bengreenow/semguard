@@ -1,0 +1,29 @@
+[package]
+name = "semguard-lang-rust"
+description = "semguard's Rust frontend: Cargo workspaces, per-file extraction, and name resolution."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+semguard-cache.workspace = true
+semguard-graph.workspace = true
+datafox.workspace = true
+glob.workspace = true
+postcard.workspace = true
+proc-macro2.workspace = true
+quote.workspace = true
+rayon.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+syn.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

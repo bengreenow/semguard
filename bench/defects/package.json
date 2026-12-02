@@ -1,8 +1,8 @@
 {
-  "name": "@anvil/bench-defects",
+  "name": "@semguard/bench-defects",
   "private": true,
   "type": "module",
-  "description": "The linters bench/defects.ts compares anvil with, at pinned versions.",
+  "description": "The linters bench/defects.ts compares semguard with, at pinned versions.",
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "eslint": "10.15.0",

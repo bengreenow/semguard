@@ -1,9 +1,0 @@
-% Only the server's client, git's caller and rust-analyzer's start processes.
-%
-% A process is a dependency on what's installed and a place to hang: each
-% place that starts one says why, and handles its failing.
-% `anvil_server::client` starts the server; `anvil_cache::project` asks git
-% for the root commit; `anvil_scip` runs rust-analyzer.
-ref(From, To, _, File, Line), startsWith(To, "std::process::Command"),
-!within(From, "anvil_server::client"), !within(From, "anvil_cache::project"),
-!within(From, "anvil_scip"), !test_code(From)

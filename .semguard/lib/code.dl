@@ -1,0 +1,11 @@
+% What semguard's rules share.
+
+% Test code: what only `cfg(test)` builds have, and the integration tests'
+% crates.
+test_code(S) :- rust:test_only(S).
+test_code(S) :- rust:crate(C, _, test), within(S, C).
+
+% A call in `F` of `G`, by path or by method, and where it is.
+call_at(F, G, File, Line) :- ref(F, G, call, File, Line).
+call_at(F, G, File, Line) :- ref(F, G, method, File, Line).
+calls(F, G) :- call_at(F, G, _, _).

@@ -26,12 +26,12 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      # Includes `anvil check` on anvil itself (crates/anvil-check/tests/self_check.rs).
+      # Includes `semguard check` on semguard itself (crates/semguard-check/tests/self_check.rs).
       - run: cargo test --locked
 
-  # anvil checks its own pull requests as any project would: one step, which installs
+  # semguard checks its own pull requests as any project would: one step, which installs
   # the latest release and checks against the base, annotating the diff.
-  anvil:
+  semguard:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

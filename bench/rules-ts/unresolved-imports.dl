@@ -1,4 +1,4 @@
 % Relative imports must resolve to a file.
 %
-% An import anvil can't resolve is a typo, a deleted file, or an asset.
+% An import semguard can't resolve is a typo, a deleted file, or an asset.
 ts:unresolved(File, Specifier)

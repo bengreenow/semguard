@@ -1,0 +1,18 @@
+% The project is read only through `semguard_cache::Inputs`.
+%
+% `semguard server` reuses a report while everything it was computed from looks
+% the same (RFD0002). A read of the project that goes around `Inputs` is one
+% the server can't see change, so a report it reuses could be stale. Read
+% with `Inputs::read`, `read_dir` or `kind` instead of `std::fs`, here or in
+% anything called from here.
+%
+% `semguard_scip` reads rust-analyzer's index, not the project: its type facts
+% are kept by the digest of what `Inputs` read. `semguard_store` keeps the fact
+% database in semguard's home.
+reads_fs(S, File, Line) :- ref(S, To, _, File, Line), startsWith(To, "std::fs::"),
+  !within(S, "semguard_cache"), !within(S, "semguard_scip"), !within(S, "semguard_store").
+reads_fs(F, File, Line) :- call_at(F, G, File, Line), reads_fs(G, _, _),
+  !within(F, "semguard_cache"), !within(F, "semguard_scip"), !within(F, "semguard_store").
+reader(S) :- rust:crate(C, _, lib), startsWith(C, "semguard_lang"), within(S, C), !test_code(S).
+reader(S) :- within(S, "semguard_check"), !test_code(S).
+reads_fs(S, File, Line), reader(S)

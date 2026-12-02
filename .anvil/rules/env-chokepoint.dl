@@ -1,7 +1,0 @@
-% Only `anvil_cache::home` reads environment variables.
-%
-% Configuration read in one place is configuration a reader can find. Ask
-% `anvil_cache::Home`, or add to it, instead of reading `std::env` directly.
-% A test's switches (`ANVIL_BLESS`) are the test's own.
-ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
-!within(From, "anvil_cache::home"), notStartsWith(From, "test:")

@@ -1,14 +1,14 @@
 {
-  "name": "anvil",
+  "name": "semguard",
   "owner": {
     "name": "Leandro Ostera",
     "url": "https://github.com/leostera"
   },
   "plugins": [
     {
-      "name": "anvil",
-      "source": "./packages/claude-anvil",
-      "description": "Checks the project's anvil rules as a turn ends, and has the agent fix the violations the turn introduced."
+      "name": "semguard",
+      "source": "./packages/claude-semguard",
+      "description": "Checks the project's semguard rules as a turn ends, and has the agent fix the violations the turn introduced."
     }
   ]
 }

@@ -1,14 +1,14 @@
 {
-  "name": "anvil",
+  "name": "semguard",
   "interface": {
-    "displayName": "anvil"
+    "displayName": "semguard"
   },
   "plugins": [
     {
-      "name": "anvil",
+      "name": "semguard",
       "source": {
         "source": "local",
-        "path": "./packages/codex-anvil"
+        "path": "./packages/codex-semguard"
       },
       "policy": {
         "installation": "AVAILABLE",

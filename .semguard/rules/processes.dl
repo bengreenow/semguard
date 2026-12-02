@@ -1,0 +1,9 @@
+% Only the server's client, git's caller and rust-analyzer's start processes.
+%
+% A process is a dependency on what's installed and a place to hang: each
+% place that starts one says why, and handles its failing.
+% `semguard_server::client` starts the server; `semguard_cache::project` asks git
+% for the root commit; `semguard_scip` runs rust-analyzer.
+ref(From, To, _, File, Line), startsWith(To, "std::process::Command"),
+!within(From, "semguard_server::client"), !within(From, "semguard_cache::project"),
+!within(From, "semguard_scip"), !test_code(From)

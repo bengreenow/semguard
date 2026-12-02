@@ -1,0 +1,441 @@
+#![cfg(unix)]
+//! `semguard check` through `semguard server` (RFD0002): the same answers as without it, never a
+//! stale one.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
+
+use common::{json, project, write};
+use serde_json::Value;
+
+/// An semguard home whose server is stopped when the test ends, however it ends.
+struct Home {
+    dir: tempfile::TempDir,
+}
+
+impl Home {
+    fn new() -> Self {
+        Self {
+            dir: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    /// `semguard` with `args`: `bin`, or the one built, asking the server.
+    fn run(&self, bin: Option<&Path>, root: &Path, args: &[&str]) -> Output {
+        let bin = bin.map_or_else(
+            || PathBuf::from(env!("CARGO_BIN_EXE_semguard")),
+            Path::to_path_buf,
+        );
+        Command::new(bin)
+            .args(["--root", root.to_str().unwrap()])
+            .args(args)
+            .env("SEMGUARD_HOME", self.path())
+            .env("SEMGUARD_SERVER", "on")
+            .output()
+            .unwrap()
+    }
+
+    fn semguard(&self, root: &Path, args: &[&str]) -> Output {
+        self.run(None, root, args)
+    }
+
+    /// `semguard check --format json`, which the server answered.
+    fn check(&self, root: &Path) -> Value {
+        let output = self.semguard(root, &["check", "--format", "json"]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            "",
+            "the server answered"
+        );
+        let report = json(&output);
+        assert!(report["server"].is_object(), "{report}");
+        report
+    }
+
+    fn status(&self) -> String {
+        let output = self.semguard(self.path(), &["server", "status"]);
+        String::from_utf8(output.stdout).unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = self.semguard(self.path(), &["server", "stop"]);
+    }
+}
+
+/// Each violation's rule and what it binds.
+fn violations(report: &Value) -> Vec<String> {
+    report["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|violation| format!("{} {}", violation["rule"], violation["bindings"]))
+        .collect()
+}
+
+/// How many checks `server status` says the server made of its one project.
+fn checks(status: &str) -> u64 {
+    let words: Vec<&str> = status.split_whitespace().collect();
+    words
+        .windows(2)
+        .find(|pair| pair[1].starts_with("checks"))
+        .and_then(|pair| pair[0].parse().ok())
+        .unwrap_or(0)
+}
+
+fn check_here(root: &Path, home: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_semguard"))
+        .args(["--root", root.to_str().unwrap(), "check", "--no-server"])
+        .args(["--format", "json"])
+        .env("SEMGUARD_HOME", home)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn the_server_answers_as_a_check_without_it_would() {
+    let tmp = project();
+    let home = Home::new();
+    let here = check_here(tmp.path(), home.path());
+    assert_eq!(json(&here)["server"], Value::Null);
+
+    let output = home.semguard(tmp.path(), &["check", "--format", "json"]);
+    assert_eq!(output.status.code(), here.status.code());
+    assert!(output.stdout.ends_with(b"}\n"), "one JSON object, one line");
+    let first = json(&output);
+    assert_eq!(first["server"]["answer"], "checked");
+    // Field by field, in the order a check without the server writes them, but for how
+    // long it took and what it could reuse.
+    let here = json(&here);
+    let keys = |report: &Value| {
+        report
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(&first), keys(&here));
+    for key in [
+        "passed",
+        "violations",
+        "counts",
+        "gone",
+        "rules",
+        "symbols",
+        "facts",
+    ] {
+        assert_eq!(first[key], here[key], "{key}");
+    }
+
+    let second = home.check(tmp.path());
+    assert_eq!(second["server"]["answer"], "reused");
+    assert_eq!(second["violations"], first["violations"]);
+
+    let human = home.semguard(tmp.path(), &["check"]);
+    assert_eq!(
+        String::from_utf8_lossy(&human.stderr),
+        "",
+        "the server answered"
+    );
+    let text = String::from_utf8(human.stdout).unwrap();
+    assert!(
+        text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
+        "{text}"
+    );
+
+    // Each form is kept apart: JSON again, after the report was served to be rendered.
+    let third = home.check(tmp.path());
+    assert_eq!(third["server"]["answer"], "reused");
+    assert_eq!(keys(&third), keys(&here));
+    assert_eq!(third["violations"], first["violations"]);
+}
+
+#[test]
+fn a_change_is_seen_and_a_report_is_never_reused_stale() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    let before = violations(&home.check(root));
+    assert_eq!(before.len(), 3);
+
+    // A new module, declared in a file that changed: both are inputs.
+    let lib = std::fs::read_to_string(root.join("src/lib.rs")).unwrap();
+    write(root, "src/lib.rs", &format!("mod extra;\n{lib}"));
+    write(
+        root,
+        "src/extra.rs",
+        "pub fn home() -> Option<String> {\n    std::env::var(\"HOME\").ok()\n}\n",
+    );
+    let after = violations(&home.check(root));
+    assert_eq!(after.len(), 4, "{after:#?}");
+    assert!(
+        after.iter().any(|v| v.contains("demo::extra::home")),
+        "{after:#?}"
+    );
+
+    write(root, "src/lib.rs", &lib);
+    std::fs::remove_file(root.join("src/extra.rs")).unwrap();
+    assert_eq!(violations(&home.check(root)), before);
+}
+
+#[test]
+fn a_module_file_created_where_one_was_looked_for_is_seen() {
+    let tmp = project();
+    let root = tmp.path();
+    let lib = std::fs::read_to_string(root.join("src/lib.rs")).unwrap();
+    write(root, "src/lib.rs", &format!("mod later;\n{lib}"));
+    let home = Home::new();
+    assert_eq!(violations(&home.check(root)).len(), 3);
+
+    write(
+        root,
+        "src/later.rs",
+        "pub fn user() -> Option<String> {\n    std::env::var(\"USER\").ok()\n}\n",
+    );
+    let after = violations(&home.check(root));
+    assert!(
+        after.iter().any(|v| v.contains("demo::later::user")),
+        "{after:#?}"
+    );
+}
+
+/// The server watches each project it checked, and checks it again once a change
+/// settles: the next check is answered with what that found.
+#[test]
+fn a_change_is_checked_before_the_next_check_asks() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    assert_eq!(violations(&home.check(root)).len(), 3);
+    write(
+        root,
+        "src/a.rs",
+        "pub fn f() {\n    crate::b::g();\n}\n\npub fn user() -> Option<String> {\n    std::env::var(\"USER\").ok()\n}\n",
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while checks(&home.status()) < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "the change wasn't checked: {}",
+            home.status()
+        );
+    }
+    let report = home.check(root);
+    assert_eq!(report["server"]["answer"], "reused", "{report}");
+    let found = violations(&report);
+    assert!(
+        found.iter().any(|v| v.contains("demo::a::user")),
+        "{found:#?}"
+    );
+}
+
+#[test]
+fn a_rule_added_is_seen() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    assert_eq!(home.check(root)["rules"].as_array().unwrap().len(), 2);
+    write(
+        root,
+        ".semguard/rules/no-dbg.dl",
+        "% No dbg!.\nref(From, \"std::dbg\", macro, File, Line)\n",
+    );
+    assert_eq!(home.check(root)["rules"].as_array().unwrap().len(), 3);
+}
+
+/// The server keeps the project it opened, with its rules, between checks: a rule or the
+/// configuration edited where it is still reaches the next answer.
+#[test]
+fn a_rule_or_the_configuration_edited_in_place_is_seen() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    let chokepoint = |report: &Value| -> Vec<String> {
+        report["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|violation| violation["rule"] == "env-chokepoint")
+            .map(|violation| format!("{} {}", violation["severity"], violation["file"]))
+            .collect()
+    };
+    assert_eq!(
+        chokepoint(&home.check(root)),
+        ["\"warning\" \"src/lib.rs\""]
+    );
+
+    write(
+        root,
+        ".semguard/rules/env-chokepoint.dl",
+        "% Only `a` reads the environment.\nref(From, To, _, File, Line), startsWith(To, \"std::env::var\"), !within(From, \"demo::a\")\n",
+    );
+    assert_eq!(
+        chokepoint(&home.check(root)),
+        [
+            "\"warning\" \"src/config.rs\"",
+            "\"warning\" \"src/lib.rs\""
+        ]
+    );
+
+    write(root, "semguard.toml", "[rules]\n");
+    assert_eq!(
+        chokepoint(&home.check(root)),
+        ["\"error\" \"src/config.rs\"", "\"error\" \"src/lib.rs\""]
+    );
+}
+
+#[test]
+fn a_check_that_fails_fails_as_it_would_without_the_server_and_is_not_kept() {
+    let tmp = project();
+    let root = tmp.path();
+    write(
+        root,
+        ".semguard/rules/typo.dl",
+        "% Typo.\nrefs(A, B, _, _, _)\n",
+    );
+    let home = Home::new();
+    let here = check_here(root, home.path());
+    let served = home.semguard(root, &["check", "--format", "json"]);
+    assert_eq!(served.status.code(), Some(2));
+    assert_eq!(served.stdout, here.stdout);
+    assert_eq!(
+        String::from_utf8_lossy(&served.stderr),
+        String::from_utf8_lossy(&here.stderr)
+    );
+
+    write(
+        root,
+        ".semguard/rules/typo.dl",
+        "% Typo.\nref(A, B, _, _, _), A != A\n",
+    );
+    assert_eq!(home.check(root)["passed"], false);
+}
+
+#[test]
+fn a_relative_root_fails_as_it_would_without_the_server() {
+    let tmp = project();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package\n");
+    let home = Home::new();
+    let check = |server: &str| {
+        Command::new(env!("CARGO_BIN_EXE_semguard"))
+            .args(["--root", ".", "check"])
+            .current_dir(root)
+            .env("SEMGUARD_HOME", home.path())
+            .env("SEMGUARD_SERVER", server)
+            .output()
+            .unwrap()
+    };
+    let here = check("off");
+    let served = check("on");
+    assert_eq!(served.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&served.stderr);
+    assert!(stderr.contains("Cargo.toml"), "{stderr}");
+    assert_eq!(stderr, String::from_utf8_lossy(&here.stderr));
+}
+
+#[test]
+fn a_server_of_another_build_is_replaced() {
+    let tmp = project();
+    let home = Home::new();
+    // A copy is another build: another inode.
+    let bins = tempfile::tempdir().unwrap();
+    let copy = bins.path().join("semguard");
+    std::fs::copy(env!("CARGO_BIN_EXE_semguard"), &copy).unwrap();
+
+    let output = home.run(Some(&copy), tmp.path(), &["check", "--format", "json"]);
+    assert_eq!(json(&output)["server"]["answer"], "checked");
+    let old = home.status();
+
+    let report = home.check(tmp.path());
+    assert_eq!(report["server"]["answer"], "checked", "a new server checks");
+    let new = home.status();
+    let pid = |status: &str| status.split(", ").nth(1).unwrap().to_owned();
+    assert_ne!(pid(&old), pid(&new), "{old}\n{new}");
+}
+
+#[test]
+fn status_lists_the_projects_kept_and_stop_stops() {
+    let tmp = project();
+    let home = Home::new();
+    assert_eq!(home.status(), "No server is running.\n");
+    home.check(tmp.path());
+    home.check(tmp.path());
+    let status = home.status();
+    assert!(status.contains(tmp.path().to_str().unwrap()), "{status}");
+    assert!(status.contains("1 checks, 1 reused"), "{status}");
+
+    let stopped = home.semguard(tmp.path(), &["server", "stop"]);
+    assert!(
+        String::from_utf8_lossy(&stopped.stdout).starts_with("Stopped the server (pid "),
+        "{stopped:?}"
+    );
+    assert_eq!(home.status(), "No server is running.\n");
+}
+
+#[test]
+fn a_typescript_file_changed_added_or_removed_is_seen() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "package.json", "{ \"name\": \"demo\" }\n");
+    write(root, "src/a.ts", "export function a() { return 1; }\n");
+    write(
+        root,
+        ".semguard/rules/no-console.dl",
+        "% No console.\nref(From, \"console\", _, File, Line)\n",
+    );
+    let home = Home::new();
+    assert_eq!(violations(&home.check(root)).len(), 0);
+    let reused = home.check(root);
+    assert_eq!(reused["server"]["answer"], "reused");
+
+    write(
+        root,
+        "src/a.ts",
+        "export function a() { console.log(1); }\n",
+    );
+    let changed = home.check(root);
+    assert_eq!(changed["server"]["answer"], "checked");
+    assert_eq!(violations(&changed).len(), 1, "a file changed");
+
+    write(
+        root,
+        "src/lib/b.ts",
+        "export function b() { console.log(2); }\n",
+    );
+    assert_eq!(violations(&home.check(root)).len(), 2, "a file added");
+
+    std::fs::remove_file(root.join("src/a.ts")).unwrap();
+    let after = violations(&home.check(root));
+    assert_eq!(after.len(), 1, "a file removed: {after:#?}");
+    assert!(after[0].contains("src/lib/b.ts#b"), "{after:#?}");
+}
+
+#[test]
+fn an_empty_non_project_directory_is_not_watched_or_kept() {
+    let real = project();
+    let empty = tempfile::tempdir().unwrap();
+    let home = Home::new();
+
+    // Start the server on a real project, then invoke check in an empty non-project dir.
+    home.check(real.path());
+    let output = home.semguard(empty.path(), &["check", "--format", "json"]);
+    assert!(output.status.success(), "{output:?}");
+
+    let status = home.status();
+    assert!(status.contains(real.path().to_str().unwrap()), "{status}");
+    assert!(
+        !status.contains(empty.path().to_str().unwrap()),
+        "empty non-project directory must not be watched or kept: {status}"
+    );
+}

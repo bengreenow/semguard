@@ -23,7 +23,7 @@ export default [
       // The project's layer: the core doesn't depend on the handlers.
       "import-x/no-restricted-paths": [
         "error",
-        { zones: [{ target: "**/anvil-core.ts", from: "**/anvil-http.ts", message: "The core doesn't depend on the handlers." }] },
+        { zones: [{ target: "**/semguard-core.ts", from: "**/semguard-http.ts", message: "The core doesn't depend on the handlers." }] },
       ],
     },
   },

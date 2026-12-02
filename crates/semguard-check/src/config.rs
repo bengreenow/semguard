@@ -1,0 +1,398 @@
+//! `semguard.toml`: parsed once, at the boundary, into a [`Config`] the rest can trust.
+
+use crate::grammars::{Grammar, Grammars};
+use std::path::{Path, PathBuf};
+
+use globset::{Glob, GlobSet, GlobSetBuilder};
+use rustc_hash::FxHashMap;
+use semguard_cache::Inputs;
+use serde::Deserialize;
+
+use crate::severity::Severity;
+
+/// The configuration file's name, at the project root.
+pub const FILE: &str = "semguard.toml";
+
+/// The rules' directory when `semguard.toml` doesn't say.
+pub const DEFAULT_RULES_DIR: &str = ".semguard/rules";
+
+/// The library's directory when `semguard.toml` doesn't say.
+pub const DEFAULT_LIB_DIR: &str = ".semguard/lib";
+
+/// The baseline file when `semguard.toml` doesn't say.
+pub const DEFAULT_BASELINE: &str = ".semguard/baseline.json";
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("reading {path}")]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("{path}: {source}")]
+    Parse {
+        path: PathBuf,
+        source: Box<toml::de::Error>,
+    },
+    #[error("{path}: `files.exclude` has an invalid glob `{glob}`: {source}")]
+    Glob {
+        path: PathBuf,
+        glob: String,
+        source: globset::Error,
+    },
+    #[error(
+        "{path}: rule `{rule}` is in more than one of `rules.deny`, `rules.warn` and `rules.off`"
+    )]
+    Conflict { path: PathBuf, rule: String },
+    #[error("{path}: semguard has no pack `{pack}` (it has {known})")]
+    UnknownPack {
+        path: PathBuf,
+        pack: String,
+        known: String,
+    },
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawConfig {
+    #[serde(default)]
+    project: RawProject,
+    #[serde(default)]
+    files: RawFiles,
+    #[serde(default)]
+    rules: RawRules,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawProject {
+    id: Option<String>,
+    languages: Option<Vec<Language>>,
+}
+
+/// A language semguard reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Rust,
+    TypeScript,
+    Swift,
+    #[serde(rename = "csharp", alias = "c#")]
+    CSharp,
+    Python,
+    /// A language read with its tree-sitter grammar: `go`.
+    #[serde(untagged)]
+    Grammar(Grammar),
+}
+
+/// The languages semguard reads in a project: those `project.languages` names, else those
+/// the root's manifests say it has (`Cargo.toml` for Rust, `package.json` or
+/// `tsconfig.json` for TypeScript and JavaScript, `Package.swift` or an Xcode project
+/// for Swift, a `.sln`, `.slnx`, `.csproj` or `Directory.Build.props` for C#, a
+/// `pyproject.toml`, `setup.py`, `setup.cfg` or `requirements.txt` for Python).
+// A set of languages: each is read or not.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one switch per language semguard reads"
+)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Languages {
+    pub rust: bool,
+    pub typescript: bool,
+    pub swift: bool,
+    pub csharp: bool,
+    pub python: bool,
+    /// Those read with their tree-sitter grammars.
+    pub grammars: Grammars,
+}
+
+impl Languages {
+    fn of(languages: &[Language]) -> Self {
+        Self {
+            rust: languages.contains(&Language::Rust),
+            typescript: languages.contains(&Language::TypeScript),
+            swift: languages.contains(&Language::Swift),
+            csharp: languages.contains(&Language::CSharp),
+            python: languages.contains(&Language::Python),
+            grammars: languages
+                .iter()
+                .filter_map(|language| match language {
+                    Language::Grammar(grammar) => Some(*grammar),
+                    _ => None,
+                })
+                .collect(),
+        }
+    }
+
+    fn detect(root: &Path, inputs: &Inputs) -> Self {
+        let entries = inputs.entries(root).unwrap_or_default();
+        let has = |name: &str, extensions: &[&str]| {
+            entries.iter().any(|(path, _)| {
+                path.file_name().is_some_and(|file| file == name)
+                    || path.extension().is_some_and(|extension| {
+                        extensions.iter().any(|e| extension.eq_ignore_ascii_case(e))
+                    })
+            })
+        };
+        Self {
+            rust: inputs.is_file(&root.join("Cargo.toml")),
+            typescript: inputs.is_file(&root.join("package.json"))
+                || inputs.is_file(&root.join("tsconfig.json")),
+            swift: has("Package.swift", &["xcodeproj", "xcworkspace"]),
+            csharp: has("Directory.Build.props", &["sln", "slnx", "csproj"]),
+            python: [
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+                "requirements.txt",
+            ]
+            .iter()
+            .any(|name| inputs.is_file(&root.join(name))),
+            grammars: Grammar::ALL
+                .iter()
+                .copied()
+                .filter(|grammar| {
+                    grammar
+                        .manifests()
+                        .iter()
+                        .any(|name| inputs.is_file(&root.join(name)))
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFiles {
+    #[serde(default)]
+    exclude: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRules {
+    dir: Option<String>,
+    lib: Option<String>,
+    baseline: Option<String>,
+    #[serde(default)]
+    packs: Vec<String>,
+    #[serde(default)]
+    deny: Vec<String>,
+    #[serde(default)]
+    warn: Vec<String>,
+    #[serde(default)]
+    off: Vec<String>,
+}
+
+/// A project's configuration.
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// The cache's project id, if the project names one.
+    pub project_id: Option<String>,
+    pub languages: Languages,
+    /// The rules' directory, relative to the project root.
+    pub rules_dir: PathBuf,
+    /// The library's directory, relative to the project root.
+    pub lib_dir: PathBuf,
+    /// The baseline file, relative to the project root.
+    pub baseline: PathBuf,
+    /// The packs of rules semguard ships that the project turns on (RFD0010).
+    pub packs: Vec<String>,
+    /// The severities `semguard.toml` gives, by rule name.
+    pub severities: FxHashMap<String, Severity>,
+    exclude: GlobSet,
+    exclude_globs: Vec<String>,
+}
+
+impl Config {
+    /// The configuration of the project at `root`: its `semguard.toml`, or the defaults if it
+    /// has none.
+    ///
+    /// # Errors
+    /// If `semguard.toml` can't be read, isn't valid, has an invalid glob, or puts a rule both
+    /// in `warn` and `off`.
+    pub fn load(root: &Path, inputs: &Inputs) -> Result<Self, ConfigError> {
+        let path = root.join(FILE);
+        let raw = match inputs.read_to_string(&path) {
+            Ok(text) => {
+                toml::from_str::<RawConfig>(&text).map_err(|source| ConfigError::Parse {
+                    path: path.clone(),
+                    source: Box::new(source),
+                })?
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => RawConfig::default(),
+            Err(source) => return Err(ConfigError::Read { path, source }),
+        };
+        Self::from_raw(raw, &path, || Languages::detect(root, inputs))
+    }
+
+    fn from_raw(
+        raw: RawConfig,
+        path: &Path,
+        detect: impl FnOnce() -> Languages,
+    ) -> Result<Self, ConfigError> {
+        let languages = raw
+            .project
+            .languages
+            .as_deref()
+            .map_or_else(detect, Languages::of);
+        let mut builder = GlobSetBuilder::new();
+        for glob in &raw.files.exclude {
+            let parsed = Glob::new(glob).map_err(|source| ConfigError::Glob {
+                path: path.to_path_buf(),
+                glob: glob.clone(),
+                source,
+            })?;
+            builder.add(parsed);
+        }
+        let exclude = builder.build().map_err(|source| ConfigError::Glob {
+            path: path.to_path_buf(),
+            glob: raw.files.exclude.join(", "),
+            source,
+        })?;
+
+        let mut severities = FxHashMap::default();
+        let given = [
+            (raw.rules.deny, Severity::Deny),
+            (raw.rules.warn, Severity::Warn),
+            (raw.rules.off, Severity::Off),
+        ];
+        for (rules, severity) in given {
+            for rule in rules {
+                if severities.insert(rule.clone(), severity).is_some() {
+                    return Err(ConfigError::Conflict {
+                        path: path.to_path_buf(),
+                        rule,
+                    });
+                }
+            }
+        }
+        if let Some(pack) = raw
+            .rules
+            .packs
+            .iter()
+            .find(|pack| crate::packs::find(pack).is_none())
+        {
+            let known: Vec<&str> = crate::packs::all().iter().map(|p| p.name).collect();
+            return Err(ConfigError::UnknownPack {
+                path: path.to_path_buf(),
+                pack: pack.clone(),
+                known: known.join(", "),
+            });
+        }
+        Ok(Self {
+            project_id: raw.project.id,
+            languages,
+            rules_dir: PathBuf::from(raw.rules.dir.as_deref().unwrap_or(DEFAULT_RULES_DIR)),
+            lib_dir: PathBuf::from(raw.rules.lib.as_deref().unwrap_or(DEFAULT_LIB_DIR)),
+            baseline: PathBuf::from(raw.rules.baseline.as_deref().unwrap_or(DEFAULT_BASELINE)),
+            packs: raw.rules.packs,
+            severities,
+            exclude,
+            exclude_globs: raw.files.exclude,
+        })
+    }
+
+    /// Whether the file or manifest at `path`, relative to the project root, is excluded.
+    #[must_use]
+    pub fn excludes(&self, path: &str) -> bool {
+        self.exclude.is_match(path)
+    }
+
+    /// The `files.exclude` globs, as written.
+    #[must_use]
+    pub fn exclude_globs(&self) -> &[String] {
+        &self.exclude_globs
+    }
+
+    /// A rule's severity: `semguard.toml`'s, else an error.
+    #[must_use]
+    pub fn severity(&self, rule: &str) -> Severity {
+        self.given(rule).unwrap_or(Severity::Deny)
+    }
+
+    /// The severity `semguard.toml` gives a rule, if it names it.
+    #[must_use]
+    pub fn given(&self, rule: &str) -> Option<Severity> {
+        self.severities.get(rule).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> Result<Config, ConfigError> {
+        let raw: RawConfig = toml::from_str(text).map_err(|source| ConfigError::Parse {
+            path: FILE.into(),
+            source: Box::new(source),
+        })?;
+        Config::from_raw(raw, Path::new(FILE), Languages::default)
+    }
+
+    #[test]
+    fn languages_are_named_or_detected() {
+        let config = parse("[project]\nlanguages = [\"typescript\"]\n").unwrap();
+        assert_eq!(
+            config.languages,
+            Languages {
+                typescript: true,
+                ..Languages::default()
+            }
+        );
+        let config = parse("[project]\nlanguages = [\"swift\", \"csharp\"]\n").unwrap();
+        assert_eq!(
+            config.languages,
+            Languages {
+                swift: true,
+                csharp: true,
+                ..Languages::default()
+            }
+        );
+        assert_eq!(parse("").unwrap().languages, Languages::default());
+        assert!(matches!(
+            parse("[project]\nlanguages = [\"cobol\"]\n"),
+            Err(ConfigError::Parse { .. })
+        ));
+    }
+
+    #[test]
+    fn everything_has_a_default() {
+        let config = parse("").unwrap();
+        assert_eq!(config.rules_dir, PathBuf::from(".semguard/rules"));
+        assert_eq!(config.project_id, None);
+        assert_eq!(config.severity("anything"), Severity::Deny);
+        assert!(!config.excludes("src/lib.rs"));
+    }
+
+    #[test]
+    fn excludes_and_severities_are_read() {
+        let config = parse(
+            "[project]\nid = \"semguard\"\n[files]\nexclude = [\"**/fixtures/**\"]\n[rules]\ndir = \"rules\"\nwarn = [\"smell\"]\noff = [\"noise\"]\n",
+        )
+        .unwrap();
+        assert_eq!(config.project_id.as_deref(), Some("semguard"));
+        assert!(config.excludes("crates/x/tests/fixtures/a/Cargo.toml"));
+        assert!(!config.excludes("crates/x/src/lib.rs"));
+        assert_eq!(config.severity("smell"), Severity::Warn);
+        assert_eq!(config.severity("noise"), Severity::Off);
+        assert_eq!(config.rules_dir, PathBuf::from("rules"));
+    }
+
+    #[test]
+    fn unknown_keys_and_conflicts_are_errors() {
+        assert!(matches!(
+            parse("[rules]\nwarning = []\n"),
+            Err(ConfigError::Parse { .. })
+        ));
+        assert!(matches!(
+            parse("[rules]\nwarn = [\"a\"]\noff = [\"a\"]\n"),
+            Err(ConfigError::Conflict { .. })
+        ));
+        assert!(matches!(
+            parse("[files]\nexclude = [\"a[\"]\n"),
+            Err(ConfigError::Glob { .. })
+        ));
+    }
+}

@@ -1,0 +1,288 @@
+//! `semguard` on a small project that breaks its rules, checked in its own process.
+
+mod common;
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+use common::{json, project, write};
+
+/// `semguard` with `args`, checking in its own process: a test leaves no server running.
+fn semguard(root: &Path, home: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_semguard"))
+        .args(["--root", root.to_str().unwrap()])
+        .args(args)
+        .env("SEMGUARD_HOME", home)
+        .env("SEMGUARD_SERVER", "off")
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_cycle_fails_the_check_and_a_warning_does_not() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let output = semguard(tmp.path(), home.path(), &["check", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let report = json(&output);
+    assert_eq!(report["passed"], false);
+    assert_eq!(report["counts"]["errors"], 2);
+    assert_eq!(report["counts"]["warnings"], 1);
+    let violations = report["violations"].as_array().unwrap();
+    let modules: Vec<&str> = violations
+        .iter()
+        .filter(|v| v["rule"] == "no-module-cycles")
+        .map(|v| v["bindings"]["Module"].as_str().unwrap())
+        .collect();
+    assert_eq!(modules, ["demo::a", "demo::b"]);
+    let env = violations
+        .iter()
+        .find(|v| v["rule"] == "env-chokepoint")
+        .unwrap();
+    assert_eq!(env["severity"], "warning");
+    assert_eq!(env["file"], "src/lib.rs");
+    assert_eq!(env["line"], 6);
+    assert_eq!(env["bindings"]["From"], "demo::port");
+    let names: Vec<&String> = env["bindings"].as_object().unwrap().keys().collect();
+    assert_eq!(names, ["From", "To", "File", "Line"], "in the rule's order");
+    let rules: Vec<&str> = report["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            ".semguard/rules/env-chokepoint.dl",
+            ".semguard/rules/no-module-cycles.dl"
+        ]
+    );
+}
+
+#[test]
+fn a_second_check_reuses_every_file() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let first = json(&semguard(
+        tmp.path(),
+        home.path(),
+        &["check", "--format", "json"],
+    ));
+    assert_eq!(first["files"]["computed"], 4);
+    let second = json(&semguard(
+        tmp.path(),
+        home.path(),
+        &["check", "--format", "json"],
+    ));
+    assert_eq!(second["files"]["computed"], 0);
+    assert_eq!(second["files"]["total"], 4);
+    assert_eq!(second["violations"], first["violations"]);
+}
+
+#[test]
+fn on_github_each_violation_is_an_annotation_and_the_job_has_a_summary() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let summary = home.path().join("summary.md");
+    let output = Command::new(env!("CARGO_BIN_EXE_semguard"))
+        .args(["--root", tmp.path().to_str().unwrap()])
+        .args(["check", "--format", "github"])
+        .env("SEMGUARD_HOME", home.path())
+        .env("SEMGUARD_SERVER", "off")
+        .env("GITHUB_STEP_SUMMARY", &summary)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains(
+            "::error file=src/a.rs,line=1,title=no-module-cycles::Modules must not depend on each other in a cycle.%0A"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "::warning file=src/lib.rs,line=6,title=env-chokepoint::Only `config` reads the environment.%0AFrom: demo::port, To: std::env::var\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
+        "{text}"
+    );
+    assert!(!text.contains("  --> "), "no compiler-style report: {text}");
+    let summary = std::fs::read_to_string(summary).unwrap();
+    assert!(
+        summary.starts_with("### semguard\n\n3 violations"),
+        "{summary}"
+    );
+    assert!(
+        summary.contains("| ⚠️ | `env-chokepoint` | `src/lib.rs:6` | Only `config` reads the environment.<br>From: demo::port, To: std::env::var |"),
+        "{summary}"
+    );
+}
+
+#[test]
+fn the_human_report_reads_like_a_compiler() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let output = semguard(tmp.path(), home.path(), &["check"]);
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("error[no-module-cycles]: Modules must not depend on each other in a cycle.\n  --> src/a.rs:1\n"), "{text}");
+    assert!(text.contains("warning[env-chokepoint]: Only `config` reads the environment.\n  --> src/lib.rs:6\n   = From: demo::port, To: std::env::var\n"), "{text}");
+    assert!(
+        text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_broken_rule_is_an_error_that_says_where() {
+    let tmp = project();
+    write(
+        tmp.path(),
+        ".semguard/rules/typo.dl",
+        "% Typo.\nrefs(A, B, _, _, _)\n",
+    );
+    let home = tempfile::tempdir().unwrap();
+    let output = semguard(tmp.path(), home.path(), &["check"]);
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr
+            .contains(".semguard/rules/typo.dl: there is no relation `refs` (did you mean `ref`?)"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_query_answers_with_bindings() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let output = semguard(
+        tmp.path(),
+        home.path(),
+        &[
+            "query",
+            "--format",
+            "json",
+            "dep(\"demo\", A, B), symbol(A, module, _)",
+        ],
+    );
+    assert!(output.status.success());
+    let answers = json(&output);
+    assert_eq!(
+        answers,
+        serde_json::json!([{"A": "demo::a", "B": "demo::b"}, {"A": "demo::b", "B": "demo::a"}])
+    );
+}
+
+#[test]
+fn facts_has_every_core_relation_though_a_check_derives_only_those_its_rules_read() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    // The rules read `ref` and `scc`, not `dep` or `fan_in`.
+    let check = semguard(tmp.path(), home.path(), &["check", "--format", "json"]);
+    assert_eq!(
+        json(&check)["violations"].as_array().unwrap().len(),
+        3,
+        "{check:?}"
+    );
+    let output = semguard(tmp.path(), home.path(), &["facts", "dep", "fan_in"]);
+    assert!(output.status.success(), "{output:?}");
+    let facts = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        facts.contains("dep(\"demo\", \"demo::a\", \"demo::b\")."),
+        "{facts}"
+    );
+    assert!(facts.contains("fan_in(\"demo::b::g\", 1)."), "{facts}");
+}
+
+/// The violations of `rule` a check of `root` finds, as `file:line`, with the cache and
+/// checked to be what a check without it finds.
+fn found(root: &Path, home: &Path, rule: &str) -> Vec<String> {
+    let of = |output: &Output| {
+        let mut found: Vec<String> = json(output)["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["rule"] == rule)
+            .map(|v| format!("{}:{}", v["file"].as_str().unwrap(), v["line"]))
+            .collect();
+        found.sort();
+        found
+    };
+    let cached = of(&semguard(root, home, &["check", "--format", "json"]));
+    let fresh = of(&semguard(
+        root,
+        home,
+        &["check", "--no-cache", "--format", "json"],
+    ));
+    assert_eq!(cached, fresh);
+    cached
+}
+
+#[test]
+fn a_rule_that_reads_rusts_comments_checks_each_file_and_keeps_what_it_finds() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        ".semguard/rules/no-todo.dl",
+        "% No TODOs.\nrust:comment(_, _, Text, File, Line), startsWith(Text, \"TODO\")\n",
+    );
+    write(
+        root,
+        "src/a.rs",
+        "// TODO: split\npub fn f() {\n    crate::b::g();\n}\n",
+    );
+    assert_eq!(found(root, home.path(), "no-todo"), ["src/a.rs:1"]);
+    assert_eq!(found(root, home.path(), "no-todo"), ["src/a.rs:1"]);
+
+    write(
+        root,
+        "src/b.rs",
+        "pub fn g() {\n    // TODO: b\n    crate::a::f();\n}\n",
+    );
+    assert_eq!(
+        found(root, home.path(), "no-todo"),
+        ["src/a.rs:1", "src/b.rs:2"]
+    );
+    write(root, "src/a.rs", "pub fn f() {\n    crate::b::g();\n}\n");
+    assert_eq!(found(root, home.path(), "no-todo"), ["src/b.rs:2"]);
+
+    let query = semguard(
+        root,
+        home.path(),
+        &[
+            "query",
+            "--format",
+            "json",
+            "rust:comment(_, _, T, F, _), startsWith(T, \"TODO\")",
+        ],
+    );
+    assert!(query.status.success(), "{query:?}");
+    assert_eq!(
+        json(&query),
+        serde_json::json!([{"T": "TODO: b", "F": "src/b.rs"}])
+    );
+
+    let facts = semguard(
+        root,
+        home.path(),
+        &["facts", "--file", "src/b.rs", "rust:comment"],
+    );
+    let facts = String::from_utf8_lossy(&facts.stdout);
+    assert!(
+        facts.contains("rust:comment(\"src/b.rs~c0\", \"line\", \"TODO: b\", \"src/b.rs\", 2)."),
+        "{facts}"
+    );
+    let asked = semguard(root, home.path(), &["facts", "rust:comment"]);
+    assert!(!asked.status.success());
+    assert!(
+        String::from_utf8_lossy(&asked.stderr).contains("--file"),
+        "{asked:?}"
+    );
+}

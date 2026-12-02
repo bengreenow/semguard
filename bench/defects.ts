@@ -1,7 +1,7 @@
 // How long after an edit does each tool report the defect it introduced, and does it at all?
 //
 // For each target (a pinned open-source project), each defect (one edit an agent could
-// make), and each tool (anvil and the linters that project's language has, configured to
+// make), and each tool (semguard and the linters that project's language has, configured to
 // catch that defect where they have a rule for it, or a configuration that can), a run:
 //
 //   1. resets the tree and runs the tool once, unmeasured: it has run before this edit;
@@ -19,7 +19,7 @@
 // no rule for a category, and no configuration that makes one, it can't find it; the
 // report's capability table is which categories each tool found.
 //
-//   node bench/defects.ts [--anvil target/release/anvil] [--target NAME]... [--tool NAME]...
+//   node bench/defects.ts [--semguard target/release/semguard] [--target NAME]... [--tool NAME]...
 //                         [--scenario warm|cold]... [--runs N] [--label L]
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -41,12 +41,12 @@ interface Target {
   language: Language;
   url: string;
   rev: string;
-  /** What anvil.toml says: the packs a project of this language turns on. */
-  anvilToml: string;
+  /** What semguard.toml says: the packs a project of this language turns on. */
+  semguardToml: string;
   /** Where the defects go: a library file to append to, and its module's directory. */
   place: Place;
   /**
-   * How the project installs its dependencies, as it documents it: anvil and the linters
+   * How the project installs its dependencies, as it documents it: semguard and the linters
    * read a TypeScript project as TypeScript does, which needs them.
    */
   install?: string[];
@@ -77,7 +77,7 @@ const TARGETS: Target[] = [
     language: "rust",
     url: "https://github.com/BurntSushi/ripgrep.git",
     rev: "4a51093f78bfbef86d89275f4916fd6b6039fe9e",
-    anvilToml: RUST,
+    semguardToml: RUST,
     place: { file: "crates/searcher/src/line_buffer.rs", dir: "crates/searcher/src", crateRoot: "crates/searcher/src/lib.rs", crate: "grep_searcher" },
   },
   {
@@ -85,7 +85,7 @@ const TARGETS: Target[] = [
     language: "rust",
     url: "https://github.com/astral-sh/uv.git",
     rev: "e3e7c1eacb980339352a5ad69affcd3b6c206c92",
-    anvilToml: RUST,
+    semguardToml: RUST,
     place: { file: "crates/uv-resolver/src/exclusions.rs", dir: "crates/uv-resolver/src", crateRoot: "crates/uv-resolver/src/lib.rs", crate: "uv_resolver" },
   },
   {
@@ -93,7 +93,7 @@ const TARGETS: Target[] = [
     language: "typescript",
     url: "https://github.com/colinhacks/zod.git",
     rev: "d40c329910436e528d3c26cb1b9179e05abebf05",
-    anvilToml: TYPESCRIPT,
+    semguardToml: TYPESCRIPT,
     place: { file: "packages/zod/src/v4/core/util.ts", dir: "packages/zod/src/v4/core" },
     // CONTRIBUTING.md: "Run `nub install --frozen-lockfile` to install dependencies."
     install: [process.env.NUB ?? "nub", "install", "--frozen-lockfile"],
@@ -103,7 +103,7 @@ const TARGETS: Target[] = [
     language: "typescript",
     url: "https://github.com/n8n-io/n8n.git",
     rev: "8bef9c8156d0b225672f57da1fc096d7714e2316",
-    anvilToml: TYPESCRIPT,
+    semguardToml: TYPESCRIPT,
     place: { file: "packages/core/src/constants.ts", dir: "packages/core/src" },
     // package.json: "packageManager": "pnpm@12.4.2".
     install: ["pnpm", "install", "--frozen-lockfile"],
@@ -113,7 +113,7 @@ const TARGETS: Target[] = [
     language: "swift",
     url: "https://github.com/Alamofire/Alamofire.git",
     rev: "dea4bab91767a971d6e112bc955c6a82295589b7",
-    anvilToml: SWIFT,
+    semguardToml: SWIFT,
     place: { file: "Source/Core/Request.swift", dir: "Source/Core" },
   },
   {
@@ -121,7 +121,7 @@ const TARGETS: Target[] = [
     language: "swift",
     url: "https://github.com/apple/swift-nio.git",
     rev: "039d70fe60720e8db699b3c7367977ca3167bec2",
-    anvilToml: SWIFT,
+    semguardToml: SWIFT,
     place: { file: "Sources/NIOCore/AddressedEnvelope.swift", dir: "Sources/NIOCore" },
   },
   {
@@ -129,7 +129,7 @@ const TARGETS: Target[] = [
     language: "python",
     url: "https://github.com/encode/httpx.git",
     rev: "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
-    anvilToml: PYTHON,
+    semguardToml: PYTHON,
     place: { file: "httpx/_utils.py", dir: "httpx", package: "httpx" },
   },
   {
@@ -137,7 +137,7 @@ const TARGETS: Target[] = [
     language: "python",
     url: "https://github.com/django/django.git",
     rev: "c896b3e536e55ca6cf55515b236ba11cfda072b0",
-    anvilToml: PYTHON,
+    semguardToml: PYTHON,
     place: { file: "django/utils/text.py", dir: "django/utils", package: "django.utils" },
   },
 ];
@@ -164,10 +164,10 @@ type Category = "pattern" | "commented-out" | "narration" | "cycle" | "layer" | 
 interface Layers {
   core: string;
   http: string;
-  /** The modules as anvil names them. */
+  /** The modules as semguard names them. */
   coreId: string;
   httpId: string;
-  /** What reading the environment refers to, as anvil names it. */
+  /** What reading the environment refers to, as semguard names it. */
   env: string;
 }
 
@@ -175,28 +175,28 @@ function layersOf(language: Language, p: Place): Layers {
   switch (language) {
     case "rust":
       return {
-        core: `${p.dir}/anvil_core.rs`,
-        http: `${p.dir}/anvil_http.rs`,
-        coreId: `${p.crate}::anvil_core`,
-        httpId: `${p.crate}::anvil_http`,
+        core: `${p.dir}/semguard_core.rs`,
+        http: `${p.dir}/semguard_http.rs`,
+        coreId: `${p.crate}::semguard_core`,
+        httpId: `${p.crate}::semguard_http`,
         env: "std::env::var",
       };
     case "typescript":
-      return { core: `${p.dir}/anvil-core.ts`, http: `${p.dir}/anvil-http.ts`, coreId: `${p.dir}/anvil-core.ts`, httpId: `${p.dir}/anvil-http.ts`, env: "process" };
+      return { core: `${p.dir}/semguard-core.ts`, http: `${p.dir}/semguard-http.ts`, coreId: `${p.dir}/semguard-core.ts`, httpId: `${p.dir}/semguard-http.ts`, env: "process" };
     case "swift":
       return {
-        core: `${p.dir}/AnvilCore.swift`,
-        http: `${p.dir}/AnvilHttp.swift`,
-        coreId: `${p.dir}/AnvilCore.swift`,
-        httpId: `${p.dir}/AnvilHttp.swift`,
+        core: `${p.dir}/SemguardCore.swift`,
+        http: `${p.dir}/SemguardHttp.swift`,
+        coreId: `${p.dir}/SemguardCore.swift`,
+        httpId: `${p.dir}/SemguardHttp.swift`,
         env: "ProcessInfo.processInfo.environment",
       };
     case "python":
-      return { core: `${p.dir}/anvil_core.py`, http: `${p.dir}/anvil_http.py`, coreId: `${p.dir}/anvil_core.py`, httpId: `${p.dir}/anvil_http.py`, env: "os.environ" };
+      return { core: `${p.dir}/semguard_core.py`, http: `${p.dir}/semguard_http.py`, coreId: `${p.dir}/semguard_core.py`, httpId: `${p.dir}/semguard_http.py`, env: "os.environ" };
   }
 }
 
-/** The project's rules, as `.anvil/rules` has them before any edit. */
+/** The project's rules, as `.semguard/rules` has them before any edit. */
 function projectRules(target: Target): Record<string, string> {
   const l = layersOf(target.language, target.place);
   return {
@@ -240,29 +240,29 @@ function appended(id: string, language: Language, category: Category, label: str
 /** The `layer` and `reach` defects' code, in each language. */
 const LAYER_CODE: Record<Language, { retry: string; handle: string; settings: string; handleSettings: string }> = {
   rust: {
-    retry: "pub(crate) fn retry() -> usize {\n    crate::anvil_http::handle()\n}\n",
+    retry: "pub(crate) fn retry() -> usize {\n    crate::semguard_http::handle()\n}\n",
     handle: "pub(crate) fn handle() -> usize {\n    64\n}\n",
     settings: 'pub(crate) fn settings() -> String {\n    std::env::var("APP_MODE").unwrap_or_default()\n}\n',
-    handleSettings: "pub(crate) fn handle() -> usize {\n    crate::anvil_core::settings().len()\n}\n",
+    handleSettings: "pub(crate) fn handle() -> usize {\n    crate::semguard_core::settings().len()\n}\n",
   },
   typescript: {
-    retry: 'import { handle } from "./anvil-http.js";\nexport function retry(): number {\n  return handle();\n}\n',
+    retry: 'import { handle } from "./semguard-http.js";\nexport function retry(): number {\n  return handle();\n}\n',
     handle: "export function handle(): number {\n  return 64;\n}\n",
     settings: 'export function settings(): string {\n  return process.env.APP_MODE ?? "";\n}\n',
-    handleSettings: 'import { settings } from "./anvil-core.js";\nexport function handle(): number {\n  return settings().length;\n}\n',
+    handleSettings: 'import { settings } from "./semguard-core.js";\nexport function handle(): number {\n  return settings().length;\n}\n',
   },
   swift: {
-    retry: "enum AnvilCore {\n    static func retry() -> Int {\n        AnvilHttp.handle()\n    }\n}\n",
-    handle: "enum AnvilHttp {\n    static func handle() -> Int {\n        64\n    }\n}\n",
+    retry: "enum SemguardCore {\n    static func retry() -> Int {\n        SemguardHttp.handle()\n    }\n}\n",
+    handle: "enum SemguardHttp {\n    static func handle() -> Int {\n        64\n    }\n}\n",
     settings:
-      'import Foundation\n\nenum AnvilCore {\n    static func settings() -> String {\n        ProcessInfo.processInfo.environment["APP_MODE"] ?? ""\n    }\n}\n',
-    handleSettings: "enum AnvilHttp {\n    static func handle() -> Int {\n        AnvilCore.settings().count\n    }\n}\n",
+      'import Foundation\n\nenum SemguardCore {\n    static func settings() -> String {\n        ProcessInfo.processInfo.environment["APP_MODE"] ?? ""\n    }\n}\n',
+    handleSettings: "enum SemguardHttp {\n    static func handle() -> Int {\n        SemguardCore.settings().count\n    }\n}\n",
   },
   python: {
-    retry: "from . import anvil_http\n\n\ndef retry() -> int:\n    return anvil_http.handle()\n",
+    retry: "from . import semguard_http\n\n\ndef retry() -> int:\n    return semguard_http.handle()\n",
     handle: "def handle() -> int:\n    return 64\n",
     settings: 'import os\n\n\ndef settings() -> str:\n    return os.environ.get("APP_MODE", "")\n',
-    handleSettings: "from . import anvil_core\n\n\ndef handle() -> int:\n    return len(anvil_core.settings())\n",
+    handleSettings: "from . import semguard_core\n\n\ndef handle() -> int:\n    return len(semguard_core.settings())\n",
   },
 };
 
@@ -270,7 +270,7 @@ const LAYER_CODE: Record<Language, { retry: string; handle: string; settings: st
 function layerFiles(language: Language, p: Place, core: string, http: string): Record<string, Change> {
   const l = layersOf(language, p);
   const files: Record<string, Change> = { [l.core]: write(core), [l.http]: write(http) };
-  if (language === "rust") files[p.crateRoot!] = append("mod anvil_core;\nmod anvil_http;");
+  if (language === "rust") files[p.crateRoot!] = append("mod semguard_core;\nmod semguard_http;");
   return files;
 }
 
@@ -285,7 +285,7 @@ function everyLanguage(language: Language, comment: string, probe: string): Defe
   const layerRules: Partial<Record<ToolName, string>> = {
     rust: {},
     typescript: { eslint: "import-x/no-restricted-paths", oxlint: "eslint(no-restricted-imports)", biome: "lint/style/noRestrictedImports" },
-    swift: { swiftlint: "anvil_layers" },
+    swift: { swiftlint: "semguard_layers" },
     python: { ruff: "TID251" },
   }[language];
   const commentedOut = {
@@ -296,7 +296,7 @@ function everyLanguage(language: Language, comment: string, probe: string): Defe
   }[language];
   const defects: Defect[] = [
     appended(`${id}-narration`, language, "narration", "a comment that narrates a change", `${comment} Changed this to use the line buffer instead of the old one.\n${probe}`, {
-      anvil: `${pack}/comment-change-narration`,
+      semguard: `${pack}/comment-change-narration`,
     }),
     {
       id: `${id}-layer`,
@@ -305,7 +305,7 @@ function everyLanguage(language: Language, comment: string, probe: string): Defe
       label: "the core calls into the handlers",
       changes: (p) => layerFiles(language, p, code.retry, code.handle),
       reportedIn: (p) => [layersOf(language, p).core],
-      rules: { anvil: "layers", ...layerRules },
+      rules: { semguard: "layers", ...layerRules },
     },
     {
       id: `${id}-reach`,
@@ -314,14 +314,14 @@ function everyLanguage(language: Language, comment: string, probe: string): Defe
       label: "a handler reads the environment, through the core",
       changes: (p) => layerFiles(language, p, code.settings, code.handleSettings),
       reportedIn: (p) => [layersOf(language, p).http],
-      rules: { anvil: "handlers-are-given-config" },
+      rules: { semguard: "handlers-are-given-config" },
     },
   ];
   // Rust's commented-out code is the defect it had first, with its own id.
   if (language !== "rust") {
     defects.push(
       appended(`${id}-commented-out`, language, "commented-out", "commented-out code", commentedOut.map((l) => `${comment} ${l}`).join("\n") + `\n${probe}`, {
-        anvil: `${pack}/comment-commented-out-code`,
+        semguard: `${pack}/comment-commented-out-code`,
         ...(language === "python" ? { ruff: "ERA001" } : {}),
       }),
     );
@@ -330,12 +330,12 @@ function everyLanguage(language: Language, comment: string, probe: string): Defe
 }
 
 const DEFECTS: Defect[] = [
-  appended("rust-dbg", "rust", "pattern", "`dbg!` left in", "pub fn anvil_probe(n: usize) -> usize {\n    dbg!(n)\n}", {
-    anvil: "rust/no-dbg",
+  appended("rust-dbg", "rust", "pattern", "`dbg!` left in", "pub fn semguard_probe(n: usize) -> usize {\n    dbg!(n)\n}", {
+    semguard: "rust/no-dbg",
     clippy: "clippy::dbg_macro",
   }),
-  appended("rust-unwrap", "rust", "pattern", "`unwrap()` in a library", "pub fn anvil_probe(s: &str) -> u32 {\n    s.parse().unwrap()\n}", {
-    anvil: "rust/no-unwrap",
+  appended("rust-unwrap", "rust", "pattern", "`unwrap()` in a library", "pub fn semguard_probe(s: &str) -> u32 {\n    s.parse().unwrap()\n}", {
+    semguard: "rust/no-unwrap",
     clippy: "clippy::unwrap_used",
   }),
   {
@@ -344,37 +344,37 @@ const DEFECTS: Defect[] = [
     category: "cycle",
     label: "two modules that depend on each other",
     changes: (p) => ({
-      [p.crateRoot!]: append("mod anvil_a;\nmod anvil_b;"),
-      [`${p.dir}/anvil_a.rs`]: write("pub(crate) fn a() {\n    crate::anvil_b::b();\n}\n"),
-      [`${p.dir}/anvil_b.rs`]: write("pub(crate) fn b() {\n    crate::anvil_a::a();\n}\n"),
+      [p.crateRoot!]: append("mod semguard_a;\nmod semguard_b;"),
+      [`${p.dir}/semguard_a.rs`]: write("pub(crate) fn a() {\n    crate::semguard_b::b();\n}\n"),
+      [`${p.dir}/semguard_b.rs`]: write("pub(crate) fn b() {\n    crate::semguard_a::a();\n}\n"),
     }),
-    reportedIn: (p) => [`${p.dir}/anvil_a.rs`, `${p.dir}/anvil_b.rs`],
-    rules: { anvil: "structure/no-module-cycles" },
+    reportedIn: (p) => [`${p.dir}/semguard_a.rs`, `${p.dir}/semguard_b.rs`],
+    rules: { semguard: "structure/no-module-cycles" },
   },
   appended(
     "rust-commented-out",
     "rust",
     "commented-out",
     "commented-out code",
-    "// let capacity = buffer.len() * 2;\n// buffer.resize(capacity, 0);\npub fn anvil_probe() {}",
-    { anvil: "rust/comment-commented-out-code" },
+    "// let capacity = buffer.len() * 2;\n// buffer.resize(capacity, 0);\npub fn semguard_probe() {}",
+    { semguard: "rust/comment-commented-out-code" },
   ),
   appended(
     "ts-console",
     "typescript",
     "pattern",
     "`console.log` left in",
-    'export function anvilProbe(n: number): number {\n  console.log("n", n);\n  return n;\n}',
-    { anvil: "typescript/no-console", eslint: "no-console", oxlint: "eslint(no-console)", biome: "lint/suspicious/noConsole" },
+    'export function semguardProbe(n: number): number {\n  console.log("n", n);\n  return n;\n}',
+    { semguard: "typescript/no-console", eslint: "no-console", oxlint: "eslint(no-console)", biome: "lint/suspicious/noConsole" },
   ),
   appended(
     "ts-non-null",
     "typescript",
     "pattern",
     "a non-null assertion (`x!`)",
-    'export function anvilProbe(m: Map<string, number>): number {\n  return m.get("a")!;\n}',
+    'export function semguardProbe(m: Map<string, number>): number {\n  return m.get("a")!;\n}',
     {
-      anvil: "typescript/no-non-null-assertion",
+      semguard: "typescript/no-non-null-assertion",
       eslint: "@typescript-eslint/no-non-null-assertion",
       oxlint: "typescript(no-non-null-assertion)",
       biome: "lint/style/noNonNullAssertion",
@@ -385,8 +385,8 @@ const DEFECTS: Defect[] = [
     "typescript",
     "pattern",
     "an empty `catch`",
-    "export function anvilProbe(f: () => void): void {\n  try {\n    f();\n  } catch {}\n}",
-    { anvil: "typescript/no-empty-catch", eslint: "no-empty", oxlint: "eslint(no-empty)", biome: "lint/suspicious/noEmptyBlockStatements" },
+    "export function semguardProbe(f: () => void): void {\n  try {\n    f();\n  } catch {}\n}",
+    { semguard: "typescript/no-empty-catch", eslint: "no-empty", oxlint: "eslint(no-empty)", biome: "lint/suspicious/noEmptyBlockStatements" },
   ),
   {
     id: "ts-cycle",
@@ -394,14 +394,14 @@ const DEFECTS: Defect[] = [
     category: "cycle",
     label: "two files that import each other",
     changes: (p) => ({
-      [`${p.dir}/anvil-a.ts`]: write('import { b } from "./anvil-b.js";\nexport function a(): number {\n  return b() + 1;\n}\n'),
-      [`${p.dir}/anvil-b.ts`]: write('import { a } from "./anvil-a.js";\nexport function b(): number {\n  return a() - 1;\n}\n'),
+      [`${p.dir}/semguard-a.ts`]: write('import { b } from "./semguard-b.js";\nexport function a(): number {\n  return b() + 1;\n}\n'),
+      [`${p.dir}/semguard-b.ts`]: write('import { a } from "./semguard-a.js";\nexport function b(): number {\n  return a() - 1;\n}\n'),
     }),
-    reportedIn: (p) => [`${p.dir}/anvil-a.ts`, `${p.dir}/anvil-b.ts`],
-    rules: { anvil: "structure/no-module-cycles", eslint: "import-x/no-cycle", oxlint: "import(no-cycle)", biome: "lint/suspicious/noImportCycles" },
+    reportedIn: (p) => [`${p.dir}/semguard-a.ts`, `${p.dir}/semguard-b.ts`],
+    rules: { semguard: "structure/no-module-cycles", eslint: "import-x/no-cycle", oxlint: "import(no-cycle)", biome: "lint/suspicious/noImportCycles" },
   },
-  appended("swift-force-unwrap", "swift", "pattern", "a force unwrap (`x!`)", 'func anvilProbe(_ values: [String: Int]) -> Int {\n    values["a"]!\n}', {
-    anvil: "swift/no-force-unwrap",
+  appended("swift-force-unwrap", "swift", "pattern", "a force unwrap (`x!`)", 'func semguardProbe(_ values: [String: Int]) -> Int {\n    values["a"]!\n}', {
+    semguard: "swift/no-force-unwrap",
     swiftlint: "force_unwrapping",
   }),
   appended(
@@ -409,26 +409,26 @@ const DEFECTS: Defect[] = [
     "swift",
     "pattern",
     "`try!`",
-    "func anvilProbe(_ data: [UInt8]) -> Int {\n    try! anvilDecode(data)\n}\nfunc anvilDecode(_ data: [UInt8]) throws -> Int { data.count }",
-    { anvil: "swift/no-force-try", swiftlint: "force_try" },
+    "func semguardProbe(_ data: [UInt8]) -> Int {\n    try! semguardDecode(data)\n}\nfunc semguardDecode(_ data: [UInt8]) throws -> Int { data.count }",
+    { semguard: "swift/no-force-try", swiftlint: "force_try" },
   ),
-  appended("swift-print", "swift", "pattern", "`print` left in a library", 'func anvilProbe(_ value: Int) {\n    print("value", value)\n}', {
-    anvil: "swift/no-print",
+  appended("swift-print", "swift", "pattern", "`print` left in a library", 'func semguardProbe(_ value: Int) {\n    print("value", value)\n}', {
+    semguard: "swift/no-print",
   }),
-  appended("py-print", "python", "pattern", "`print` left in a library", 'def anvil_probe(n: int) -> int:\n    print("n", n)\n    return n', {
-    anvil: "python/no-print",
+  appended("py-print", "python", "pattern", "`print` left in a library", 'def semguard_probe(n: int) -> int:\n    print("n", n)\n    return n', {
+    semguard: "python/no-print",
     ruff: "T201",
   }),
-  appended("py-bare-except", "python", "pattern", "a bare `except:`", "def anvil_probe(f):\n    try:\n        return f()\n    except:\n        return None", {
-    anvil: "python/no-bare-except",
+  appended("py-bare-except", "python", "pattern", "a bare `except:`", "def semguard_probe(f):\n    try:\n        return f()\n    except:\n        return None", {
+    semguard: "python/no-bare-except",
     ruff: "E722",
   }),
-  appended("py-mutable-default", "python", "pattern", "a mutable default argument", "def anvil_probe(items=[]):\n    items.append(1)\n    return items", {
-    anvil: "python/no-mutable-defaults",
+  appended("py-mutable-default", "python", "pattern", "a mutable default argument", "def semguard_probe(items=[]):\n    items.append(1)\n    return items", {
+    semguard: "python/no-mutable-defaults",
     ruff: "B006",
   }),
-  appended("py-placeholder", "python", "placeholder", "a function stubbed with `pass`", "def anvil_probe(order):\n    pass", {
-    anvil: "python/no-placeholder-bodies",
+  appended("py-placeholder", "python", "placeholder", "a function stubbed with `pass`", "def semguard_probe(order):\n    pass", {
+    semguard: "python/no-placeholder-bodies",
   }),
   {
     id: "py-cycle",
@@ -436,19 +436,19 @@ const DEFECTS: Defect[] = [
     category: "cycle",
     label: "two modules that import each other",
     changes: (p) => ({
-      [`${p.dir}/anvil_a.py`]: write("from . import anvil_b\n\n\ndef a() -> int:\n    return anvil_b.b() + 1\n"),
-      [`${p.dir}/anvil_b.py`]: write("from . import anvil_a\n\n\ndef b() -> int:\n    return anvil_a.a() - 1\n"),
+      [`${p.dir}/semguard_a.py`]: write("from . import semguard_b\n\n\ndef a() -> int:\n    return semguard_b.b() + 1\n"),
+      [`${p.dir}/semguard_b.py`]: write("from . import semguard_a\n\n\ndef b() -> int:\n    return semguard_a.a() - 1\n"),
     }),
-    reportedIn: (p) => [`${p.dir}/anvil_a.py`, `${p.dir}/anvil_b.py`],
-    rules: { anvil: "structure/no-module-cycles" },
+    reportedIn: (p) => [`${p.dir}/semguard_a.py`, `${p.dir}/semguard_b.py`],
+    rules: { semguard: "structure/no-module-cycles" },
   },
-  ...everyLanguage("rust", "//", "pub fn anvil_probe() -> usize {\n    0\n}"),
-  ...everyLanguage("typescript", "//", "export function anvilProbe(): number {\n  return 0;\n}"),
-  ...everyLanguage("swift", "//", "func anvilProbe() -> Int {\n    0\n}"),
-  ...everyLanguage("python", "#", "\n\ndef anvil_probe() -> int:\n    return 0"),
+  ...everyLanguage("rust", "//", "pub fn semguard_probe() -> usize {\n    0\n}"),
+  ...everyLanguage("typescript", "//", "export function semguardProbe(): number {\n  return 0;\n}"),
+  ...everyLanguage("swift", "//", "func semguardProbe() -> Int {\n    0\n}"),
+  ...everyLanguage("python", "#", "\n\ndef semguard_probe() -> int:\n    return 0"),
 ];
 
-type ToolName = "anvil" | "clippy" | "eslint" | "oxlint" | "biome" | "swiftlint" | "ruff";
+type ToolName = "semguard" | "clippy" | "eslint" | "oxlint" | "biome" | "swiftlint" | "ruff";
 
 /** What a tool said about the tree: each finding's rule and file, relative to the root. */
 interface Finding {
@@ -478,21 +478,21 @@ function versionOf(argv: string[], cwd: string): string {
   return `${out.stdout}${out.stderr}`.trim().split("\n")[0] ?? "";
 }
 
-let anvilBinary = join(REPO, "target", "release", "anvil");
+let semguardBinary = join(REPO, "target", "release", "semguard");
 
 const TOOLS: Tool[] = [
   {
-    name: "anvil",
+    name: "semguard",
     languages: ["rust", "typescript", "swift", "python"],
-    version: (root) => versionOf([anvilBinary, "--version"], root),
+    version: (root) => versionOf([semguardBinary, "--version"], root),
     prepare(root, state, cold) {
       // The warm state is the agent's: a server that has checked the tree before.
       if (cold) return;
-      spawnSync(anvilBinary, ["--root", root, "check", "--format", "json"], { env: anvilEnv(state, true), encoding: "utf8" });
+      spawnSync(semguardBinary, ["--root", root, "check", "--format", "json"], { env: semguardEnv(state, true), encoding: "utf8" });
     },
     command: (root, state) => ({
-      argv: [anvilBinary, "--root", root, "check", "--format", "json"],
-      env: anvilEnv(state, !coldScenario),
+      argv: [semguardBinary, "--root", root, "check", "--format", "json"],
+      env: semguardEnv(state, !coldScenario),
     }),
     findings: (stdout) =>
       (JSON.parse(stdout).violations as { rule: string; file: string | null; status: string }[])
@@ -593,7 +593,7 @@ function ruffBinary(): string {
  * (`banned-api`), which is the whole project's, so it's ignored everywhere but the core.
  */
 function ruffArgs(state: string, target: Target): string[] {
-  const http = `${target.place.package}.anvil_http`;
+  const http = `${target.place.package}.semguard_http`;
   return [
     "check",
     "--isolated",
@@ -602,7 +602,7 @@ function ruffArgs(state: string, target: Target): string[] {
     "--config",
     `lint.flake8-tidy-imports.banned-api.'${http}'.msg = "The core doesn't depend on the handlers."`,
     "--config",
-    `lint.per-file-ignores = { "!**/anvil_core.py" = ["TID251"] }`,
+    `lint.per-file-ignores = { "!**/semguard_core.py" = ["TID251"] }`,
     "--output-format",
     "json",
     "--exit-zero",
@@ -614,8 +614,8 @@ function ruffArgs(state: string, target: Target): string[] {
 
 let coldScenario = false;
 
-function anvilEnv(state: string, server: boolean): Record<string, string> {
-  const env: Record<string, string> = { ...(process.env as Record<string, string>), ANVIL_HOME: join(state, "anvil-home"), ANVIL_SERVER: server ? "on" : "off" };
+function semguardEnv(state: string, server: boolean): Record<string, string> {
+  const env: Record<string, string> = { ...(process.env as Record<string, string>), SEMGUARD_HOME: join(state, "semguard-home"), SEMGUARD_SERVER: server ? "on" : "off" };
   delete env.CI;
   return env;
 }
@@ -674,7 +674,7 @@ function git(args: string[], cwd: string): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
-/** The target's clone at its revision, with the harness's anvil.toml. */
+/** The target's clone at its revision, with the harness's semguard.toml. */
 function checkout(target: Target): string {
   const dir = join(BENCH, ".targets", "defects", target.name);
   if (!existsSync(join(dir, ".git"))) {
@@ -705,19 +705,19 @@ function checkout(target: Target): string {
   return dir;
 }
 
-/** The tree as it is at its revision, plus the harness's anvil.toml. */
+/** The tree as it is at its revision, plus the harness's semguard.toml. */
 function reset(dir: string, target: Target) {
   git(["checkout", "-q", "--", "."], dir);
-  git(["clean", "-qfd", "--exclude=node_modules", "--exclude=anvil.toml", "--exclude=.anvil"], dir);
-  rmSync(join(dir, ".anvil"), { recursive: true, force: true });
+  git(["clean", "-qfd", "--exclude=node_modules", "--exclude=semguard.toml", "--exclude=.semguard"], dir);
+  rmSync(join(dir, ".semguard"), { recursive: true, force: true });
   // Each tool is configured by the harness alone, and Biome would also read a project's
   // own configurations, nested ones too: n8n's 28 are Biome 1's, which Biome 2 refuses.
   for (const file of git(["ls-files", "--", "biome.json", "biome.jsonc", "**/biome.json", "**/biome.jsonc"], dir).split("\n")) {
     if (file !== "") rmSync(join(dir, file), { force: true });
   }
-  writeFileSync(join(dir, "anvil.toml"), target.anvilToml);
-  mkdirSync(join(dir, ".anvil", "rules"), { recursive: true });
-  for (const [name, rule] of Object.entries(projectRules(target))) writeFileSync(join(dir, ".anvil", "rules", name), rule);
+  writeFileSync(join(dir, "semguard.toml"), target.semguardToml);
+  mkdirSync(join(dir, ".semguard", "rules"), { recursive: true });
+  for (const [name, rule] of Object.entries(projectRules(target))) writeFileSync(join(dir, ".semguard", "rules", name), rule);
 }
 
 function apply(dir: string, target: Target, defect: Defect) {
@@ -747,7 +747,7 @@ function measureOnce(tool: Tool, root: string, state: string, target: Target, de
 }
 
 function stopServer(state: string) {
-  spawnSync(anvilBinary, ["server", "stop"], { env: anvilEnv(state, true) });
+  spawnSync(semguardBinary, ["server", "stop"], { env: semguardEnv(state, true) });
 }
 
 function save(path: string, results: Results) {
@@ -758,7 +758,7 @@ function save(path: string, results: Results) {
 function main() {
   const { values } = parseArgs({
     options: {
-      anvil: { type: "string" },
+      semguard: { type: "string" },
       target: { type: "string", multiple: true },
       tool: { type: "string", multiple: true },
       defect: { type: "string", multiple: true },
@@ -767,7 +767,7 @@ function main() {
       label: { type: "string", default: "run" },
     },
   });
-  if (values.anvil) anvilBinary = resolve(values.anvil);
+  if (values.semguard) semguardBinary = resolve(values.semguard);
   const runs = Number(values.runs);
   const scenarios = (values.scenario ?? ["warm", "cold"]) as ("warm" | "cold")[];
   const targets = TARGETS.filter((t) => !values.target || values.target.includes(t.name));
@@ -789,7 +789,7 @@ function main() {
     defects: DEFECTS.map(({ id, language, category, label }) => ({ id, language, category, label })),
     notes:
       "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. " +
-      "warm: the tool ran on the tree before the edit, keeping what it keeps (anvil: its server; clippy: its target dir; " +
+      "warm: the tool ran on the tree before the edit, keeping what it keeps (semguard: its server; clippy: its target dir; " +
       "ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the " +
       "tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
     points: [],
@@ -819,7 +819,7 @@ function main() {
             points.get(tool.name)!.push(measured);
             reset(root, target);
             if (scenario === "cold") {
-              if (tool.name === "anvil") stopServer(state);
+              if (tool.name === "semguard") stopServer(state);
               rmSync(state, { recursive: true, force: true });
             }
             console.log(
@@ -842,7 +842,7 @@ function main() {
         save(path, results);
       }
       for (const [name, state] of warmState) {
-        if (name === "anvil") stopServer(state);
+        if (name === "semguard") stopServer(state);
         rmSync(state, { recursive: true, force: true });
       }
     }

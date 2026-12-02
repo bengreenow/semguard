@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@anvil/bench-defects",
+      "name": "@semguard/bench-defects",
       "devDependencies": {
         "@biomejs/biome": "2.6.9",
         "eslint": "10.15.0",

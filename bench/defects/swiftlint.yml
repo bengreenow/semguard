@@ -4,12 +4,12 @@
 only_rules:
   - force_try
   - force_unwrapping
-  - anvil_layers
+  - semguard_layers
 custom_rules:
-  anvil_layers:
+  semguard_layers:
     name: "Layers"
-    included: ".*AnvilCore\\.swift"
-    regex: "\\bAnvilHttp\\."
+    included: ".*SemguardCore\\.swift"
+    regex: "\\bSemguardHttp\\."
     message: "The core doesn't depend on the handlers."
     severity: error
 excluded:

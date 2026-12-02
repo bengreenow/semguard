@@ -1,0 +1,13 @@
+# semguard checks itself with its Rust and structure packs, and with the rules about its own
+# shape in .semguard/rules.
+
+[files]
+exclude = ["packs/*/fixture/**"]
+
+[rules]
+packs = ["rust", "structure"]
+# semguard matches on syn's, oxc's and tree-sitter's enums: foreign, large and non-exhaustive.
+off = ["rust/no-wildcard-arm"]
+# Where semguard's code is heading, not where it is: named records over tuples, smaller
+# modules. The server exits when it's idle, which is a program's to do.
+warn = ["module-size", "rust/no-process-exit"]

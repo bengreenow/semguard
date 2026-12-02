@@ -1,5 +1,5 @@
-// anvil-cache stat + racy-window + per-file context-digest invalidation protocol
-// (crates/anvil-cache/src/{stat.rs,files.rs} and crates/anvil-lang-rust/src/file_facts.rs).
+// semguard-cache stat + racy-window + per-file context-digest invalidation protocol
+// (crates/semguard-cache/src/{stat.rs,files.rs} and crates/semguard-lang-rust/src/file_facts.rs).
 //
 // Models:
 // - A file on disk with content version `content` and coarse modification time `mtime`.
@@ -101,7 +101,7 @@ impl State {
         }
     }
 
-    // Run one anvil check: load summary via `FileCache`, then load/compute per-file answers.
+    // Run one semguard check: load summary via `FileCache`, then load/compute per-file answers.
     action check(self) -> State {
         // Step 1: FileCache::load (`Observation::holds_for` checks `mtime + RACY <= observed_at`).
         let stat_hit = match self.summary_cache {

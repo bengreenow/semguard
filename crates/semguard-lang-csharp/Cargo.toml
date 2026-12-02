@@ -1,0 +1,22 @@
+[package]
+name = "semguard-lang-csharp"
+description = "semguard's C# frontend: each file summarized with tree-sitter-c-sharp, names resolved through namespaces and usings."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+semguard-graph.workspace = true
+semguard-lang = { workspace = true, features = ["tree-sitter"] }
+rustc-hash.workspace = true
+tree-sitter.workspace = true
+tree-sitter-c-sharp = "0.23"
+
+[dev-dependencies]
+semguard-cache.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,7 @@
+% Only `semguard_cache::stat` and `semguard_server::log` read the wall clock.
+%
+% Whether a file's stat can be trusted depends on how its times compare with
+% now (RFD0002), so now is read in one place; the log stamps its lines.
+% Measure durations with `Instant`.
+ref(From, "std::time::SystemTime::now", _, File, Line),
+!within(From, "semguard_cache::stat"), !within(From, "semguard_server::log")

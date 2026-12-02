@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Two builds of anvil, run in turns on the same projects: what an agent's turn costs
+"""Two builds of semguard, run in turns on the same projects: what an agent's turn costs
 with each, and whether they find the same violations (RFD0019).
 
-    python3 bench/turns.py --base <anvil> --new <anvil> --targets <dir> [--runs 9]
+    python3 bench/turns.py --base <semguard> --new <semguard> --targets <dir> [--runs 9]
         [--label L] [--only name,...]
 
-Each target is a directory under --targets with an anvil.toml, and the file a turn
+Each target is a directory under --targets with an semguard.toml, and the file a turn
 edits (TARGETS below). For each target it records:
 
 - violations: whether both builds find the same ones, checked cold in their own process;
 - cold: `check --no-cache` in its own process, every file parsed;
-- edit: through each build's own warm server (its own ANVIL_HOME), asked at once after
+- edit: through each build's own warm server (its own SEMGUARD_HOME), asked at once after
   one line is appended to the target's file: the request checks;
 - declare: the same, after a new function is added to the target's file, as an agent's
   turn adds one, and as bench/defects.ts plants its defects (RFD0021);
@@ -21,8 +21,8 @@ Each build reads its own copy of the target (an APFS clone), so one build's serv
 sees, and starts checking, the other's edit.
 
 Every point runs the two builds alternately, base then new then new then base, so drift
-in the machine's load lands on both. Each sample is the wall time of the `anvil check
---format json` process, as pi-anvil runs it, and the report's own `timings_ms.total`.
+in the machine's load lands on both. Each sample is the wall time of the `semguard check
+--format json` process, as pi-semguard runs it, and the report's own `timings_ms.total`.
 Results, every sample and their provenance, go to bench/results/<time>-<label>.json.
 """
 
@@ -56,13 +56,13 @@ COMMENT = {".swift": "//", ".cs": "//", ".rs": "//", ".ts": "//", ".go": "//", "
 # A new function in each language, the nth a turn declares: and whether it goes in the
 # file's last type, as a Java method does, or at its end.
 DECLARATION = {
-    ".swift": ("func anvilTurn{n}() -> Int {{ {n} }}", False),
-    ".cs": ("public static class AnvilTurn{n} {{ public static int Run() => {n}; }}", False),
-    ".rs": ("pub fn anvil_turn_{n}() -> u32 {{ {n} }}", False),
-    ".ts": ("export function anvilTurn{n}(): number {{ return {n}; }}", False),
-    ".go": ("func anvilTurn{n}() int {{ return {n} }}", False),
-    ".java": ("  static int anvilTurn{n}() {{ return {n}; }}", True),
-    ".py": ("def anvil_turn_{n}():\n    return {n}", False),
+    ".swift": ("func semguardTurn{n}() -> Int {{ {n} }}", False),
+    ".cs": ("public static class SemguardTurn{n} {{ public static int Run() => {n}; }}", False),
+    ".rs": ("pub fn semguard_turn_{n}() -> u32 {{ {n} }}", False),
+    ".ts": ("export function semguardTurn{n}(): number {{ return {n}; }}", False),
+    ".go": ("func semguardTurn{n}() int {{ return {n} }}", False),
+    ".java": ("  static int semguardTurn{n}() {{ return {n}; }}", True),
+    ".py": ("def semguard_turn_{n}():\n    return {n}", False),
 }
 
 
@@ -81,9 +81,9 @@ def declare(path, n):
         file.write(new)
 
 
-def run(anvil, root, args, env):
+def run(semguard, root, args, env):
     started = time.perf_counter()
-    done = subprocess.run([anvil, *args], cwd=root, env=env, capture_output=True)
+    done = subprocess.run([semguard, *args], cwd=root, env=env, capture_output=True)
     wall = (time.perf_counter() - started) * 1e3
     report = json.loads(done.stdout) if done.stdout.startswith(b"{") else None
     return wall, report, done
@@ -96,9 +96,9 @@ def violations(report):
     )
 
 
-def server_rss_kib(anvil, root, env):
-    """The resident memory of the build's server, from `anvil server status`'s pid."""
-    status = subprocess.run([anvil, "server", "status"], cwd=root, env=env, capture_output=True, text=True).stdout
+def server_rss_kib(semguard, root, env):
+    """The resident memory of the build's server, from `semguard server status`'s pid."""
+    status = subprocess.run([semguard, "server", "status"], cwd=root, env=env, capture_output=True, text=True).stdout
     pid = status.split("pid ", 1)[1].split(",", 1)[0] if "pid " in status else None
     if pid is None:
         return None
@@ -122,7 +122,7 @@ def main():
     options = parser.parse_args()
     builds = {"base": os.path.abspath(options.base), "new": os.path.abspath(options.new)}
     only = set(filter(None, options.only.split(",")))
-    homes = tempfile.mkdtemp(prefix="anvil-turns-")
+    homes = tempfile.mkdtemp(prefix="semguard-turns-")
     started_at = datetime.datetime.now(datetime.timezone.utc)
     results = {
         "label": options.label,
@@ -140,8 +140,8 @@ def main():
 
     def environment(name, server):
         env = dict(os.environ)
-        env["ANVIL_HOME"] = os.path.join(homes, name)
-        env["ANVIL_SERVER"] = server
+        env["SEMGUARD_HOME"] = os.path.join(homes, name)
+        env["SEMGUARD_SERVER"] = server
         return env
 
     def alternately(sample):
@@ -168,8 +168,8 @@ def main():
 
             # The same violations, cold, in each build's own process.
             found = {}
-            for name, anvil in builds.items():
-                _, report, done = run(anvil, roots[name], ["check", "--no-cache", "--format", "json"], environment(name, "off"))
+            for name, semguard in builds.items():
+                _, report, done = run(semguard, roots[name], ["check", "--no-cache", "--format", "json"], environment(name, "off"))
                 if report is None:
                     raise SystemExit(f"{name} on {target}: {done.stderr.decode()[-2000:]}")
                 found[name] = violations(report)
@@ -220,8 +220,8 @@ def main():
 
             entry["reused"] = alternately(reused)
             entry["server_rss_kib"] = {name: server_rss_kib(builds[name], roots[name], environment(name, "on")) for name in builds}
-            for name, anvil in builds.items():
-                subprocess.run([anvil, "server", "stop"], cwd=roots[name], env=environment(name, "on"), capture_output=True)
+            for name, semguard in builds.items():
+                subprocess.run([semguard, "server", "stop"], cwd=roots[name], env=environment(name, "on"), capture_output=True)
                 shutil.rmtree(roots[name], ignore_errors=True)
 
             results["targets"][target] = entry

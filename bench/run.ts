@@ -1,9 +1,9 @@
-// Times `anvil check --format json`, the operation pi-anvil runs twice per agent run, on real
+// Times `semguard check --format json`, the operation pi-semguard runs twice per agent run, on real
 // workspaces, in the states a check meets: a cold cache, a warm one, a new worktree of a
-// cached project, and one edited file; in its own process, and through `anvil server`.
+// cached project, and one edited file; in its own process, and through `semguard server`.
 // Writes bench/results/<run>.json after every point.
 //
-//   node bench/run.ts [--anvil target/release/anvil] [--target NAME]... [--runs N] [--label L]
+//   node bench/run.ts [--semguard target/release/semguard] [--target NAME]... [--runs N] [--label L]
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -17,7 +17,7 @@ const BENCH = dirname(new URL(import.meta.url).pathname);
 const REPO = resolve(BENCH, "..");
 
 /**
- * A workspace to check: anvil itself, a repository pinned to a revision, or a local checkout
+ * A workspace to check: semguard itself, a repository pinned to a revision, or a local checkout
  * at a revision (a private repository, copied where the harness can change it).
  */
 interface Target {
@@ -33,7 +33,7 @@ interface Target {
 }
 
 const TARGETS: Target[] = [
-  { name: "anvil", edit: "crates/anvil-lang-rust/src/resolve.rs" },
+  { name: "semguard", edit: "crates/semguard-lang-rust/src/resolve.rs" },
   {
     name: "ripgrep",
     url: "https://github.com/BurntSushi/ripgrep.git",
@@ -101,13 +101,13 @@ function git(args: string[], cwd: string): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
-/** The target's checkout: anvil's own tree, or a clone at the pinned revision. */
+/** The target's checkout: semguard's own tree, or a clone at the pinned revision. */
 function checkout(target: Target): string {
   if (target.path !== undefined) {
     if (git(["rev-parse", "HEAD"], target.path) !== target.rev) throw new Error(`${target.path} is not at ${target.rev}`);
-    // Its anvil.toml is the harness's: the same rules wherever it's measured.
+    // Its semguard.toml is the harness's: the same rules wherever it's measured.
     writeFileSync(
-      join(target.path, "anvil.toml"),
+      join(target.path, "semguard.toml"),
       `[project]\nid = "bench-${target.name}"\n\n[rules]\ndir = ${JSON.stringify(join(BENCH, target.rules ?? "rules"))}\n`,
     );
     return target.path;
@@ -122,25 +122,25 @@ function checkout(target: Target): string {
   }
   if (git(["rev-parse", "HEAD"], dir) !== target.rev) throw new Error(`${dir} is not at ${target.rev}`);
   // A project without rules of its own is checked with bench/rules.
-  const config = join(dir, "anvil.toml");
+  const config = join(dir, "semguard.toml");
   if (!existsSync(config)) {
     writeFileSync(config, `[rules]\ndir = ${JSON.stringify(join(BENCH, "rules"))}\nwarn = ["single-impl-trait"]\n`);
   }
   return dir;
 }
 
-function check(anvil: string, root: string, home: string, server: boolean, flags: string[] = []): Run {
+function check(semguard: string, root: string, home: string, server: boolean, flags: string[] = []): Run {
   const timeArgs = platform() === "darwin" ? ["-l"] : ["-v"];
   const started = process.hrtime.bigint();
-  const child = spawnSync("/usr/bin/time", [...timeArgs, anvil, ...flags, "--root", root, "check", "--format", "json"], {
-    env: { ...process.env, ANVIL_HOME: home, ANVIL_SERVER: server ? "on" : "off" },
+  const child = spawnSync("/usr/bin/time", [...timeArgs, semguard, ...flags, "--root", root, "check", "--format", "json"], {
+    env: { ...process.env, SEMGUARD_HOME: home, SEMGUARD_SERVER: server ? "on" : "off" },
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
   const wallMs = Number(process.hrtime.bigint() - started) / 1e6;
   const exit = child.status ?? -1;
-  if (exit !== 0 && exit !== 1) throw new Error(`anvil check exited with ${exit}: ${child.stderr}`);
-  if (server && child.stderr.includes("anvil: server:")) {
+  if (exit !== 0 && exit !== 1) throw new Error(`semguard check exited with ${exit}: ${child.stderr}`);
+  if (server && child.stderr.includes("semguard: server:")) {
     throw new Error(`the server didn't answer: ${child.stderr}`);
   }
   const report = JSON.parse(child.stdout);
@@ -184,12 +184,12 @@ function size(path: string): number {
 }
 
 /** The running server's resident set size, and stops it. */
-function stopServer(anvil: string, home: string): number | null {
-  const env = { ...process.env, ANVIL_HOME: home };
-  const status = spawnSync(anvil, ["server", "status"], { env, encoding: "utf8" }).stdout;
+function stopServer(semguard: string, home: string): number | null {
+  const env = { ...process.env, SEMGUARD_HOME: home };
+  const status = spawnSync(semguard, ["server", "status"], { env, encoding: "utf8" }).stdout;
   const pid = /, pid (\d+),/.exec(status)?.[1];
   const rss = pid === undefined ? "" : spawnSync("ps", ["-o", "rss=", "-p", pid], { encoding: "utf8" }).stdout.trim();
-  spawnSync(anvil, ["server", "stop"], { env });
+  spawnSync(semguard, ["server", "stop"], { env });
   return rss === "" ? null : Number(rss) * 1024;
 }
 
@@ -197,12 +197,12 @@ function stopServer(anvil: string, home: string): number | null {
 const SKIPPED = /\/(target|node_modules)(\/|$)/;
 
 /** Runs one scenario `runs` times, each from the state the scenario names. */
-function measure(anvil: string, target: Target, root: string, scenario: Scenario, runs: number): Omit<Point, "target" | "scenario" | "loadAvg"> {
-  const scratch = mkdtempSync(join(tmpdir(), `anvil-bench-${target.name}-`));
+function measure(semguard: string, target: Target, root: string, scenario: Scenario, runs: number): Omit<Point, "target" | "scenario" | "loadAvg"> {
+  const scratch = mkdtempSync(join(tmpdir(), `semguard-bench-${target.name}-`));
   const warmHome = join(scratch, "warm-home");
   const server = scenario.startsWith("server-");
   // Unmeasured: fills the cache and the stat index, and starts the server.
-  check(anvil, root, warmHome, server);
+  check(semguard, root, warmHome, server);
   const log = join(warmHome, "server.log");
   const results: Run[] = [];
   let serverRssBytes: number | null = null;
@@ -210,7 +210,7 @@ function measure(anvil: string, target: Target, root: string, scenario: Scenario
     const file = join(root, target.edit);
     const original = readFileSync(file);
     try {
-      appendFileSync(file, `\n// anvil bench edit ${Date.now()}-${i}\n`);
+      appendFileSync(file, `\n// semguard bench edit ${Date.now()}-${i}\n`);
       during();
     } finally {
       writeFileSync(file, original);
@@ -220,32 +220,32 @@ function measure(anvil: string, target: Target, root: string, scenario: Scenario
     for (let i = 0; i < runs; i++) {
       switch (scenario) {
         case "cold":
-          results.push(check(anvil, root, join(scratch, `cold-home-${i}`), false));
+          results.push(check(semguard, root, join(scratch, `cold-home-${i}`), false));
           rmSync(join(scratch, `cold-home-${i}`), { recursive: true, force: true });
           break;
         case "no-cache":
           // Nothing read or written: TypeScript's facts kept in memory instead of the fact database.
-          results.push(check(anvil, root, join(scratch, `cold-home-${i}`), false, ["--no-cache"]));
+          results.push(check(semguard, root, join(scratch, `cold-home-${i}`), false, ["--no-cache"]));
           break;
         case "cached":
         case "server-cached":
-          results.push(check(anvil, root, warmHome, server));
+          results.push(check(semguard, root, warmHome, server));
           break;
         case "worktree": {
           // A copy at a new path has no stat index yet, but every file's content is cached.
           const copy = join(scratch, `worktree-${i}`);
           cpSync(root, copy, { recursive: true, filter: (src) => !SKIPPED.test(src.slice(root.length)) });
-          results.push(check(anvil, copy, warmHome, false));
+          results.push(check(semguard, copy, warmHome, false));
           rmSync(copy, { recursive: true, force: true });
           break;
         }
         case "edit":
-          edited(i, () => results.push(check(anvil, root, warmHome, false)));
+          edited(i, () => results.push(check(semguard, root, warmHome, false)));
           break;
         case "server-edit":
           // Asked at once: the request finds the change before the server's watcher does.
-          edited(i, () => results.push(check(anvil, root, warmHome, true)));
-          check(anvil, root, warmHome, true); // unmeasured: the tree restored
+          edited(i, () => results.push(check(semguard, root, warmHome, true)));
+          check(semguard, root, warmHome, true); // unmeasured: the tree restored
           break;
         case "server-settled":
           // Asked once the server has checked the edit by itself, as after an agent's turn.
@@ -254,9 +254,9 @@ function measure(anvil: string, target: Target, root: string, scenario: Scenario
             const edit = process.hrtime.bigint();
             waitForWatcher(log, from);
             const settledMs = Number(process.hrtime.bigint() - edit) / 1e6;
-            results.push({ ...check(anvil, root, warmHome, true), settledMs });
+            results.push({ ...check(semguard, root, warmHome, true), settledMs });
           });
-          check(anvil, root, warmHome, true); // unmeasured: the tree restored
+          check(semguard, root, warmHome, true); // unmeasured: the tree restored
           break;
       }
       const last = results[results.length - 1]!;
@@ -268,7 +268,7 @@ function measure(anvil: string, target: Target, root: string, scenario: Scenario
       );
     }
   } finally {
-    if (server) serverRssBytes = stopServer(anvil, warmHome);
+    if (server) serverRssBytes = stopServer(semguard, warmHome);
     rmSync(scratch, { recursive: true, force: true });
   }
   return { runs: results, serverRssBytes };
@@ -282,16 +282,16 @@ function save(path: string, data: unknown) {
 function main() {
   const { values } = parseArgs({
     options: {
-      anvil: { type: "string", default: join(REPO, "target/release/anvil") },
+      semguard: { type: "string", default: join(REPO, "target/release/semguard") },
       target: { type: "string", multiple: true },
       scenario: { type: "string", multiple: true },
       runs: { type: "string", default: "5" },
       label: { type: "string", default: "run" },
-      // The commit `--anvil` was built from, when it isn't this checkout's HEAD.
+      // The commit `--semguard` was built from, when it isn't this checkout's HEAD.
       commit: { type: "string" },
     },
   });
-  const anvil = resolve(values.anvil);
+  const semguard = resolve(values.semguard);
   const runs = Number(values.runs);
   const targets = TARGETS.filter((t) => values.target === undefined || values.target.includes(t.name)).filter((t) => {
     const here = t.path === undefined || existsSync(t.path);
@@ -305,17 +305,17 @@ function main() {
   const resultsDir = join(BENCH, "results");
   mkdirSync(resultsDir, { recursive: true });
   const path = join(resultsDir, `${generatedAt.replace(/[:.]/g, "-")}-${values.label}.json`);
-  const anvilVersion = execFileSync(anvil, ["--version"], { encoding: "utf8" }).trim();
+  const semguardVersion = execFileSync(semguard, ["--version"], { encoding: "utf8" }).trim();
   const results = {
     schemaVersion: SCHEMA_VERSION,
     generatedAt,
     label: values.label,
-    anvil: {
-      version: anvilVersion,
+    semguard: {
+      version: semguardVersion,
       commit: values.commit ?? git(["rev-parse", "HEAD"], REPO),
       dirty: values.commit === undefined && git(["status", "--porcelain", "--untracked-files=no"], REPO) !== "",
-      binary: anvil,
-      binaryModified: statSync(anvil).mtime.toISOString(),
+      binary: semguard,
+      binaryModified: statSync(semguard).mtime.toISOString(),
       rustc: execFileSync("rustc", ["--version"], { encoding: "utf8" }).trim(),
     },
     machine: {
@@ -332,17 +332,17 @@ function main() {
       scenarios,
     },
     notes:
-      "Each run is one `anvil check --format json` process, timed wall-clock by the harness (process.hrtime) " +
-      "around /usr/bin/time, whose max RSS is recorded. Stage timings are anvil's own. Before each point, one " +
-      "unmeasured check fills a fresh cache. cold: an empty ANVIL_HOME per run. no-cache: `--no-cache`, " +
+      "Each run is one `semguard check --format json` process, timed wall-clock by the harness (process.hrtime) " +
+      "around /usr/bin/time, whose max RSS is recorded. Stage timings are semguard's own. Before each point, one " +
+      "unmeasured check fills a fresh cache. cold: an empty SEMGUARD_HOME per run. no-cache: `--no-cache`, " +
       "nothing read from or written to a cache (TypeScript facts in memory, not the fact database). cached: the warm cache, tree " +
       "unchanged. worktree: a copy of the tree at a new path (no stat index; every file's content cached). edit: " +
-      "one line appended to `edit`, restored after. server-*: through `anvil server` (ANVIL_SERVER=on, off " +
+      "one line appended to `edit`, restored after. server-*: through `semguard server` (SEMGUARD_SERVER=on, off " +
       "otherwise), started by the unmeasured check and stopped after the point; max RSS is the client's, " +
       "serverRssBytes the server's after the runs. server-cached: tree unchanged. server-edit: checked at once " +
       "after the edit. server-settled: checked once the server's log says it checked the edit itself " +
-      "(settledMs: from the edit). External targets without an anvil.toml use bench/rules; local ones " +
-      "(TypeScript copies of private repositories) get an anvil.toml naming their `rules` directory.",
+      "(settledMs: from the edit). External targets without an semguard.toml use bench/rules; local ones " +
+      "(TypeScript copies of private repositories) get an semguard.toml naming their `rules` directory.",
     targets: targets.map((t) => ({ name: t.name, rev: t.rev ?? "self", url: t.url ?? null, path: t.path ?? null })),
     points: [] as Point[],
   };
@@ -351,7 +351,7 @@ function main() {
     for (const scenario of scenarios) {
       console.log(`${target.name} ${scenario}`);
       const loadAvg = loadavg();
-      results.points.push({ target: target.name, scenario, loadAvg, ...measure(anvil, target, root, scenario, runs) });
+      results.points.push({ target: target.name, scenario, loadAvg, ...measure(semguard, target, root, scenario, runs) });
       save(path, results);
     }
   }
