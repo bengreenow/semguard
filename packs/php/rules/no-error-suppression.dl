@@ -1,0 +1,5 @@
+% Error suppression (`@expr`) hides failures instead of handling them.
+found(File, Line) :-
+  php:file(File),
+  php:node(_, "error_suppression_expression", Line, _, _).
+found(File, Line)

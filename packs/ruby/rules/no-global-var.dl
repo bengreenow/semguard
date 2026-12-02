@@ -1,0 +1,7 @@
+% Custom global variables (`$foo`) create implicit shared state across modules.
+found(File, Line) :-
+  ruby:file(File),
+  ruby:node(V, "global_variable", Line, _, _),
+  ruby:text(V, Name),
+  notMatchesRegex(Name, "^[$]([0-9!?@~_&$*:+;,./<>\"`'-]|LOAD_PATH|LOADED_FEATURES|PROGRAM_NAME|stdout|stderr|stdin|DEBUG|VERBOSE|FILENAME|SAFE)$").
+found(File, Line)

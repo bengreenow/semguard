@@ -20,6 +20,10 @@ off = ["swift/one-type-per-file"]
 | [python](python) | 29 | What Ruff's rules ask that matters most when an agent writes the code: bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `breakpoint()`, `print`, `requests` without `timeout`, blanket `type: ignore` and `noqa`. |
 | [go](go) | 21 | What Effective Go, Uber's Go style guide and golangci-lint ask that the compiler doesn't check: `panic` and exits in libraries, prints left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
 | [java](java) | 22 | What Effective Java, PMD, Checkstyle and Sonar ask that the compiler doesn't check: empty and broad `catch`es, `throws Exception`, `printStackTrace()`, `System.out` and `System.exit` in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings("all")`. |
+| [php](php) | 20 | Error suppression (`@`), `eval`, empty catches, `global`, `goto`, leftover debug dumps (`var_dump`, `dd`), `exit`/`die` in libraries, deep nesting, and oversized functions. |
+| [ruby](ruby) | 19 | Inline `rescue` modifiers, empty `rescue` blocks, `eval` family, custom `$global` variables, leftover debugger calls (`binding.pry`, `byebug`, `debugger`), `sleep` in tests, deep nesting, and oversized methods. |
+| [bash](bash) | 18 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in test scripts, deep nesting, and oversized functions. |
+| [kotlin](kotlin) | 19 | Unsafe `!!` not-null assertions, empty catches, catching `Throwable`/`Error`, `println` in libraries, `@Suppress("ALL")`, `Thread.sleep` in tests, deep nesting, and oversized functions. |
 | [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 

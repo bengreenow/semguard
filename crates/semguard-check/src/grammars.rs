@@ -13,6 +13,10 @@ macro_rules! each_grammar {
         $then! {
             Go: semguard_lang_go::Frontend, "go", "Go", "lang-go", ["go.mod", "go.work"];
             Java: semguard_lang_java::Frontend, "java", "Java", "lang-java", ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
+            Php: semguard_lang_php::Frontend, "php", "PHP", "lang-php", ["composer.json", "composer.lock", "*.php"];
+            Ruby: semguard_lang_ruby::Frontend, "ruby", "Ruby", "lang-ruby", ["Gemfile", "Gemfile.lock", "Rakefile", "*.gemspec", "*.rb"];
+            Bash: semguard_lang_bash::Frontend, "bash", "Bash", "lang-bash", [".shellcheckrc", "*.sh", "*.bash"];
+            Kotlin: semguard_lang_kotlin::Frontend, "kotlin", "Kotlin", "lang-kotlin", ["build.gradle.kts", "settings.gradle.kts", "build.gradle", "pom.xml", "*.kt"];
         }
     };
 }

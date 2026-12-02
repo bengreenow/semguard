@@ -1,0 +1,5 @@
+% Inline `rescue` modifiers (`expr rescue fallback`) hide unexpected errors silently.
+found(File, Line) :-
+  ruby:file(File),
+  ruby:node(_, "rescue_modifier", Line, _, _).
+found(File, Line)

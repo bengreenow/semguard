@@ -1,0 +1,3 @@
+[rules]
+packs = ["bash"]
+warn = ["bash/comment-ai-vocabulary", "bash/comment-em-dash"]

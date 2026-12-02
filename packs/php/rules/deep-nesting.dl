@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: return early or extract a helper.
+php_nesting(F, D), D > 4, !php_test(F), defined_at(F, File, Line)

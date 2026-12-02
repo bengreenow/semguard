@@ -1,0 +1,6 @@
+% `eval`, `instance_eval`, `class_eval`, and `module_eval` execute dynamic code.
+found(File, Line) :-
+  ruby:file(File),
+  ruby:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "(^|[.])(eval|instance_eval|class_eval|module_eval)$").
+found(File, Line)

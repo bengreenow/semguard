@@ -1,0 +1,5 @@
+% `global $x` introduces hidden mutable state; pass dependencies as parameters instead.
+found(File, Line) :-
+  php:file(File),
+  php:node(_, "global_declaration", Line, _, _).
+found(File, Line)

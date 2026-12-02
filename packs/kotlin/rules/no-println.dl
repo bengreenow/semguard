@@ -1,0 +1,8 @@
+% `println` and `print` write directly to stdout; use a logger in library code.
+found(File, Line) :-
+  kotlin:file(File),
+  !kotlin_main_file(File),
+  !kotlin_test_file(File),
+  kotlin:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(println|print)$").
+found(File, Line)

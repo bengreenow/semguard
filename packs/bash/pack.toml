@@ -1,0 +1,31 @@
+summary = "Bash: `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, oversized functions, and comment hygiene."
+languages = [
+    "bash",
+]
+sources = [
+    "https://www.shellcheck.net/wiki/SC2006 (Use $(...) notation instead of legacy backticks)",
+    "https://www.shellcheck.net/wiki/SC2164 (Use cd ... || exit in case cd fails)",
+    "https://google.github.io/styleguide/shellguide.html",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "deep-nesting",
+    "function-size",
+    "no-backticks",
+    "no-cd-without-check",
+    "no-eval",
+    "no-sleep-in-tests",
+    "no-sudo-in-script",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

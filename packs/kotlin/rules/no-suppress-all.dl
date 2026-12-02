@@ -1,0 +1,14 @@
+% `@Suppress("ALL")` silences every compiler and linter diagnostic; suppress only a specific warning with a reason.
+ann_kind("annotation").
+ann_kind("file_annotation").
+in_ann(X, A) :- kotlin:node(A, Kind, _, _, _), ann_kind(Kind), kotlin:parent(X, A, _, _).
+in_ann(X, A) :- in_ann(P, A), kotlin:parent(X, P, _, _).
+found(File, Line) :-
+  kotlin:file(File),
+  kotlin:node(A, Kind, Line, _, _),
+  ann_kind(Kind),
+  in_ann(N1, A),
+  kotlin:text(N1, "Suppress"),
+  in_ann(N2, A),
+  kotlin:text(N2, "ALL").
+found(File, Line)

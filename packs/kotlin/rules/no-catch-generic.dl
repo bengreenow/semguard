@@ -1,0 +1,10 @@
+% Catching `Throwable` or `Error` intercepts fatal JVM errors; catch a specific exception type instead.
+found(File, Line) :-
+  kotlin:file(File),
+  kotlin:node(C, "catch_block", Line, _, _),
+  kotlin:parent(T, C, _, _),
+  kotlin:node(T, "user_type", _, _, _),
+  kotlin:parent(Id, T, _, _),
+  kotlin:text(Id, Name),
+  matchesRegex(Name, "^(Throwable|Error)$").
+found(File, Line)

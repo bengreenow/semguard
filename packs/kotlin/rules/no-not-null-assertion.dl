@@ -1,0 +1,7 @@
+% Unsafe not-null assertion (`!!`) throws NullPointerException; prefer `?.`, `?:`, or `requireNotNull`.
+found(File, Line) :-
+  kotlin:file(File),
+  kotlin:node(E, "unary_expression", Line, _, _),
+  kotlin:parent(Op, E, "operator", _),
+  kotlin:text(Op, "!!").
+found(File, Line)

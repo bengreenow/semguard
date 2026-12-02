@@ -1,0 +1,8 @@
+% An empty `rescue` clause swallows exceptions silently.
+has_body(R) :- ruby:parent(_, R, "body", _).
+found(File, Line) :-
+  ruby:file(File),
+  ruby:node(R, "rescue", Line, _, _),
+  !ruby:text(R, "rescue"),
+  !has_body(R).
+found(File, Line)

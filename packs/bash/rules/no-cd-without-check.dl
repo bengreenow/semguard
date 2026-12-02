@@ -1,0 +1,12 @@
+% Check `cd` (`cd dir || exit 1` or inside `if`) so a failed directory change does not run later commands in the wrong place (ShellCheck SC2164).
+checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "list", _, _, _).
+checked_cd(Cmd) :- bash:parent(Cmd, P, "condition", _), bash:node(P, "if_statement", _, _, _).
+checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "negated_command", _, _, _).
+found(File, Line) :-
+  bash:file(File),
+  bash:node(Cmd, "command", Line, _, _),
+  bash:parent(Name, Cmd, "name", _),
+  bash:parent(Word, Name, _, _),
+  bash:text(Word, "cd"),
+  !checked_cd(Cmd).
+found(File, Line)

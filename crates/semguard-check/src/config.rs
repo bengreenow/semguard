@@ -134,6 +134,16 @@ impl Languages {
                     })
             })
         };
+        let has_ext = |ext: &str| {
+            entries.iter().any(|(path, _)| {
+                path.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+            })
+        };
+        let has_manifest = |name: &str| {
+            name.strip_prefix("*.")
+                .map_or_else(|| inputs.is_file(&root.join(name)), has_ext)
+        };
         Self {
             rust: inputs.is_file(&root.join("Cargo.toml")),
             typescript: inputs.is_file(&root.join("package.json"))
@@ -151,12 +161,7 @@ impl Languages {
             grammars: Grammar::ALL
                 .iter()
                 .copied()
-                .filter(|grammar| {
-                    grammar
-                        .manifests()
-                        .iter()
-                        .any(|name| inputs.is_file(&root.join(name)))
-                })
+                .filter(|grammar| grammar.manifests().iter().any(|name| has_manifest(name)))
                 .collect(),
         }
     }

@@ -1,0 +1,7 @@
+% An empty catch block silently swallows exceptions.
+found(File, Line) :-
+  kotlin:file(File),
+  kotlin:node(C, "catch_block", Line, _, _),
+  kotlin:parent(Body, C, _, _),
+  kotlin:node(Body, "block", _, _, 0).
+found(File, Line)

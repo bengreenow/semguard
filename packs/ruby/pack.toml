@@ -1,0 +1,32 @@
+summary = "Ruby: bare and empty `rescue`, `eval` family, custom `$global` variables, leftover debugger calls (`binding.pry`, `byebug`, `debugger`), `sleep` in tests, deep nesting, oversized methods, and comment hygiene."
+languages = [
+    "ruby",
+]
+sources = [
+    "https://docs.rubocop.org/rubocop/cops_lint.html (RescueException, SuppressedException, Debugger)",
+    "https://docs.rubocop.org/rubocop/cops_security.html (Eval)",
+    "https://docs.rubocop.org/rubocop/cops_style.html (GlobalVars, RescueModifier)",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "deep-nesting",
+    "function-size",
+    "no-bare-rescue",
+    "no-debug-output",
+    "no-empty-rescue",
+    "no-eval",
+    "no-global-var",
+    "no-sleep-in-tests",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

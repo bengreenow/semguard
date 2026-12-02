@@ -1,0 +1,2 @@
+% A method fits in 150 lines.
+ruby:lines(F, N), N > 150, symbol(F, method, _), !ruby_test(F), defined_at(F, File, Line)

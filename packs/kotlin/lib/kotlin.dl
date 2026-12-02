@@ -1,0 +1,32 @@
+% Shared predicates for the Kotlin pack.
+
+kotlin_test_file(File) :- kotlin:file(File), matchesRegex(File, "(^|/)src/test[^/]*/|Tests?[.]kt$").
+kotlin_test(S) :- defined_at(S, File, _), kotlin_test_file(File).
+
+% A file with a top-level `fun main(...)` is an entrypoint where println is expected.
+kotlin_main_file(File) :-
+  kotlin:file(File),
+  kotlin:node(F, "function_declaration", _, _, _),
+  kotlin:parent(Name, F, "name", _),
+  kotlin:text(Name, "main").
+
+% Control-flow nesting depth per function or method (`else if` stays flat).
+kotlin_nests("if_expression").
+kotlin_nests("when_expression").
+kotlin_nests("for_statement").
+kotlin_nests("while_statement").
+kotlin_nests("do_while_statement").
+kotlin_nests("try_expression").
+kotlin_else_if(X) :-
+  kotlin:node(X, "if_expression", _, _, _),
+  kotlin:parent(X, P, _, _),
+  kotlin:node(P, "if_expression", _, _, _).
+kotlin_level(X) :- kotlin:node(X, Kind, _, _, _), kotlin_nests(Kind), !kotlin_else_if(X).
+kotlin_anc(X, X) :- kotlin_level(X).
+kotlin_anc(X, P) :- kotlin_anc(X, M), kotlin:parent(M, P, _, _), !kotlin:decl_node(_, M).
+kotlin_depth(X, count(A)) :- kotlin_anc(X, A), kotlin_level(A).
+kotlin_nesting(S, max(D)) :- kotlin_depth(X, D), kotlin_anc(X, DNode), kotlin:decl_node(S, DNode), !kotlin_type(S).
+kotlin_type(S) :- symbol(S, Kind, _), kotlin_type_kind(Kind).
+kotlin_type_kind(class).
+kotlin_type_kind(interface).
+kotlin_type_kind(enum).

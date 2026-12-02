@@ -1,0 +1,3 @@
+[rules]
+packs = ["php"]
+warn = ["php/comment-ai-vocabulary", "php/comment-em-dash"]

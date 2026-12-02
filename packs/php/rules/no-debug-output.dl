@@ -1,0 +1,6 @@
+% Debug dump calls (`var_dump`, `print_r`, `dd`, `dump`, `var_export`) left in source.
+found(File, Line) :-
+  php:file(File),
+  php:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(var_dump|print_r|dd|dump|var_export)$").
+found(File, Line)

@@ -1,0 +1,25 @@
+% Shared predicates for the PHP pack.
+
+php_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "(^|/)tests?/|Test[.]php$").
+php_test(S) :- defined_at(S, File, _), php_test_file(File).
+
+% Entrypoint scripts (index.php, bin/*, artisan, console) may call exit/die.
+php_entrypoint_file(File) :- php:file(File), matchesRegex(File, "(^|/)(index|public/|bin/|cli/|console|artisan)").
+
+% Control-flow nesting depth per function or method (`elseif_clause` stays flat).
+php_nests("if_statement").
+php_nests("for_statement").
+php_nests("foreach_statement").
+php_nests("while_statement").
+php_nests("do_statement").
+php_nests("switch_statement").
+php_nests("try_statement").
+php_level(X) :- php:node(X, Kind, _, _, _), php_nests(Kind).
+php_anc(X, X) :- php_level(X).
+php_anc(X, P) :- php_anc(X, M), php:parent(M, P, _, _), !php:decl_node(_, M).
+php_depth(X, count(A)) :- php_anc(X, A), php_level(A).
+php_nesting(S, max(D)) :- php_depth(X, D), php_anc(X, DNode), php:decl_node(S, DNode), !php_type(S).
+php_type(S) :- symbol(S, Kind, _), php_type_kind(Kind).
+php_type_kind(class).
+php_type_kind(interface).
+php_type_kind(enum).

@@ -1,0 +1,16 @@
+% Shared predicates for the Bash pack.
+
+bash_test_file(File) :- bash:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.](sh|bash|zsh)$|(^|/)test_[^/]+[.](sh|bash|zsh)$").
+bash_test(S) :- defined_at(S, File, _), bash_test_file(File).
+
+% Control-flow nesting depth per shell function (`elif_clause` stays flat).
+bash_nests("if_statement").
+bash_nests("for_statement").
+bash_nests("c_style_for_statement").
+bash_nests("while_statement").
+bash_nests("case_statement").
+bash_level(X) :- bash:node(X, Kind, _, _, _), bash_nests(Kind).
+bash_anc(X, X) :- bash_level(X).
+bash_anc(X, P) :- bash_anc(X, M), bash:parent(M, P, _, _), !bash:decl_node(_, M).
+bash_depth(X, count(A)) :- bash_anc(X, A), bash_level(A).
+bash_nesting(S, max(D)) :- bash_depth(X, D), bash_anc(X, DNode), bash:decl_node(S, DNode).

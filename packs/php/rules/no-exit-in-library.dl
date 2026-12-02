@@ -1,0 +1,6 @@
+% `exit` and `die` terminate the PHP process; throw an exception in library code instead.
+found(File, Line) :-
+  php:file(File),
+  !php_entrypoint_file(File),
+  php:node(_, "exit_statement", Line, _, _).
+found(File, Line)

@@ -1,0 +1,7 @@
+% `eval(...)` executes arbitrary strings as PHP code.
+found(File, Line) :-
+  php:file(File),
+  php:node(Call, "function_call_expression", Line, _, _),
+  php:parent(Fn, Call, "function", _),
+  php:text(Fn, "eval").
+found(File, Line)

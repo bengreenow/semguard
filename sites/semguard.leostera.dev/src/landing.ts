@@ -52,6 +52,10 @@ const LANG_LOGOS: { id: string; name: string }[] = [
   { id: 'python', name: 'Python' },
   { id: 'go', name: 'Go' },
   { id: 'java', name: 'Java' },
+  { id: 'php', name: 'PHP' },
+  { id: 'ruby', name: 'Ruby' },
+  { id: 'bash', name: 'Bash' },
+  { id: 'kotlin', name: 'Kotlin' },
 ];
 
 /** Quotes from coding agents dogfooding semguard across real codebases. */

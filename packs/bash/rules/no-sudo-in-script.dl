@@ -1,0 +1,8 @@
+% Hardcoding `sudo` inside scripts breaks non-interactive runs and least privilege; invoke the script with the needed privileges instead.
+found(File, Line) :-
+  bash:file(File),
+  bash:node(Cmd, "command", Line, _, _),
+  bash:parent(Name, Cmd, "name", _),
+  bash:parent(Word, Name, _, _),
+  bash:text(Word, "sudo").
+found(File, Line)

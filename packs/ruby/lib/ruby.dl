@@ -1,0 +1,22 @@
+% Shared predicates for the Ruby pack.
+
+ruby_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "(^|/)(spec|test)/|_(spec|test)[.]rb$").
+ruby_test(S) :- defined_at(S, File, _), ruby_test_file(File).
+
+% Control-flow nesting depth per method (`elsif` stays flat).
+ruby_nests("if").
+ruby_nests("unless").
+ruby_nests("while").
+ruby_nests("until").
+ruby_nests("for").
+ruby_nests("case").
+ruby_nests("case_match").
+ruby_nests("begin").
+ruby_level(X) :- ruby:node(X, Kind, _, _, _), ruby_nests(Kind).
+ruby_anc(X, X) :- ruby_level(X).
+ruby_anc(X, P) :- ruby_anc(X, M), ruby:parent(M, P, _, _), !ruby:decl_node(_, M).
+ruby_depth(X, count(A)) :- ruby_anc(X, A), ruby_level(A).
+ruby_nesting(S, max(D)) :- ruby_depth(X, D), ruby_anc(X, DNode), ruby:decl_node(S, DNode), !ruby_type(S).
+ruby_type(S) :- symbol(S, Kind, _), ruby_type_kind(Kind).
+ruby_type_kind(class).
+ruby_type_kind(module).

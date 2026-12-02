@@ -1,0 +1,9 @@
+% Prefer `$(...)` over legacy backtick command substitution (ShellCheck SC2006).
+modern_sub(Sub) :-
+  bash:parent(Tok, Sub, _, _),
+  bash:text(Tok, "$(").
+found(File, Line) :-
+  bash:file(File),
+  bash:node(Sub, "command_substitution", Line, _, _),
+  !modern_sub(Sub).
+found(File, Line)

@@ -1,0 +1,3 @@
+% A function or method fits in 150 lines.
+function(function). function(method).
+php:lines(F, N), N > 150, symbol(F, Kind, _), function(Kind), !php_test(F), defined_at(F, File, Line)

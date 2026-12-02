@@ -10,8 +10,9 @@ semantic rules at any scope, from single-file anti-slop checks to
 whole-program module layers, import cycles, and transitive call paths
 across languages.
 
-It ships 257 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
-Go and Java, and your project's own take a few lines.
+It ships 333 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
+Go, Java, PHP, Ruby, Bash, and Kotlin, and your project's own take a few
+lines.
 
 ```console
 $ semguard check

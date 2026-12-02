@@ -15,19 +15,27 @@ include = [
 ]
 
 [features]
-default = ["lang-go", "lang-java"]
+default = ["lang-go", "lang-java", "lang-php", "lang-ruby", "lang-bash", "lang-kotlin"]
 # Each language read with its tree-sitter grammar (RFD0016).
 lang-go = ["dep:semguard-lang-go"]
 lang-java = ["dep:semguard-lang-java"]
+lang-php = ["dep:semguard-lang-php"]
+lang-ruby = ["dep:semguard-lang-ruby"]
+lang-bash = ["dep:semguard-lang-bash"]
+lang-kotlin = ["dep:semguard-lang-kotlin"]
 
 [dependencies]
 semguard-cache.workspace = true
 semguard-graph.workspace = true
 semguard-lang.workspace = true
+semguard-lang-bash = { workspace = true, optional = true }
 semguard-lang-csharp.workspace = true
 semguard-lang-go = { workspace = true, optional = true }
 semguard-lang-java = { workspace = true, optional = true }
+semguard-lang-kotlin = { workspace = true, optional = true }
+semguard-lang-php = { workspace = true, optional = true }
 semguard-lang-python.workspace = true
+semguard-lang-ruby = { workspace = true, optional = true }
 semguard-lang-rust.workspace = true
 semguard-lang-swift.workspace = true
 semguard-lang-ts.workspace = true

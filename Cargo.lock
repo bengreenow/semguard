@@ -2048,10 +2048,14 @@ dependencies = [
  "semguard-cache",
  "semguard-graph",
  "semguard-lang",
+ "semguard-lang-bash",
  "semguard-lang-csharp",
  "semguard-lang-go",
  "semguard-lang-java",
+ "semguard-lang-kotlin",
+ "semguard-lang-php",
  "semguard-lang-python",
+ "semguard-lang-ruby",
  "semguard-lang-rust",
  "semguard-lang-swift",
  "semguard-lang-ts",
@@ -2095,6 +2099,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-bash"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-bash",
+]
+
+[[package]]
 name = "semguard-lang-csharp"
 version = "0.1.0"
 dependencies = [
@@ -2132,6 +2148,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-kotlin"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-kotlin-ng",
+]
+
+[[package]]
+name = "semguard-lang-php"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-php",
+]
+
+[[package]]
 name = "semguard-lang-python"
 version = "0.1.0"
 dependencies = [
@@ -2144,6 +2184,18 @@ dependencies = [
  "semguard-graph",
  "semguard-lang",
  "tempfile",
+]
+
+[[package]]
+name = "semguard-lang-ruby"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-ruby",
 ]
 
 [[package]]
@@ -2668,6 +2720,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-bash"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e5ec769279cc91b561d3df0d8a5deb26b0ad40d183127f409494d6d8fc53062"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-c-sharp"
 version = "0.23.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2698,10 +2760,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-kotlin-ng"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e800ebbda938acfbf224f4d2c34947a31994b1295ee6e819b65226c7b51b4450"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-language"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
+
+[[package]]
+name = "tree-sitter-php"
+version = "0.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5be68f5b75fc311f7bef753d164d7bb891e5b63cb036c27899ca86c1d0a57c0a"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-ruby"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be0484ea4ef6bb9c575b4fdabde7e31340a8d2dbc7d52b321ac83da703249f95"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
 
 [[package]]
 name = "tree-sitter-swift"

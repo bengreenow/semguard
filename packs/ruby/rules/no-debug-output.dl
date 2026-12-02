@@ -1,0 +1,6 @@
+% Debugger hooks (`binding.pry`, `binding.irb`, `byebug`, `debugger`) left in source.
+found(File, Line) :-
+  ruby:file(File),
+  ruby:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(binding[.](pry|irb|break)|byebug|debugger)$").
+found(File, Line)

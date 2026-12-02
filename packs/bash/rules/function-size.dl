@@ -1,0 +1,2 @@
+% A shell function fits in 150 lines.
+bash:lines(F, N), N > 150, symbol(F, function, _), !bash_test(F), defined_at(F, File, Line)

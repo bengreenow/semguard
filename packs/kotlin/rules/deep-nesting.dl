@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: return early or extract a helper function.
+kotlin_nesting(F, D), D > 4, !kotlin_test(F), defined_at(F, File, Line)

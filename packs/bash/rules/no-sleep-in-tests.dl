@@ -1,0 +1,9 @@
+% `sleep` in test scripts makes test runs slow and flaky; poll for readiness instead.
+found(File, Line) :-
+  bash:file(File),
+  bash_test_file(File),
+  bash:node(Cmd, "command", Line, _, _),
+  bash:parent(Name, Cmd, "name", _),
+  bash:parent(Word, Name, _, _),
+  bash:text(Word, "sleep").
+found(File, Line)

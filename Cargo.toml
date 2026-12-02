@@ -15,10 +15,14 @@ semguard-check = { version = "0.1.0", path = "crates/semguard-check", default-fe
 semguard-fsevents = { version = "0.1.0", path = "crates/semguard-fsevents" }
 semguard-graph = { version = "0.1.0", path = "crates/semguard-graph" }
 semguard-lang = { version = "0.1.0", path = "crates/semguard-lang" }
+semguard-lang-bash = { version = "0.1.0", path = "crates/semguard-lang-bash" }
 semguard-lang-csharp = { version = "0.1.0", path = "crates/semguard-lang-csharp" }
 semguard-lang-go = { version = "0.1.0", path = "crates/semguard-lang-go" }
 semguard-lang-java = { version = "0.1.0", path = "crates/semguard-lang-java" }
+semguard-lang-kotlin = { version = "0.1.0", path = "crates/semguard-lang-kotlin" }
+semguard-lang-php = { version = "0.1.0", path = "crates/semguard-lang-php" }
 semguard-lang-python = { version = "0.1.0", path = "crates/semguard-lang-python" }
+semguard-lang-ruby = { version = "0.1.0", path = "crates/semguard-lang-ruby" }
 semguard-lang-rust = { version = "0.1.0", path = "crates/semguard-lang-rust" }
 semguard-lang-swift = { version = "0.1.0", path = "crates/semguard-lang-swift" }
 semguard-lang-ts = { version = "0.1.0", path = "crates/semguard-lang-ts" }

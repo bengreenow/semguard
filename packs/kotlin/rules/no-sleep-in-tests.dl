@@ -1,0 +1,7 @@
+% `Thread.sleep` in tests makes suites slow and flaky; await or synchronize instead.
+found(File, Line) :-
+  kotlin:file(File),
+  kotlin_test_file(File),
+  kotlin:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(java[.]lang[.])?Thread[.]sleep$").
+found(File, Line)
