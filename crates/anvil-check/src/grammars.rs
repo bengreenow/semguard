@@ -62,14 +62,6 @@ macro_rules! grammar_enum {
                 }
             }
 
-            /// The kinds of its `syntax` relation.
-            #[must_use]
-            pub const fn sites(self) -> &'static [&'static str] {
-                match self {
-                    $(#[cfg(feature = $feature)] Self::$variant => <$frontend as anvil_lang::Frontend>::SITES,)*
-                }
-            }
-
             /// The prefix of its relations: `go`.
             #[must_use]
             pub const fn prefix(self) -> &'static str {

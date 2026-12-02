@@ -12,44 +12,27 @@ use std::ops::Range;
 use anvil_graph::comments::{self, Lines};
 use anvil_lang::extract::{Binds, Extractor, Span, squash};
 use anvil_lang::summary::{
-    Comment, CommentKind, DeclIx, DeclKind, FileSummary, Import, NameUse, Part, Placement, Unknown,
+    Comment, CommentKind, DeclIx, DeclKind, FileSummary, Import, NameUse, Placement, Unknown,
 };
 use ruff_python_ast::token::{TokenKind, Tokens};
 use ruff_python_ast::visitor::{self, Visitor};
 use ruff_python_ast::{
     self as ast, ExceptHandler, Expr, ExprContext, Parameter, ParameterWithDefault, Pattern, Stmt,
 };
-use ruff_python_parser::{Mode, ParseOptions, parse_unchecked};
+use ruff_python_parser::{Mode, ParseOptions, Parsed, parse_unchecked};
 use ruff_text_size::{Ranged, TextRange};
 use rustc_hash::FxHashSet;
-
-/// What `py:syntax` has: Python's constructs, with their parts (RFD0018).
-pub const SITES: &[&str] = &[
-    // `except E:`: each `type` it catches, and each `statement` of its body
-    "except",
-    // a parameter's default: its `value`
-    "default",
-    // a function's body, past its docstring: its `body` by its size, and its `first`
-    // statement
-    "function_body",
-    // `from x import *`: its `module`
-    "star_import",
-    "global",
-    "nonlocal",
-    "assert",
-    // each statement that holds others: its `elif`s and `else` are an `if`'s
-    "if",
-    "for",
-    "while",
-    "with",
-    "match",
-    "try",
-];
 
 /// The summary of the Python file `text`.
 #[must_use]
 pub fn summarize(text: &str) -> FileSummary {
     let parsed = parse_unchecked(text, ParseOptions::from(Mode::Module));
+    summarize_parsed(text, &parsed)
+}
+
+/// The summary of `text`, already parsed into `parsed`.
+#[must_use]
+pub fn summarize_parsed(text: &str, parsed: &Parsed<ast::Mod>) -> FileSummary {
     let lines = Lines::of(text);
     let mut walker = Walker {
         x: Extractor::new(text),
@@ -122,22 +105,6 @@ impl<'a> Visitor<'a> for Walker<'_, '_> {
 }
 
 impl<'t> Walker<'t, '_> {
-    /// The source at `range`, as the part `role` of a construct: of the kind `kind`,
-    /// holding `children`.
-    fn part(&self, role: &str, kind: &str, range: TextRange, children: u32) -> Part {
-        let written = self.text_of(range).trim_end();
-        Part {
-            role: role.to_owned(),
-            node: kind.to_owned(),
-            text: if written.contains('\n') {
-                String::new()
-            } else {
-                squash(written)
-            },
-            children,
-        }
-    }
-
     fn span(&self, range: TextRange) -> Span {
         let line = self.lines.line_of(range.start().to_usize());
         let last = self.lines.line_of(range.end().to_usize());
@@ -149,9 +116,11 @@ impl<'t> Walker<'t, '_> {
     }
 
     /// The lines from the one `name` is on to the end of `whole`: a declaration's, from
-    /// its `def` or `class`, past its decorators.
+    /// its `def` or `class`, past its decorators; `bytes` holds `whole`'s full AST span.
     fn span_from(&self, name: TextRange, whole: TextRange) -> Span {
-        self.span(TextRange::new(name.start(), whole.end()))
+        let mut span = self.span(TextRange::new(name.start(), whole.end()));
+        span.bytes = (whole.start().to_u32(), whole.end().to_u32());
+        span
     }
 
     fn text_of(&self, range: TextRange) -> &'t str {
@@ -178,42 +147,41 @@ impl<'t> Walker<'t, '_> {
                 }
             }
             Stmt::TypeAlias(alias) => self.type_alias(alias),
-            Stmt::For(each) => self.within("for", stmt, |this| {
-                this.visit_expr(&each.iter);
-                this.store_target(&each.target, each.range);
-                this.visit_body(&each.body);
-                this.visit_body(&each.orelse);
-            }),
-            Stmt::While(each) => self.within("while", stmt, |this| {
-                this.visit_expr(&each.test);
-                this.visit_body(&each.body);
-                this.visit_body(&each.orelse);
-            }),
-            Stmt::If(branch) => self.within("if", stmt, |this| this.branch(branch)),
-            Stmt::With(with) => self.within("with", stmt, |this| this.with(with)),
-            Stmt::Match(each) => self.within("match", stmt, |this| this.matching(each)),
-            Stmt::Try(attempt) => self.within("try", stmt, |this| {
-                this.visit_body(&attempt.body);
+            Stmt::For(each) => {
+                self.visit_expr(&each.iter);
+                self.store_target(&each.target, each.range);
+                self.visit_body(&each.body);
+                self.visit_body(&each.orelse);
+            }
+            Stmt::While(each) => {
+                self.visit_expr(&each.test);
+                self.visit_body(&each.body);
+                self.visit_body(&each.orelse);
+            }
+            Stmt::If(branch) => self.branch(branch),
+            Stmt::With(with) => self.with(with),
+            Stmt::Match(each) => self.matching(each),
+            Stmt::Try(attempt) => {
+                self.visit_body(&attempt.body);
                 for handler in &attempt.handlers {
-                    this.handler(handler);
+                    self.handler(handler);
                 }
-                this.visit_body(&attempt.orelse);
-                this.visit_body(&attempt.finalbody);
-            }),
-            Stmt::Assert(_) => {
-                self.x.site("assert", self.span(stmt.range()), Vec::new());
+                self.visit_body(&attempt.orelse);
+                self.visit_body(&attempt.finalbody);
+            }
+            Stmt::Assert(_)
+            | Stmt::Return(_)
+            | Stmt::Delete(_)
+            | Stmt::Raise(_)
+            | Stmt::Expr(_) => {
                 visitor::walk_stmt(self, stmt);
             }
-            Stmt::Global(_) => {
-                self.x.site("global", self.span(stmt.range()), Vec::new());
-            }
-            Stmt::Nonlocal(_) => {
-                self.x.site("nonlocal", self.span(stmt.range()), Vec::new());
-            }
-            Stmt::Return(_) | Stmt::Delete(_) | Stmt::Raise(_) | Stmt::Expr(_) => {
-                visitor::walk_stmt(self, stmt);
-            }
-            Stmt::Pass(_) | Stmt::Break(_) | Stmt::Continue(_) | Stmt::IpyEscapeCommand(_) => {}
+            Stmt::Global(_)
+            | Stmt::Nonlocal(_)
+            | Stmt::Pass(_)
+            | Stmt::Break(_)
+            | Stmt::Continue(_)
+            | Stmt::IpyEscapeCommand(_) => {}
         }
     }
 
@@ -254,15 +222,6 @@ impl<'t> Walker<'t, '_> {
             self.x.declare(DeclKind::TypeAlias, name.id.as_str(), span);
         }
         self.visit_annotation(&alias.value);
-    }
-
-    /// Records `stmt`, a statement that holds others, as the construct `kind`, and walks
-    /// in it what `walk` walks: what's written in the statement is in it.
-    fn within(&mut self, kind: &str, stmt: &Stmt, walk: impl FnOnce(&mut Self)) {
-        let site = self.x.site(kind, self.span(stmt.range()), Vec::new());
-        self.x.open(site);
-        walk(self);
-        self.x.close();
     }
 
     fn with(&mut self, with: &ast::StmtWith) {
@@ -341,27 +300,11 @@ impl<'t> Walker<'t, '_> {
             if let Some(annotation) = &param.parameter.annotation {
                 self.visit_annotation(annotation);
             }
-            if let Some(default) = &param.default {
-                let value = self.part("value", expr_kind(default), default.range(), 0);
-                self.x
-                    .site("default", self.span(param.parameter.range), vec![value]);
-            }
         }
         if let Some(returns) = &function.returns {
             self.visit_annotation(returns);
         }
         let body = self.docstring(&function.body);
-        let mut parts = vec![Part {
-            role: "body".to_owned(),
-            node: "block".to_owned(),
-            text: String::new(),
-            children: u32::try_from(body.len()).unwrap_or(u32::MAX),
-        }];
-        if let Some(first) = body.first() {
-            parts.push(self.part("first", stmt_kind(first), first.range(), 0));
-        }
-        self.x
-            .site("function_body", self.span(function.name.range), parts);
         self.visit_body(body);
         self.x.leave();
     }
@@ -425,13 +368,6 @@ impl<'t> Walker<'t, '_> {
         for alias in &import.names {
             let name = alias.name.as_str();
             if name == "*" {
-                let from = Part {
-                    role: "module".to_owned(),
-                    node: "module".to_owned(),
-                    text: format!("{}{}", ".".repeat(import.level as usize), module.join(".")),
-                    children: 0,
-                };
-                self.x.site("star_import", span, vec![from]);
                 self.x.import(Import {
                     path: module.clone(),
                     alias: None,
@@ -456,22 +392,6 @@ impl<'t> Walker<'t, '_> {
 
     fn handler(&mut self, handler: &ExceptHandler) {
         let ExceptHandler::ExceptHandler(handler) = handler;
-        let span = self.span(handler.range);
-        let mut parts = Vec::new();
-        if let Some(caught) = &handler.type_ {
-            let types = match &**caught {
-                Expr::Tuple(tuple) => tuple.elts.iter().collect(),
-                caught => vec![caught],
-            };
-            for ty in types {
-                parts.push(self.part("type", expr_kind(ty), ty.range(), 0));
-            }
-        }
-        for statement in &handler.body {
-            parts.push(self.part("statement", stmt_kind(statement), statement.range(), 0));
-        }
-        let site = self.x.site("except", span, parts);
-        self.x.open(site);
         if let Some(caught) = &handler.type_ {
             self.visit_expr(caught);
         }
@@ -479,7 +399,6 @@ impl<'t> Walker<'t, '_> {
             self.store(name.as_str(), name.range);
         }
         self.visit_body(&handler.body);
-        self.x.close();
     }
 
     /// Assigns `target`: a name is bound or declared, what an attribute or a subscript is
@@ -758,48 +677,4 @@ fn callee(func: &Expr) -> Option<String> {
 
 fn dotted(name: &str) -> Vec<String> {
     name.split('.').map(str::to_owned).collect()
-}
-
-/// An expression's kind, as Ruff names it: `name`, `call`, `list`, `list_comp`.
-fn expr_kind(expr: &Expr) -> &'static str {
-    match expr {
-        Expr::Name(_) => "name",
-        Expr::Attribute(_) => "attribute",
-        Expr::Call(_) => "call",
-        Expr::List(_) => "list",
-        Expr::Dict(_) => "dict",
-        Expr::Set(_) => "set",
-        Expr::Tuple(_) => "tuple",
-        Expr::ListComp(_) => "list_comp",
-        Expr::DictComp(_) => "dict_comp",
-        Expr::SetComp(_) => "set_comp",
-        Expr::Generator(_) => "generator",
-        Expr::StringLiteral(_) => "string",
-        Expr::NumberLiteral(_) => "number",
-        Expr::BooleanLiteral(_) => "boolean",
-        Expr::NoneLiteral(_) => "none",
-        Expr::EllipsisLiteral(_) => "ellipsis",
-        Expr::Lambda(_) => "lambda",
-        _ => "other",
-    }
-}
-
-/// A statement's kind, as Ruff names it: `pass`, `expr`, `raise`, `return`.
-fn stmt_kind(stmt: &Stmt) -> &'static str {
-    match stmt {
-        Stmt::Pass(_) => "pass",
-        Stmt::Expr(_) => "expr",
-        Stmt::Raise(_) => "raise",
-        Stmt::Return(_) => "return",
-        Stmt::Assign(_) | Stmt::AugAssign(_) | Stmt::AnnAssign(_) => "assign",
-        Stmt::If(_) => "if",
-        Stmt::For(_) => "for",
-        Stmt::While(_) => "while",
-        Stmt::Try(_) => "try",
-        Stmt::With(_) => "with",
-        Stmt::FunctionDef(_) => "function",
-        Stmt::ClassDef(_) => "class",
-        Stmt::Import(_) | Stmt::ImportFrom(_) => "import",
-        _ => "other",
-    }
 }

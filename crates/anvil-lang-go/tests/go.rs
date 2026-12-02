@@ -168,10 +168,9 @@ fn a_go_summary_has_its_imports_calls_embeddings_and_comments() {
 }
 
 #[test]
-fn a_go_summary_omits_syntax_sites_and_emits_full_ast_facts() {
+fn a_go_file_emits_full_ast_facts() {
     let source = "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"log\"\n\t\"os\"\n\t\"time\"\n)\n\nfunc run(v any, w interface{}) error {\n\tif err := do(); err != nil {\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\tfmt.Println(v)\n\tprintln(w)\n\ttime.Sleep(1)\n\t_ = context.TODO()\n\tpanic(\"no\")\n}\n\nfunc main() {\n\tif run(nil, nil) != nil {\n\t\tlog.Fatal(\"x\")\n\t}\n\tos.Exit(1)\n}\n";
     let summary = summarize::<Go>(source);
-    assert!(summary.sites.is_empty(), "full-AST replaces summary sites");
     let facts = anvil_lang::file_facts::<anvil_lang_go::Frontend>("main.go", source);
     assert_ne!(facts.get("go:node").len(), 0);
     assert_ne!(facts.get("go:parent").len(), 0);

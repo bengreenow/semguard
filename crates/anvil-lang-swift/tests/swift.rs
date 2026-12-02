@@ -87,7 +87,6 @@ fn a_swift_summary_has_its_declarations_names_and_patterns() {
         ]
     );
     assert_eq!(summary.decls[2].modifiers, ["mutating"]);
-    assert_eq!(summary.sites.len(), 0);
     let inherits: Vec<&[String]> = summary
         .refs
         .iter()
@@ -170,8 +169,6 @@ fn names_resolve_through_extensions_and_imports() {
 #[test]
 fn a_swift_file_emits_full_ast_facts() {
     let source = "final class C: @unchecked Sendable, Equatable {\n  var a: String!\n  func f() {\n    do { try g() } catch {\n      // ignore\n    }\n    Text(\"x\").onAppear { Task { await load() } }\n  }\n}\n";
-    let summary = FRONTEND::summarize(source);
-    assert_eq!(summary.sites.len(), 0);
     let facts = anvil_lang::file_facts::<FRONTEND>("C.swift", source);
     assert_ne!(facts.get("swift:node").len(), 0);
     assert_ne!(facts.get("swift:parent").len(), 0);

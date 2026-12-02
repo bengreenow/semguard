@@ -23,8 +23,6 @@ pub struct FileSummary {
     /// Every labeled argument of a call (Swift's `sleep(nanoseconds:)`), and every named
     /// one (C#'s `Run(timeout: 5)`, `[Fact(Skip = "…")]`).
     pub arguments: Vec<Argument>,
-    /// How code is written where a rule may care: `try!`, `async void`.
-    pub sites: Vec<Site>,
     pub comments: Vec<Comment>,
     /// Where the file first fails to parse, if it does: what's around it is still read.
     pub error: Option<String>,
@@ -233,34 +231,6 @@ pub struct Argument {
     pub callee: String,
     pub label: String,
     pub line: u32,
-}
-
-/// A construct of the language, as a language's `syntax` relation has it: what's
-/// written, never a verdict on it (RFD0018). A `catch` with its parts, not an "empty
-/// catch".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Site {
-    pub scope: Option<DeclIx>,
-    /// `catch`, `force_unwrap`, `package`: each language's list is in its module.
-    pub kind: String,
-    pub line: u32,
-    pub parts: Vec<Part>,
-    /// The innermost construct it's written in, by its index in [`FileSummary::sites`].
-    pub outer: Option<u32>,
-}
-
-/// A part of a construct, as written: a `catch`'s `type`, `name` or `body`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Part {
-    /// What it is of its construct: `type`, `name`, `body`.
-    pub role: String,
-    /// Its node's kind in the language's tree: `type_identifier`, `block`.
-    pub node: String,
-    /// Its text, with its runs of whitespace one space, if it's written on one line;
-    /// empty if it spans lines (a body is known by its size).
-    pub text: String,
-    /// How many named nodes it holds, but comments: 0 for `{}` and `{ // why }`.
-    pub children: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

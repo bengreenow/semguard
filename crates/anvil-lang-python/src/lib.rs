@@ -8,19 +8,18 @@
 //! `x`. A name in a class body doesn't name the class's members, as it would in Swift.
 
 use anvil_graph::Relation;
-use anvil_lang::{FileSummary, Frontend, Place, syntax_relations};
+use anvil_lang::{FileSummary, Frontend, NumberedFile, Place, Summarized, ast_relations};
 
+pub mod ast;
 pub mod scopes;
 pub mod summarize;
-
-pub use summarize::SITES;
 
 /// Python, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Python;
 
 /// Python's syntax relations: a rule that reads one is checked one file at a time.
-pub const SYNTAX: &[Relation] = syntax_relations!("py");
+pub const SYNTAX: &[Relation] = ast_relations!("py");
 
 /// What marks a directory as a package.
 const PACKAGE: &str = "__init__.py";
@@ -39,15 +38,41 @@ impl Frontend for Python {
         ".nox",
     ];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 8;
+    const VERSION: u32 = 10;
+    const USES_AST: bool = true;
 
     type Scopes = scopes::PythonScopes;
-    /// Python is parsed with ruff's parser, which parses a file from nothing.
-    type Parsed = ();
+    /// Python keeps Ruff's AST from Step 1 to Step 3, avoiding a second parse.
+    type Parsed = ast::ParsedPython;
 
     fn summarize(text: &str) -> FileSummary {
         summarize::summarize(text)
+    }
+
+    fn summarize_with_parsed(text: &str) -> Summarized<Self::Parsed> {
+        let parsed = ast::ParsedPython::parse(text);
+        let summary = summarize::summarize_parsed(text, parsed.parsed());
+        Summarized {
+            summary,
+            parsed: Some(parsed),
+        }
+    }
+
+    fn is_reusable(_parsed: &Self::Parsed) -> bool {
+        // Ruff parses from scratch on edits, so we don't keep trees across turns.
+        false
+    }
+
+    fn parse_file(text: &str) -> Option<Self::Parsed> {
+        Some(ast::ParsedPython::parse(text))
+    }
+
+    fn numbered_facts(
+        path: &str,
+        summary: &FileSummary,
+        parsed: &Self::Parsed,
+    ) -> Option<NumberedFile> {
+        Some(ast::numbered(path, summary, parsed))
     }
 
     fn is_marker(name: &str) -> bool {

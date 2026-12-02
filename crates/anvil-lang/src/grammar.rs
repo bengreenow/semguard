@@ -93,8 +93,6 @@ pub trait Grammar: Units + Send + Sync + 'static {
     const SKIPPED: &'static [&'static str];
     /// Its syntax relations, made with [`crate::ast_relations!`].
     const SYNTAX: &'static [Relation];
-    /// Unused for full-AST languages.
-    const SITES: &'static [&'static str];
     /// Its summary format's version: bump it whenever what's extracted changes.
     const VERSION: u32;
 
@@ -152,7 +150,6 @@ impl<G: Grammar> Frontend for Sitter<G> {
     const EXTENSIONS: &'static [&'static str] = G::EXTENSIONS;
     const SKIPPED: &'static [&'static str] = G::SKIPPED;
     const SYNTAX: &'static [Relation] = G::SYNTAX;
-    const SITES: &'static [&'static str] = G::SITES;
     const VERSION: u32 = G::VERSION;
     const USES_AST: bool = true;
 

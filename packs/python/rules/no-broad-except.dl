@@ -2,5 +2,5 @@
 %
 % A broad handler turns every bug into the failure it expected. Ruff's `BLE001`. The
 % top of a program that logs and exits is the exception: keep it and say why.
-found(S, File, Line) :- py:syntax(E, S, except, File, Line), py_broad_except(E), !py_test(S), !py_script(S).
+found(S, File, Line) :- py:node(E, "ExceptHandler", Line, _, _), py_broad_except(E), py_owner(E, S), py:file(File), !py_test(S), !py_script(S).
 found(S, File, Line)

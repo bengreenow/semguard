@@ -175,7 +175,6 @@ class App {
 }
 "#;
     let summary = summarize::<Java>(source);
-    assert!(summary.sites.is_empty(), "full-AST replaces summary sites");
     let facts = anvil_lang::file_facts::<anvil_lang_java::Frontend>("App.java", source);
     assert_ne!(facts.get("java:node").len(), 0);
     assert_ne!(facts.get("java:parent").len(), 0);

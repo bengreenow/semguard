@@ -10,11 +10,15 @@
 abstract(F) :- py:modifier(F, M), matchesRegex(M, "^@(abc[.])?abstract(method|property|classmethod|staticmethod)$|^@(typing[.])?overload$").
 in_interface(F) :- parent(F, C), py:inherits(C, Name, _), matchesRegex(Name, "^(typing[.]|typing_extensions[.])?Protocol$|^(abc[.])?ABC$").
 explained(F) :- defined_at(F, File, Start), py:lines(F, N), py:comment(_, _, Text, File, At), At >= Start, At < (Start + N), notMatchesRegex(Text, "(?i)^(todo|fixme|xxx|tbd)\b|\bimplement").
-placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 0).
-placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 1),
-  py:syntax_part(B, first, pass, _, _).
-placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 1),
-  py:syntax_part(B, first, expr, "...", _).
-placeholder(F, File, Line) :- py:syntax(B, F, function_body, File, Line), py:syntax_part(B, body, _, _, 1),
-  py:syntax_part(B, first, raise, Raise, _), matchesRegex(Raise, "^raise NotImplementedError([(].*[)])?$"), symbol(F, function, _).
+is_docstring(Fn, St) :- py:parent(St, Fn, "body", 0), py:node(St, "Expr", _, _, _), py:parent(V, St, "value", _), py:node(V, "StringLiteral", _, _, _).
+body_stmt(Fn, St) :- py:node(Fn, "FunctionDef", _, _, _), py:parent(St, Fn, "body", _), !is_docstring(Fn, St).
+has_body_stmt(Fn) :- body_stmt(Fn, _).
+body_count(Fn, count(St)) :- body_stmt(Fn, St).
+has_cause(St) :- py:parent(_, St, "cause", _).
+not_impl_exc(Exc) :- py:node(Exc, "Name", _, _, _), py:text(Exc, "NotImplementedError").
+not_impl_exc(Exc) :- py:node(Exc, "Call", _, _, _), py:parent(Fn, Exc, "func", _), py:node(Fn, "Name", _, _, _), py:text(Fn, "NotImplementedError").
+placeholder(F, File, Line) :- py:decl_node(F, Fn), py:node(Fn, "FunctionDef", _, _, _), !has_body_stmt(Fn), defined_at(F, File, Line).
+placeholder(F, File, Line) :- py:decl_node(F, Fn), body_count(Fn, 1), body_stmt(Fn, St), py:node(St, "Pass", _, _, _), defined_at(F, File, Line).
+placeholder(F, File, Line) :- py:decl_node(F, Fn), body_count(Fn, 1), body_stmt(Fn, St), py:node(St, "Expr", _, _, _), py:parent(V, St, "value", _), py:node(V, "EllipsisLiteral", _, _, _), defined_at(F, File, Line).
+placeholder(F, File, Line) :- py:decl_node(F, Fn), body_count(Fn, 1), body_stmt(Fn, St), py:node(St, "Raise", _, _, _), !has_cause(St), py:parent(Exc, St, "exc", _), not_impl_exc(Exc), symbol(F, function, _), defined_at(F, File, Line).
 placeholder(F, File, Line), !abstract(F), !in_interface(F), !explained(F), !py_test(F)

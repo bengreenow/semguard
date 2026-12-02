@@ -19,7 +19,6 @@ use anvil_cache::{Digest, FileCache, Found, Inputs};
 use anvil_graph::{FactSet, Graph};
 use rayon::prelude::*;
 
-#[cfg(feature = "tree-sitter")]
 pub mod ast;
 pub mod extract;
 pub mod facts;
@@ -210,7 +209,6 @@ pub fn load<F: Frontend>(
 /// The facts of `F`'s file at `path` (from the root) with `text`.
 #[must_use]
 pub fn file_facts<F: Frontend>(path: &str, text: &str) -> FactSet {
-    #[cfg(feature = "tree-sitter")]
     if F::USES_AST {
         let Summarized { summary, parsed } = F::summarize_with_parsed(text);
         if let Some(parsed) = parsed

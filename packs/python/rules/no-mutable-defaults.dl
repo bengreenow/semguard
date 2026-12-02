@@ -2,8 +2,9 @@
 %
 % A default is made once, when the function is defined, and shared by every call that
 % mutates it. Ruff's `B006`.
-made("list"). made("dict"). made("set"). made("list_comp"). made("dict_comp"). made("set_comp").
-mutable(D) :- py:syntax_part(D, value, Kind, _, _), made(Kind).
-mutable(D) :- py:syntax_part(D, value, call, Call, _), matchesRegex(Call, "^(list|dict|set|defaultdict)[(]").
-found(File, Line) :- py:syntax(D, _, default, File, Line), mutable(D).
+made("List"). made("Dict"). made("Set"). made("ListComp"). made("DictComp"). made("SetComp").
+made_call("list"). made_call("dict"). made_call("set"). made_call("defaultdict").
+mutable(P) :- py:parent(V, P, "default", _), py:node(V, Kind, _, _, _), made(Kind).
+mutable(P) :- py:parent(V, P, "default", _), py:node(V, "Call", _, _, _), py:parent(Fn, V, "func", _), py:node(Fn, "Name", _, _, _), py:text(Fn, Name), made_call(Name).
+found(File, Line) :- py:node(P, "ParameterWithDefault", Line, _, _), mutable(P), py:file(File).
 found(File, Line)

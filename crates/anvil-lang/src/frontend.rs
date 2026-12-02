@@ -30,15 +30,13 @@ pub trait Frontend: Send + Sync + 'static {
     const EXTENSIONS: &'static [&'static str];
     /// Directories that hold what's built or fetched, never a project's own code.
     const SKIPPED: &'static [&'static str];
-    /// Its syntax relations, made with [`syntax_relations!`] or [`ast_relations!`].
+    /// Its syntax relations, made with [`ast_relations!`].
     const SYNTAX: &'static [Relation];
-    /// The kinds of its `syntax` relation: how code is written where a rule may care.
-    const SITES: &'static [&'static str];
     /// Its summary format's version: summaries of another are extracted again. Bump it
     /// whenever what's extracted changes.
     const VERSION: u32;
     /// Whether this frontend evaluates per-file rules directly over ephemeral full-AST
-    /// [`NumberedFacts`] rather than `FileSummary::sites`.
+    /// [`NumberedFacts`].
     const USES_AST: bool = false;
 
     /// How its names are looked up.

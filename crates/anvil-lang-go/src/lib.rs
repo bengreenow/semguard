@@ -22,9 +22,6 @@ pub type Frontend = Sitter<Go>;
 /// Go's syntax relations: a rule that reads one is checked one file at a time.
 pub const SYNTAX: &[Relation] = ast_relations!("go");
 
-/// Unused for full-AST languages.
-pub const SITES: &[&str] = &[];
-
 /// A Go package is a directory: its files see one another's declarations.
 impl Units for Go {
     const UNIT: &'static str = "package";
@@ -36,8 +33,7 @@ impl Grammar for Go {
     const EXTENSIONS: &'static [&'static str] = &["go"];
     const SKIPPED: &'static [&'static str] = &["vendor", "testdata", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 10;
+    const VERSION: u32 = 11;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");

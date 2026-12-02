@@ -33,7 +33,6 @@ pub fn relations() -> Vec<Documented> {
 fn kinds(relation: &str) -> Vec<&'static str> {
     match relation {
         "rust:syntax" => anvil_lang_rust::syntax_kinds(),
-        "py:syntax" => anvil_lang_python::SITES.to_vec(),
         "ts:syntax" => anvil_lang_ts::SYNTAX_KINDS.to_vec(),
         _ => Vec::new(),
     }

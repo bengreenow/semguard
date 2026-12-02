@@ -24,9 +24,6 @@ pub type Frontend = Sitter<Java>;
 /// Java's syntax relations: a rule that reads one is checked one file at a time.
 pub const SYNTAX: &[Relation] = ast_relations!("java");
 
-/// Unused for full-AST languages.
-pub const SITES: &[&str] = &[];
-
 /// A Java package: its classes see one another's without an import.
 impl Units for Java {
     const UNIT: &'static str = "package";
@@ -38,8 +35,7 @@ impl Grammar for Java {
     const EXTENSIONS: &'static [&'static str] = &["java"];
     const SKIPPED: &'static [&'static str] = &["target", "build", "out", ".gradle", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 8;
+    const VERSION: u32 = 9;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");

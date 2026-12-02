@@ -86,7 +86,6 @@ fn a_csharp_summary_has_its_declarations_names_and_patterns() {
     );
     assert_eq!(summary.decls[0].namespace.as_deref(), Some("App.Services"));
     assert_eq!(summary.decls[0].modifiers, ["public", "partial"]);
-    assert_eq!(summary.sites.len(), 0);
     assert_eq!(summary.imports.len(), 2);
     assert!(summary.imports[1].is_static);
     assert_eq!(summary.comments[0].text, "TODO: retry");
@@ -152,8 +151,6 @@ class A {
 }
 #endregion
 ";
-    let summary = FRONTEND::summarize(source);
-    assert_eq!(summary.sites.len(), 0);
     let facts = anvil_lang::file_facts::<FRONTEND>("A.cs", source);
     assert_ne!(facts.get("cs:node").len(), 0);
     assert_ne!(facts.get("cs:parent").len(), 0);

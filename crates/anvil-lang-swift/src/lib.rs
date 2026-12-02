@@ -13,9 +13,6 @@ use anvil_lang::{FileSummary, Frontend, NumberedFile, Place, Summarized, ast_rel
 
 pub mod summarize;
 
-/// Unused for full-AST languages.
-pub const SITES: &[&str] = &[];
-
 /// Swift, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Swift;
@@ -34,8 +31,7 @@ impl Frontend for Swift {
     const EXTENSIONS: &'static [&'static str] = &["swift"];
     const SKIPPED: &'static [&'static str] = &["node_modules", "Pods", "Carthage", "DerivedData"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 8;
+    const VERSION: u32 = 9;
     const USES_AST: bool = true;
 
     type Scopes = UnitScopes<Self>;

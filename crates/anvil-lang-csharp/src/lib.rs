@@ -13,9 +13,6 @@ use anvil_lang::{FileSummary, Frontend, NumberedFile, Place, Summarized, ast_rel
 pub mod scopes;
 pub mod summarize;
 
-/// Unused for full-AST languages.
-pub const SITES: &[&str] = &[];
-
 /// C#, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CSharp;
@@ -36,8 +33,7 @@ impl Frontend for CSharp {
     const EXTENSIONS: &'static [&'static str] = &["cs"];
     const SKIPPED: &'static [&'static str] = &["node_modules", "bin", "obj", "packages"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 8;
+    const VERSION: u32 = 9;
     const USES_AST: bool = true;
 
     type Scopes = scopes::CSharpScopes;

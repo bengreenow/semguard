@@ -6,5 +6,5 @@
 % pass` says which failure is expected. Slopwatch's SW003 in C#.
 everything(E) :- py_bare_except(E).
 everything(E) :- py_broad_except(E).
-found(File, Line) :- py:syntax(E, _, except, File, Line), everything(E), !py_handles(E).
+found(File, Line) :- py:node(E, "ExceptHandler", Line, _, _), everything(E), !py_handles(E), py:file(File).
 found(File, Line)

@@ -10,15 +10,30 @@ py_test(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)tests?/|(^|/)test
 % docs_src.
 py_script(S) :- defined_at(S, File, _), matchesRegex(File, "(^|/)(__main__|manage|setup|noxfile)[.]py$|(^|/)(scripts?|examples?|benchmarks?|tools?|bin|docs|docs_src)/").
 
+% Maps each AST node to its enclosing scope symbol (module, class, or function).
+py_scope_kind("Module").
+py_scope_kind("ClassDef").
+py_scope_kind("FunctionDef").
+py_scope_node(S, N) :- py:decl_node(S, N), py:node(N, Kind, _, _, _), py_scope_kind(Kind).
+py_is_scope(N) :- py_scope_node(_, N).
+py_owner(N, S) :- py_scope_node(S, N).
+py_owner(N, S) :- py:parent(N, P, _, _), !py_is_scope(N), py_owner(P, S).
+
 % An `except:` that names no type, which catches `KeyboardInterrupt` and `SystemExit`.
-py_bare_except(E) :- py:syntax(E, _, except, _, _), !py_typed_except(E).
-py_typed_except(E) :- py:syntax_part(E, type, _, _, _).
+py_typed_except(E) :- py:node(E, "ExceptHandler", _, _, _), py:parent(_, E, "type", _).
+py_bare_except(E) :- py:node(E, "ExceptHandler", _, _, _), !py_typed_except(E).
 
 % `except Exception:`, `except BaseException:`, also among a tuple's.
-py_broad_except(E) :- py:syntax_part(E, type, _, Type, _), matchesRegex(Type, "(^|[.])(Exception|BaseException)$").
+py_caught_type(E, Ty) :- py:node(E, "ExceptHandler", _, _, _), py:parent(Ty, E, "type", _), py:node(Ty, Kind, _, _, _), Kind != "Tuple".
+py_caught_type(E, Ty) :- py:node(E, "ExceptHandler", _, _, _), py:parent(Tup, E, "type", _), py:node(Tup, "Tuple", _, _, _), py:parent(Ty, Tup, "elts", _).
+py_broad_name("Exception").
+py_broad_name("BaseException").
+py_broad_except(E) :- py_caught_type(E, Ty), py:text(Ty, Name), py_broad_name(Name).
 
-% An `except` whose body does something: a statement but `pass` and `...`.
-py_handles(E) :- py:syntax_part(E, statement, Kind, Text, _), Kind != "pass", Text != "...".
+% An `except` whose body does something: a statement other than `pass` and `...`.
+py_noop_stmt(St) :- py:node(St, "Pass", _, _, _).
+py_noop_stmt(St) :- py:node(St, "Expr", _, _, _), py:parent(V, St, "value", _), py:node(V, "EllipsisLiteral", _, _, _).
+py_handles(E) :- py:node(E, "ExceptHandler", _, _, _), py:parent(St, E, "body", _), !py_noop_stmt(St).
 
 % How deep control flow nests in each declaration. A level is a statement that holds
 % others: an `if` (its `elif`s and `else` with it), a loop, a `with`, a `match` or a
@@ -26,14 +41,14 @@ py_handles(E) :- py:syntax_part(E, statement, Kind, Text, _), Kind != "pass", Te
 % itself among them, up to the declaration it's written in; a declaration's nesting is
 % its deepest construct's. A class's and a module's own code isn't measured, as their
 % functions' is.
-py_nests(if).
-py_nests(for).
-py_nests(while).
-py_nests(with).
-py_nests(match).
-py_nests(try).
-py_level(X) :- py:syntax(X, _, Kind, _, _), py_nests(Kind).
-py_around(X, X) :- py_level(X).
-py_around(X, A) :- py_around(X, M), py:syntax_in(M, A), py:syntax(M, S, _, _, _), py:syntax(A, S, _, _, _).
-py_depth(X, count(A)) :- py_around(X, A), py_level(A).
-py_nesting(S, max(D)) :- py_depth(X, D), py:syntax(X, S, _, _, _), parent(S, _), !symbol(S, class, _).
+py_nests("If").
+py_nests("For").
+py_nests("While").
+py_nests("With").
+py_nests("Match").
+py_nests("Try").
+py_level(X) :- py:node(X, Kind, _, _, _), py_nests(Kind).
+py_anc(X, X) :- py_level(X).
+py_anc(X, P) :- py_anc(X, M), py:parent(M, P, _, _), !py_is_scope(M).
+py_depth(X, count(A)) :- py_anc(X, A), py_level(A).
+py_nesting(S, max(D)) :- py_depth(X, D), py_owner(X, S), parent(S, _), !symbol(S, class, _).

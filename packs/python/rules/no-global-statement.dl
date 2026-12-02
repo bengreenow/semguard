@@ -2,4 +2,5 @@
 %
 % A function that rebinds a module's name changes what every other one sees. Ruff's
 % `PLW0603`.
-py:syntax(_, S, global, File, Line), !py_script(S)
+found(S, File, Line) :- py:node(N, "Global", Line, _, _), py_owner(N, S), py:file(File), !py_script(S).
+found(S, File, Line)

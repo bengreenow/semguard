@@ -10,124 +10,6 @@ use crate::frontend::Frontend;
 use crate::ids::{self, base_name};
 use crate::summary::{Decl, DeclKind, FileSummary, NameUse};
 
-/// The syntax relations every summarized language has, without its prefix, in the order
-/// [`syntax_relations!`] makes them; a language's own come after.
-pub const SYNTAX: &[&str] = &[
-    "lines",
-    "params",
-    "param",
-    "returns",
-    "modifier",
-    "syntax",
-    "syntax_part",
-    "syntax_in",
-    "call",
-    "argument",
-    "import",
-    "inherits",
-    "comment",
-    "comment_word",
-    "comment_code_word",
-    "comment_beside",
-    "comment_run",
-];
-
-/// A language's syntax relations: those of [`SYNTAX`], named with `$prefix`, then
-/// `$extra`.
-#[macro_export]
-macro_rules! syntax_relations {
-    ($prefix:literal $(, $extra:expr)* $(,)?) => {
-        &[
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":lines"),
-                &["S", "N"],
-                "Declaration `S` spans `N` lines.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":params"),
-                &["F", "N"],
-                "Function `F` has `N` parameters.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":param"),
-                &["F", "Ix", "Name", "Type"],
-                "`F`'s parameter `Ix` (0-based): its name and its type as written (empty if it isn't).",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":returns"),
-                &["S", "Type"],
-                "A function's return type, or a property's or field's type, as written.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":modifier"),
-                &["S", "M"],
-                "A modifier, attribute or decorator of `S`, as written: `public`, `static`, `async`, `throws`, `@MainActor`, `[Obsolete]`, `@property`.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":syntax"),
-                &["Site", "S", "Kind", "File", "Line"],
-                "A construct of the language, in declaration `S`: what's written, by its kind (each language's list is its `SITES`), never a verdict on it.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":syntax_part"),
-                &["Site", "Role", "Node", "Text", "Children"],
-                "A part of construct `Site` by its role (`type`, `name`, `body`): its node's kind in the tree, its text if on one line (else empty), and how many named nodes it holds, but comments.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":syntax_in"),
-                &["Site", "Outer"],
-                "Construct `Site` is written in construct `Outer`, the innermost around it: a `throw` in its `catch`.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":call"),
-                &["S", "Callee", "Arguments", "File", "Line"],
-                "A call in `S`, by its callee as written (`print`, `self.save`, `new User`, `.save` on an expression, `Task.Delay`), and how many arguments it's given, a trailing closure with them.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":argument"),
-                &["S", "Callee", "Label", "File", "Line"],
-                "A labeled or named argument of a call (or attribute) to `Callee`, on the call's line: `Task.sleep(nanoseconds:)`, `[Fact(Skip = ...)]`, `run(timeout=5)`.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":import"),
-                &["File", "Path", "Line"],
-                "An import, by the path it names: `import Foundation`, `using System.Text;`, `from ..models import User` (`..models.User`).",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":inherits"),
-                &["S", "Name", "Line"],
-                "A base type, protocol or extended type of `S`, as written.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":comment"),
-                &["C", "Kind", "Text", "File", "Line"],
-                "Each comment, by its kind: `line` (`//`, `#`), `block` (`/* */`) or `doc` (`///`, `/** */`, a docstring). Its text is without its delimiters, trimmed.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":comment_word"),
-                &["C", "Word"],
-                "The words of comment `C`'s text, lowercased, split where an identifier's case changes.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":comment_code_word"),
-                &["C", "Word"],
-                "The words of the first line of the code right after comment `C`, outside strings, if nothing but whitespace comes between and the code starts on a later line.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":comment_beside"),
-                &["C", "Side"],
-                "Something is written beside comment `C`: `before` it on its first line, or `after` it on its last. Code, or another comment.",
-            ),
-            $crate::facts::__Relation::new(
-                concat!($prefix, ":comment_run"),
-                &["C", "Next"],
-                "Comment `Next` follows comment `C` with nothing but whitespace between: a paragraph of `//` lines is a run of comments.",
-            ),
-            $($extra,)*
-        ]
-    };
-}
-
 #[doc(hidden)]
 pub use anvil_graph::Relation as __Relation;
 
@@ -152,7 +34,7 @@ pub fn facts<F: Frontend>(path: &str, summary: &FileSummary) -> FactSet {
         facts: FactSet::new(),
     };
     out.declarations(summary);
-    out.sites(summary);
+    out.summary_facts(summary);
     out.comments(summary);
     out.facts
 }
@@ -171,13 +53,18 @@ struct Out<'s> {
 }
 
 impl<'s> Out<'s> {
-    /// The language's name of the syntax relation `name`, one of [`SYNTAX`].
+    /// The language's name of the syntax relation `name`.
     fn relation(&self, name: &str) -> &'static str {
-        let at = SYNTAX
+        self.syntax
             .iter()
-            .position(|n| *n == name)
-            .expect("a syntax relation");
-        self.syntax[at].name
+            .find(|r| {
+                r.name
+                    .strip_prefix(self.prefix)
+                    .and_then(|s| s.strip_prefix(':'))
+                    == Some(name)
+            })
+            .expect("a syntax relation")
+            .name
     }
 
     fn file(&self) -> FactValue {
@@ -262,35 +149,9 @@ impl<'s> Out<'s> {
             .name
     }
 
-    /// What the file's code says where a rule may care: its patterns, calls, imports and
+    /// What the file's code says in its summary: calls, labeled arguments, imports and
     /// bases.
-    fn sites(&mut self, summary: &'s FileSummary) {
-        let file = Arc::clone(&self.file);
-        let id = |n: usize| FactValue::Str(format!("{file}~s{n}").into());
-        for (n, site) in summary.sites.iter().enumerate() {
-            if let Some(outer) = site.outer {
-                self.insert("syntax_in", vec![id(n), id(outer as usize)]);
-            }
-            let id = id(n);
-            let row = vec![
-                id.clone(),
-                self.scope(site.scope),
-                self.atoms.get(&site.kind),
-                self.file(),
-                site.line.into(),
-            ];
-            self.insert("syntax", row);
-            for part in &site.parts {
-                let row = vec![
-                    id.clone(),
-                    self.atoms.get(&part.role),
-                    self.atoms.get(&part.node),
-                    self.atoms.get(&part.text),
-                    part.children.into(),
-                ];
-                self.insert("syntax_part", row);
-            }
-        }
+    fn summary_facts(&mut self, summary: &'s FileSummary) {
         for call in &summary.callees {
             let row = vec![
                 self.scope(call.scope),

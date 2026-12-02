@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use datafox::{FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
 use rustc_hash::FxHashMap;
+#[cfg(feature = "tree-sitter")]
 use tree_sitter::{Language, Tree};
 
 use crate::facts::is_callable;
@@ -25,7 +26,7 @@ use crate::ids::{self, base_name};
 use crate::summary::{Decl, FileSummary, NameUse};
 
 /// Maximum byte length of a node's single-line source text emitted into `L:text`.
-const MAX_TEXT: usize = 200;
+pub const MAX_TEXT: usize = 200;
 
 /// Full-AST syntax relations for a tree-sitter language, named with `$prefix`, then
 /// `$extra`.
@@ -134,13 +135,22 @@ macro_rules! ast_relations {
 }
 
 /// Relation names for one language prefix, avoiding repeated `format!` allocations.
-struct RelNames {
+pub struct RelNames {
     prefix: &'static str,
     syntax: &'static [anvil_graph::Relation],
 }
 
 impl RelNames {
-    fn of(&self, suffix: &str) -> &'static str {
+    #[must_use]
+    pub const fn for_frontend<F: Frontend>() -> Self {
+        Self {
+            prefix: F::PREFIX,
+            syntax: F::SYNTAX,
+        }
+    }
+
+    #[must_use]
+    pub fn of(&self, suffix: &str) -> &'static str {
         for rel in self.syntax {
             if let Some(rest) = rel.name.strip_prefix(self.prefix)
                 && let Some(rest) = rest.strip_prefix(':')
@@ -160,21 +170,23 @@ impl RelNames {
     }
 }
 
-/// Emits a file's summary header facts + full CST small facts straight into
-/// [`NumberedFacts`], returning the numbered store and `(symbol_id, line)` definitions.
-#[must_use]
-pub fn numbered<F: Frontend>(
+/// Header facts emitted for one file before its syntax tree: `file_num`, `decl_nums`,
+/// `definitions`, and the language's relation names.
+pub struct FileHeader {
+    pub rels: RelNames,
+    pub file_num: u32,
+    pub decl_nums: Vec<u32>,
+    pub definitions: Vec<(Arc<str>, u32)>,
+}
+
+/// Emits a file's core/summary/comment header facts straight into `builder`, returning
+/// the interned `file_num`, per-decl `decl_nums`, and `(symbol, line)` definitions.
+pub fn emit_header<F: Frontend>(
+    builder: &mut NumberedFactsBuilder,
     path: &str,
     summary: &FileSummary,
-    tree: &Tree,
-    text: &str,
-    language: &Language,
-) -> (NumberedFacts, Vec<(Arc<str>, u32)>) {
-    let rels = RelNames {
-        prefix: F::PREFIX,
-        syntax: F::SYNTAX,
-    };
-    let mut builder = NumberedFactsBuilder::new();
+) -> FileHeader {
+    let rels = RelNames::for_frontend::<F>();
     let file_arc: Arc<str> = path.into();
     let file_num = builder.str(path);
     builder.push(rels.of("file"), &[file_num]);
@@ -188,21 +200,42 @@ pub fn numbered<F: Frontend>(
         definitions.push((Arc::clone(id), decl.line));
     }
 
-    emit_declarations::<F>(&mut builder, &rels, path, file_num, &decl_nums, summary);
-    emit_summary_facts(&mut builder, &rels, file_num, &decl_nums, summary);
-    emit_comments(&mut builder, &rels, path, file_num, summary);
-    let cst = CstInput {
-        rels: &rels,
+    emit_declarations::<F>(builder, &rels, path, file_num, &decl_nums, summary);
+    emit_summary_facts(builder, &rels, file_num, &decl_nums, summary);
+    emit_comments(builder, &rels, path, file_num, summary);
+
+    FileHeader {
+        rels,
         file_num,
-        decl_nums: &decl_nums,
+        decl_nums,
+        definitions,
+    }
+}
+
+/// Emits a tree-sitter file's summary header facts + full CST small facts straight into
+/// [`NumberedFacts`], returning the numbered store and `(symbol_id, line)` definitions.
+#[cfg(feature = "tree-sitter")]
+#[must_use]
+pub fn numbered<F: Frontend>(
+    path: &str,
+    summary: &FileSummary,
+    tree: &Tree,
+    text: &str,
+    language: &Language,
+) -> (NumberedFacts, Vec<(Arc<str>, u32)>) {
+    let mut builder = NumberedFactsBuilder::new();
+    let header = emit_header::<F>(&mut builder, path, summary);
+    let cst = CstInput {
+        rels: &header.rels,
+        file_num: header.file_num,
+        decl_nums: &header.decl_nums,
         summary,
         tree,
         text,
         language,
     };
     emit_cst(&mut builder, &cst);
-
-    (builder.finish(), definitions)
+    (builder.finish(), header.definitions)
 }
 
 #[derive(Default)]
@@ -410,12 +443,14 @@ fn emit_comments(
     builder.extend_rows(rels.of("comment_code_word"), 2, code_word_rows);
 }
 
+#[cfg(feature = "tree-sitter")]
 struct CstTables {
     kind_nums: Vec<u32>,
     is_keyword: Vec<bool>,
     field_nums: Vec<u32>,
 }
 
+#[cfg(feature = "tree-sitter")]
 fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstTables {
     let kind_count = language.node_kind_count();
     let mut kind_nums = vec![0u32; kind_count];
@@ -450,6 +485,7 @@ fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstT
     }
 }
 
+#[cfg(feature = "tree-sitter")]
 struct CstInput<'a> {
     rels: &'a RelNames,
     file_num: u32,
@@ -460,6 +496,7 @@ struct CstInput<'a> {
     language: &'a Language,
 }
 
+#[cfg(feature = "tree-sitter")]
 fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
     let tables = build_tables(builder, input.language);
     let mut decl_by_span: FxHashMap<(u32, u32), Vec<u32>> = FxHashMap::default();

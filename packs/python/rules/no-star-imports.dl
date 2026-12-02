@@ -2,4 +2,5 @@
 %
 % A reader can't tell where a name comes from, and every name of the module leaks in.
 % Ruff's `F403`.
-py:syntax(_, _, star_import, File, Line), notEndsWith(File, "__init__.py")
+found(File, Line) :- py:node(Imp, "ImportFrom", Line, _, _), py:parent(Al, Imp, "names", _), py:node(Al, "Alias", _, _, _), py:text(Al, "*"), py:file(File), notEndsWith(File, "__init__.py").
+found(File, Line)
