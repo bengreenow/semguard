@@ -500,7 +500,10 @@ pub fn analyze(
     cargo_facts(root, &workspace, &mut resolved.facts);
     // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
     // nothing waits for it.
+    #[cfg(not(target_family = "wasm"))]
     std::thread::spawn(move || drop(tree));
+    #[cfg(target_family = "wasm")]
+    drop(tree);
     Ok(Analysis {
         graph: resolved.graph,
         facts: resolved.facts,

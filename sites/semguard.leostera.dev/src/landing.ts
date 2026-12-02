@@ -131,7 +131,7 @@ export function landing(): string {
   ).join('');
   const langPills = LANG_LOGOS.map(
     (lang) =>
-      `<li><img src="/langs/${lang.id}.svg" width="18" height="18" alt=""><span>${esc(lang.name)}</span></li>`,
+      `<li><a href="/try?lang=${lang.id}" title="Try ${esc(lang.name)} in browser"><img src="/langs/${lang.id}.svg" width="18" height="18" alt=""><span>${esc(lang.name)}</span></a></li>`,
   ).join('');
   const windows = AGENT_SHOTS.map(
     (shot, i) => `<figure class="window w-${shot.file}${i === 0 ? ' front' : ''}" data-shot="${shot.file}" data-name="${esc(shot.name)}" data-agent="${shot.agent}" data-caption="${esc(shot.caption)}" tabindex="0" role="button" aria-label="Open ${esc(shot.name)} session screenshot">
@@ -198,7 +198,7 @@ export function landing(): string {
   <h1 id="title">semguard</h1>
   <p class="tagline">whole-program semantic checks for every agent turn</p>
   <ul class="langs" aria-label="Supported languages">${langPills}</ul>
-  <p class="subline">${RULES} built-in rules + custom Datalog · runs alongside your linters</p>
+  <p class="subline">${RULES} built-in rules + custom Datalog · runs alongside your linters · <a class="try-link" href="/try">Try live in browser →</a></p>
 ${speedupList(BENCHMARK, 3)}
   <div class="actions">
     <div class="onboard-action">
@@ -266,7 +266,7 @@ ${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n
 </main>
 <footer>
   <p>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></p>
-  <p class="links"><a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="links"><a href="/try">Playground</a> · <a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/llms.txt">llms.txt</a></p>
 </footer>
 <dialog class="lightbox" aria-label="Agent session screenshot">
   <div class="lightbox-frame">

@@ -708,7 +708,10 @@ impl Project {
             timed.by_rule.push(rule, took);
         }
         // Nothing waits for the store to be freed.
+        #[cfg(not(target_family = "wasm"))]
         std::thread::spawn(move || drop(store));
+        #[cfg(target_family = "wasm")]
+        drop(store);
         Ok(evaluated.violations)
     }
 
@@ -863,7 +866,10 @@ impl Project {
         let analysis = self.analyze(cache, inputs)?;
         let report = self.evaluate(&analysis);
         // Nothing waits for the graph and its facts to be freed, one allocation at a time.
+        #[cfg(not(target_family = "wasm"))]
         std::thread::spawn(move || drop(analysis));
+        #[cfg(target_family = "wasm")]
+        drop(analysis);
         report
     }
 }

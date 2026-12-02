@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       entrypoint,
       assets: {
         notFoundHandling: 'none',
-        runWorkerFirst: ['/', '/llms.txt'],
+        runWorkerFirst: ['/', '/try', '/try/', '/llms.txt'],
       },
       domains: local ? [] : ['semguard.leostera.dev'],
       workersDev: false,

@@ -364,7 +364,10 @@ fn make_room<K: Eq + Hash>(graph: &mut Graph, units: &[Unit], files: &[File<'_>]
 /// Frees what resolving built on the side on another thread: nothing waits for a large
 /// project's index and scopes to be freed, one allocation at a time.
 fn free_later<S: Scopes>(index: Index<S::Key>, scopes: S, placed: Vec<Placed>) {
+    #[cfg(not(target_family = "wasm"))]
     std::thread::spawn(move || drop((index, scopes, placed)));
+    #[cfg(target_family = "wasm")]
+    drop((index, scopes, placed));
 }
 
 /// A file's symbols in the graph.

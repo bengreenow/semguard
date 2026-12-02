@@ -1,0 +1,117 @@
+/**
+ * Server-rendered HTML shell for the live in-browser WASM playground at `/try`,
+ * built with @ui-sdk/web behaviors and transitions.dev motion tokens.
+ */
+import { RULES } from './languages.ts';
+
+export function playground(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Interactive semguard playground across 32 languages and ${RULES} built-in rules plus custom Datalog.">
+<meta property="og:title" content="semguard playground">
+<meta property="og:description" content="Edit code and custom Datalog rules across 32 languages with live diagnostics.">
+<meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="/try.css">
+<script type="module" src="/try.bundle.js"></script>
+<title>semguard · playground</title>
+</head>
+<body>
+<div id="load-bar" class="load-bar" aria-hidden="true"></div>
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="semguard home">
+      <img src="/semguard.png" width="22" height="22" alt="">
+      <span>semguard</span>
+    </a>
+
+    <div class="controls">
+      <div class="picker">
+        <img id="lang-icon" src="/langs/rust.svg" width="15" height="15" alt="Rust">
+        <select id="lang-select" aria-label="Language"></select>
+      </div>
+      <div class="picker picker-example">
+        <select id="example-select" aria-label="Example"></select>
+      </div>
+
+      <ui-dialog id="cmd-dialog">
+        <ui-dialog-trigger shortcut="mod+k">
+          <button type="button" class="cmd-trigger" aria-label="Jump to language, example, or action">
+            <span>Jump…</span>
+            <ui-dialog-shortcut></ui-dialog-shortcut>
+          </button>
+        </ui-dialog-trigger>
+        <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+        <ui-dialog-content hidden class="cmd-modal">
+          <ui-dialog-title class="sr-only">Jump to language, example, or action</ui-dialog-title>
+          <ui-command id="cmd-root">
+            <div class="cmd-input-row">
+              <ui-command-input>
+                <input aria-label="Search languages, examples, and actions" placeholder="Switch language, example, or action…" />
+              </ui-command-input>
+            </div>
+            <ui-command-empty>No matches</ui-command-empty>
+            <ui-command-list id="cmd-list"></ui-command-list>
+          </ui-command>
+        </ui-dialog-content>
+      </ui-dialog>
+    </div>
+
+    <div class="actions">
+      <button id="reset-btn" class="btn" type="button">Reset</button>
+      <button id="share-btn" class="btn" type="button">Share</button>
+      <a class="btn btn-accent" href="/">Install</a>
+    </div>
+  </header>
+
+  <ui-resizable class="workspace">
+    <ui-resizable-panel default-size="58" min-size="30" class="pane pane-editor">
+      <div id="filebar" class="filebar" aria-label="Project files"></div>
+      <div class="editor-shell">
+        <div id="gutter" class="gutter" aria-hidden="true"></div>
+        <div class="code-stage">
+          <pre id="highlight" class="code-layer code-highlight" aria-hidden="true"></pre>
+          <textarea id="editor" class="code-layer code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Code editor"></textarea>
+        </div>
+      </div>
+    </ui-resizable-panel>
+
+    <ui-resizable-handle class="split-handle" aria-label="Resize editor and diagnostics"></ui-resizable-handle>
+
+    <ui-resizable-panel default-size="42" min-size="25" class="pane pane-results">
+      <div class="results-head">
+        <div class="results-meta">
+          <div id="verdict" class="verdict"></div>
+          <div id="stats" class="stats"></div>
+        </div>
+        <ui-segmented-control id="filter-control" aria-label="Filter diagnostics" default-value="all">
+          <ui-segmented-control-indicator></ui-segmented-control-indicator>
+          <ui-segmented-control-item value="all">All</ui-segmented-control-item>
+          <ui-segmented-control-item value="error">Err</ui-segmented-control-item>
+          <ui-segmented-control-item value="warning">Warn</ui-segmented-control-item>
+          <ui-segmented-control-item value="rules">Rules</ui-segmented-control-item>
+        </ui-segmented-control>
+      </div>
+      <div id="results" class="results-list" aria-live="polite"></div>
+    </ui-resizable-panel>
+  </ui-resizable>
+</div>
+
+<ui-toast-region id="toast-region" aria-label="Notifications">
+  <template>
+    <ui-toast>
+      <div class="toast-body">
+        <ui-toast-title></ui-toast-title>
+        <ui-toast-description></ui-toast-description>
+      </div>
+    </ui-toast>
+  </template>
+</ui-toast-region>
+</body>
+</html>`;
+}

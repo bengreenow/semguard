@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
+    "dev": "bun run build:client && cf dev",
+    "build:client": "bun build src/client/try.ts --outfile public/try.bundle.js --target browser --minify",
     "types": "cf workers types >/dev/null",
-    "typecheck": "bun run types && tsc -p tsconfig.json",
+    "typecheck": "bun run types && tsc -p tsconfig.json && tsc -p tsconfig.client.json",
     "test": "bun test",
-    "deploy": "cf deploy"
+    "deploy": "bun run build:client && cf deploy"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-beta.v.17",
@@ -15,5 +16,9 @@
     "cf": "1.0.0-beta.32",
     "typescript": "5.9.3",
     "vite": "8.3.8"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "^0.1.0-beta.23",
+    "@ui-sdk/web": "^0.1.0-beta.23"
   }
 }

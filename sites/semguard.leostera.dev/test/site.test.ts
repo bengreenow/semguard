@@ -111,3 +111,30 @@ test('the page says as many rules as the packs have, and a pack for each languag
     expect(readdirSync(packs)).toContain(pack[language] ?? language.toLowerCase());
   }
 });
+
+test('the /try playground route serves WASM-enabled CSP and covers all 32 languages', async () => {
+  const res = handle(new Request('https://x/try'))!;
+  expect(res.status).toBe(200);
+  const csp = res.headers.get('content-security-policy') || '';
+  expect(csp).toContain("'wasm-unsafe-eval'");
+  expect(csp).toContain("connect-src 'self'");
+  const html = await res.text();
+  expect(html).toContain('<script type="module" src="/try.bundle.js"></script>');
+  expect(html).toContain('<ui-resizable');
+  expect(html).toContain('<ui-segmented-control');
+  expect(html).toContain('<ui-command');
+  expect(html).toContain('id="highlight"');
+  expect(html).toContain('id="editor"');
+  expect(html).not.toContain('wasm ready');
+  expect(html).not.toContain('100% client-side');
+
+  const { BUNDLE_FOR_LANG, PLAYGROUND_LANGUAGES } = await import('../public/playground-examples.js');
+  expect(PLAYGROUND_LANGUAGES.length).toBe(LANGUAGES.length);
+  const wasmDir = join(import.meta.dir, '../public/wasm');
+  const wasmFiles = new Set(readdirSync(wasmDir));
+  for (const lang of PLAYGROUND_LANGUAGES) {
+    expect(lang.examples.length).toBeGreaterThanOrEqual(2);
+    const bundle = BUNDLE_FOR_LANG[lang.id as keyof typeof BUNDLE_FOR_LANG];
+    expect(wasmFiles.has(`${bundle}.wasm.gz`)).toBe(true);
+  }
+});

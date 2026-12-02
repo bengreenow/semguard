@@ -74,6 +74,9 @@ h1 {
 }
 .langs li {
   display: inline-flex;
+}
+.langs li a {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 5px 11px 5px 8px;
@@ -83,6 +86,13 @@ h1 {
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+.langs li a:hover {
+  border-color: var(--ember);
+  color: var(--ink);
+  transform: translateY(-1px);
 }
 .langs img { display: block; flex: none; }
 @media (prefers-color-scheme: dark) {
@@ -93,6 +103,12 @@ h1 {
   font-size: 14px;
   color: var(--ink-3);
 }
+.try-link {
+  color: var(--ember);
+  font-weight: 600;
+  text-decoration: none;
+}
+.try-link:hover { text-decoration: underline; }
 .speedups {
   display: flex;
   justify-content: center;

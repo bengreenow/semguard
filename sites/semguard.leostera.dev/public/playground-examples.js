@@ -1,0 +1,990 @@
+/**
+ * Curated interactive examples for all 32 languages supported by semguard.
+ * Every language maps to its lazy-loaded WASM bundle under `/wasm/<bundle>.wasm.gz`.
+ */
+
+export const BUNDLE_FOR_LANG = {
+  rust: 'core',
+  typescript: 'core',
+  python: 'core',
+  swift: 'core',
+  csharp: 'core',
+  spock: 'core',
+  datalog: 'core',
+
+  go: 'systems',
+  java: 'systems',
+  kotlin: 'systems',
+  zig: 'systems',
+  odin: 'systems',
+  proto: 'systems',
+  toml: 'systems',
+  yaml: 'systems',
+  json: 'systems',
+
+  php: 'scripting',
+  ruby: 'scripting',
+  bash: 'scripting',
+  zsh: 'scripting',
+  lua: 'scripting',
+  julia: 'scripting',
+  nix: 'scripting',
+
+  ocaml: 'functional',
+  erlang: 'functional',
+  elixir: 'functional',
+  haskell: 'functional',
+  gleam: 'functional',
+  rescript: 'functional',
+  prolog: 'functional',
+
+  sql: 'sql',
+  lean: 'lean',
+};
+
+/** @type {Array<{ id: string, name: string, group: string, examples: Array<{ id: string, title: string, blurb: string, files: Record<string, string>, entry: string }> }>} */
+export const PLAYGROUND_LANGUAGES = [
+  {
+    id: 'rust',
+    name: 'Rust',
+    group: 'Core',
+    examples: [
+      {
+        id: 'env-and-cycles',
+        title: 'Custom rule + module cycle',
+        blurb: 'Multi-file Rust crate with an env-chokepoint Datalog rule, an import cycle, and unwrap in library code.',
+        entry: 'src/lib.rs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["rust", "structure"]\n`,
+          'Cargo.toml': `[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2024"\n`,
+          'src/lib.rs': `pub mod config;\npub mod orders;\npub mod billing;\n\n// TODO: fix later\npub fn checkout(raw: Option<i64>) -> i64 {\n    let _key = std::env::var("STRIPE_KEY");\n    raw.unwrap()\n}\n`,
+          'src/config.rs': `pub fn stripe_key() -> Option<String> {\n    std::env::var("STRIPE_KEY").ok()\n}\n`,
+          'src/orders.rs': `pub fn total(cents: i64) -> i64 {\n    crate::billing::apply_tax(cents)\n}\n`,
+          'src/billing.rs': `pub fn apply_tax(cents: i64) -> i64 {\n    if cents == 0 { return 0; }\n    crate::orders::total(cents - 1)\n}\n`,
+          '.semguard/rules/env-chokepoint.dl': `% Only config reads environment variables.\n%\n% Reading std::env::var from arbitrary modules makes tests flaky and hides config.\nref(From, To, _, File, Line),\n  startsWith(To, "std::env::"),\n  !startsWith(From, "shop::config::")\n`,
+        },
+      },
+      {
+        id: 'anti-slop',
+        title: 'Anti-slop & safety checks',
+        blurb: 'Catches undocumented unsafe, panics in library code, glob imports, wildcard match arms, and change narration.',
+        entry: 'src/lib.rs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["rust"]\n`,
+          'Cargo.toml': `[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2024"\n`,
+          'src/lib.rs': `use std::collections::*;\n\npub enum Status { Open, Paid, Cancelled }\n\n// This used to return a String\npub fn label(s: Status) -> &'static str {\n    match s {\n        Status::Open => "open",\n        _ => "other",\n    }\n}\n\npub fn raw_ptr(p: *const u8) -> u8 {\n    unsafe { *p }\n}\n\npub fn parse(s: &str) -> Result<i64, String> {\n    if s.is_empty() {\n        panic!("empty input");\n    }\n    s.parse().map_err(|e: std::num::ParseIntError| e.to_string())\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean crate (0 violations)',
+        blurb: 'A clean Rust module that passes every rule — try introducing .unwrap() or a comment banner.',
+        entry: 'src/lib.rs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["rust", "structure"]\n`,
+          'Cargo.toml': `[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2024"\n`,
+          'src/lib.rs': `#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct Cents(pub i64);\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum Status {\n    Open,\n    Paid,\n}\n\npub fn label(status: Status) -> &'static str {\n    match status {\n        Status::Open => "open",\n        Status::Paid => "paid",\n    }\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'typescript',
+    name: 'TypeScript',
+    group: 'Core',
+    examples: [
+      {
+        id: 'anti-slop',
+        title: 'TypeScript anti-slop',
+        blurb: 'Catches explicit any, unsafe as casts, empty catch blocks, console.log, and focused tests.',
+        entry: 'src/order.ts',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["typescript"]\n`,
+          'package.json': `{\n  "name": "shop"\n}\n`,
+          'src/order.ts': `// ============ ORDERS ============\n// TODO: fix later\nexport function charge(payload: any): number {\n  try {\n    const total = payload.amount as number;\n    console.log("charging", total);\n    return total!;\n  } catch {}\n  return 0;\n}\n`,
+          'src/order.test.ts': `declare const it: { only(name: string, fn: () => void): void };\nit.only("charges order", () => {});\n`,
+        },
+      },
+      {
+        id: 'cycles-and-layers',
+        title: 'Import cycle + custom boundary rule',
+        blurb: 'Multi-file TypeScript project catching a module cycle and keeping process.env out of handlers.',
+        entry: 'src/handlers/checkout.ts',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["typescript", "structure"]\n`,
+          'package.json': `{\n  "name": "shop"\n}\n`,
+          'src/handlers/checkout.ts': `import { recordMetric } from '../metrics';\n\nexport function handleCheckout(amount: number): number {\n  const key = process.env.STRIPE_KEY;\n  recordMetric(amount);\n  return key ? amount : 0;\n}\n`,
+          'src/metrics.ts': `import { handleCheckout } from './handlers/checkout';\n\nexport function recordMetric(n: number): number {\n  return n > 0 ? n : handleCheckout(1);\n}\n`,
+          '.semguard/rules/handlers-no-env.dl': `% Handlers must read config instead of process.env directly.\nts:expr(E, _, member, env, File, Line),\n  ts:operand(E, 0, Obj),\n  ts:expr(Obj, _, name, process, _, _),\n  matchesRegex(File, "^src/handlers/")\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean TypeScript (0 violations)',
+        blurb: 'Typed, cycle-free TypeScript that passes every check.',
+        entry: 'src/pricing.ts',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["typescript", "structure"]\n`,
+          'package.json': `{\n  "name": "shop"\n}\n`,
+          'src/pricing.ts': `export interface LineItem {\n  readonly cents: number;\n  readonly qty: number;\n}\n\nexport function subtotal(items: readonly LineItem[]): number {\n  return items.reduce((acc, item) => acc + item.cents * item.qty, 0);\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'python',
+    name: 'Python',
+    group: 'Core',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Mutable defaults & silent excepts',
+        blurb: 'Catches mutable default args, bare/swallowed excepts, leftover print/breakpoint, and star imports.',
+        entry: 'src/orders.py',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["python"]\n`,
+          'pyproject.toml': `[project]\nname = "shop"\n`,
+          'src/orders.py': `from math import *\n\n# TODO: fix later\ndef collect(item, bucket=[]):\n    print("debug:", item)\n    try:\n        bucket.append(item)\n    except:\n        pass\n    return bucket\n`,
+        },
+      },
+      {
+        id: 'cycle',
+        title: 'Cross-module import cycle',
+        blurb: 'Catches circular imports across Python modules with structure/no-module-cycles.',
+        entry: 'src/billing.py',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["python", "structure"]\n`,
+          'pyproject.toml': `[project]\nname = "shop"\n`,
+          'src/__init__.py': ``,
+          'src/billing.py': `from . import orders\n\ndef tax(amount: int) -> int:\n    return orders.subtotal(amount) // 10\n`,
+          'src/orders.py': `from . import billing\n\ndef subtotal(amount: int) -> int:\n    return amount + billing.tax(amount)\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Python (0 violations)',
+        blurb: 'Typed Python with explicit error handling and zero warnings.',
+        entry: 'src/money.py',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["python"]\n`,
+          'pyproject.toml': `[project]\nname = "shop"\n`,
+          'src/money.py': `from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Money:\n    cents: int\n\n    def add(self, other: "Money") -> "Money":\n        return Money(self.cents + other.cents)\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'swift',
+    name: 'Swift',
+    group: 'Core',
+    examples: [
+      {
+        id: 'safety',
+        title: 'Force unwraps & SwiftUI pitfalls',
+        blurb: 'Catches force unwrap (!), force try (try!), force cast (as!), @unchecked Sendable, and empty catch.',
+        entry: 'Sources/App/Order.swift',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["swift"]\n`,
+          'Package.swift': `// swift-tools-version: 5.9\n`,
+          'Sources/App/Order.swift': `// TODO: fix later\nfinal class Cache: @unchecked Sendable {\n    func load(raw: Any, input: String?) -> Int {\n        let text = input!\n        let count = raw as! Int\n        do {\n            let _ = try! parse(text)\n        } catch {}\n        return count\n    }\n    func parse(_ s: String) throws -> Int { s.count }\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Swift (0 violations)',
+        blurb: 'Safe value-type Swift with zero warnings.',
+        entry: 'Sources/App/Money.swift',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["swift"]\n`,
+          'Package.swift': `// swift-tools-version: 5.9\n`,
+          'Sources/App/Money.swift': `struct Money: Sendable, Equatable {\n    let cents: Int\n    func adding(_ other: Money) -> Money {\n        Money(cents: cents + other.cents)\n    }\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'csharp',
+    name: 'C#',
+    group: 'Core',
+    examples: [
+      {
+        id: 'async-and-exceptions',
+        title: 'async void, .Result & swallowed exceptions',
+        blurb: 'Catches async void, sync-over-async (.Result), empty catch, throw ex;, and null-forgiving !.',
+        entry: 'OrderService.cs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["csharp"]\n`,
+          'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk"></Project>\n`,
+          'OrderService.cs': `using System;\nusing System.Threading.Tasks;\n\npublic class OrderService\n{\n    // TODO: fix later\n    public async void Process(Task<string> work)\n    {\n        var data = work.Result;\n        try\n        {\n            if (data == null) return;\n        }\n        catch (Exception ex)\n        {\n            throw ex;\n        }\n    }\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean C# (0 violations)',
+        blurb: 'Async-safe C# using pattern matching `is null`.',
+        entry: 'Money.cs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["csharp"]\n`,
+          'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk"></Project>\n`,
+          'Money.cs': `public sealed record Money(long Cents)\n{\n    public bool IsZero => Cents == 0;\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'go',
+    name: 'Go',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'panic, empty err check & context.TODO',
+        blurb: 'Catches panic in library code, swallowed if err != nil {}, fmt.Println, and context.TODO().',
+        entry: 'orders/order.go',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["go"]\n`,
+          'go.mod': `module acme/shop\n\ngo 1.23\n`,
+          'orders/order.go': `package orders\n\nimport (\n\t"context"\n\t"errors"\n\t"fmt"\n)\n\n// TODO: fix later\nfunc Charge(amount int) int {\n\tctx := context.TODO()\n\tfmt.Println("charging", ctx, amount)\n\tif err := validate(amount); err != nil {\n\t}\n\tif amount < 0 {\n\t\tpanic("negative amount")\n\t}\n\treturn amount\n}\n\nfunc validate(n int) error {\n\tif n == 0 {\n\t\treturn errors.New("zero")\n\t}\n\treturn nil\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Go (0 violations)',
+        blurb: 'Idiomatic Go returning explicit errors.',
+        entry: 'orders/order.go',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["go"]\n`,
+          'go.mod': `module acme/shop\n\ngo 1.23\n`,
+          'orders/order.go': `package orders\n\nimport "errors"\n\nvar ErrInvalidAmount = errors.New("amount must be positive")\n\nfunc Charge(amount int) (int, error) {\n\tif amount <= 0 {\n\t\treturn 0, ErrInvalidAmount\n\t}\n\treturn amount, nil\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'java',
+    name: 'Java',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Empty catch, System.out & @SuppressWarnings("all")',
+        blurb: 'Catches empty catch, catching Exception/Throwable, System.out, printStackTrace, and broad suppressions.',
+        entry: 'src/main/java/com/acme/OrderService.java',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["java"]\n`,
+          'pom.xml': `<project></project>\n`,
+          'src/main/java/com/acme/OrderService.java': `package com.acme;\n\npublic class OrderService {\n    @SuppressWarnings("all")\n    public void charge(int amount) throws Exception {\n        System.out.println("charge=" + amount);\n        try {\n            if (amount < 0) throw new IllegalArgumentException();\n        } catch (Exception e) {\n        }\n    }\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Java (0 violations)',
+        blurb: 'Clean value class with explicit validation.',
+        entry: 'src/main/java/com/acme/Money.java',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["java"]\n`,
+          'pom.xml': `<project></project>\n`,
+          'src/main/java/com/acme/Money.java': `package com.acme;\n\npublic record Money(long cents) {\n    public Money add(Money other) {\n        return new Money(this.cents + other.cents);\n    }\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'kotlin',
+    name: 'Kotlin',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: '!! assertions, empty catch & println',
+        blurb: 'Catches not-null assertions (!!), catching Throwable, empty catch, println, and @Suppress("ALL").',
+        entry: 'src/main/kotlin/com/acme/OrderService.kt',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["kotlin"]\n`,
+          'build.gradle.kts': `plugins {}\n`,
+          'src/main/kotlin/com/acme/OrderService.kt': `package com.acme\n\n@Suppress("ALL")\nfun charge(raw: String?): Int {\n    println("charging")\n    try {\n        return raw!!.toInt()\n    } catch (e: Throwable) {\n    }\n    return 0\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Kotlin (0 violations)',
+        blurb: 'Null-safe Kotlin without escape hatches.',
+        entry: 'src/main/kotlin/com/acme/Money.kt',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["kotlin"]\n`,
+          'build.gradle.kts': `plugins {}\n`,
+          'src/main/kotlin/com/acme/Money.kt': `package com.acme\n\ndata class Money(val cents: Long) {\n    operator fun plus(other: Money) = Money(cents + other.cents)\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'zig',
+    name: 'Zig',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: '@panic, unreachable & std.debug.print',
+        blurb: 'Catches @panic, unreachable, std.debug.print in libraries, empty catch {}, and @cImport.',
+        entry: 'src/order.zig',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["zig"]\n`,
+          'build.zig': `const std = @import("std");\npub fn build(b: *std.Build) void { _ = b; }\n`,
+          'src/order.zig': `const std = @import("std");\nconst c = @cImport({});\n\n// TODO: fix later\npub fn charge(amount: i64) !i64 {\n    std.debug.print("amount={d}\\n", .{amount});\n    _ = maybeFail() catch {};\n    if (amount < 0) @panic("negative");\n    if (amount == 9999) unreachable;\n    return amount;\n}\n\nfn maybeFail() !void { return error.Oops; }\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Zig (0 violations)',
+        blurb: 'Error-returning Zig with zero warnings.',
+        entry: 'src/money.zig',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["zig"]\n`,
+          'build.zig': `const std = @import("std");\npub fn build(b: *std.Build) void { _ = b; }\n`,
+          'src/money.zig': `pub const Money = struct {\n    cents: i64,\n    pub fn add(self: Money, other: Money) Money {\n        return .{ .cents = self.cents + other.cents };\n    }\n};\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'odin',
+    name: 'Odin',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'panic, transmute, using & fmt.println',
+        blurb: 'Catches panic, transmute, using scope pollution, and fmt.println in library code.',
+        entry: 'order.odin',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["odin"]\n`,
+          'order.odin': `package shop\n\nimport "core:fmt"\n\nOrder :: struct { total: int }\n\ncharge :: proc(o: ^Order) -> int {\n    using o\n    fmt.println(total)\n    raw := transmute(u64)total\n    if total < 0 {\n        panic("negative")\n    }\n    return int(raw)\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Odin (0 violations)',
+        blurb: 'Explicit Odin returning `(int, bool)`.',
+        entry: 'money.odin',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["odin"]\n`,
+          'money.odin': `package shop\n\nMoney :: struct { cents: int }\n\nadd :: proc(a, b: Money) -> Money {\n    return Money{cents = a.cents + b.cents}\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'php',
+    name: 'PHP',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'eval, @ suppression, var_dump & global',
+        blurb: 'Catches eval, @ error suppression, empty catch, global, goto, var_dump, and exit in libraries.',
+        entry: 'src/OrderService.php',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["php"]\n`,
+          'composer.json': `{"name": "acme/shop"}\n`,
+          'src/OrderService.php': `<?php\nnamespace Acme\\Shop;\n\nclass OrderService {\n    public function charge(string $expr): void {\n        global $db;\n        var_dump($expr);\n        $res = @eval($expr);\n        try {\n            if (!$res) exit(1);\n        } catch (\\Throwable $e) {\n        }\n    }\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean PHP (0 violations)',
+        blurb: 'Typed PHP 8.3 class with zero warnings.',
+        entry: 'src/Money.php',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["php"]\n`,
+          'composer.json': `{"name": "acme/shop"}\n`,
+          'src/Money.php': `<?php\nnamespace Acme\\Shop;\n\nfinal class Money {\n    public function __construct(public readonly int $cents) {}\n    public function add(self $other): self {\n        return new self($this->cents + $other->cents);\n    }\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'ruby',
+    name: 'Ruby',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'eval, bare rescue, $global & puts',
+        blurb: 'Catches eval, bare inline rescue, empty rescue blocks, $globals, and debug output.',
+        entry: 'lib/order.rb',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["ruby"]\n`,
+          'Gemfile': `source "https://rubygems.org"\n`,
+          'lib/order.rb': `$counter = 0\n\nclass Order\n  def charge(code)\n    puts code\n    eval(code) rescue nil\n    begin\n      $counter += 1\n    rescue StandardError\n    end\n  end\nend\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Ruby (0 violations)',
+        blurb: 'Idiomatic Ruby class with zero warnings.',
+        entry: 'lib/money.rb',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["ruby"]\n`,
+          'Gemfile': `source "https://rubygems.org"\n`,
+          'lib/money.rb': `class Money\n  attr_reader :cents\n\n  def initialize(cents)\n    @cents = cents\n  end\n\n  def +(other)\n    Money.new(@cents + other.cents)\n  end\nend\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'bash',
+    name: 'Bash',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'eval, backticks, unchecked cd & sudo',
+        blurb: 'Catches eval, legacy backticks, cd without || exit, hardcoded sudo, and sleep in tests.',
+        entry: 'deploy.sh',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["bash"]\n`,
+          'deploy.sh': `#!/usr/bin/env bash\ndeploy() {\n  eval "$CMD"\n  host=\`hostname\`\n  cd /tmp/build\n  sudo rm -rf /tmp/build/cache\n  echo "$host"\n}\n`,
+          'tests/deploy_test.sh': `#!/usr/bin/env bash\ntest_wait() {\n  sleep 1\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Bash (0 violations)',
+        blurb: 'Safe shell script with checked cd and $(...) substitution.',
+        entry: 'deploy.sh',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["bash"]\n`,
+          'deploy.sh': `#!/usr/bin/env bash\nset -euo pipefail\ndeploy() {\n  local host\n  host="$(hostname)"\n  cd /tmp/build || exit 1\n  printf '%s\\n' "$host"\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'zsh',
+    name: 'Zsh',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Zsh shell hazards',
+        blurb: 'Catches eval, legacy backticks, unchecked cd, hardcoded sudo, and sleep in tests.',
+        entry: 'deploy.zsh',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["zsh"]\n`,
+          'deploy.zsh': `#!/usr/bin/env zsh\ndeploy() {\n  eval "$CMD"\n  host=\`hostname\`\n  cd /tmp/build\n  sudo rm -rf /tmp/build/cache\n  print -r -- "$host"\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Zsh (0 violations)',
+        blurb: 'Safe Zsh script with checked directory changes.',
+        entry: 'deploy.zsh',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["zsh"]\n`,
+          'deploy.zsh': `#!/usr/bin/env zsh\nset -euo pipefail\ndeploy() {\n  local host="$(hostname)"\n  cd /tmp/build || return 1\n  print -r -- "$host"\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'lua',
+    name: 'Lua',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Globals, loadstring, goto & debug.*',
+        blurb: 'Catches leaked top-level globals, loadstring, goto, debug.getinfo, and print.',
+        entry: 'lib/order.lua',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["lua"]\n`,
+          'lib/order.lua': `leaked_global = 42\n\nlocal function charge(x)\n  print("debug", x)\n  local fn = loadstring("return 1")\n  local info = debug.getinfo(1)\n  goto done\n  ::done::\n  return fn, info\nend\n\nreturn { charge = charge }\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Lua (0 violations)',
+        blurb: 'Strictly local Lua module with zero globals.',
+        entry: 'lib/money.lua',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["lua"]\n`,
+          'lib/money.lua': `local M = {}\n\nfunction M.add(a, b)\n  return a + b\nend\n\nreturn M\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'julia',
+    name: 'Julia',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'eval, global, @show & empty catch',
+        blurb: 'Catches eval, untyped global, println/@show in libraries, and empty catch.',
+        entry: 'src/order.jl',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["julia"]\n`,
+          'Project.toml': `name = "Shop"\n`,
+          'src/order.jl': `function charge(x)\n    global counter = 1\n    println(x)\n    @show x\n    eval(:(1 + 1))\n    try\n        return x + counter\n    catch\n    end\nend\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Julia (0 violations)',
+        blurb: 'Type-stable Julia function.',
+        entry: 'src/money.jl',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["julia"]\n`,
+          'Project.toml': `name = "Shop"\n`,
+          'src/money.jl': `struct Money\n    cents::Int64\nend\n\nadd(a::Money, b::Money) = Money(a.cents + b.cents)\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'nix',
+    name: 'Nix',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'with, rec { ... }, <nixpkgs> & builtins.trace',
+        blurb: 'Catches with scope pollution, rec attrsets, impure <nixpkgs> paths, builtins.trace, and abort.',
+        entry: 'default.nix',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["nix"]\n`,
+          'default.nix': `let\n  pkgs = import <nixpkgs> {};\n  dbg = builtins.trace "debug" 1;\n  meta = rec { a = 1; b = a; };\n  bad = abort "boom";\nin\n  with pkgs; [ dbg meta bad ]\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Nix (0 violations)',
+        blurb: 'Pure Nix expression without `with` or channels.',
+        entry: 'default.nix',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["nix"]\n`,
+          'default.nix': `{ pkgs }:\nlet\n  version = "1.0.0";\nin {\n  inherit version;\n  inputs = [ pkgs.hello ];\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'ocaml',
+    name: 'OCaml',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Obj.magic, failwith, ignore & assert false',
+        blurb: 'Catches Obj.magic, failwith, assert false, ignore, and print_endline in libraries.',
+        entry: 'lib/order.ml',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["ocaml"]\n`,
+          'dune-project': `(lang dune 3.10)\n`,
+          'lib/order.ml': `let charge x =\n  print_endline "charging";\n  ignore (x + 1);\n  let raw : int = Obj.magic x in\n  if raw < 0 then failwith "negative"\n  else if raw = 999 then assert false\n  else raw\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean OCaml (0 violations)',
+        blurb: 'Total OCaml returning `result`.',
+        entry: 'lib/money.ml',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["ocaml"]\n`,
+          'dune-project': `(lang dune 3.10)\n`,
+          'lib/money.ml': `type t = { cents : int }\n\nlet add a b = { cents = a.cents + b.cents }\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'erlang',
+    name: 'Erlang',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'export_all, list_to_atom & old catch',
+        blurb: 'Catches -compile(export_all), list_to_atom atom leaks, legacy catch, and io:format.',
+        entry: 'src/order.erl',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["erlang"]\n`,
+          'rebar.config': `{erl_opts, [debug_info]}.\n`,
+          'src/order.erl': `-module(order).\n-compile(export_all).\n\ncharge(Name) ->\n    io:format("charging ~p~n", [Name]),\n    Atom = list_to_atom(Name),\n    catch (1 / 0),\n    Atom.\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Erlang (0 violations)',
+        blurb: 'Explicitly exported Erlang module.',
+        entry: 'src/money.erl',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["erlang"]\n`,
+          'rebar.config': `{erl_opts, [debug_info]}.\n`,
+          'src/money.erl': `-module(money).\n-export([add/2]).\n\nadd(A, B) -> A + B.\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'elixir',
+    name: 'Elixir',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'IO.inspect, dbg, String.to_atom & Code.eval_string',
+        blurb: 'Catches IO.inspect, dbg, String.to_atom atom table exhaustion, and Code.eval_string.',
+        entry: 'lib/order.ex',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["elixir"]\n`,
+          'mix.exs': `defmodule Shop.MixProject do end\n`,
+          'lib/order.ex': `defmodule Order do\n  def charge(name, expr) do\n    IO.inspect(name)\n    dbg(expr)\n    _ = String.to_atom(name)\n    Code.eval_string(expr)\n  end\nend\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Elixir (0 violations)',
+        blurb: 'Pure Elixir module with zero warnings.',
+        entry: 'lib/money.ex',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["elixir"]\n`,
+          'mix.exs': `defmodule Shop.MixProject do end\n`,
+          'lib/money.ex': `defmodule Money do\n  def add(a, b), do: a + b\nend\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'haskell',
+    name: 'Haskell',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'unsafePerformIO, head/tail, undefined & Debug.Trace',
+        blurb: 'Catches unsafePerformIO, partial head/tail, undefined, Debug.Trace, and putStrLn in libraries.',
+        entry: 'src/Order.hs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["haskell"]\n`,
+          'cabal.project': `packages: .\n`,
+          'src/Order.hs': `module Order where\n\nimport Debug.Trace (trace)\nimport System.IO.Unsafe (unsafePerformIO)\n\nfirstAmount :: [Int] -> Int\nfirstAmount xs = trace "first" (head xs)\n\nplaceholder :: Int\nplaceholder = undefined\n\nsideEffect :: ()\nsideEffect = unsafePerformIO (putStrLn "boom")\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Haskell (0 violations)',
+        blurb: 'Total Haskell using pattern matching.',
+        entry: 'src/Money.hs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["haskell"]\n`,
+          'cabal.project': `packages: .\n`,
+          'src/Money.hs': `module Money (firstAmount) where\n\nfirstAmount :: [Int] -> Maybe Int\nfirstAmount [] = Nothing\nfirstAmount (x : _) = Just x\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'gleam',
+    name: 'Gleam',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'todo, panic, echo, io.debug & let assert',
+        blurb: 'Catches todo, panic, echo, io.debug, and unguarded let assert in libraries.',
+        entry: 'src/order.gleam',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["gleam"]\n`,
+          'gleam.toml': `name = "shop"\nversion = "0.1.0"\n`,
+          'src/order.gleam': `import gleam/io\n\npub fn charge(x: Int) -> Int {\n  let assert Ok(n) = Ok(x)\n  let _ = io.debug(n)\n  echo n\n  case n {\n    0 -> panic as "zero"\n    1 -> todo as "later"\n    _ -> n\n  }\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Gleam (0 violations)',
+        blurb: 'Total Gleam returning `Result`.',
+        entry: 'src/money.gleam',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["gleam"]\n`,
+          'gleam.toml': `name = "shop"\nversion = "0.1.0"\n`,
+          'src/money.gleam': `pub fn add(a: Int, b: Int) -> Int {\n  a + b\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'rescript',
+    name: 'ReScript',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Obj.magic, %raw, Console.log & assert(false)',
+        blurb: 'Catches Obj.magic, %raw JS escape hatches, Console.log, assert(false), and raiseError.',
+        entry: 'src/Order.res',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["rescript"]\n`,
+          'rescript.json': `{"name": "shop"}\n`,
+          'src/Order.res': `let charge = x => {\n  Console.log(x)\n  let n: int = Obj.magic(x)\n  let raw = %raw(\`1 + 1\`)\n  if n < 0 {\n    assert(false)\n  }\n  n + raw\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean ReScript (0 violations)',
+        blurb: 'Type-safe ReScript with zero escape hatches.',
+        entry: 'src/Money.res',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["rescript"]\n`,
+          'rescript.json': `{"name": "shop"}\n`,
+          'src/Money.res': `let add = (a: int, b: int): int => a + b\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'lean',
+    name: 'Lean',
+    group: 'Verification',
+    examples: [
+      {
+        id: 'proof-holes',
+        title: 'sorry, axiom, unsafe & dbg_trace',
+        blurb: 'Catches unfinished sorry, unverified axiom, admit tactic, unsafe escape hatches, and dbg_trace.',
+        entry: 'Proof.lean',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["lean"]\n`,
+          'Proof.lean': `axiom magic : False\n\ntheorem unfinished (n : Nat) : n + 0 = n := by\n  sorry\n\nunsafe def peek (x : Nat) : Nat :=\n  dbg_trace "x"\n  x\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Lean proof (0 violations)',
+        blurb: 'Complete proof with zero holes or axioms.',
+        entry: 'Proof.lean',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["lean"]\n`,
+          'Proof.lean': `theorem add_zero_right (n : Nat) : n + 0 = n := by\n  rfl\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'spock',
+    name: 'Spock',
+    group: 'Verification',
+    examples: [
+      {
+        id: 'spec-smells',
+        title: 'Holes, empty models & trivial invariants',
+        blurb: 'Catches `_` placeholder holes, empty `model {}` blocks, and trivially `true` invariants.',
+        entry: 'mutex.spock',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["spock"]\n`,
+          'mutex.spock': `struct State {\n    holder: Int,\n}\n\nimpl State {\n    fn ok(self) -> Bool {\n        true\n    }\n\n    fn incomplete(self) -> Int {\n        _\n    }\n}\n\nmodel empty_check {\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Spock spec (0 violations)',
+        blurb: 'A real mutual-exclusion invariant and model.',
+        entry: 'mutex.spock',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["spock"]\n`,
+          'mutex.spock': `struct State {\n    holder: Int,\n}\n\nimpl State {\n    fn init() -> Set<State> {\n        { State { holder: 0 } }\n    }\n\n    action acquire(self) -> State {\n        require self.holder == 0;\n        State { holder: 1 }\n    }\n\n    fn ok(self) -> Bool {\n        self.holder >= 0\n    }\n}\n\nmodel small {\n    init = State::init;\n    next = State::acquire;\n    invariants = [State::ok];\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'datalog',
+    name: 'Datalog',
+    group: 'Logic',
+    examples: [
+      {
+        id: 'stratification',
+        title: 'Self-negation & unsafe negation-only rules',
+        blurb: 'Catches unstratifiable self-negation, ungrounded negation-only rules, and empty rule bodies.',
+        entry: 'graph.dl',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["datalog"]\n`,
+          'graph.dl': `% Graph reachability with stratification bugs.\nempty_head(X) :- .\nunsafe_neg(X) :- !edge(X, _).\nparadox(X) :- edge(X, _), !paradox(X).\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Datalog (0 violations)',
+        blurb: 'Stratified transitive closure.',
+        entry: 'graph.dl',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["datalog"]\n`,
+          'graph.dl': `edge(a, b).\nreach(X, Y) :- edge(X, Y).\nreach(X, Z) :- reach(X, Y), edge(Y, Z).\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'prolog',
+    name: 'Prolog',
+    group: 'Logic',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Cuts (!), assertz, write & halt',
+        blurb: 'Catches cuts (!), dynamic assert/retract mutation, write debug output, fail, and halt.',
+        entry: 'family.pro',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["prolog"]\n`,
+          'family.pro': `parent(alice, bob).\n\nancestor(X, Y) :-\n    write(X),\n    assertz(seen(X)),\n    parent(X, Y),\n    !.\n\nabort_all :- halt.\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Prolog (0 violations)',
+        blurb: 'Pure declarative Prolog without cuts or side effects.',
+        entry: 'family.pro',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["prolog"]\n`,
+          'family.pro': `parent(alice, bob).\nparent(bob, carol).\nancestor(X, Y) :- parent(X, Y).\nancestor(X, Z) :- parent(X, Y), ancestor(Y, Z).\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'sql',
+    name: 'SQL',
+    group: 'Data & Config',
+    examples: [
+      {
+        id: 'hazards',
+        title: 'SELECT *, DELETE/UPDATE without WHERE & DROP',
+        blurb: 'Catches SELECT *, unguarded DELETE/UPDATE, NATURAL JOIN, TRUNCATE, and DROP TABLE.',
+        entry: 'queries.sql',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["sql"]\n`,
+          'queries.sql': `-- TODO: fix later\nSELECT * FROM orders NATURAL JOIN customers;\nDELETE FROM orders;\nUPDATE orders SET status = 'closed';\nTRUNCATE TABLE audit_log;\nDROP TABLE temp_orders;\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean SQL (0 violations)',
+        blurb: 'Explicit columns, explicit JOIN ON, and guarded WHERE.',
+        entry: 'queries.sql',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["sql"]\n`,
+          'queries.sql': `SELECT o.id, o.total\nFROM orders o\nINNER JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'open';\n\nDELETE FROM orders WHERE id = 42;\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'proto',
+    name: 'Protobuf',
+    group: 'Data & Config',
+    examples: [
+      {
+        id: 'defects',
+        title: 'proto2, deprecated fields, Any & missing package',
+        blurb: 'Catches legacy proto2, [deprecated = true], google.protobuf.Any, and missing package.',
+        entry: 'order.proto',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["proto"]\n`,
+          'order.proto': `syntax = "proto2";\n\nmessage Order {\n  optional string id = 1 [deprecated = true];\n  optional google.protobuf.Any payload = 2;\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Proto3 (0 violations)',
+        blurb: 'Versioned package with strongly typed fields.',
+        entry: 'order.proto',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["proto"]\n`,
+          'order.proto': `syntax = "proto3";\npackage acme.orders.v1;\n\nmessage Order {\n  string id = 1;\n  int64 cents = 2;\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'toml',
+    name: 'TOML',
+    group: 'Data & Config',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Duplicate tables, "*" versions & http:// URLs',
+        blurb: 'Catches duplicate [table] headers, wildcard "*" versions, insecure http:// URLs, and nested inline tables.',
+        entry: 'config.toml',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["toml"]\n`,
+          'config.toml': `[service]\nurl = "http://api.example.com"\nversion = "*"\nnested = { inner = { deep = 1 } }\n\n[service]\nretries = 3\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean TOML (0 violations)',
+        blurb: 'Pinned versions and HTTPS endpoints.',
+        entry: 'config.toml',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["toml"]\n`,
+          'config.toml': `[service]\nurl = "https://api.example.com"\nversion = "1.4.2"\nretries = 3\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'yaml',
+    name: 'YAML',
+    group: 'Data & Config',
+    examples: [
+      {
+        id: 'defects',
+        title: ':latest tags, YAML 1.1 yes/no & http:// URLs',
+        blurb: 'Catches floating :latest tags, ambiguous yes/no booleans, empty {} mappings, and insecure http:// URLs.',
+        entry: 'deploy.yaml',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["yaml"]\n`,
+          'deploy.yaml': `image: nginx:latest\nendpoint: http://api.example.com\nenabled: yes\nextra: {}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean YAML (0 violations)',
+        blurb: 'Pinned image digest and explicit booleans.',
+        entry: 'deploy.yaml',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["yaml"]\n`,
+          'deploy.yaml': `image: nginx:1.27.3\nendpoint: https://api.example.com\nenabled: true\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'json',
+    name: 'JSON',
+    group: 'Data & Config',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Duplicate keys, "*" versions & empty {}',
+        blurb: 'Catches duplicate keys in the same object, wildcard "*" versions, http:// URLs, and empty {} objects.',
+        entry: 'package.json',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["json"]\n`,
+          'package.json': `{\n  "name": "shop",\n  "url": "http://api.example.com",\n  "version": "*",\n  "version": "1.0.0",\n  "empty": {}\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean JSON (0 violations)',
+        blurb: 'Clean manifest with zero warnings.',
+        entry: 'package.json',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["json"]\n`,
+          'package.json': `{\n  "name": "shop",\n  "url": "https://api.example.com",\n  "version": "1.0.0"\n}\n`,
+        },
+      },
+    ],
+  },
+];

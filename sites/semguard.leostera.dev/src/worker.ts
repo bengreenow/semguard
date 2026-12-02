@@ -4,12 +4,22 @@
  */
 import { landing } from './landing.ts';
 import { onboarding } from './onboarding.ts';
+import { playground } from './playground.ts';
 
 const HTML = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'public, max-age=300',
   'content-security-policy':
     "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+};
+
+const PLAYGROUND_HTML = {
+  'content-type': 'text/html; charset=utf-8',
+  'cache-control': 'public, max-age=300',
+  'content-security-policy':
+    "default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
 };
@@ -25,6 +35,8 @@ export function handle(request: Request): Response | null {
   const { pathname } = new URL(request.url);
   const pages: Record<string, { body: () => string; headers: Record<string, string> }> = {
     '/': { body: landing, headers: HTML },
+    '/try': { body: playground, headers: PLAYGROUND_HTML },
+    '/try/': { body: playground, headers: PLAYGROUND_HTML },
     '/llms.txt': { body: () => onboarding, headers: TEXT },
   };
   const page = pages[pathname];
