@@ -38,16 +38,67 @@ for (const tab of installTabs) {
   });
 }
 
-// Real agent sessions composite: bring a window to the front from it or its legend button.
-const windows = document.querySelectorAll('.window');
-const legendButtons = document.querySelectorAll('.legend [data-shot]');
+// Real agent sessions composite: hover/legend brings a window forward; clicking a window opens the lightbox.
+const windows = [...document.querySelectorAll('.window')];
+const legendButtons = [...document.querySelectorAll('.legend [data-shot]')];
+const lightbox = document.querySelector('.lightbox');
+const lbImg = lightbox?.querySelector('.lightbox-img');
+const lbLogo = lightbox?.querySelector('.lightbox-logo');
+const lbTitle = lightbox?.querySelector('.lightbox-title span');
+const lbCaption = lightbox?.querySelector('.lightbox-caption');
+let lbIndex = 0;
+
 function bringFront(name) {
   for (const w of windows) w.classList.toggle('front', w.dataset.shot === name);
   for (const l of legendButtons) l.setAttribute('aria-pressed', String(l.dataset.shot === name));
 }
-for (const el of [...windows, ...legendButtons]) {
-  el.addEventListener('click', () => bringFront(el.dataset.shot));
-  el.addEventListener('mouseenter', () => bringFront(el.dataset.shot));
+
+function showLightbox(index) {
+  if (!lightbox || !windows.length) return;
+  lbIndex = (index + windows.length) % windows.length;
+  const w = windows[lbIndex];
+  const img = w.querySelector('img');
+  if (lbImg && img) {
+    lbImg.src = img.src;
+    lbImg.alt = img.alt;
+  }
+  if (lbLogo) lbLogo.src = `/logos/${w.dataset.agent}.svg`;
+  if (lbTitle) lbTitle.textContent = w.dataset.name || '';
+  if (lbCaption) lbCaption.textContent = w.dataset.caption || '';
+  bringFront(w.dataset.shot);
+  if (!lightbox.open) lightbox.showModal();
+}
+
+for (const [i, w] of windows.entries()) {
+  w.addEventListener('mouseenter', () => bringFront(w.dataset.shot));
+  w.addEventListener('click', () => showLightbox(i));
+  w.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      showLightbox(i);
+    }
+  });
+}
+for (const l of legendButtons) {
+  l.addEventListener('mouseenter', () => bringFront(l.dataset.shot));
+  l.addEventListener('click', () => {
+    const idx = windows.findIndex((w) => w.dataset.shot === l.dataset.shot);
+    if (idx !== -1) showLightbox(idx);
+  });
+}
+
+if (lightbox) {
+  lightbox.querySelector('.lightbox-close')?.addEventListener('click', () => lightbox.close());
+  for (const btn of lightbox.querySelectorAll('[data-lb-nav]')) {
+    btn.addEventListener('click', () => showLightbox(lbIndex + Number(btn.dataset.lbNav)));
+  }
+  lightbox.addEventListener('click', (e) => {
+    if (e.target === lightbox) lightbox.close();
+  });
+  lightbox.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') showLightbox(lbIndex + 1);
+    else if (e.key === 'ArrowLeft') showLightbox(lbIndex - 1);
+  });
 }
 
 // The steps beside the window: each shows its session. Arrow keys move between them.

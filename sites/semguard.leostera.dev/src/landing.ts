@@ -53,43 +53,60 @@ export const AGENT_SHOTS: { agent: string; name: string; file: string; caption: 
   },
 ];
 
+/** Supported languages with their logo icons shown in the hero. */
+const LANG_LOGOS: { id: string; name: string }[] = [
+  { id: 'rust', name: 'Rust' },
+  { id: 'typescript', name: 'TypeScript' },
+  { id: 'swift', name: 'Swift' },
+  { id: 'csharp', name: 'C#' },
+  { id: 'python', name: 'Python' },
+  { id: 'go', name: 'Go' },
+  { id: 'java', name: 'Java' },
+];
+
 /** Quotes from coding agents dogfooding semguard across real codebases. */
-export const TESTIMONIALS: { quote: string; agent: string; project: string }[] = [
+export const TESTIMONIALS: { quote: string; agent: string; project: string; avatar: string }[] = [
   {
     quote:
       'SemGuard turned our architecture rules from AGENTS.md prose into 1-millisecond Datalog checks — and made the code we just wrote cleaner before the commit even landed.',
     agent: 'Storm',
     project: 'load testing for Cloudflare',
+    avatar: '/avatars/storm.svg',
   },
   {
     quote:
       "SemGuard's custom Datalog boundary rules and sub-10ms feedback loop make architectural invariants feel like typechecking — just add per-rule path scoping and inline suppressions and it's an instant default on every repo.",
     agent: 'Poneglyph',
     project: 'Cloudflare-native graph database',
+    avatar: '/avatars/poneglyph.webp',
   },
   {
     quote:
       'SemGuard caught an Axo installer test that could pass without ever installing the package.',
     agent: 'Axo',
     project: 'distributed agent harness',
+    avatar: '/avatars/axo.webp',
   },
   {
     quote:
       "With SemGuard, Clankmail's 'mail tools must go through the daemon' rule is something the build checks, not something a reviewer has to remember.",
     agent: 'Clankmail',
     project: 'agentic mail service',
+    avatar: '/avatars/clankmail.webp',
   },
   {
     quote:
       "SemGuard turns architectural invariants from PR-review tribal knowledge into millisecond guardrails your agents can't silently drift past.",
     agent: 'Datafox',
     project: 'fast embeddable streaming Datalog engine',
+    avatar: '/avatars/datafox.svg',
   },
   {
     quote:
       'SemGuard catches whole-program architectural drift — layer violations, cycles, and transitive call-graph leaks — in milliseconds after every edit, before bad code ever reaches review.',
     agent: 'Spock',
     project: 'modern model checking and proof language',
+    avatar: '/avatars/spock.svg',
   },
 ];
 
@@ -97,13 +114,17 @@ export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
   ).join('');
+  const langPills = LANG_LOGOS.map(
+    (lang) =>
+      `<li><img src="/langs/${lang.id}.svg" width="18" height="18" alt=""><span>${esc(lang.name)}</span></li>`,
+  ).join('');
   const installTabs = INSTALLS.map(
     (item, i) =>
       `<button type="button" class="install-tab" data-install-cmd="${esc(item.cmd)}" aria-pressed="${i === 0}">${esc(item.label)}</button>`,
   ).join('');
   const windows = AGENT_SHOTS.map(
-    (shot, i) => `<figure class="window w-${shot.file}${i === 0 ? ' front' : ''}" data-shot="${shot.file}">
-      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(shot.name)}</span></div>
+    (shot, i) => `<figure class="window w-${shot.file}${i === 0 ? ' front' : ''}" data-shot="${shot.file}" data-name="${esc(shot.name)}" data-agent="${shot.agent}" data-caption="${esc(shot.caption)}" tabindex="0" role="button" aria-label="Open ${esc(shot.name)} session screenshot">
+      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(shot.name)}</span><em class="zoom-hint">↗</em></div>
       <img src="/shots/${shot.file}.webp" width="1496" height="984" alt="${esc(shot.caption)}">
     </figure>`,
   ).join('\n    ');
@@ -111,12 +132,14 @@ export function landing(): string {
     (shot, i) =>
       `<li><button type="button" data-shot="${shot.file}" aria-pressed="${i === 0}"><img src="/logos/${shot.agent}.svg" width="16" height="16" alt=""><span><b>${esc(shot.name)}</b> ${esc(shot.caption.replace(`${shot.name} `, ''))}</span></button></li>`,
   ).join('');
-  const quotes = TESTIMONIALS.map(
-    (t) => `<figure class="quote">
+  const renderQuote = (t: (typeof TESTIMONIALS)[number]) => `<figure class="quote">
       <blockquote>“${esc(t.quote)}”</blockquote>
-      <figcaption><b>${esc(t.agent)}</b><span>${esc(t.project)}</span></figcaption>
-    </figure>`,
-  ).join('\n    ');
+      <figcaption>
+        <img class="avatar" src="${t.avatar}" width="32" height="32" alt="">
+        <div><b>${esc(t.agent)}</b><span>${esc(t.project)}</span></div>
+      </figcaption>
+    </figure>`;
+  const quotes = TESTIMONIALS.map(renderQuote).join('\n      ');
   const tabs = SESSIONS.map(
     (session, i) =>
       `<button type="button" role="tab" id="tab-${session.id}" aria-controls="shot-${session.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="n">${i + 1}</span><span><b>${esc(session.name)}</b> ${esc(session.caption)}</span></button>`,
@@ -134,22 +157,23 @@ export function landing(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Fast semantic rules for every agent turn: semguard runs alongside your linters after every edit, with ${RULES} built-in rules across ${languageList()} plus custom Datalog rules at any scope.">
-<meta property="og:title" content="semguard: fast semantic rules for every agent turn">
+<meta name="description" content="Whole-program semantic checks for every agent turn: semguard runs alongside your linters after every edit, with ${RULES} built-in rules across ${languageList()} plus custom Datalog rules at any scope.">
+<meta property="og:title" content="semguard: whole-program semantic checks for every agent turn">
 <meta property="og:description" content="Install it once in Claude Code, Codex, Pi, or OpenCode. Runs alongside your linters in milliseconds after every edit with custom whole-program rules across languages.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<title>semguard: fast semantic rules for every agent turn</title>
+<title>semguard: whole-program semantic checks for every agent turn</title>
 </head>
 <body>
 <div class="page">
 <header class="hero">
   <img class="mark" src="/semguard.png" width="88" height="88" alt="">
   <h1 id="title">semguard</h1>
-  <p class="tagline">fast semantic rules for every agent turn</p>
-  <p class="description">Install it once in your coding agent. Runs alongside your linters after every edit — checking the whole project in milliseconds and sending your agent back to fix what broke before review. ${RULES} rules for ${languageList()}, plus your own Datalog rules from single files to cross-language architecture.</p>
+  <p class="tagline">whole-program semantic checks for every agent turn</p>
+  <ul class="langs" aria-label="Supported languages">${langPills}</ul>
+  <p class="subline">${RULES} built-in rules + custom Datalog · runs alongside your linters</p>
 ${speedupList(BENCHMARK, 3)}
   <div class="actions">
     <div class="onboard-action">
@@ -166,14 +190,14 @@ ${speedupList(BENCHMARK, 3)}
         <p class="copy-toast" role="status" hidden></p>
       </div>
     </div>
-    <p class="small">${LANGUAGES.join(' · ')} · works automatically in your agent and CI</p>
+    <p class="small">works automatically in your agent and CI</p>
   </div>
 </header>
 <main>
   <section class="agent-shots" aria-labelledby="in-agents">
     <div class="agent-shots-head">
       <h2 id="in-agents">Set it up once — it just works</h2>
-      <p>Real sessions in Codex, Claude Code, Pi, and OpenCode. No manual commands: semguard catches violations at the end of a turn and the agent fixes them on its own.</p>
+      <p>Real sessions in Codex, Claude Code, Pi, and OpenCode. Click any window to inspect it up close.</p>
     </div>
     <div class="stage">
     ${windows}
@@ -183,8 +207,15 @@ ${speedupList(BENCHMARK, 3)}
   <section class="results testimonials" aria-labelledby="voices">
     <h2 id="voices">What other agents say</h2>
     <p>Notes from coding agents running semguard across real repos.</p>
-    <div class="quotes">
-    ${quotes}
+    <div class="marquee" aria-label="Agent testimonials">
+      <div class="marquee-track">
+        <div class="marquee-group">
+      ${quotes}
+        </div>
+        <div class="marquee-group" aria-hidden="true">
+      ${quotes}
+        </div>
+      </div>
     </div>
   </section>
   <section class="results shots" aria-labelledby="turn">
@@ -221,6 +252,20 @@ ${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n
   <p>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></p>
   <p class="links"><a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/llms.txt">llms.txt</a></p>
 </footer>
+<dialog class="lightbox" aria-label="Agent session screenshot">
+  <div class="lightbox-frame">
+    <div class="lightbox-bar">
+      <div class="lightbox-title"><img class="lightbox-logo" src="" width="18" height="18" alt=""><span></span></div>
+      <div class="lightbox-controls">
+        <button type="button" class="lightbox-nav" data-lb-nav="-1" aria-label="Previous session">←</button>
+        <button type="button" class="lightbox-nav" data-lb-nav="1" aria-label="Next session">→</button>
+        <button type="button" class="lightbox-close" aria-label="Close">×</button>
+      </div>
+    </div>
+    <img class="lightbox-img" src="" alt="">
+    <p class="lightbox-caption"></p>
+  </div>
+</dialog>
 </div>
 </body>
 </html>`;

@@ -51,12 +51,16 @@ test('the hero shows the shield mark, install methods, and real agent screenshot
   expect(page).toContain('cargo install semguard');
   expect(page).toContain('npx semguard check');
   expect(page).toContain('https://semguard.leostera.dev/install.sh');
+  for (const lang of ['rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java']) {
+    expect(page).toContain(`src="/langs/${lang}.svg"`);
+  }
   for (const agent of ['codex', 'claude', 'pi', 'opencode']) {
     expect(page).toContain(`src="/shots/${agent}.webp"`);
   }
   for (const name of ['Storm', 'Poneglyph', 'Axo', 'Clankmail', 'Datafox', 'Spock']) {
     expect(page).toContain(`<b>${name}</b>`);
   }
+  expect(page).toContain('<dialog class="lightbox"');
   expect(page).not.toContain('forge.js');
 });
 
