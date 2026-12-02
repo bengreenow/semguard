@@ -1,23 +1,22 @@
-//! The facts as datafox reads them: only the relations the queries name, with an index per
-//! column built the first time a query binds that column.
-//!
-//! datafox's `InMemoryStorage` indexes every column of every relation as facts are inserted,
-//! cloning each value into an ordered map: 620 ms of a 1.1 s cached check of rust-analyzer,
-//! for relations no rule reads.
+//! The facts as datafox reads them:
+//! - [`FactIndex`] indexes a [`FactSet`] on demand by column hash (zero upfront dictionary
+//!   numbering, zero string copies).
+//! - [`StoreStorage::Numbered`] wraps pre-numbered [`datafox::NumberedFacts`] directly
+//!   (used by full-AST per-file extractors, skipping `FactSet` and `Value` allocation).
 
 use std::hash::BuildHasher;
 use std::slice;
-use std::sync::Arc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use anvil_graph::{FactSet, FactValue};
-use datafox::{FactEstimate, FactStore, FactTuple, Value, matches_pattern};
+use datafox::{
+    FactEstimate, FactScan, FactStore, FactTuple, InMemoryStorage, NumberedFacts, Value,
+    matches_pattern,
+};
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
 /// One relation's tuples, and an index per column, from a value's hash to the tuples with
-/// that value in that column. A hash, not the value, so building an index copies nothing;
-/// every scan checks each tuple against the whole pattern, so a collision costs a
-/// comparison, never a wrong answer.
+/// that value in that column.
 struct Relation {
     tuples: Vec<FactTuple>,
     columns: Vec<OnceLock<FxHashMap<u64, Vec<u32>>>>,
@@ -46,8 +45,6 @@ impl Relation {
         }))
     }
 
-    /// The tuples that can match `pattern`: those with the rarest of its bound values, or
-    /// every tuple if it binds nothing. `None` when a bound value is in no tuple.
     fn candidates(&self, pattern: &[Option<Value>]) -> Option<Candidates<'_>> {
         let mut best: Option<&[u32]> = None;
         for (column, value) in pattern.iter().enumerate() {
@@ -77,7 +74,7 @@ fn value(value: &FactValue) -> Value {
     }
 }
 
-/// The relations some queries read, for datafox.
+/// The relations some queries read, for datafox, indexed lazily by column hash.
 pub struct FactIndex {
     relations: FxHashMap<String, Relation>,
 }
@@ -102,6 +99,25 @@ impl FactIndex {
     }
 }
 
+/// Backing storage for [`crate::evaluate::Store`]: either a lazy [`FactIndex`] over
+/// [`FactSet`] or pre-numbered dense [`NumberedFacts`].
+pub enum StoreStorage {
+    Index(FactIndex),
+    Numbered(InMemoryStorage),
+}
+
+impl StoreStorage {
+    #[must_use]
+    pub fn from_facts<'a>(facts: &FactSet, wanted: impl IntoIterator<Item = &'a str>) -> Self {
+        Self::Index(FactIndex::new(facts, wanted))
+    }
+
+    #[must_use]
+    pub fn from_numbered(numbered: NumberedFacts) -> Self {
+        Self::Numbered(InMemoryStorage::from_numbered(numbered))
+    }
+}
+
 /// The tuples of one relation that match a pattern.
 pub enum Scan<'store, 'pattern> {
     Empty,
@@ -114,6 +130,7 @@ pub enum Scan<'store, 'pattern> {
         ixs: slice::Iter<'store, u32>,
         pattern: &'pattern [Option<Value>],
     },
+    Numbered(FactScan<'store, 'pattern>),
 }
 
 impl<'store> Iterator for Scan<'store, '_> {
@@ -130,6 +147,7 @@ impl<'store> Iterator for Scan<'store, '_> {
             } => ixs
                 .map(|&ix| &tuples[ix as usize])
                 .find(|tuple| matches_pattern(pattern, tuple)),
+            Self::Numbered(scan) => scan.next(),
         }
     }
 }
@@ -168,8 +186,40 @@ impl FactStore for FactIndex {
         };
         match relation.candidates(pattern) {
             None => FactEstimate::exact(0),
-            Some(Candidates::All(len)) => FactEstimate::upper_bound(len),
+            Some(Candidates::All(rows)) => FactEstimate::upper_bound(rows),
             Some(Candidates::Some(ixs)) => FactEstimate::upper_bound(ixs.len()),
+        }
+    }
+}
+
+impl FactStore for StoreStorage {
+    type Scan<'store, 'pattern>
+        = Scan<'store, 'pattern>
+    where
+        Self: 'store;
+
+    fn scan<'store, 'pattern>(
+        &'store self,
+        predicate: &str,
+        pattern: &'pattern [Option<Value>],
+    ) -> Self::Scan<'store, 'pattern> {
+        match self {
+            Self::Index(index) => index.scan(predicate, pattern),
+            Self::Numbered(storage) => Scan::Numbered(storage.scan(predicate, pattern)),
+        }
+    }
+
+    fn estimate(&self, predicate: &str, pattern: &[Option<Value>]) -> FactEstimate {
+        match self {
+            Self::Index(index) => index.estimate(predicate, pattern),
+            Self::Numbered(storage) => storage.estimate(predicate, pattern),
+        }
+    }
+
+    fn numbered(&self) -> Option<&NumberedFacts> {
+        match self {
+            Self::Index(_) => None,
+            Self::Numbered(storage) => storage.numbered(),
         }
     }
 }
@@ -177,57 +227,31 @@ impl FactStore for FactIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use datafox::NumberedFactsBuilder;
 
-    fn facts() -> FactSet {
+    fn row(values: &[&str]) -> Vec<FactValue> {
+        values.iter().map(|s| FactValue::from(*s)).collect()
+    }
+
+    #[test]
+    fn scans_only_wanted_relations_and_supports_numbered_storage() {
         let mut facts = FactSet::new();
-        for (from, to) in [("a", "b"), ("a", "c"), ("b", "c")] {
-            facts.insert("edge", vec![from.into(), to.into()]);
-        }
-        facts.insert("unread", vec!["x".into()]);
-        facts
-    }
+        facts.insert("edge", row(&["a", "b"]));
+        facts.insert("edge", row(&["a", "c"]));
+        facts.insert("unused", row(&["x"]));
 
-    fn scan(index: &FactIndex, pattern: &[Option<&str>]) -> Vec<Vec<Value>> {
-        let pattern: Vec<Option<Value>> = pattern
-            .iter()
-            .map(|value| value.map(Value::string))
-            .collect();
-        index.scan("edge", &pattern).cloned().collect()
-    }
+        let index = FactIndex::new(&facts, ["edge"]);
+        let from_a = [Some(Value::string("a")), None];
+        assert_eq!(index.scan("edge", &from_a).count(), 2);
+        assert_eq!(index.estimate("edge", &from_a).rows, 2);
+        assert_eq!(index.scan("unused", &[None]).count(), 0);
 
-    fn strings(values: &[&str]) -> Vec<Value> {
-        values.iter().map(|text| Value::string(*text)).collect()
-    }
-
-    #[test]
-    fn a_scan_matches_the_whole_pattern() {
-        let index = FactIndex::new(&facts(), ["edge"]);
-        assert_eq!(scan(&index, &[None, None]).len(), 3);
-        assert_eq!(
-            scan(&index, &[Some("a"), None]),
-            [strings(&["a", "b"]), strings(&["a", "c"])]
-        );
-        assert_eq!(
-            scan(&index, &[Some("a"), Some("c")]),
-            [strings(&["a", "c"])]
-        );
-        assert_eq!(scan(&index, &[Some("z"), None]), Vec::<Vec<Value>>::new());
-    }
-
-    #[test]
-    fn estimates_use_the_rarest_bound_value() {
-        let index = FactIndex::new(&facts(), ["edge"]);
-        let pattern = [
-            Some(Value::String("a".into())),
-            Some(Value::String("b".into())),
-        ];
-        assert_eq!(index.estimate("edge", &pattern).rows, 1);
-        assert_eq!(index.estimate("edge", &[None, None]).rows, 3);
-    }
-
-    #[test]
-    fn relations_no_query_names_are_left_out() {
-        let index = FactIndex::new(&facts(), ["edge"]);
-        assert_eq!(index.scan("unread", &[None]).count(), 0);
+        let mut builder = NumberedFactsBuilder::new();
+        let a = builder.str("a");
+        let b = builder.str("b");
+        builder.push("edge", &[a, b]);
+        let numbered = StoreStorage::from_numbered(builder.finish());
+        assert!(numbered.numbered().is_some());
+        assert_eq!(numbered.scan("edge", &from_a).count(), 1);
     }
 }

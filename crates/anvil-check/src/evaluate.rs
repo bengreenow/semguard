@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use anvil_graph::{FactSet, FactValue};
 use datafox::{
-    DatafoxClient, DatafoxConfig, DatafoxEnvironment, Derived, FactStore, Layered, Value,
+    DatafoxClient, DatafoxConfig, DatafoxEnvironment, Derived, FactStore, Layered, NumberedFacts,
+    Value,
 };
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -13,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::rules::{Library, Rule};
 use crate::severity::Severity;
-use crate::store::FactIndex;
+use crate::store::StoreStorage;
 
 #[derive(Debug, thiserror::Error)]
 #[error("rule `{rule}`: {source}")]
@@ -88,7 +89,7 @@ pub struct Violation {
 /// The facts some rules read, as a datafox store, the library's relations over them, and
 /// where each symbol is defined.
 pub struct Store {
-    storage: FactIndex,
+    storage: StoreStorage,
     /// The library's relations the rules read.
     derived: Derived,
     definitions: FxHashMap<Arc<str>, Site>,
@@ -105,7 +106,7 @@ impl Store {
             .iter()
             .flat_map(|rule| rule.relations.iter().map(String::as_str))
             .collect();
-        let storage = FactIndex::new(facts, relations);
+        let storage = StoreStorage::from_facts(facts, relations);
         let mut definitions = FxHashMap::default();
         for row in facts.get("defined_at") {
             if let [
@@ -126,6 +127,18 @@ impl Store {
         }
         Self {
             storage,
+            derived: Derived::default(),
+            definitions,
+            environment: DatafoxEnvironment::new(),
+        }
+    }
+
+    /// A store built directly from pre-numbered facts (e.g., per-file full-AST facts) and
+    /// optional symbol definition sites.
+    #[must_use]
+    pub fn from_numbered(numbered: NumberedFacts, definitions: FxHashMap<Arc<str>, Site>) -> Self {
+        Self {
+            storage: StoreStorage::from_numbered(numbered),
             derived: Derived::default(),
             definitions,
             environment: DatafoxEnvironment::new(),
