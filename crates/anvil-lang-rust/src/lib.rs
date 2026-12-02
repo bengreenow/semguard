@@ -13,6 +13,7 @@ mod body;
 pub mod comments;
 pub mod extract;
 pub mod file_facts;
+mod raw_ast;
 pub mod resolve;
 pub use ast::FileSource;
 pub use file_facts::FileContext;
@@ -85,13 +86,14 @@ pub fn of_a_file(relation: &str) -> bool {
 /// its source `text`, without project resolution (for `anvil facts --file`).
 #[must_use]
 pub fn syntax_facts(path: &str, text: &str) -> FactSet {
-    let summary = Arc::new(extract::summarize(text.as_bytes()));
+    let (summary, raw_ast) = extract::summarize_with_ast(text.as_bytes());
     let graph = Graph::new();
     let context = FileContext {
         name: Arc::from(path),
-        summary,
+        summary: Arc::new(summary),
         digest: anvil_cache::Digest::of_bytes(text.as_bytes()),
         instances: Vec::new(),
+        raw_ast: raw_ast.map(Arc::new),
     };
     let (numbered, _) = ast::numbered(&context, &graph, text);
     ast::to_fact_set(numbered)
@@ -527,6 +529,7 @@ struct Summarized {
     summary: Arc<FileSummary>,
     how: Found,
     digest: anvil_cache::Digest,
+    raw_ast: Option<Arc<raw_ast::RawAst>>,
 }
 
 /// A module file to instantiate: who declares it, in which crate, and where it is.
@@ -643,15 +646,21 @@ impl Loader<'_> {
             .into_par_iter()
             .map(|path| {
                 let found = self.relative(&path).and_then(|rel| {
+                    let mut raw_ast: Option<Arc<raw_ast::RawAst>> = None;
                     let loaded = self
                         .cache
-                        .load(&rel, &path, self.inputs, extract::summarize)
+                        .load(&rel, &path, self.inputs, |bytes| {
+                            let (summary, ast) = extract::summarize_with_ast(bytes);
+                            raw_ast = ast.map(Arc::new);
+                            summary
+                        })
                         .ok()?;
                     Some(Summarized {
                         rel,
                         summary: loaded.value,
                         how: loaded.found,
                         digest: loaded.digest,
+                        raw_ast,
                     })
                 });
                 (path, found)
@@ -663,6 +672,7 @@ impl Loader<'_> {
                 summary,
                 how,
                 digest,
+                raw_ast,
             }) = found
             else {
                 self.by_path.insert(path, None);
@@ -678,6 +688,7 @@ impl Loader<'_> {
                 name: rel.into(),
                 summary,
                 digest,
+                raw_ast,
             });
         }
     }

@@ -57,7 +57,7 @@ impl Summarized for FileSource<'_> {
     }
 
     fn facts(&self) -> FactSet {
-        FileSource::facts(self)
+        FactSet::new()
     }
 
     fn numbered(&self, root: &Path, inputs: &Inputs) -> Option<NumberedFile> {

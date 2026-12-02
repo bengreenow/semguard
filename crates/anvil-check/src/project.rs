@@ -737,12 +737,10 @@ impl Project {
                 // Nothing is kept: a query's answers aren't the project's.
                 let mut answers = Vec::new();
                 for source in rust.file_sources() {
-                    let found = match source.numbered(&self.root, inputs) {
-                        Some((numbered, definitions)) => {
-                            checks.check_numbered(numbered, source.name(), definitions)?
-                        }
-                        None => checks.check(&source.facts())?,
+                    let Some((numbered, definitions)) = source.numbered(&self.root, inputs) else {
+                        continue;
                     };
+                    let found = checks.check_numbered(numbered, source.name(), definitions)?;
                     for rows in found {
                         answers.extend(rows.into_iter().map(|answer| answer.bindings));
                     }

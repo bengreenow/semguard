@@ -7,6 +7,7 @@ use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
 use crate::body;
+use crate::raw_ast::{self, RawAst};
 use crate::summary::{
     FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, PathKind,
     PathRef, RustPath, Scope, Use, UseKind, Visibility,
@@ -17,11 +18,25 @@ use crate::syntax::{line, rust_path};
 /// with only an [`FileSummary::error`].
 #[must_use]
 pub fn summarize(source: &[u8]) -> FileSummary {
+    summarize_inner(source, false).0
+}
+
+/// Summarizes a file and also builds its ephemeral [`RawAst`] from the same `syn::File`
+/// parse so Step 3 never parses a freshly changed file twice (RFD0024).
+#[must_use]
+pub fn summarize_with_ast(source: &[u8]) -> (FileSummary, Option<RawAst>) {
+    summarize_inner(source, true)
+}
+
+fn summarize_inner(source: &[u8], with_ast: bool) -> (FileSummary, Option<RawAst>) {
     let Ok(text) = std::str::from_utf8(source) else {
-        return FileSummary {
-            error: Some("not UTF-8".to_owned()),
-            ..FileSummary::default()
-        };
+        return (
+            FileSummary {
+                error: Some("not UTF-8".to_owned()),
+                ..FileSummary::default()
+            },
+            None,
+        );
     };
     match syn::parse_file(text) {
         Ok(file) => {
@@ -29,9 +44,9 @@ pub fn summarize(source: &[u8]) -> FileSummary {
             extractor.visit_file(&file);
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
-            summary.comments = crate::comments::comments(text);
             summary.interface = Some(crate::resolve::interface(&summary));
-            summary
+            let ast = with_ast.then(|| raw_ast::extract(&file, text));
+            (summary, ast)
         }
         Err(err) => {
             let at = err.span().start();
@@ -40,7 +55,7 @@ pub fn summarize(source: &[u8]) -> FileSummary {
                 ..FileSummary::default()
             };
             summary.interface = Some(crate::resolve::interface(&summary));
-            summary
+            (summary, None)
         }
     }
 }

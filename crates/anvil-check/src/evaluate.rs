@@ -92,8 +92,6 @@ pub struct Store {
     storage: StoreStorage,
     /// The library's relations the rules read.
     derived: Derived,
-    /// Predicates defined by the library evaluated into `derived`.
-    library_defined: FxHashSet<String>,
     definitions: FxHashMap<Arc<str>, Site>,
     /// datafox's builtins, and the plans it may reuse.
     environment: DatafoxEnvironment,
@@ -130,7 +128,6 @@ impl Store {
         Self {
             storage,
             derived: Derived::default(),
-            library_defined: FxHashSet::default(),
             definitions,
             environment: DatafoxEnvironment::new(),
         }
@@ -143,7 +140,6 @@ impl Store {
         Self {
             storage: StoreStorage::from_numbered(numbered),
             derived: Derived::default(),
-            library_defined: FxHashSet::default(),
             definitions,
             environment: DatafoxEnvironment::new(),
         }
@@ -193,13 +189,6 @@ impl Store {
             rule: "the library".to_owned(),
             source,
         })?;
-        self.library_defined = library
-            .program
-            .rules
-            .iter()
-            .map(|r| r.head.predicate.clone())
-            .chain(library.program.facts.iter().map(|f| f.predicate.clone()))
-            .collect();
         Ok(())
     }
 
@@ -217,19 +206,7 @@ impl Store {
         if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
             return answers(environment, &below, rule).map_err(failed);
         }
-        let reads_derived = rule.program.rules.iter().any(|r| {
-            r.body.iter().any(|clause| match clause {
-                datafox::Clause::Atom(atom) | datafox::Clause::Negated(atom) => {
-                    self.library_defined.contains(&atom.predicate)
-                }
-                datafox::Clause::Builtin { .. } => false,
-            })
-        });
-        let own = if !reads_derived && self.storage.numbered().is_some() {
-            datafox::evaluate_in(environment, &rule.program, &self.storage, None).map_err(failed)?
-        } else {
-            datafox::evaluate_in(environment, &rule.program, &below, None).map_err(failed)?
-        };
+        let own = datafox::evaluate_in(environment, &rule.program, &below, None).map_err(failed)?;
         answers(environment, &Layered::new(&below, &own), rule).map_err(failed)
     }
 

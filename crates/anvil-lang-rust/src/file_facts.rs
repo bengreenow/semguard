@@ -11,6 +11,7 @@ use anvil_cache::Digest;
 use anvil_graph::{Graph, SymbolIx};
 use rustc_hash::FxHashSet;
 
+use crate::raw_ast::RawAst;
 use crate::summary::FileSummary;
 
 /// One resolved instance of a Rust file inside a crate's module tree.
@@ -37,6 +38,8 @@ pub struct FileContext {
     pub summary: Arc<FileSummary>,
     pub digest: Digest,
     pub instances: Vec<FileInstance>,
+    /// Ephemeral Step-1 AST snapshot for freshly parsed files; `None` on cache hits.
+    pub raw_ast: Option<Arc<RawAst>>,
 }
 
 impl FileContext {
@@ -47,6 +50,7 @@ impl FileContext {
         summary: Arc<FileSummary>,
         content_digest: Digest,
         instances: Vec<FileInstance>,
+        raw_ast: Option<Arc<RawAst>>,
         graph: &Graph,
     ) -> Self {
         let digest = context_digest(content_digest, &instances, graph);
@@ -55,6 +59,7 @@ impl FileContext {
             summary,
             digest,
             instances,
+            raw_ast,
         }
     }
 }

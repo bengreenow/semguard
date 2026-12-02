@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 16;
+pub const VERSION: u32 = 17;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,8 +26,6 @@ pub struct FileSummary {
     /// Literals written in code, outside macro calls; strings only up to
     /// [`MAX_LITERAL`] characters.
     pub literals: Vec<Literal>,
-    /// Every comment, in order.
-    pub comments: Vec<Comment>,
     /// Why the file couldn't be parsed, if it couldn't.
     pub error: Option<String>,
     /// The digest of what it declares ([`crate::resolve::interface`]): what resolving
@@ -267,17 +265,6 @@ impl LiteralKind {
             Self::Float => "float",
         }
     }
-}
-
-/// A comment.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Comment {
-    pub kind: CommentKind,
-    /// Without its delimiters, nor a block's leading `*`s, trimmed.
-    pub text: String,
-    pub line: u32,
-    /// Where it's written among the file's code and its other comments.
-    pub placement: Placement,
 }
 
 pub use anvil_graph::comments::{CommentKind, Placement};

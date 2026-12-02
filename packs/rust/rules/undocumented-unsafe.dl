@@ -119,9 +119,9 @@ above_comment(U, C) :- closest_line(U, L), rust:comment_span(C, _, _, L, block),
 
 trailing_comment(U, C) :- closest_line(U, L), rust:comment_span(C, L, _, _, block),
   !rust:comment_beside(C, before), rust:comment_beside(C, after).
-line_starts_comment(L) :- rust:comment_span(C, L, _, _, line), !rust:comment_beside(C, before).
-line_starts_block(L) :- rust:comment_span(C, L, _, _, block), !rust:comment_beside(C, before).
-first_comment_col(L, min(Col)) :- rust:comment_span(_, L, Col, _, _).
+line_starts_comment(L) :- closest_line(_, L), rust:comment_span(C, L, _, _, line), !rust:comment_beside(C, before).
+line_starts_block(L) :- closest_line(_, L), rust:comment_span(C, L, _, _, block), !rust:comment_beside(C, before).
+first_comment_col(L, min(Col)) :- closest_line(_, L), rust:comment_span(_, L, Col, _, _).
 trailing_comment(U, C) :- closest_line(U, L), !line_starts_comment(L), !line_starts_block(L),
   first_comment_col(L, Col), rust:comment_span(C, L, Col, _, _), rust:comment_beside(C, before).
 

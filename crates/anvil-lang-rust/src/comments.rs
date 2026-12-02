@@ -1,83 +1,7 @@
 //! A file's comments, which `syn` drops: found by scanning its text, past strings,
 //! raw strings, characters and lifetimes, so a `//` inside a string isn't one.
 
-use std::ops::Range;
-use std::sync::Arc;
-
-use anvil_graph::comments::{self, Lines};
-use anvil_graph::{Atoms, FactSet, FactValue};
-
-use crate::summary::{Comment, CommentKind};
-
-/// `rust:comment(C, Kind, Text, File, Line)`, `rust:comment_word(C, Word)`,
-/// `rust:comment_beside(C, Side)`, `rust:comment_run(C, Next)` and
-/// `rust:comment_code_word(C, Word)` of the file at `path`, as `ts:comment` and the rest
-/// are: `C` is the file and the comment's place in it (`src/lib.rs~c3`).
-#[must_use]
-pub fn facts(path: &str, comments: &[Comment]) -> FactSet {
-    let file: Arc<str> = path.into();
-    let mut atoms = Atoms::default();
-    let mut facts = FactSet::new();
-    let ids: Vec<FactValue> = (0..comments.len())
-        .map(|n| FactValue::Str(format!("{file}~c{n}").into()))
-        .collect();
-    for (comment, (n, id)) in comments.iter().zip(ids.iter().enumerate()) {
-        facts.insert(
-            "rust:comment",
-            vec![
-                id.clone(),
-                comment.kind.as_str().into(),
-                atoms.get(&comment.text),
-                Arc::clone(&file).into(),
-                comment.line.into(),
-            ],
-        );
-        for word in anvil_graph::words(&comment.text) {
-            facts.insert("rust:comment_word", vec![id.clone(), word.as_str().into()]);
-        }
-        let placement = &comment.placement;
-        if placement.text_before {
-            facts.insert("rust:comment_beside", vec![id.clone(), "before".into()]);
-        }
-        if placement.text_after {
-            facts.insert("rust:comment_beside", vec![id.clone(), "after".into()]);
-        }
-        if placement.runs_on
-            && let Some(next) = ids.get(n + 1)
-        {
-            facts.insert("rust:comment_run", vec![id.clone(), next.clone()]);
-        }
-        for word in placement
-            .code
-            .as_deref()
-            .map_or_else(Vec::new, anvil_graph::code_words)
-        {
-            facts.insert(
-                "rust:comment_code_word",
-                vec![id.clone(), word.as_str().into()],
-            );
-        }
-    }
-    facts
-}
-
-/// Every comment in `text`, in order.
-#[must_use]
-pub fn comments(text: &str) -> Vec<Comment> {
-    let spans = spans(text.as_bytes());
-    let lines = Lines::of(text);
-    let ranges: Vec<Range<usize>> = spans.iter().map(|span| span.start..span.end).collect();
-    spans
-        .iter()
-        .enumerate()
-        .map(|(at, span)| Comment {
-            kind: span.kind,
-            text: comments::text(&text[span.start..span.end]),
-            line: lines.line_of(span.start),
-            placement: comments::placement(text, &ranges, at),
-        })
-        .collect()
-}
+use crate::summary::CommentKind;
 
 /// Where a comment is, and its kind.
 pub(crate) struct Span {
@@ -247,18 +171,33 @@ fn block_kind(comment: &[u8]) -> CommentKind {
 
 #[cfg(test)]
 mod tests {
-    use super::comments;
+    use std::ops::Range;
+
+    use anvil_graph::comments::{self, Lines};
+
+    use super::spans;
     use crate::summary::{CommentKind, Placement};
 
     fn found(text: &str) -> Vec<(CommentKind, String, u32)> {
-        comments(text)
+        let lines = Lines::of(text);
+        spans(text.as_bytes())
             .into_iter()
-            .map(|c| (c.kind, c.text, c.line))
+            .map(|s| {
+                (
+                    s.kind(),
+                    comments::text(&text[s.start..s.end]),
+                    lines.line_of(s.start),
+                )
+            })
             .collect()
     }
 
     fn placed(text: &str) -> Vec<Placement> {
-        comments(text).into_iter().map(|c| c.placement).collect()
+        let all = spans(text.as_bytes());
+        let ranges: Vec<Range<usize>> = all.iter().map(|s| s.start..s.end).collect();
+        (0..all.len())
+            .map(|at| comments::placement(text, &ranges, at))
+            .collect()
     }
 
     #[test]

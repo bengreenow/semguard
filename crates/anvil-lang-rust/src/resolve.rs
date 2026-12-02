@@ -16,6 +16,7 @@ use anvil_graph::{
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::file_facts::{FileContext, FileInstance};
+use crate::raw_ast::RawAst;
 use crate::summary::{FileSummary, Item, ItemIx, ItemKind, PathKind, RustPath, Scope, UseKind};
 
 mod facts;
@@ -49,6 +50,8 @@ pub struct LoadedFile {
     pub summary: Arc<FileSummary>,
     /// The digest of its content.
     pub digest: anvil_cache::Digest,
+    /// Ephemeral Step-1 AST snapshot for freshly parsed files; `None` on cache hits.
+    pub raw_ast: Option<Arc<RawAst>>,
 }
 
 /// One file's place in one crate's module tree. The same file can be in several crates
@@ -1213,6 +1216,7 @@ impl<'a> Builder<'a> {
                     Arc::clone(&file.summary),
                     file.digest,
                     instances,
+                    file.raw_ast.clone(),
                     &self.graph,
                 )
             })
