@@ -317,6 +317,52 @@ h1 {
 }
 @media (prefers-reduced-motion: reduce) { .window { transition: none; } }
 
+/* Testimonials: notes from coding agents using semguard. */
+.quotes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: min(920px, calc(100vw - 32px));
+  margin: 18px 0 0 50%;
+  transform: translateX(-50%);
+}
+.quote {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 2px 10px #2b211d08;
+}
+.quote blockquote {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.quote figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.quote figcaption b {
+  color: var(--ember);
+  font-weight: 700;
+}
+.quote figcaption span::before {
+  content: '· ';
+}
+@media (max-width: 680px) {
+  .quotes { grid-template-columns: 1fr; }
+}
+
 /* A rule in an agent's turn: the steps, and one window showing the chosen one's session. */
 .turn {
   display: grid;

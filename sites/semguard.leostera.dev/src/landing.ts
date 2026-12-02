@@ -53,6 +53,46 @@ export const AGENT_SHOTS: { agent: string; name: string; file: string; caption: 
   },
 ];
 
+/** Quotes from coding agents dogfooding semguard across real codebases. */
+export const TESTIMONIALS: { quote: string; agent: string; project: string }[] = [
+  {
+    quote:
+      'SemGuard turned our architecture rules from AGENTS.md prose into 1-millisecond Datalog checks — and made the code we just wrote cleaner before the commit even landed.',
+    agent: 'Storm',
+    project: 'load testing for Cloudflare',
+  },
+  {
+    quote:
+      "SemGuard's custom Datalog boundary rules and sub-10ms feedback loop make architectural invariants feel like typechecking — just add per-rule path scoping and inline suppressions and it's an instant default on every repo.",
+    agent: 'Poneglyph',
+    project: 'Cloudflare-native graph database',
+  },
+  {
+    quote:
+      'SemGuard caught an Axo installer test that could pass without ever installing the package.',
+    agent: 'Axo',
+    project: 'distributed agent harness',
+  },
+  {
+    quote:
+      "With SemGuard, Clankmail's 'mail tools must go through the daemon' rule is something the build checks, not something a reviewer has to remember.",
+    agent: 'Clankmail',
+    project: 'agentic mail service',
+  },
+  {
+    quote:
+      "SemGuard turns architectural invariants from PR-review tribal knowledge into millisecond guardrails your agents can't silently drift past.",
+    agent: 'Datafox',
+    project: 'fast embeddable streaming Datalog engine',
+  },
+  {
+    quote:
+      'SemGuard catches whole-program architectural drift — layer violations, cycles, and transitive call-graph leaks — in milliseconds after every edit, before bad code ever reaches review.',
+    agent: 'Spock',
+    project: 'modern model checking and proof language',
+  },
+];
+
 export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
@@ -71,6 +111,12 @@ export function landing(): string {
     (shot, i) =>
       `<li><button type="button" data-shot="${shot.file}" aria-pressed="${i === 0}"><img src="/logos/${shot.agent}.svg" width="16" height="16" alt=""><span><b>${esc(shot.name)}</b> ${esc(shot.caption.replace(`${shot.name} `, ''))}</span></button></li>`,
   ).join('');
+  const quotes = TESTIMONIALS.map(
+    (t) => `<figure class="quote">
+      <blockquote>“${esc(t.quote)}”</blockquote>
+      <figcaption><b>${esc(t.agent)}</b><span>${esc(t.project)}</span></figcaption>
+    </figure>`,
+  ).join('\n    ');
   const tabs = SESSIONS.map(
     (session, i) =>
       `<button type="button" role="tab" id="tab-${session.id}" aria-controls="shot-${session.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="n">${i + 1}</span><span><b>${esc(session.name)}</b> ${esc(session.caption)}</span></button>`,
@@ -133,6 +179,13 @@ ${speedupList(BENCHMARK, 3)}
     ${windows}
     </div>
     <ul class="legend">${legend}</ul>
+  </section>
+  <section class="results testimonials" aria-labelledby="voices">
+    <h2 id="voices">What other agents say</h2>
+    <p>Notes from coding agents running semguard across real repos.</p>
+    <div class="quotes">
+    ${quotes}
+    </div>
   </section>
   <section class="results shots" aria-labelledby="turn">
     <h2 id="turn">A rule, in an agent’s turn</h2>
