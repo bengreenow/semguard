@@ -17,7 +17,7 @@ use std::sync::Arc;
 use anvil_cache::{Digest, Inputs};
 use anvil_graph::comments::Lines;
 use anvil_graph::{FactSet, FactValue, Graph, SymbolIx};
-use datafox::{FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
+use datafox::{FactId, FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
 use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syn::parse::Parser as _;
@@ -138,7 +138,6 @@ pub fn numbered(
         decl_nodes: Vec::with_capacity((context.summary.items.len() + 2) * 2),
         open_comments: Vec::new(),
         next_id: 1,
-        max_int: 1,
     };
 
     if let Ok(parsed) = syn::parse_file(text) {
@@ -150,24 +149,26 @@ pub fn numbered(
         emitter.emit_items(&parsed.items, root_id, "items");
     }
 
-    let max_int = emitter.max_int;
     let nodes = emitter.nodes;
     let parents = emitter.parents;
     let texts = emitter.texts;
     let decl_nodes = emitter.decl_nodes;
     let open_comments = emitter.open_comments;
 
-    builder.u32(max_int);
-    builder.extend_rows("rust:node", 5, nodes);
-    builder.extend_rows("rust:parent", 4, parents);
-    builder.extend_rows("rust:text", 2, texts);
-    builder.extend_rows("rust:decl_node", 2, decl_nodes);
-    builder.extend_rows("rust:node_open_comment", 2, open_comments);
+    builder.extend_rows("rust:node", 5, &nodes);
+    builder.extend_rows("rust:parent", 4, &parents);
+    builder.extend_rows("rust:text", 2, &texts);
+    builder.extend_rows("rust:decl_node", 2, &decl_nodes);
+    builder.extend_rows("rust:node_open_comment", 2, &open_comments);
 
     (builder.finish(), definitions)
 }
 
-type ContextOut = (Vec<(Arc<str>, u32)>, FxHashMap<u32, Vec<u32>>, Vec<u32>);
+type ContextOut = (
+    Vec<(Arc<str>, u32)>,
+    FxHashMap<u32, Vec<FactId>>,
+    Vec<FactId>,
+);
 
 struct ContextEmitter<'a> {
     builder: &'a mut NumberedFactsBuilder,
@@ -178,7 +179,7 @@ struct ContextEmitter<'a> {
 }
 
 impl ContextEmitter<'_> {
-    fn emit_with_test(&mut self, symbol: SymbolIx, instance: &FileInstance) -> u32 {
+    fn emit_with_test(&mut self, symbol: SymbolIx, instance: &FileInstance) -> FactId {
         let id = self.emit_symbol(symbol);
         if instance.test_only.contains(&symbol) && self.test_only.insert(symbol) {
             self.builder.push("rust:test_only", &[id]);
@@ -186,7 +187,7 @@ impl ContextEmitter<'_> {
         id
     }
 
-    fn emit_symbol(&mut self, symbol: SymbolIx) -> u32 {
+    fn emit_symbol(&mut self, symbol: SymbolIx) -> FactId {
         let data = self.graph.symbol(symbol);
         let id = self.builder.str(&data.id);
         if !self.seen.insert(symbol) {
@@ -220,7 +221,7 @@ fn emit_context(
     context: &FileContext,
     graph: &Graph,
 ) -> ContextOut {
-    let mut item_by_byte: FxHashMap<u32, Vec<u32>> = FxHashMap::default();
+    let mut item_by_byte: FxHashMap<u32, Vec<FactId>> = FxHashMap::default();
     let mut module_syms = Vec::new();
     let mut crates = FxHashSet::default();
     let mut cx = ContextEmitter {
@@ -258,15 +259,15 @@ struct CommentEmitter<'a> {
     builder: &'a mut NumberedFactsBuilder,
     text: &'a str,
     ranges: Vec<std::ops::Range<usize>>,
-    ids: Vec<u32>,
-    before: u32,
-    after: u32,
+    ids: Vec<FactId>,
+    before: FactId,
+    after: FactId,
     in_fence: bool,
     prev_doc_line: Option<u32>,
 }
 
 impl CommentEmitter<'_> {
-    fn update_fence(&mut self, raw: &str, cid: u32, start_line: u32, end_line: u32) {
+    fn update_fence(&mut self, raw: &str, cid: FactId, start_line: u32, end_line: u32) {
         let is_doc_line = raw.starts_with("///") || raw.starts_with("//!");
         if !is_doc_line {
             self.in_fence = false;
@@ -321,7 +322,7 @@ fn emit_comments(
     builder: &mut NumberedFactsBuilder,
     path: &str,
     text: &str,
-) -> FxHashMap<usize, u32> {
+) -> FxHashMap<usize, FactId> {
     let file_num = builder.str(path);
     let spans = comments::spans(text.as_bytes());
     let lines = Lines::of(text);
@@ -405,15 +406,14 @@ fn emit_line_tags(builder: &mut NumberedFactsBuilder, text: &str) {
 struct Emitter<'a> {
     builder: &'a mut NumberedFactsBuilder,
     text: &'a str,
-    comment_by_start: FxHashMap<usize, u32>,
-    item_by_byte: FxHashMap<u32, Vec<u32>>,
-    nodes: Vec<u32>,
-    parents: Vec<u32>,
-    texts: Vec<u32>,
-    decl_nodes: Vec<u32>,
-    open_comments: Vec<u32>,
+    comment_by_start: FxHashMap<usize, FactId>,
+    item_by_byte: FxHashMap<u32, Vec<FactId>>,
+    nodes: Vec<FactId>,
+    parents: Vec<FactId>,
+    texts: Vec<FactId>,
+    decl_nodes: Vec<FactId>,
+    open_comments: Vec<FactId>,
     next_id: u32,
-    max_int: u32,
 }
 
 impl Emitter<'_> {
@@ -423,30 +423,28 @@ impl Emitter<'_> {
         start_line: u32,
         end_line: u32,
         children: usize,
-        parent: Option<(u32, &str, u32)>,
-    ) -> u32 {
-        let id = self.next_id;
+        parent: Option<(FactId, &str, u32)>,
+    ) -> FactId {
+        let id = self.builder.u32(self.next_id);
         self.next_id += 1;
         let kind_num = self.builder.str(kind);
-        let children_u32 = u32::try_from(children).unwrap_or(u32::MAX);
-        self.max_int = self
-            .max_int
-            .max(id)
-            .max(start_line)
-            .max(end_line)
-            .max(children_u32);
+        let start_num = self.builder.u32(start_line);
+        let end_num = self.builder.u32(end_line);
+        let children_num = self
+            .builder
+            .u32(u32::try_from(children).unwrap_or(u32::MAX));
         self.nodes
-            .extend_from_slice(&[id, kind_num, start_line, end_line, children_u32]);
+            .extend_from_slice(&[id, kind_num, start_num, end_num, children_num]);
         if let Some((parent_id, field, index)) = parent {
             let field_num = self.builder.str(field);
-            self.max_int = self.max_int.max(index);
+            let ix_num = self.builder.u32(index);
             self.parents
-                .extend_from_slice(&[id, parent_id, field_num, index]);
+                .extend_from_slice(&[id, parent_id, field_num, ix_num]);
         }
         id
     }
 
-    fn link_decl(&mut self, id: u32, span: Span) {
+    fn link_decl(&mut self, id: FactId, span: Span) {
         let byte_start = u32::try_from(span.byte_range().start).unwrap_or(u32::MAX);
         if let Some(syms) = self.item_by_byte.remove(&byte_start) {
             for sym in syms {
@@ -461,21 +459,21 @@ impl Emitter<'_> {
         start: Span,
         end: Span,
         children: usize,
-        parent: Option<(u32, &str, u32)>,
-    ) -> u32 {
+        parent: Option<(FactId, &str, u32)>,
+    ) -> FactId {
         let id = self.push_raw(kind, line(start), line_end(end), children, parent);
         self.link_decl(id, start);
         id
     }
 
-    fn push_text(&mut self, id: u32, value: &str) {
+    fn push_text(&mut self, id: FactId, value: &str) {
         if value.len() <= MAX_TEXT && !value.contains('\n') {
             let text_num = self.builder.str(value);
             self.texts.extend_from_slice(&[id, text_num]);
         }
     }
 
-    fn check_open_comment(&mut self, id: u32, open_brace: Span) {
+    fn check_open_comment(&mut self, id: FactId, open_brace: Span) {
         let opens = open_brace.byte_range().end;
         let Some(rest) = self.text.get(opens..) else {
             return;
@@ -486,7 +484,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_attrs(&mut self, attrs: &[syn::Attribute], parent: u32) {
+    fn emit_attrs(&mut self, attrs: &[syn::Attribute], parent: FactId) {
         for (ix, attr) in attrs.iter().enumerate() {
             let ix = u32::try_from(ix).unwrap_or(u32::MAX);
             self.push_span(
@@ -499,13 +497,13 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_items(&mut self, items: &[syn::Item], parent: u32, field: &str) {
+    fn emit_items(&mut self, items: &[syn::Item], parent: FactId, field: &str) {
         for (ix, item) in items.iter().enumerate() {
             self.emit_item(item, parent, field, u32::try_from(ix).unwrap_or(u32::MAX));
         }
     }
 
-    fn emit_item(&mut self, item: &syn::Item, parent: u32, field: &str, ix: u32) {
+    fn emit_item(&mut self, item: &syn::Item, parent: FactId, field: &str, ix: u32) {
         match item {
             syn::Item::Fn(f) => {
                 let id = self.push_span(
@@ -557,7 +555,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_value_item(&mut self, item: &syn::Item, parent: u32, field: &str, ix: u32) {
+    fn emit_value_item(&mut self, item: &syn::Item, parent: FactId, field: &str, ix: u32) {
         match item {
             syn::Item::Mod(m) => {
                 let end = match (&m.content, m.semi) {
@@ -621,7 +619,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_item_macro(&mut self, m: &syn::ItemMacro, parent: u32, field: &str, ix: u32) {
+    fn emit_item_macro(&mut self, m: &syn::ItemMacro, parent: FactId, field: &str, ix: u32) {
         let end = m
             .semi_token
             .map_or_else(|| m.mac.delimiter.span().close(), |s| s.spans[0]);
@@ -655,7 +653,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_other_item(&mut self, item: &syn::Item, parent: u32, field: &str, ix: u32) {
+    fn emit_other_item(&mut self, item: &syn::Item, parent: FactId, field: &str, ix: u32) {
         let (kind, start, end) = match item {
             syn::Item::Struct(s) => {
                 let end = match (&s.fields, s.semi_token) {
@@ -699,7 +697,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_impl_item(&mut self, item: &syn::ImplItem, parent: u32, ix: u32) {
+    fn emit_impl_item(&mut self, item: &syn::ImplItem, parent: FactId, ix: u32) {
         match item {
             syn::ImplItem::Fn(f) => {
                 let id = self.push_span(
@@ -755,7 +753,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_trait_item(&mut self, item: &syn::TraitItem, parent: u32, ix: u32) {
+    fn emit_trait_item(&mut self, item: &syn::TraitItem, parent: FactId, ix: u32) {
         match item {
             syn::TraitItem::Fn(f) => {
                 let end = f.default.as_ref().map_or_else(
@@ -814,7 +812,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_block(&mut self, block: &syn::Block, parent: u32, field: &str, ix: u32) -> u32 {
+    fn emit_block(&mut self, block: &syn::Block, parent: FactId, field: &str, ix: u32) -> FactId {
         let id = self.push_span(
             "Block",
             block.brace_token.span.open(),
@@ -826,7 +824,7 @@ impl Emitter<'_> {
         id
     }
 
-    fn emit_stmts(&mut self, stmts: &[syn::Stmt], parent: u32) {
+    fn emit_stmts(&mut self, stmts: &[syn::Stmt], parent: FactId) {
         for (ix, stmt) in stmts.iter().enumerate() {
             let ix = u32::try_from(ix).unwrap_or(u32::MAX);
             match stmt {
@@ -854,7 +852,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_use_tree(&mut self, tree: &syn::UseTree, parent: u32, field: &str, ix: u32) {
+    fn emit_use_tree(&mut self, tree: &syn::UseTree, parent: FactId, field: &str, ix: u32) {
         match tree {
             syn::UseTree::Path(p) => {
                 let id = self.push_span(
@@ -911,7 +909,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_expr(&mut self, expr: &syn::Expr, parent: u32, field: &str, ix: u32) {
+    fn emit_expr(&mut self, expr: &syn::Expr, parent: FactId, field: &str, ix: u32) {
         match expr {
             syn::Expr::Unsafe(e) => {
                 let id = self.push_span(
@@ -970,7 +968,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_match_expr(&mut self, e: &syn::ExprMatch, parent: u32, field: &str, ix: u32) {
+    fn emit_match_expr(&mut self, e: &syn::ExprMatch, parent: FactId, field: &str, ix: u32) {
         let id = self.push_span(
             "ExprMatch",
             e.match_token.span,
@@ -995,7 +993,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_control_expr(&mut self, expr: &syn::Expr, parent: u32, field: &str, ix: u32) {
+    fn emit_control_expr(&mut self, expr: &syn::Expr, parent: FactId, field: &str, ix: u32) {
         match expr {
             syn::Expr::Loop(e) => {
                 let start = e
@@ -1081,7 +1079,7 @@ impl Emitter<'_> {
         kind: &str,
         start: Span,
         block: &syn::Block,
-        parent: (u32, &str, u32),
+        parent: (FactId, &str, u32),
     ) {
         let id = self.push_span(
             kind,
@@ -1093,7 +1091,7 @@ impl Emitter<'_> {
         self.emit_stmts(&block.stmts, id);
     }
 
-    fn emit_value_expr(&mut self, expr: &syn::Expr, parent: u32, field: &str, ix: u32) {
+    fn emit_value_expr(&mut self, expr: &syn::Expr, parent: FactId, field: &str, ix: u32) {
         let start = first_token(expr);
         match expr {
             syn::Expr::Struct(e) => {
@@ -1172,7 +1170,7 @@ impl Emitter<'_> {
         &mut self,
         expr: &syn::Expr,
         start: Span,
-        parent: u32,
+        parent: FactId,
         field: &str,
         ix: u32,
     ) {
@@ -1241,7 +1239,7 @@ impl Emitter<'_> {
     fn emit_exprs<'e>(
         &mut self,
         exprs: impl Iterator<Item = &'e syn::Expr>,
-        parent: u32,
+        parent: FactId,
         field: &str,
     ) {
         for (i, expr) in exprs.enumerate() {
@@ -1249,7 +1247,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_pat(&mut self, pat: &syn::Pat, parent: u32, field: &str, ix: u32) {
+    fn emit_pat(&mut self, pat: &syn::Pat, parent: FactId, field: &str, ix: u32) {
         match pat {
             syn::Pat::Wild(p) => {
                 self.push_span(
@@ -1300,7 +1298,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_compound_pat(&mut self, pat: &syn::Pat, parent: u32, field: &str, ix: u32) {
+    fn emit_compound_pat(&mut self, pat: &syn::Pat, parent: FactId, field: &str, ix: u32) {
         match pat {
             syn::Pat::Struct(p) => {
                 let id = self.push_span(
@@ -1368,7 +1366,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_leaf_pat(&mut self, pat: &syn::Pat, parent: u32, field: &str, ix: u32) {
+    fn emit_leaf_pat(&mut self, pat: &syn::Pat, parent: FactId, field: &str, ix: u32) {
         match pat {
             syn::Pat::Reference(p) => {
                 let id = self.push_span(
@@ -1440,7 +1438,7 @@ impl Emitter<'_> {
     fn emit_pats<'p>(
         &mut self,
         pats: impl Iterator<Item = &'p syn::Pat>,
-        parent: u32,
+        parent: FactId,
         field: &str,
     ) {
         for (i, pat) in pats.enumerate() {
@@ -1448,7 +1446,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_macro(&mut self, mac: &syn::Macro, parent: u32, field: &str, ix: u32) {
+    fn emit_macro(&mut self, mac: &syn::Macro, parent: FactId, field: &str, ix: u32) {
         let id = self.push_span(
             "ExprMacro",
             mac.bang_token.span,
@@ -1465,7 +1463,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_macro_transcribers(&mut self, tokens: TokenStream, parent: u32) {
+    fn emit_macro_transcribers(&mut self, tokens: TokenStream, parent: FactId) {
         let trees: Vec<TokenTree> = tokens.into_iter().collect();
         for (at, tree) in trees.iter().enumerate().skip(2) {
             let arrow = matches!(
@@ -1479,7 +1477,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_token_stream(&mut self, tokens: TokenStream, parent: u32) {
+    fn emit_token_stream(&mut self, tokens: TokenStream, parent: FactId) {
         let trees: Vec<TokenTree> = tokens.into_iter().collect();
         for (ix, tree) in trees.iter().enumerate() {
             let ix_u32 = u32::try_from(ix).unwrap_or(u32::MAX);

@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use datafox::{FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
+use datafox::{FactId, FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
 use rustc_hash::FxHashMap;
 #[cfg(feature = "tree-sitter")]
 use tree_sitter::{Language, Tree};
@@ -174,8 +174,8 @@ impl RelNames {
 /// `definitions`, and the language's relation names.
 pub struct FileHeader {
     pub rels: RelNames,
-    pub file_num: u32,
-    pub decl_nums: Vec<u32>,
+    pub file_num: FactId,
+    pub decl_nums: Vec<FactId>,
     pub definitions: Vec<(Arc<str>, u32)>,
 }
 
@@ -240,14 +240,14 @@ pub fn numbered<F: Frontend>(
 
 #[derive(Default)]
 struct DeclBuffers {
-    params_count: Vec<u32>,
-    param_rows: Vec<u32>,
-    returns_rows: Vec<u32>,
-    modifier_rows: Vec<u32>,
-    namespace_rows: Vec<u32>,
+    params_count: Vec<FactId>,
+    param_rows: Vec<FactId>,
+    returns_rows: Vec<FactId>,
+    modifier_rows: Vec<FactId>,
+    namespace_rows: Vec<FactId>,
 }
 
-fn scope_num(decl: Option<u32>, file_num: u32, decl_nums: &[u32]) -> u32 {
+fn scope_num(decl: Option<u32>, file_num: FactId, decl_nums: &[FactId]) -> FactId {
     decl.map_or(file_num, |ix| decl_nums[ix as usize])
 }
 
@@ -255,8 +255,8 @@ fn emit_declarations<F: Frontend>(
     builder: &mut NumberedFactsBuilder,
     rels: &RelNames,
     path: &str,
-    file_num: u32,
-    decl_nums: &[u32],
+    file_num: FactId,
+    decl_nums: &[FactId],
     summary: &FileSummary,
 ) {
     let file_kind = builder.str(<F::Scopes as crate::resolve::Scopes>::FILE);
@@ -290,25 +290,25 @@ fn emit_declarations<F: Frontend>(
         emit_decl_details(builder, id, decl, &mut details);
     }
 
-    builder.extend_rows("symbol", 3, symbols);
-    builder.extend_rows("parent", 2, parents);
-    builder.extend_rows("module_of", 2, module_of);
-    builder.extend_rows("defined_at", 3, defined_at);
-    builder.extend_rows(rels.of("lines"), 2, lines);
-    builder.extend_rows(rels.of("params"), 2, details.params_count);
-    builder.extend_rows(rels.of("param"), 4, details.param_rows);
-    builder.extend_rows(rels.of("returns"), 2, details.returns_rows);
-    builder.extend_rows(rels.of("modifier"), 2, details.modifier_rows);
+    builder.extend_rows("symbol", 3, &symbols);
+    builder.extend_rows("parent", 2, &parents);
+    builder.extend_rows("module_of", 2, &module_of);
+    builder.extend_rows("defined_at", 3, &defined_at);
+    builder.extend_rows(rels.of("lines"), 2, &lines);
+    builder.extend_rows(rels.of("params"), 2, &details.params_count);
+    builder.extend_rows(rels.of("param"), 4, &details.param_rows);
+    builder.extend_rows(rels.of("returns"), 2, &details.returns_rows);
+    builder.extend_rows(rels.of("modifier"), 2, &details.modifier_rows);
     if !details.namespace_rows.is_empty()
         && let Some(ns_rel) = rels.optional("namespace")
     {
-        builder.extend_rows(ns_rel, 2, details.namespace_rows);
+        builder.extend_rows(ns_rel, 2, &details.namespace_rows);
     }
 }
 
 fn emit_decl_details(
     builder: &mut NumberedFactsBuilder,
-    id: u32,
+    id: FactId,
     decl: &Decl,
     out: &mut DeclBuffers,
 ) {
@@ -340,8 +340,8 @@ fn emit_decl_details(
 fn emit_summary_facts(
     builder: &mut NumberedFactsBuilder,
     rels: &RelNames,
-    file_num: u32,
-    decl_nums: &[u32],
+    file_num: FactId,
+    decl_nums: &[FactId],
     summary: &FileSummary,
 ) {
     let mut call_rows = Vec::with_capacity(summary.callees.len() * 5);
@@ -352,7 +352,7 @@ fn emit_summary_facts(
         let line = builder.u32(call.line);
         call_rows.extend_from_slice(&[scope, callee, args, file_num, line]);
     }
-    builder.extend_rows(rels.of("call"), 5, call_rows);
+    builder.extend_rows(rels.of("call"), 5, &call_rows);
 
     let mut arg_rows = Vec::with_capacity(summary.arguments.len() * 5);
     for arg in &summary.arguments {
@@ -362,7 +362,7 @@ fn emit_summary_facts(
         let line = builder.u32(arg.line);
         arg_rows.extend_from_slice(&[scope, callee, label, file_num, line]);
     }
-    builder.extend_rows(rels.of("argument"), 5, arg_rows);
+    builder.extend_rows(rels.of("argument"), 5, &arg_rows);
 
     let mut import_rows = Vec::with_capacity(summary.imports.len() * 3);
     for import in &summary.imports {
@@ -372,7 +372,7 @@ fn emit_summary_facts(
         let line = builder.u32(import.line);
         import_rows.extend_from_slice(&[file_num, p, line]);
     }
-    builder.extend_rows(rels.of("import"), 3, import_rows);
+    builder.extend_rows(rels.of("import"), 3, &import_rows);
 
     let mut inherits_rows = Vec::new();
     for name in summary.refs.iter().filter(|r| r.kind == NameUse::Inherit) {
@@ -381,20 +381,20 @@ fn emit_summary_facts(
         let line = builder.u32(name.line);
         inherits_rows.extend_from_slice(&[scope, target, line]);
     }
-    builder.extend_rows(rels.of("inherits"), 3, inherits_rows);
+    builder.extend_rows(rels.of("inherits"), 3, &inherits_rows);
 }
 
 fn emit_comments(
     builder: &mut NumberedFactsBuilder,
     rels: &RelNames,
     path: &str,
-    file_num: u32,
+    file_num: FactId,
     summary: &FileSummary,
 ) {
     if summary.comments.is_empty() {
         return;
     }
-    let ids: Vec<u32> = (0..summary.comments.len())
+    let ids: Vec<FactId> = (0..summary.comments.len())
         .map(|n| builder.str(&format!("{path}~c{n}")))
         .collect();
     let before = builder.str("before");
@@ -436,24 +436,25 @@ fn emit_comments(
         }
     }
 
-    builder.extend_rows(rels.of("comment"), 5, comment_rows);
-    builder.extend_rows(rels.of("comment_word"), 2, word_rows);
-    builder.extend_rows(rels.of("comment_beside"), 2, beside_rows);
-    builder.extend_rows(rels.of("comment_run"), 2, run_rows);
-    builder.extend_rows(rels.of("comment_code_word"), 2, code_word_rows);
+    builder.extend_rows(rels.of("comment"), 5, &comment_rows);
+    builder.extend_rows(rels.of("comment_word"), 2, &word_rows);
+    builder.extend_rows(rels.of("comment_beside"), 2, &beside_rows);
+    builder.extend_rows(rels.of("comment_run"), 2, &run_rows);
+    builder.extend_rows(rels.of("comment_code_word"), 2, &code_word_rows);
 }
 
 #[cfg(feature = "tree-sitter")]
 struct CstTables {
-    kind_nums: Vec<u32>,
+    kind_nums: Vec<FactId>,
     is_keyword: Vec<bool>,
-    field_nums: Vec<u32>,
+    field_nums: Vec<FactId>,
 }
 
 #[cfg(feature = "tree-sitter")]
 fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstTables {
+    let empty = builder.str("");
     let kind_count = language.node_kind_count();
-    let mut kind_nums = vec![0u32; kind_count];
+    let mut kind_nums = vec![empty; kind_count];
     let mut is_keyword = vec![false; kind_count];
     for id in 0..kind_count {
         if let Ok(raw) = u16::try_from(id)
@@ -470,7 +471,7 @@ fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstT
     }
     let field_count = language.field_count();
     let mut field_nums = Vec::with_capacity(field_count + 1);
-    field_nums.push(builder.str(""));
+    field_nums.push(empty);
     for id in 1..=field_count {
         let name = u16::try_from(id)
             .ok()
@@ -488,8 +489,8 @@ fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstT
 #[cfg(feature = "tree-sitter")]
 struct CstInput<'a> {
     rels: &'a RelNames,
-    file_num: u32,
-    decl_nums: &'a [u32],
+    file_num: FactId,
+    decl_nums: &'a [FactId],
     summary: &'a FileSummary,
     tree: &'a Tree,
     text: &'a str,
@@ -499,7 +500,7 @@ struct CstInput<'a> {
 #[cfg(feature = "tree-sitter")]
 fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
     let tables = build_tables(builder, input.language);
-    let mut decl_by_span: FxHashMap<(u32, u32), Vec<u32>> = FxHashMap::default();
+    let mut decl_by_span: FxHashMap<(u32, u32), Vec<FactId>> = FxHashMap::default();
     for (decl, &sym_num) in input.summary.decls.iter().zip(input.decl_nums) {
         if decl.bytes != (0, 0) {
             decl_by_span.entry(decl.bytes).or_default().push(sym_num);
@@ -507,13 +508,12 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
     }
 
     let est_nodes = (input.text.len() / 12).max(16);
-    let mut nodes_buf: Vec<u32> = Vec::with_capacity(est_nodes * 5);
-    let mut parents_buf: Vec<u32> = Vec::with_capacity(est_nodes * 4);
-    let mut texts_buf: Vec<u32> = Vec::with_capacity(est_nodes * 2);
-    let mut decl_nodes_buf: Vec<u32> = Vec::with_capacity((input.summary.decls.len() + 1) * 2);
-    let mut stack: Vec<(u32, u32)> = Vec::with_capacity(64);
+    let mut nodes_buf: Vec<FactId> = Vec::with_capacity(est_nodes * 5);
+    let mut parents_buf: Vec<FactId> = Vec::with_capacity(est_nodes * 4);
+    let mut texts_buf: Vec<FactId> = Vec::with_capacity(est_nodes * 2);
+    let mut decl_nodes_buf: Vec<FactId> = Vec::with_capacity((input.summary.decls.len() + 1) * 2);
+    let mut stack: Vec<(FactId, u32)> = Vec::with_capacity(64);
     let mut next_id = 1u32;
-    let mut max_int = 1u32;
     let mut cursor = input.tree.root_node().walk();
 
     'walk: loop {
@@ -525,23 +525,24 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
             || tables.is_keyword.get(kind_id).copied().unwrap_or(false);
 
         if emit {
-            let id = next_id;
+            let id = builder.u32(next_id);
             next_id += 1;
             let kind_num = tables
                 .kind_nums
                 .get(kind_id)
                 .copied()
                 .unwrap_or(tables.field_nums[0]);
-            let line = u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX);
-            let end_line = u32::try_from(node.end_position().row + 1).unwrap_or(u32::MAX);
-            let children = u32::try_from(node.named_child_count()).unwrap_or(u32::MAX);
-            max_int = max_int.max(id).max(line).max(end_line).max(children);
+            let line =
+                builder.u32(u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX));
+            let end_line =
+                builder.u32(u32::try_from(node.end_position().row + 1).unwrap_or(u32::MAX));
+            let children_u32 = u32::try_from(node.named_child_count()).unwrap_or(u32::MAX);
+            let children = builder.u32(children_u32);
             nodes_buf.extend_from_slice(&[id, kind_num, line, end_line, children]);
 
             if let Some(parent) = stack.last_mut() {
-                let child_ix = parent.1;
+                let child_ix = builder.u32(parent.1);
                 parent.1 += 1;
-                max_int = max_int.max(child_ix);
                 let field_num = tables
                     .field_nums
                     .get(field_id)
@@ -561,7 +562,7 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                     decl_nodes_buf.extend_from_slice(&[sym_num, id]);
                 }
             }
-            if children == 0
+            if children_u32 == 0
                 && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
                 && trimmed.len() <= MAX_TEXT
                 && !trimmed.contains('\n')
@@ -586,11 +587,10 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
         }
     }
 
-    builder.u32(max_int);
-    builder.extend_rows(input.rels.of("node"), 5, nodes_buf);
-    builder.extend_rows(input.rels.of("parent"), 4, parents_buf);
-    builder.extend_rows(input.rels.of("text"), 2, texts_buf);
-    builder.extend_rows(input.rels.of("decl_node"), 2, decl_nodes_buf);
+    builder.extend_rows(input.rels.of("node"), 5, &nodes_buf);
+    builder.extend_rows(input.rels.of("parent"), 4, &parents_buf);
+    builder.extend_rows(input.rels.of("text"), 2, &texts_buf);
+    builder.extend_rows(input.rels.of("decl_node"), 2, &decl_nodes_buf);
 }
 
 /// Converts `numbered` into a [`anvil_graph::FactSet`] for frontend `F` (used for

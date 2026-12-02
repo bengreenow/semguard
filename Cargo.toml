@@ -26,7 +26,7 @@ anvil-server = { path = "crates/anvil-server" }
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
 # `!=` and `%` comments landed in 7ccd3b2.
-datafox = { git = "https://github.com/leostera/datafox", rev = "5f4603a" }
+datafox = { git = "https://github.com/leostera/datafox", rev = "a6aaf1f" }
 glob = "0.3"
 ignore = "0.4"
 globset = "0.4"

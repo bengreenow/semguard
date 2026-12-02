@@ -6,7 +6,7 @@ use std::sync::Arc;
 use anvil_graph::comments::Lines;
 use anvil_lang::ast::{MAX_TEXT, emit_header};
 use anvil_lang::{FileSummary, NumberedFile};
-use datafox::NumberedFactsBuilder;
+use datafox::{FactId, NumberedFactsBuilder};
 use ruff_python_ast::{self as ast, ExceptHandler, Expr, ParameterWithDefault, Stmt};
 use ruff_python_parser::{Mode, ParseOptions, Parsed, parse_unchecked};
 use ruff_text_size::{Ranged, TextRange};
@@ -55,7 +55,7 @@ impl ParsedPython {
 pub fn numbered(path: &str, summary: &FileSummary, parsed: &ParsedPython) -> NumberedFile {
     let mut builder = NumberedFactsBuilder::new();
     let header = emit_header::<Python>(&mut builder, path, summary);
-    let mut decl_by_span: FxHashMap<(u32, u32), Vec<u32>> = FxHashMap::default();
+    let mut decl_by_span: FxHashMap<(u32, u32), Vec<FactId>> = FxHashMap::default();
     for (decl, &sym_num) in summary.decls.iter().zip(&header.decl_nums) {
         if decl.bytes != (0, 0) {
             decl_by_span.entry(decl.bytes).or_default().push(sym_num);
@@ -75,7 +75,6 @@ pub fn numbered(path: &str, summary: &FileSummary, parsed: &ParsedPython) -> Num
         texts: Vec::with_capacity(est * 2),
         decl_nodes: Vec::with_capacity((summary.decls.len() + 1) * 2),
         next_id: 1,
-        max_int: 1,
     };
 
     if let Some(module) = parsed.parsed().syntax().as_module() {
@@ -86,17 +85,15 @@ pub fn numbered(path: &str, summary: &FileSummary, parsed: &ParsedPython) -> Num
         emitter.emit_stmts(&module.body, root_id, "body");
     }
 
-    let max_int = emitter.max_int;
     let nodes = emitter.nodes;
     let parents = emitter.parents;
     let texts = emitter.texts;
     let decl_nodes = emitter.decl_nodes;
 
-    builder.u32(max_int);
-    builder.extend_rows(header.rels.of("node"), 5, nodes);
-    builder.extend_rows(header.rels.of("parent"), 4, parents);
-    builder.extend_rows(header.rels.of("text"), 2, texts);
-    builder.extend_rows(header.rels.of("decl_node"), 2, decl_nodes);
+    builder.extend_rows(header.rels.of("node"), 5, &nodes);
+    builder.extend_rows(header.rels.of("parent"), 4, &parents);
+    builder.extend_rows(header.rels.of("text"), 2, &texts);
+    builder.extend_rows(header.rels.of("decl_node"), 2, &decl_nodes);
 
     (builder.finish(), header.definitions)
 }
@@ -105,13 +102,12 @@ struct Emitter<'a> {
     builder: &'a mut NumberedFactsBuilder,
     text: &'a str,
     lines: &'a Lines,
-    decl_by_span: FxHashMap<(u32, u32), Vec<u32>>,
-    nodes: Vec<u32>,
-    parents: Vec<u32>,
-    texts: Vec<u32>,
-    decl_nodes: Vec<u32>,
+    decl_by_span: FxHashMap<(u32, u32), Vec<FactId>>,
+    nodes: Vec<FactId>,
+    parents: Vec<FactId>,
+    texts: Vec<FactId>,
+    decl_nodes: Vec<FactId>,
     next_id: u32,
-    max_int: u32,
 }
 
 impl Emitter<'_> {
@@ -120,30 +116,28 @@ impl Emitter<'_> {
         kind: &str,
         range: TextRange,
         children: usize,
-        parent: Option<(u32, &str, u32)>,
-    ) -> u32 {
-        let id = self.next_id;
+        parent: Option<(FactId, &str, u32)>,
+    ) -> FactId {
+        let id = self.builder.u32(self.next_id);
         self.next_id += 1;
         let kind_num = self.builder.str(kind);
         let start = range.start().to_usize();
         let end = range.end().to_usize();
-        let line = self.lines.line_of(start);
-        let end_line = self.lines.line_of(end.saturating_sub(1).max(start));
-        let children_u32 = u32::try_from(children).unwrap_or(u32::MAX);
-        self.max_int = self
-            .max_int
-            .max(id)
-            .max(line)
-            .max(end_line)
-            .max(children_u32);
+        let line = self.builder.u32(self.lines.line_of(start));
+        let end_line = self
+            .builder
+            .u32(self.lines.line_of(end.saturating_sub(1).max(start)));
+        let children_num = self
+            .builder
+            .u32(u32::try_from(children).unwrap_or(u32::MAX));
         self.nodes
-            .extend_from_slice(&[id, kind_num, line, end_line, children_u32]);
+            .extend_from_slice(&[id, kind_num, line, end_line, children_num]);
 
         if let Some((parent_id, field, index)) = parent {
             let field_num = self.builder.str(field);
-            self.max_int = self.max_int.max(index);
+            let ix_num = self.builder.u32(index);
             self.parents
-                .extend_from_slice(&[id, parent_id, field_num, index]);
+                .extend_from_slice(&[id, parent_id, field_num, ix_num]);
         }
 
         let span = (range.start().to_u32(), range.end().to_u32());
@@ -155,7 +149,7 @@ impl Emitter<'_> {
         id
     }
 
-    fn push_text(&mut self, id: u32, value: &str) {
+    fn push_text(&mut self, id: FactId, value: &str) {
         let trimmed = value.trim_end();
         if trimmed.len() <= MAX_TEXT && !trimmed.contains('\n') {
             let text_num = self.builder.str(trimmed);
@@ -163,14 +157,14 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_stmts(&mut self, stmts: &[Stmt], parent: u32, field: &str) {
+    fn emit_stmts(&mut self, stmts: &[Stmt], parent: FactId, field: &str) {
         for (ix, stmt) in stmts.iter().enumerate() {
             let ix = u32::try_from(ix).unwrap_or(u32::MAX);
             self.emit_stmt(stmt, parent, field, ix);
         }
     }
 
-    fn emit_stmt(&mut self, stmt: &Stmt, parent: u32, field: &str, index: u32) {
+    fn emit_stmt(&mut self, stmt: &Stmt, parent: FactId, field: &str, index: u32) {
         let id = self.push_node(
             stmt_kind(stmt),
             stmt.range(),
@@ -238,7 +232,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_control(&mut self, stmt: &Stmt, id: u32) {
+    fn emit_control(&mut self, stmt: &Stmt, id: FactId) {
         match stmt {
             Stmt::If(branch) => {
                 self.emit_expr(&branch.test, id, "test", 0);
@@ -286,7 +280,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_function(&mut self, func: &ast::StmtFunctionDef, id: u32) {
+    fn emit_function(&mut self, func: &ast::StmtFunctionDef, id: FactId) {
         for (ix, dec) in func.decorator_list.iter().enumerate() {
             self.emit_expr(
                 &dec.expression,
@@ -310,7 +304,7 @@ impl Emitter<'_> {
         self.emit_stmts(&func.body, id, "body");
     }
 
-    fn emit_param(&mut self, param: &ParameterWithDefault, parent: u32, index: u32) {
+    fn emit_param(&mut self, param: &ParameterWithDefault, parent: FactId, index: u32) {
         let pid = self.push_node(
             "ParameterWithDefault",
             param.parameter.range,
@@ -323,7 +317,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_class(&mut self, cls: &ast::StmtClassDef, id: u32) {
+    fn emit_class(&mut self, cls: &ast::StmtClassDef, id: FactId) {
         for (ix, dec) in cls.decorator_list.iter().enumerate() {
             self.emit_expr(
                 &dec.expression,
@@ -340,7 +334,7 @@ impl Emitter<'_> {
         self.emit_stmts(&cls.body, id, "body");
     }
 
-    fn emit_try(&mut self, attempt: &ast::StmtTry, id: u32) {
+    fn emit_try(&mut self, attempt: &ast::StmtTry, id: FactId) {
         self.emit_stmts(&attempt.body, id, "body");
         for (ix, handler) in attempt.handlers.iter().enumerate() {
             let ExceptHandler::ExceptHandler(h) = handler;
@@ -360,7 +354,7 @@ impl Emitter<'_> {
         self.emit_stmts(&attempt.finalbody, id, "finalbody");
     }
 
-    fn emit_aliases(&mut self, aliases: &[ast::Alias], parent: u32) {
+    fn emit_aliases(&mut self, aliases: &[ast::Alias], parent: FactId) {
         for (ix, alias) in aliases.iter().enumerate() {
             let ix = u32::try_from(ix).unwrap_or(u32::MAX);
             let aid = self.push_node("Alias", alias.range, 0, Some((parent, "names", ix)));
@@ -368,7 +362,7 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_expr(&mut self, expr: &Expr, parent: u32, field: &str, index: u32) {
+    fn emit_expr(&mut self, expr: &Expr, parent: FactId, field: &str, index: u32) {
         let id = self.push_node(
             expr_kind(expr),
             expr.range(),
@@ -463,13 +457,13 @@ impl Emitter<'_> {
         }
     }
 
-    fn emit_exprs(&mut self, exprs: &[Expr], parent: u32, field: &str) {
+    fn emit_exprs(&mut self, exprs: &[Expr], parent: FactId, field: &str) {
         for (ix, expr) in exprs.iter().enumerate() {
             self.emit_expr(expr, parent, field, u32::try_from(ix).unwrap_or(u32::MAX));
         }
     }
 
-    fn emit_comp(&mut self, elt: &Expr, generators: &[ast::Comprehension], parent: u32) {
+    fn emit_comp(&mut self, elt: &Expr, generators: &[ast::Comprehension], parent: FactId) {
         self.emit_expr(elt, parent, "elt", 0);
         for (ix, generator) in generators.iter().enumerate() {
             let ix = u32::try_from(ix).unwrap_or(u32::MAX);
