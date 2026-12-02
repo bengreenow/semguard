@@ -88,6 +88,90 @@ if (lightbox) {
   });
 }
 
+// Testimonials marquee: gentle auto-drift that pauses immediately on drag/swipe/hover/wheel.
+const marquee = document.querySelector('.marquee');
+const firstGroup = marquee?.querySelector('.marquee-group');
+if (marquee && firstGroup) {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SPEED = 32; // px per second
+  let auto = !reducedMotion;
+  let hovered = false;
+  let dragging = false;
+  let startX = 0;
+  let startScroll = 0;
+  let carry = 0;
+  let last = 0;
+
+  function halfWidth() {
+    return firstGroup.getBoundingClientRect().width;
+  }
+
+  function wrap() {
+    const half = halfWidth();
+    if (half <= 0) return;
+    if (marquee.scrollLeft >= half) marquee.scrollLeft -= half;
+    else if (marquee.scrollLeft < 0) marquee.scrollLeft += half;
+  }
+
+  function stopAuto() {
+    auto = false;
+    const half = halfWidth();
+    if (half > 0 && marquee.scrollLeft <= 2) marquee.scrollLeft += half;
+  }
+
+  // Touch swipe on mobile: immediately stop auto-drift and let native touch scroll follow the finger.
+  marquee.addEventListener('touchstart', stopAuto, { passive: true });
+  marquee.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) > 2) stopAuto();
+  }, { passive: true });
+  marquee.addEventListener('mouseenter', () => { hovered = true; });
+  marquee.addEventListener('mouseleave', () => { hovered = false; });
+  marquee.addEventListener('focusin', stopAuto);
+
+  // Mouse click-and-drag on desktop.
+  marquee.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    stopAuto();
+    dragging = true;
+    startX = e.clientX;
+    startScroll = marquee.scrollLeft;
+    marquee.classList.add('dragging');
+    marquee.setPointerCapture(e.pointerId);
+  });
+  marquee.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    marquee.scrollLeft = startScroll - (e.clientX - startX);
+    wrap();
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    marquee.classList.remove('dragging');
+    if (marquee.hasPointerCapture?.(e.pointerId)) marquee.releasePointerCapture(e.pointerId);
+  }
+  marquee.addEventListener('pointerup', endDrag);
+  marquee.addEventListener('pointercancel', endDrag);
+  marquee.addEventListener('scroll', () => {
+    if (!auto) wrap();
+  }, { passive: true });
+
+  function tick(now) {
+    if (last && auto && !hovered && !dragging) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      carry += SPEED * dt;
+      if (carry >= 1) {
+        const px = Math.floor(carry);
+        carry -= px;
+        marquee.scrollLeft += px;
+        wrap();
+      }
+    }
+    last = now;
+    if (auto) requestAnimationFrame(tick);
+  }
+  if (auto) requestAnimationFrame(tick);
+}
+
 // Step 4 agent switcher inside "A rule, in an agent's turn".
 const agentPicks = [...document.querySelectorAll('.agent-pick')];
 const agentPreview = document.querySelector('.agent-preview');

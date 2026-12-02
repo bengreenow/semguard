@@ -284,33 +284,30 @@ h1 {
 }
 @media (prefers-reduced-motion: reduce) { .window { transition: none; } }
 
-/* Testimonials: seamless auto-scrolling single-row marquee with project avatars. */
+/* Testimonials: gently auto-scrolling single-row marquee that can also be dragged/swiped. */
 .marquee {
   width: min(1160px, calc(100vw - 24px));
   margin: 18px 0 0 50%;
   transform: translateX(-50%);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: 4px 0 10px;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  cursor: grab;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
 }
+.marquee::-webkit-scrollbar { display: none; }
+.marquee.dragging { cursor: grabbing; user-select: none; }
 .marquee-track {
   display: flex;
   width: max-content;
-  animation: semguard-marquee 42s linear infinite;
-}
-.marquee:hover .marquee-track,
-.marquee:focus-within .marquee-track {
-  animation-play-state: paused;
 }
 .marquee-group {
   display: flex;
   gap: 14px;
   padding-right: 14px;
-}
-@keyframes semguard-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
 }
 .quote {
   flex: 0 0 340px;
@@ -366,8 +363,7 @@ h1 {
   .quote { flex-basis: 285px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .marquee { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
-  .marquee-track { animation: none; }
+  .marquee { mask-image: none; -webkit-mask-image: none; }
   .marquee-group[aria-hidden='true'] { display: none; }
 }
 
