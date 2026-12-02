@@ -70,3 +70,21 @@ export const quiet = 1;
 export const said = 2;
 
 export { button, card };
+
+export function parseOrIgnore(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    /* malformed payload falls back to undefined */
+  }
+  try {
+    return JSON.parse(text);
+  } catch { /* single-line explanation */ }
+  return undefined;
+}
+
+function fit(n: number): number {
+  return n;
+}
+
+export const fitted = fit(1);
