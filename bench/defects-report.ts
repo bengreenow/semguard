@@ -186,11 +186,33 @@ const EXTENSIONS: Record<string, string[]> = {
   python: [".py"],
 };
 
-/** How many of the target's files, at its revision, are its language's: from its checkout. */
-function filesOf(dir: string, rev: string, language: string): number | null {
+/** How many lines of code the target has in its language at its revision: from its checkout. */
+function locOf(dir: string, rev: string, language: string): number | null {
   const listed = spawnSync("git", ["-C", join(dir), "ls-tree", "-r", "--name-only", rev], { encoding: "utf8", maxBuffer: 1 << 28 });
   if (listed.status !== 0) return null;
-  return listed.stdout.split("\n").filter((path) => EXTENSIONS[language]!.some((ext) => path.endsWith(ext))).length;
+  const files = listed.stdout.split("\n").filter((path) => EXTENSIONS[language]!.some((ext) => path.endsWith(ext)));
+  if (files.length === 0) return 0;
+  const input = files.map((f) => `${rev}:${f}`).join("\n") + "\n";
+  const blobs = spawnSync("git", ["-C", join(dir), "cat-file", "--batch"], { input, maxBuffer: 1 << 30 });
+  if (blobs.status !== 0) return null;
+  const buf = blobs.stdout;
+  let total = 0;
+  let offset = 0;
+  while (offset < buf.length) {
+    const nl = buf.indexOf(10, offset);
+    if (nl === -1) break;
+    const header = buf.subarray(offset, nl).toString("utf8");
+    const size = Number(header.split(" ").pop());
+    offset = nl + 1;
+    if (!Number.isFinite(size)) break;
+    const end = offset + size;
+    for (let i = offset; i < end; i++) {
+      if (buf[i] === 10) total++;
+    }
+    if (size > 0 && buf[end - 1] !== 10) total++;
+    offset = end + 1;
+  }
+  return total;
 }
 
 type Cell = "yes" | "some" | "no" | "missed" | "n/a";
@@ -209,8 +231,8 @@ interface Capability {
 interface Speed {
   target: string;
   language: string;
-  /** Its language's files, if its checkout is in bench/.targets/defects. */
-  files: number | null;
+  /** Lines of code in its language, if its checkout is in bench/.targets/defects. */
+  loc: number | null;
   /** Each tool's median wall time over its runs on the `pattern` defects it found, in ms. */
   warm: Record<string, number>;
   cold: Record<string, number>;
@@ -265,8 +287,8 @@ function speeds(results: Results[]): Speed[] {
         }
         return times;
       };
-      const files = filesOf(join(BENCH, ".targets", "defects", target.name), target.rev, target.language);
-      return { target: target.name, language: target.language, files, warm: of("warm"), cold: of("cold") };
+      const loc = locOf(join(BENCH, ".targets", "defects", target.name), target.rev, target.language);
+      return { target: target.name, language: target.language, loc, warm: of("warm"), cold: of("cold") };
     }),
   );
 }
@@ -321,11 +343,11 @@ function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
     "",
     "The time from an edit to the report, with the whole project checked by each tool's rules for the defects planted below, its import-cycle rule too if it has one.",
     "",
-    "| project | files | semguard | its language's linters |",
+    "| project | LOC | semguard | its language's linters |",
     "| --- | --: | --: | --- |",
     ...speed.map(
       (s) =>
-        `| ${s.target} (${LANGUAGES[s.language]}) | ${s.files?.toLocaleString("en-US") ?? ""} | ${s.warm.semguard ? seconds(s.warm.semguard) : ""} | ${others(s.warm)} |`,
+        `| ${s.target} (${LANGUAGES[s.language]}) | ${s.loc?.toLocaleString("en-US") ?? ""} | ${s.warm.semguard ? seconds(s.warm.semguard) : ""} | ${others(s.warm)} |`,
     ),
     "",
     `Medians of ${p.runs} runs on an ${p.machine.cpu}, ${p.generatedAt.slice(0, 10)}.`,

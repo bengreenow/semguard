@@ -545,7 +545,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "ripgrep",
       "language": "rust",
-      "files": 105,
+      "loc": 58485,
       "warm": {
         "semguard": 55.6008125,
         "clippy": 638.5222085
@@ -558,7 +558,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "zod",
       "language": "typescript",
-      "files": 517,
+      "loc": 104251,
       "warm": {
         "semguard": 76.954042,
         "eslint": 595.046667,
@@ -575,7 +575,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "Alamofire",
       "language": "swift",
-      "files": 101,
+      "loc": 43746,
       "warm": {
         "semguard": 28.477583,
         "swiftlint": 106.415875
@@ -588,7 +588,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "swift-nio",
       "language": "swift",
-      "files": 558,
+      "loc": 211110,
       "warm": {
         "semguard": 52.915959,
         "swiftlint": 189.043375
@@ -601,7 +601,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "httpx",
       "language": "python",
-      "files": 60,
+      "loc": 17753,
       "warm": {
         "semguard": 16.29625,
         "ruff": 16.123584
@@ -614,7 +614,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "django",
       "language": "python",
-      "files": 2943,
+      "loc": 532273,
       "warm": {
         "semguard": 181.911667,
         "ruff": 153.75125
@@ -627,7 +627,7 @@ export const BENCHMARK: Benchmark = {
     {
       "target": "uv",
       "language": "rust",
-      "files": 772,
+      "loc": 600502,
       "warm": {
         "semguard": 250.41675,
         "clippy": 4385.4832085

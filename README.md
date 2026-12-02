@@ -95,15 +95,15 @@ before, as its build does.
 
 The time from an edit to the report, with the whole project checked by each tool's rules for the defects planted below, its import-cycle rule too if it has one.
 
-| project | files | semguard | its language's linters |
+| project | LOC | semguard | its language's linters |
 | --- | --: | --: | --- |
-| ripgrep (Rust) | 105 | 56 ms | clippy 639 ms |
-| zod (TypeScript) | 517 | 77 ms | ESLint 595 ms, oxlint 631 ms, Biome 1.45 s |
-| Alamofire (Swift) | 101 | 28 ms | SwiftLint 106 ms |
-| swift-nio (Swift) | 558 | 53 ms | SwiftLint 189 ms |
-| httpx (Python) | 60 | 16 ms | Ruff 16 ms |
-| django (Python) | 2,943 | 182 ms | Ruff 154 ms |
-| uv (Rust) | 772 | 250 ms | clippy 4.39 s |
+| ripgrep (Rust) | 58,485 | 56 ms | clippy 639 ms |
+| zod (TypeScript) | 104,251 | 77 ms | ESLint 595 ms, oxlint 631 ms, Biome 1.45 s |
+| Alamofire (Swift) | 43,746 | 28 ms | SwiftLint 106 ms |
+| swift-nio (Swift) | 211,110 | 53 ms | SwiftLint 189 ms |
+| httpx (Python) | 17,753 | 16 ms | Ruff 16 ms |
+| django (Python) | 532,273 | 182 ms | Ruff 154 ms |
+| uv (Rust) | 600,502 | 250 ms | clippy 4.39 s |
 
 Medians of 7 runs on an Apple M1 Ultra, 2026-12-02.
 

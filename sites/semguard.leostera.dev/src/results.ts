@@ -36,7 +36,7 @@ export interface Benchmark {
   speed: {
     target: string;
     language: string;
-    files: number | null;
+    loc: number | null;
     warm: Record<string, number>;
     cold: Record<string, number>;
   }[];
@@ -117,11 +117,11 @@ export function speedTable(b: Benchmark): string {
       const semguard = row.warm.semguard
         ? `${seconds(row.warm.semguard)}${row.cold.semguard ? `<small>${seconds(row.cold.semguard)} cold</small>` : ''}`
         : '';
-      return `<tr><th scope="row">${esc(row.target)}<small>${esc(b.languages[row.language]!)}</small></th><td class="num">${row.files?.toLocaleString('en-US') ?? ''}</td><td class="num us">${semguard}</td><td class="others">${others}</td></tr>`;
+      return `<tr><th scope="row">${esc(row.target)}<small>${esc(b.languages[row.language]!)}</small></th><td class="num">${row.loc?.toLocaleString('en-US') ?? ''}</td><td class="num us">${semguard}</td><td class="others">${others}</td></tr>`;
     })
     .join('\n');
   return `<div class="scroll"><table class="speed">
-<thead><tr><th scope="col">Project</th><th scope="col" class="num">Files</th><th scope="col" class="num us">semguard</th><th scope="col">Its language's linters</th></tr></thead>
+<thead><tr><th scope="col">Project</th><th scope="col" class="num">LOC</th><th scope="col" class="num us">semguard</th><th scope="col">Its language's linters</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>

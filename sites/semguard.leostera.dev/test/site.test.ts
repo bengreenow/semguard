@@ -62,9 +62,9 @@ test('the page leads with the largest speedups, one per tool, rounded down', () 
     ...BENCHMARK,
     tools: { semguard: 'semguard', clippy: 'clippy', ruff: 'Ruff' },
     speed: [
-      { target: 'ripgrep', language: 'rust', files: 1, warm: { semguard: 74, clippy: 554 }, cold: {} },
-      { target: 'uv', language: 'rust', files: 1, warm: { semguard: 382, clippy: 3760 }, cold: {} },
-      { target: 'httpx', language: 'python', files: 1, warm: { semguard: 25, ruff: 15 }, cold: {} },
+      { target: 'ripgrep', language: 'rust', loc: 1, warm: { semguard: 74, clippy: 554 }, cold: {} },
+      { target: 'uv', language: 'rust', loc: 1, warm: { semguard: 382, clippy: 3760 }, cold: {} },
+      { target: 'httpx', language: 'python', loc: 1, warm: { semguard: 25, ruff: 15 }, cold: {} },
     ],
   };
   expect(speedups(b, 3).map((s) => [s.target, s.tool])).toEqual([['uv', 'clippy']]);
@@ -76,7 +76,7 @@ test('a cell says what it means to a screen reader, and a time reads as ms or s'
     ...BENCHMARK,
     tools: { semguard: 'semguard', ruff: 'Ruff' },
     capabilities: [{ check: 'Cycles', example: '`a`', cells: { semguard: { cell: 'yes', how: 'a rule' }, ruff: { cell: 'no' } } }],
-    speed: [{ target: 'httpx', language: 'python', files: 1234, warm: { semguard: 26, ruff: 15.6 }, cold: { semguard: 1340, ruff: 79 } }],
+    speed: [{ target: 'httpx', language: 'python', loc: 1234, warm: { semguard: 26, ruff: 15.6 }, cold: { semguard: 1340, ruff: 79 } }],
   };
   const caps = capabilityTable(b);
   expect(caps).toContain('<span class="sr">finds it</span><small>a rule</small>');
