@@ -1,0 +1,258 @@
+// anvil-cache stat + racy-window + per-file context-digest invalidation protocol
+// (crates/anvil-cache/src/{stat.rs,files.rs} and crates/anvil-lang-rust/src/file_facts.rs).
+//
+// Models:
+// - A file on disk with content version `content` and coarse modification time `mtime`.
+//   Two writes within the same filesystem tick produce the SAME `mtime` with different
+//   bytes ("racy git" / FAT 2 s granularity).
+// - An enclosing module's `#[cfg(test)]` flag (`cfg_test`), which changes per-file rule
+//   answers without changing the file's own bytes.
+// - Two-level cache:
+//   1. `FileCache` (big facts / summary): `Observation::holds_for` trusts a stat shortcut
+//      ONLY when `c.mtime == mtime && c.mtime + RACY <= c.observed_at` (checked against the
+//      timestamp when the observation was recorded, NOT `now`!). Otherwise it reads bytes
+//      and checks `content_digest`, recording a fresh `observed_at = now`.
+//   2. `FileChecks` (per-file rule answers): keyed by combined `(content, cfg_test)`
+//      context digest (`FileContext::new`).
+
+const MAX_TIME: Int;
+const MAX_VER: Int;
+const RACY: Int;
+
+// Toggleable design flags for bug models (`..fixed;`).
+const ENFORCE_RACY: Bool;
+const CHECK_AGAINST_OBSERVED: Bool;
+const INCLUDE_CONTEXT: Bool;
+
+type Tick = 0..=MAX_TIME;
+type Ver = 0..=MAX_VER;
+
+struct SummaryCache {
+    mtime: Tick,
+    observed_at: Tick,
+    digest: Ver,
+    summary: Ver,
+}
+
+struct AnswerCache {
+    content_key: Ver,
+    cfg_key: Bool,
+    ans_content: Ver,
+    ans_cfg: Bool,
+}
+
+struct State {
+    now: Tick,
+    // Disk state of the file and its enclosing `#[cfg(test)]` context.
+    content: Ver,
+    mtime: Tick,
+    cfg_test: Bool,
+    // Cached entries.
+    summary_cache: Option<SummaryCache>,
+    answer_cache: Option<AnswerCache>,
+    // Last values observed by a check (compared against current disk state immediately).
+    last_summary: Option<Ver>,
+    last_ans_content: Option<Ver>,
+    last_ans_cfg: Option<Bool>,
+    // Whether `last_*` corresponds to the current disk state (cleared on any mutation).
+    checked_now: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            now: 0,
+            content: 0,
+            mtime: 0,
+            cfg_test: false,
+            summary_cache: None,
+            answer_cache: None,
+            last_summary: None,
+            last_ans_content: None,
+            last_ans_cfg: None,
+            checked_now: false,
+        }
+    }
+
+    // Wall clock advances by one tick.
+    action tick(self) -> State {
+        require self.now < MAX_TIME;
+        Self { ..self, now: self.now + 1 }
+    }
+
+    // Write new bytes to the file at the current clock tick. If `self.mtime == self.now`,
+    // `mtime` does NOT change even though `content` changed.
+    action write_file(self) -> State {
+        require self.content < MAX_VER;
+        Self {
+            ..self,
+            content: self.content + 1,
+            mtime: self.now,
+            checked_now: false,
+        }
+    }
+
+    // Parent module toggles `#[cfg(test)]` around `mod child;` without touching `child.rs`.
+    action toggle_cfg_test(self) -> State {
+        Self {
+            ..self,
+            cfg_test: !self.cfg_test,
+            checked_now: false,
+        }
+    }
+
+    // Run one anvil check: load summary via `FileCache`, then load/compute per-file answers.
+    action check(self) -> State {
+        // Step 1: FileCache::load (`Observation::holds_for` checks `mtime + RACY <= observed_at`).
+        let stat_hit = match self.summary_cache {
+            Some(c) =>
+                c.mtime == self.mtime
+                    && (!ENFORCE_RACY
+                        || (if CHECK_AGAINST_OBSERVED {
+                            c.mtime + RACY <= c.observed_at
+                        } else {
+                            c.mtime + RACY <= self.now
+                        })),
+            None => false,
+        };
+        let loaded_summary = if stat_hit {
+            match self.summary_cache {
+                Some(c) => c.summary,
+                None => self.content,
+            }
+        } else {
+            // Read file bytes and check content digest; recompute on miss.
+            match self.summary_cache {
+                Some(c) => if c.digest == self.content { c.summary } else { self.content },
+                None => self.content,
+            }
+        };
+        let next_summary_cache = if stat_hit {
+            self.summary_cache
+        } else {
+            Some(SummaryCache {
+                mtime: self.mtime,
+                observed_at: self.now,
+                digest: loaded_summary,
+                summary: loaded_summary,
+            })
+        };
+
+        // Step 2: FileChecks per-file answer cache, keyed by content + resolved context.
+        let answer_hit = match self.answer_cache {
+            Some(a) =>
+                a.content_key == loaded_summary
+                    && (!INCLUDE_CONTEXT || a.cfg_key == self.cfg_test),
+            None => false,
+        };
+        let got_content = if answer_hit {
+            match self.answer_cache {
+                Some(a) => a.ans_content,
+                None => self.content,
+            }
+        } else {
+            self.content
+        };
+        let got_cfg = if answer_hit {
+            match self.answer_cache {
+                Some(a) => a.ans_cfg,
+                None => self.cfg_test,
+            }
+        } else {
+            self.cfg_test
+        };
+        let next_answer_cache = Some(AnswerCache {
+            content_key: loaded_summary,
+            cfg_key: self.cfg_test,
+            ans_content: got_content,
+            ans_cfg: got_cfg,
+        });
+
+        Self {
+            ..self,
+            summary_cache: next_summary_cache,
+            answer_cache: next_answer_cache,
+            last_summary: Some(loaded_summary),
+            last_ans_content: Some(got_content),
+            last_ans_cfg: Some(got_cfg),
+            checked_now: true,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.tick(),
+            self.write_file(),
+            self.toggle_cfg_test(),
+            self.check(),
+        }
+    }
+
+    // Invariant 1: Every check returns the exact summary of the current bytes on disk.
+    fn no_stale_summary(self) -> Bool {
+        self.checked_now ==> self.last_summary == Some(self.content)
+    }
+
+    // Invariant 2: Every check returns per-file answers matching BOTH current bytes and
+    // enclosing `#[cfg(test)]` context.
+    fn no_stale_answers(self) -> Bool {
+        self.checked_now
+            ==> (self.last_ans_content == Some(self.content)
+                && self.last_ans_cfg == Some(self.cfg_test))
+    }
+
+    // Inductive helper: `summary_cache` always has `summary == digest`, and any entry whose
+    // `mtime` was already outside the racy window at `observed_at` still matches disk bytes
+    // whenever `mtime` hasn't changed.
+    fn cache_sound(self) -> Bool {
+        let sum_ok = match self.summary_cache {
+            Some(c) =>
+                c.summary == c.digest
+                    && c.observed_at <= self.now
+                    && ((c.mtime == self.mtime && c.mtime + RACY <= c.observed_at)
+                        ==> c.digest == self.content),
+            None => true,
+        };
+        let ans_ok = match self.answer_cache {
+            Some(a) => a.ans_content == a.content_key && a.ans_cfg == a.cfg_key,
+            None => true,
+        };
+        sum_ok && ans_ok && self.mtime <= self.now
+    }
+}
+
+model fixed {
+    const MAX_TIME = 4;
+    const MAX_VER = 3;
+    const RACY = 1;
+    const ENFORCE_RACY = true;
+    const CHECK_AGAINST_OBSERVED = true;
+    const INCLUDE_CONTEXT = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_stale_summary, State::no_stale_answers];
+    inductive = [State::no_stale_summary, State::no_stale_answers, State::cache_sound];
+    deadlock = false;
+}
+
+// Bug model 1: trusting `stat` with no racy window misses a same-tick edit.
+model bug_no_racy_window {
+    ..fixed;
+    const ENFORCE_RACY = false;
+    expect = invariant(State::no_stale_summary);
+}
+
+// Bug model 2: comparing `mtime + RACY <= now` instead of `c.observed_at` still serves
+// stale data once the clock ticks past a same-tick write after a racy check!
+model bug_racy_against_now {
+    ..fixed;
+    const CHECK_AGAINST_OBSERVED = false;
+    expect = invariant(State::no_stale_summary);
+}
+
+// Bug model 3: keying per-file answers without enclosing context misses `#[cfg(test)]`.
+model bug_no_context_digest {
+    ..fixed;
+    const INCLUDE_CONTEXT = false;
+    expect = invariant(State::no_stale_answers);
+}

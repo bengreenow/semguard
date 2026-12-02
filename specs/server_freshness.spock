@@ -1,0 +1,358 @@
+// anvil-server report freshness and watcher settling protocol
+// (crates/anvil-server/src/projects.rs, RFD0002).
+//
+// Models:
+// - Disk state: source file version (`src_ver`) and config/rules version (`cfg_ver`).
+// - FSEvents watcher: observes changes asynchronously (events may coalesce or be delayed),
+//   debounces (`SETTLE`), and triggers a background check.
+// - Project mutex + condvar (`checking`, `opened`, `kept`):
+//   - Only one check runs at a time; concurrent clients wait on `done`.
+//   - A reused report must pass BOTH `opened.holds()` (config/rules unchanged) AND
+//     `kept.inputs.changed().is_none()` (source files unchanged).
+//   - A client's answer must never be older than the disk state when its check began
+//     (linearizability: `answer >= started_at`).
+
+type Client;
+
+const MAX_VER: Int;
+type Ver = 0..=MAX_VER;
+
+// Toggleable design flags for bug-model testing (`..fixed;`).
+const CHECK_OPENED: Bool;
+const CHECK_INPUTS: Bool;
+
+type ClientState =
+    | Idle
+    | Waiting { min_src: Ver, min_cfg: Ver }
+    | Checking { min_src: Ver, min_cfg: Ver, snap_src: Ver, snap_cfg: Ver }
+    | Done { min_src: Ver, min_cfg: Ver, got_src: Ver, got_cfg: Ver }
+
+type WatcherState =
+    | Quiet
+    | Settling
+    | Watching { snap_src: Ver, snap_cfg: Ver }
+
+fn is_client_checking(cs: ClientState) -> Bool {
+    match cs {
+        Checking { .. } => true,
+        _ => false,
+    }
+}
+
+struct State {
+    src_ver: Ver,
+    cfg_ver: Ver,
+    // Pending filesystem notification (coalesced into one bit, like mpsc + debounce).
+    fs_pending: Bool,
+    // Whether any check (client or watcher) currently holds `state.checking`.
+    checking: Bool,
+    // Cached `Opened` project's config version, if any.
+    opened_cfg: Option<Ver>,
+    // Cached `Kept` report's (src_ver, cfg_ver), if any.
+    kept_src: Option<Ver>,
+    kept_cfg: Option<Ver>,
+    clients: Map<Client, ClientState>,
+    watcher: WatcherState,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            src_ver: 0,
+            cfg_ver: 0,
+            fs_pending: false,
+            checking: false,
+            opened_cfg: None,
+            kept_src: None,
+            kept_cfg: None,
+            clients: { c -> Idle for c: Client },
+            watcher: Quiet,
+        }
+    }
+
+    // An editor or agent modifies a source file.
+    action edit_source(self) -> State {
+        require self.src_ver < MAX_VER;
+        Self { ..self, src_ver: self.src_ver + 1, fs_pending: true }
+    }
+
+    // An editor or agent modifies `anvil.toml` or a `.dl` rule.
+    action edit_config(self) -> State {
+        require self.cfg_ver < MAX_VER;
+        Self { ..self, cfg_ver: self.cfg_ver + 1, fs_pending: true }
+    }
+
+    // A client invokes `anvil check`, recording the disk versions visible at call time.
+    action client_ask(self, c: Client) -> State {
+        require self.clients[c] == Idle;
+        Self {
+            ..self,
+            clients: self.clients.update(
+                c,
+                Waiting { min_src: self.src_ver, min_cfg: self.cfg_ver },
+            ),
+        }
+    }
+
+    // A waiting client acquires the lock while no check is running and reuses `kept` if
+    // both `opened.holds()` and `kept.inputs.changed().is_none()` hold.
+    action client_reuse(self, c: Client) -> State {
+        require !self.checking;
+        require let Waiting { min_src, min_cfg } = self.clients[c];
+        require let Some(ks) = self.kept_src;
+        require let Some(kc) = self.kept_cfg;
+        require let Some(oc) = self.opened_cfg;
+        require !CHECK_OPENED || oc == self.cfg_ver;
+        require !CHECK_INPUTS || ks == self.src_ver;
+        Self {
+            ..self,
+            clients: self.clients.update(
+                c,
+                Done { min_src, min_cfg, got_src: ks, got_cfg: kc },
+            ),
+        }
+    }
+
+    // A waiting client sees `kept` is missing or stale, sets `checking = true`, and
+    // snapshots the current disk versions (opening config anew if `opened` is stale).
+    action client_start_check(self, c: Client) -> State {
+        require !self.checking;
+        require let Waiting { min_src, min_cfg } = self.clients[c];
+        let reusable =
+            self.kept_src == Some(self.src_ver)
+                && self.opened_cfg == Some(self.cfg_ver);
+        require !reusable;
+        let snap_cfg = match self.opened_cfg {
+            Some(oc) => if oc == self.cfg_ver { oc } else { self.cfg_ver },
+            None => self.cfg_ver,
+        };
+        Self {
+            ..self,
+            checking: true,
+            clients: self.clients.update(
+                c,
+                Checking {
+                    min_src: min_src,
+                    min_cfg: min_cfg,
+                    snap_src: self.src_ver,
+                    snap_cfg: snap_cfg,
+                },
+            ),
+        }
+    }
+
+    // A client finishes checking, stores `opened` and `kept`, and releases `checking`.
+    action client_finish_check(self, c: Client) -> State {
+        require let Checking { min_src, min_cfg, snap_src, snap_cfg } = self.clients[c];
+        Self {
+            ..self,
+            checking: false,
+            opened_cfg: Some(snap_cfg),
+            kept_src: Some(snap_src),
+            kept_cfg: Some(snap_cfg),
+            clients: self.clients.update(
+                c,
+                Done { min_src, min_cfg, got_src: snap_src, got_cfg: snap_cfg },
+            ),
+        }
+    }
+
+    // FSEvents delivers a coalesced notification to the watcher thread, entering debounce.
+    action watcher_notify(self) -> State {
+        require self.fs_pending;
+        require self.watcher == Quiet;
+        Self { ..self, fs_pending: false, watcher: Settling }
+    }
+
+    // Another filesystem event arrives during debounce and resets/absorbs into Settling.
+    action watcher_coalesce(self) -> State {
+        require self.fs_pending;
+        require self.watcher == Settling;
+        Self { ..self, fs_pending: false }
+    }
+
+    // Debounce settles: watcher acquires the lock. If `kept` is already fresh, go Quiet;
+    // otherwise start a background check.
+    action watcher_start_check(self) -> State {
+        require !self.checking;
+        require self.watcher == Settling;
+        if self.kept_src == Some(self.src_ver) && self.opened_cfg == Some(self.cfg_ver) {
+            Self { ..self, watcher: Quiet }
+        } else {
+            Self {
+                ..self,
+                checking: true,
+                watcher: Watching { snap_src: self.src_ver, snap_cfg: self.cfg_ver },
+            }
+        }
+    }
+
+    // Watcher finishes its background check and publishes `kept` for future clients.
+    action watcher_finish_check(self) -> State {
+        require let Watching { snap_src, snap_cfg } = self.watcher;
+        Self {
+            ..self,
+            checking: false,
+            opened_cfg: Some(snap_cfg),
+            kept_src: Some(snap_src),
+            kept_cfg: Some(snap_cfg),
+            watcher: Quiet,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.edit_source(),
+            self.edit_config(),
+            self.watcher_notify(),
+            self.watcher_coalesce(),
+            self.watcher_start_check(),
+            self.watcher_finish_check(),
+            any c: Client {
+                any {
+                    self.client_ask(c),
+                    self.client_reuse(c),
+                    self.client_start_check(c),
+                    self.client_finish_check(c),
+                }
+            },
+        }
+    }
+
+    // Safety 1: No client ever receives a report older than the disk state when it asked.
+    fn never_stale(self) -> Bool {
+        all c: Client {
+            match self.clients[c] {
+                Done { min_src, min_cfg, got_src, got_cfg } =>
+                    got_src >= min_src && got_cfg >= min_cfg,
+                _ => true,
+            }
+        }
+    }
+
+    // Safety 2: Mutual exclusion — at most one checker (client or watcher) runs at once,
+    // and `checking` agrees with whether anyone is currently checking. Written in pure
+    // first-order logic so `spock prove` verifies it for unbounded `type Client;`.
+    fn single_checker(self) -> Bool {
+        let watcher_running = match self.watcher {
+            Watching { .. } => true,
+            _ => false,
+        };
+        let any_client = any c: Client { is_client_checking(self.clients[c]) };
+        let no_two_clients = all c1: Client, c2: Client {
+            (is_client_checking(self.clients[c1]) && is_client_checking(self.clients[c2]))
+                ==> c1 == c2
+        };
+        no_two_clients && !(watcher_running && any_client) && (self.checking == (watcher_running || any_client))
+    }
+
+    // Safety 3: Cached `kept` report's config version always agrees with `opened_cfg`.
+    fn kept_matches_opened(self) -> Bool {
+        match self.kept_cfg {
+            Some(kc) => self.opened_cfg == Some(kc),
+            None => true,
+        }
+    }
+
+    // Inductive helper: client bounds never exceed current disk versions, and snapshots
+    // taken when checking start are always at least as new as the client's ask time.
+    fn versions_monotone(self) -> Bool {
+        all c: Client {
+            match self.clients[c] {
+                Idle => true,
+                Waiting { min_src, min_cfg } =>
+                    min_src <= self.src_ver && min_cfg <= self.cfg_ver,
+                Checking { min_src, min_cfg, snap_src, snap_cfg } =>
+                    min_src <= snap_src
+                        && min_cfg <= snap_cfg
+                        && snap_src <= self.src_ver
+                        && snap_cfg <= self.cfg_ver,
+                Done { min_src, min_cfg, got_src, got_cfg } =>
+                    min_src <= got_src
+                        && min_cfg <= got_cfg
+                        && got_src <= self.src_ver
+                        && got_cfg <= self.cfg_ver,
+            }
+        }
+    }
+
+    // Valid terminal states: all edits exhausted, watcher quiet, all clients done.
+    fn is_done(self) -> Bool {
+        self.src_ver == MAX_VER
+            && self.cfg_ver == MAX_VER
+            && !self.fs_pending
+            && self.watcher == Quiet
+            && all c: Client {
+                match self.clients[c] {
+                    Done { .. } => true,
+                    _ => false,
+                }
+            }
+    }
+
+    // Liveness: once all edits finish, the cache eventually catches up to the latest disk
+    // state and every waiting client eventually gets an answer.
+    fn eventually_warm() -> Temporal {
+        leads_to(
+            |s: State| s.src_ver == MAX_VER && s.cfg_ver == MAX_VER,
+            |s: State|
+                s.kept_src == Some(MAX_VER)
+                    && s.kept_cfg == Some(MAX_VER)
+                    && !s.checking,
+        )
+    }
+}
+
+model fixed {
+    type Client = {c1, c2};
+    const MAX_VER = 2;
+    const CHECK_OPENED = true;
+    const CHECK_INPUTS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::never_stale, State::single_checker, State::kept_matches_opened];
+    inductive = [
+        State::never_stale,
+        State::single_checker,
+        State::kept_matches_opened,
+        State::versions_monotone,
+    ];
+    symmetry = [Client];
+    terminal = State::is_done;
+}
+
+model liveness {
+    type Client = {c1};
+    const MAX_VER = 1;
+    const CHECK_OPENED = true;
+    const CHECK_INPUTS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::never_stale, State::single_checker];
+    properties = [State::eventually_warm];
+    fairness = [
+        weakly_fair(|s: State| s.watcher_notify()),
+        weakly_fair(|s: State| s.watcher_coalesce()),
+        weakly_fair(|s: State| s.watcher_start_check()),
+        weakly_fair(|s: State| s.watcher_finish_check()),
+        all c: Client {
+            weakly_fair(|s: State| s.client_finish_check(c))
+        },
+    ];
+    terminal = State::is_done;
+}
+
+// Bug model 1: forgetting `opened.holds()` returns a stale report after editing anvil.toml.
+model bug_skip_opened_check {
+    ..fixed;
+    const CHECK_OPENED = false;
+    expect = invariant(State::never_stale);
+}
+
+// Bug model 2: trusting the watcher without checking `kept.inputs.changed()` returns a
+// stale report if a client checks before FSEvents delivers the change.
+model bug_skip_inputs_check {
+    ..fixed;
+    const CHECK_INPUTS = false;
+    expect = invariant(State::never_stale);
+}
