@@ -1,8 +1,6 @@
 /**
- * What the page shows, each exactly as it was: a rule, and what semguard (905fc8b) and pi-semguard
- * printed for a small crate, `app`, with that rule and two more. `main` reads `API_TOKEN` in
- * `server` and has `domain` call `http`; one branch adds a caller of `legacy`, another has an
- * agent read `CURRENCY` in `http`.
+ * The steps of adopting a project rule: write a rule in Datalog, run `semguard check`,
+ * baseline existing violations, and let your coding agent enforce it automatically.
  */
 import { esc } from './html.ts';
 
@@ -10,8 +8,8 @@ export interface Session {
   id: string;
   /** What the window's title bar says. */
   title: string;
-  /** Read as a terminal or as a file in an editor. */
-  look: 'terminal' | 'editor';
+  /** Read as a terminal, a file in an editor, or live agent screenshots. */
+  look: 'terminal' | 'editor' | 'agents';
   /** The legend's line: what it shows, then what that is. */
   name: string;
   caption: string;
@@ -20,11 +18,23 @@ export interface Session {
 
 export const SESSIONS: Session[] = [
   {
+    id: 'rule',
+    title: '.semguard/rules/env-chokepoint.dl',
+    look: 'editor',
+    name: 'Write a rule',
+    caption: 'in a few lines of Datalog over the program graph. Its comment explains why it exists.',
+    text: `% Only \`config\` reads environment variables.
+%
+% One place knows every setting and its default.
+ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
+!within(From, "app::config")`,
+  },
+  {
     id: 'check',
     title: 'semguard check',
     look: 'terminal',
     name: 'semguard check',
-    caption: 'reports every answer to a rule as a violation: where it is, and what it is about.',
+    caption: 'reports every violation across the whole project in milliseconds: where it is and why.',
     text: `$ semguard check
 error[env-chokepoint]: Only \`config\` reads environment variables.
   --> src/server.rs:5
@@ -37,23 +47,11 @@ error[layers]: Nothing refers to a layer above its own.
 2 violations (2 errors, 0 warnings) from 2 rules, in 1ms.`,
   },
   {
-    id: 'rule',
-    title: '.semguard/rules/env-chokepoint.dl',
-    look: 'editor',
-    name: 'A rule',
-    caption: 'is a Datalog query over the program’s graph. Its comment says what must hold, and why.',
-    text: `% Only \`config\` reads environment variables.
-%
-% One place knows every setting and its default.
-ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
-!within(From, "app::config")`,
-  },
-  {
     id: 'baseline',
     title: 'semguard baseline',
     look: 'terminal',
     name: 'semguard baseline',
-    caption: 'accepts what the project has now, so a new rule fails only on what comes after it.',
+    caption: 'accepts existing violations so new rules enforce cleanly from this commit forward.',
     text: `$ semguard baseline
 2 violations accepted in .semguard/baseline.json.
 $ semguard check
@@ -65,21 +63,12 @@ error[env-chokepoint]: Only \`config\` reads environment variables.
 Not shown: 2 baselined.`,
   },
   {
-    id: 'pi',
-    title: 'pi',
-    look: 'terminal',
-    name: 'pi-semguard',
-    caption: 'hands the agent what its turn broke, and why the rule exists, before it stops.',
-    text: `semguard check: this run introduced 1 violation of the project's rules. Fix them before you finish. If a rule is wrong for this change, say so instead of working around it.
-
-error[env-chokepoint]: Only \`config\` reads environment variables.
-  --> src/http.rs:9
-   = From: app::http::html, To: std::env::var
-
-Why these rules exist:
-
-env-chokepoint (.semguard/rules/env-chokepoint.dl): Only \`config\` reads environment variables.
-One place knows every setting and its default.`,
+    id: 'agent',
+    title: 'In your coding agent',
+    look: 'agents',
+    name: 'In your coding agent',
+    caption: 'hooks into Codex, Claude Code, Pi, and OpenCode — catching new violations automatically before a turn ends.',
+    text: '',
   },
 ];
 

@@ -130,12 +130,26 @@ export function landing(): string {
     (session, i) =>
       `<button type="button" role="tab" id="tab-${session.id}" aria-controls="shot-${session.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="n">${i + 1}</span><span><b>${esc(session.name)}</b> ${esc(session.caption)}</span></button>`,
   ).join('\n      ');
-  const panels = SESSIONS.map(
-    (session, i) => `<figure class="panel ${session.look}" role="tabpanel" id="shot-${session.id}" aria-labelledby="tab-${session.id}"${i === 0 ? '' : ' hidden'}>
+  const agentPicker = AGENT_SHOTS.map(
+    (shot, i) =>
+      `<button type="button" class="agent-pick" data-agent-pick="${shot.file}" aria-pressed="${i === 0}"><img src="/logos/${shot.agent}.svg" width="14" height="14" alt=""><span>${esc(shot.name)}</span></button>`,
+  ).join('');
+  const panels = SESSIONS.map((session, i) => {
+    if (session.look === 'agents') {
+      const first = AGENT_SHOTS[0]!;
+      return `<figure class="panel terminal panel-agents" role="tabpanel" id="shot-${session.id}" aria-labelledby="tab-${session.id}"${i === 0 ? '' : ' hidden'}>
+        <div class="chrome agent-chrome"><i></i><i></i><i></i><div class="agent-picks" role="group" aria-label="Choose coding agent">${agentPicker}</div></div>
+        <button type="button" class="agent-preview" data-open-shot="${first.file}" aria-label="Open full screenshot">
+          <img src="/shots/${first.file}.webp" width="1496" height="984" alt="${esc(first.caption)}">
+        </button>
+        <figcaption class="agent-preview-cap">${esc(first.caption)}</figcaption>
+      </figure>`;
+    }
+    return `<figure class="panel ${session.look}" role="tabpanel" id="shot-${session.id}" aria-labelledby="tab-${session.id}"${i === 0 ? '' : ' hidden'}>
         <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(session.title)}</span></div>
         <pre>${paint(session.text)}</pre>
-      </figure>`,
-  ).join('\n      ');
+      </figure>`;
+  }).join('\n      ');
   return `<!doctype html>
 <html lang="en">
 <head>

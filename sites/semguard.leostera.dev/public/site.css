@@ -506,6 +506,44 @@ h1 {
 .editor .chrome span { color: #8a7d75; }
 .editor .c { color: #9a8d85; font-style: italic; }
 .editor .s { color: #c2481d; }
+.agent-chrome { height: auto; padding: 6px 10px; gap: 6px; }
+.agent-picks { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.agent-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #a89990;
+  font: 500 11.5px/1.2 inherit;
+  cursor: pointer;
+}
+.agent-pick:hover { color: #efe6df; }
+.agent-pick[aria-pressed='true'] {
+  background: #352b27;
+  border-color: #ffffff1c;
+  color: #fff;
+}
+.agent-pick img[src$='codex.svg'],
+.agent-pick img[src$='opencode.svg'] { filter: invert(1); }
+.agent-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: #1b1513;
+  cursor: zoom-in;
+}
+.agent-preview img { display: block; width: 100%; height: auto; }
+.agent-preview-cap {
+  padding: 9px 14px;
+  background: #221b18;
+  border-top: 1px solid #ffffff0f;
+  font-size: 12.5px;
+  color: #cfc4bc;
+}
 @media (max-width: 760px) {
   .turn { grid-template-columns: 1fr; gap: 12px; }
   .steps button { padding: 9px 11px; font-size: 13.5px; }

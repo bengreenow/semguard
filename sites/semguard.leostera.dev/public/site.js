@@ -88,6 +88,30 @@ if (lightbox) {
   });
 }
 
+// Step 4 agent switcher inside "A rule, in an agent's turn".
+const agentPicks = [...document.querySelectorAll('.agent-pick')];
+const agentPreview = document.querySelector('.agent-preview');
+const agentPreviewImg = agentPreview?.querySelector('img');
+const agentPreviewCap = document.querySelector('.agent-preview-cap');
+for (const btn of agentPicks) {
+  btn.addEventListener('click', () => {
+    const file = btn.dataset.agentPick;
+    for (const b of agentPicks) b.setAttribute('aria-pressed', String(b === btn));
+    const win = windows.find((w) => w.dataset.shot === file);
+    if (agentPreviewImg && win) {
+      agentPreviewImg.src = `/shots/${file}.webp`;
+      agentPreviewImg.alt = win.dataset.caption || '';
+    }
+    if (agentPreview && file) agentPreview.dataset.openShot = file;
+    if (agentPreviewCap && win) agentPreviewCap.textContent = win.dataset.caption || '';
+  });
+}
+agentPreview?.addEventListener('click', () => {
+  const file = agentPreview.dataset.openShot;
+  const idx = windows.findIndex((w) => w.dataset.shot === file);
+  if (idx !== -1) showLightbox(idx);
+});
+
 // The steps beside the window: each shows its session. Arrow keys move between them.
 const tabs = [...document.querySelectorAll('.steps [role="tab"]')];
 function show(tab) {
