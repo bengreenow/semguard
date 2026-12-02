@@ -25,7 +25,7 @@ First check whether it is there: \`semguard --version\`. If that prints a versio
 Install a prebuilt binary (macOS arm64/x64, Linux musl x64/arm64):
 
 \`\`\`sh
-curl -fsSL https://raw.githubusercontent.com/leostera/semguard/main/scripts/install.sh | sh
+curl -fsSL https://semguard.leostera.dev/install.sh | sh
 \`\`\`
 
 Or build from crates.io with Cargo (or install via npm):

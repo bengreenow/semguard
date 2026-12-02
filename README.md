@@ -37,7 +37,7 @@ npm install -g semguard   # or: npx semguard check
 ```
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leostera/semguard/main/scripts/install.sh | sh
+curl -fsSL https://semguard.leostera.dev/install.sh | sh
 ```
 
 Then, in your project:

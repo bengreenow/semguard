@@ -21,7 +21,7 @@ const INSTALLS = [
   {
     id: 'curl',
     label: 'curl',
-    cmd: 'curl -fsSL https://raw.githubusercontent.com/leostera/semguard/main/scripts/install.sh | sh',
+    cmd: 'curl -fsSL https://semguard.leostera.dev/install.sh | sh',
   },
 ];
 
