@@ -6,8 +6,128 @@
 % desloppify: "Unsafe block or impl without nearby rationale". leonardomso/rust-skills
 % unsafe-safety-comment. awesome-copilot: "Avoid `unsafe` unless required and fully
 % documented".
-explained(U) :- rust:syntax_part(U, comment, _, Text, _), matchesRegex(Text, "(?i)safety:").
-explained(U) :- rust:syntax_part(U, trailing, _, Text, _), matchesRegex(Text, "(?i)^safety:").
-explained(U) :- rust:syntax_part(U, opening, _, Text, _), matchesRegex(Text, "(?i)^safety:").
-found(File, Line) :- rust:syntax(U, _, "unsafe", File, Line), !explained(U).
+unsafe_site(U, block, Line) :- rust:node(U, "ExprUnsafe", Line, _, _).
+unsafe_site(U, impl, Line) :- rust:node(U, "ItemImpl", _, _, _), rust:parent(T, U, unsafe, _), rust:node(T, "Token", Line, _, _).
+unsafe_site(T, token_block, Line) :- rust:node(T, "TokenIdent", Line, _, _), rust:text(T, "unsafe"),
+  rust:parent(T, P, tokens, I), rust:parent(G, P, tokens, I1), (I + 1) = I1,
+  rust:node(G, "TokenGroup", _, _, _), rust:text(G, "{").
+unsafe_site(T, token_impl, Line) :- rust:node(T, "TokenIdent", Line, _, _), rust:text(T, "unsafe"),
+  rust:parent(T, P, tokens, I), rust:parent(N, P, tokens, I1), (I + 1) = I1,
+  rust:node(N, "TokenIdent", _, _, _), rust:text(N, "impl").
+
+opening(U, C) :- rust:node(U, "ExprUnsafe", _, _, _), rust:node_open_comment(U, C).
+opening(T, C) :- rust:node(T, "TokenIdent", _, _, _), rust:text(T, "unsafe"),
+  rust:parent(T, P, tokens, I), rust:parent(G, P, tokens, I1), (I + 1) = I1,
+  rust:node_open_comment(G, C).
+
+% Anchors: the `unsafe` keyword itself, plus an `unsafe impl`'s first attribute, plus an
+% `unsafe` block's enclosing statement or assignment.
+anchor(U, Line) :- unsafe_site(U, _, Line).
+anchor(U, Line) :- unsafe_site(U, impl, _), rust:parent(A, U, attrs, 0), rust:node(A, "Attribute", Line, _, _).
+
+stmt_stop("FieldValue").
+stmt_stop("Arm").
+stmt_stop("ExprAssign").
+stmt_stop("Local").
+stmt_stop("ExprMacro").
+stmt_stop("ItemConst").
+stmt_stop("ItemStatic").
+stmt_stop("ImplItemConst").
+stmt_stop("TraitItemConst").
+
+stmt_chain(U, U) :- rust:node(U, "ExprUnsafe", _, _, _).
+stmt_chain(U, P) :- stmt_chain(U, E), rust:parent(E, P, F, _), F != stmts, F != tokens, F != attrs,
+  rust:node(P, PK, _, _, _), !stmt_stop(PK).
+
+wrap_expr("ExprParen").
+wrap_expr("ExprGroup").
+unwrap_expr(E, E) :- stmt_chain(_, E).
+unwrap_expr(E, C) :- unwrap_expr(E, P), rust:node(P, PK, _, _, _), wrap_expr(PK), rust:parent(C, P, expr, _).
+branch_expr("ExprIf").
+branch_expr("ExprMatch").
+branch_expr("ExprWhile").
+branch_expr("ExprTry").
+branch_expr("ExprAwait").
+is_branching(E) :- unwrap_expr(E, C), rust:node(C, CK, _, _, _), branch_expr(CK).
+
+top_expr(U, E) :- stmt_chain(U, E), rust:parent(E, _, stmts, _).
+top_expr(U, E) :- stmt_chain(U, E), rust:parent(E, P, expr, _), rust:node(P, "FieldValue", _, _, _).
+top_expr(U, E) :- stmt_chain(U, E), rust:parent(E, P, guard, _), rust:node(P, "Arm", _, _, _).
+top_expr(U, E) :- stmt_chain(U, E), rust:parent(E, P, body, _), rust:node(P, "Arm", _, _, _).
+anchor(U, Line) :- top_expr(U, E), !is_branching(E), rust:node(E, _, Line, _, _).
+
+anchor(U, Line) :- stmt_chain(U, E), rust:parent(E, P, _, _), rust:node(P, "ExprAssign", _, _, _),
+  rust:parent(Op, P, op, 0), rust:node(Op, "Token", Line, _, _).
+
+item_stmt("Local").
+item_stmt("ItemConst").
+item_stmt("ItemStatic").
+item_stmt("ImplItemConst").
+item_stmt("TraitItemConst").
+anchor_stmt(U, P) :- stmt_chain(U, E), rust:parent(E, P, _, _), rust:node(P, PK, _, _, _), item_stmt(PK).
+anchor(U, Line) :- anchor_stmt(U, P), rust:node(P, _, Line, _, _).
+anchor(U, Line) :- anchor_stmt(U, P), rust:parent(A, P, attrs, 0), rust:node(A, "Attribute", Line, _, _).
+
+% Floor: no comment on or above the enclosing function/impl/trait/macro_rules or previous
+% sibling item may document `U`.
+blk_anc(U, P) :- unsafe_site(U, block, _), rust:parent(U, P, _, _), !rust:node(P, "ItemMod", _, _, _).
+blk_anc(U, P) :- unsafe_site(U, token_block, _), rust:parent(U, P, _, _), !rust:node(P, "ItemMod", _, _, _).
+blk_anc(U, P) :- blk_anc(U, M), rust:parent(M, P, _, _), !rust:node(P, "ItemMod", _, _, _).
+blk_floor_kind("ItemFn").
+blk_floor_kind("ImplItemFn").
+blk_floor_kind("TraitItemFn").
+blk_floor_kind("ItemImpl").
+blk_floor_kind("ItemTrait").
+blk_floor_kind("ItemMacro").
+floor_cand(U, Line) :- blk_anc(U, A), rust:node(A, K, Line, _, _), blk_floor_kind(K).
+
+impl_slot(U, U) :- unsafe_site(U, impl, _).
+impl_slot(U, P) :- impl_slot(U, M), rust:parent(M, P, items, 0), rust:node(P, "MacroItems", _, _, _).
+floor_cand(U, EndLine) :- impl_slot(U, M), rust:parent(M, P, items, I), I > 0,
+  rust:parent(Prev, P, items, IPrev), (IPrev + 1) = I, rust:node(Prev, _, _, EndLine, _).
+floor_cand(U, Line) :- impl_slot(U, M), rust:parent(M, P, items, 0), rust:node(P, "ItemMod", Line, _, _).
+floor_cand(U, Line) :- impl_slot(U, M), rust:parent(M, P, stmts, _), rust:node(P, _, Line, _, _).
+
+tok_impl_anc(U, P) :- unsafe_site(U, token_impl, _), rust:parent(U, P, _, _).
+tok_impl_anc(U, P) :- tok_impl_anc(U, M), rust:parent(M, P, _, _).
+floor_cand(U, Line) :- tok_impl_anc(U, A), rust:node(A, "ItemMacro", Line, _, _).
+
+raw_floor(U, max(Line)) :- floor_cand(U, Line).
+
+has_floor(U) :- raw_floor(U, _).
+floor(U, F) :- raw_floor(U, F).
+floor(U, 0) :- unsafe_site(U, _, _), !has_floor(U).
+
+% Walk upward from each anchor past blank lines and single-line attributes.
+reach(U, L) :- anchor(U, L).
+reach(U, Prev) :- reach(U, L), floor(U, F), rust:line_tag(Prev, _), (Prev + 1) = L, Prev > F.
+
+closest_line(U, CLine) :- reach(U, L), floor(U, F), rust:comment_span(_, CLine, _, _, _),
+  !rust:line_tag(CLine, _), (CLine + 1) = L, CLine > F.
+closest_line(U, CLine) :- reach(U, L), floor(U, F), rust:comment_span(_, _, _, CLine, _),
+  !rust:line_tag(CLine, _), (CLine + 1) = L, CLine > F.
+
+run_line(U, L) :- closest_line(U, L), rust:comment_span(C, L, _, _, line), !rust:comment_beside(C, before).
+run_line(U, Prev) :- run_line(U, L), floor(U, F), rust:line_tag(Prev, _), (Prev + 1) = L, Prev > F.
+run_line(U, Prev) :- run_line(U, L), floor(U, F), rust:comment_span(C, Prev, _, _, line),
+  !rust:comment_beside(C, before), (Prev + 1) = L, Prev > F.
+
+above_comment(U, C) :- run_line(U, L), rust:comment_span(C, L, _, _, line),
+  !rust:comment_beside(C, before), !rust:comment_fenced(C).
+above_comment(U, C) :- closest_line(U, L), rust:comment_span(C, _, _, L, block),
+  !rust:comment_beside(C, before), !rust:comment_beside(C, after).
+
+trailing_comment(U, C) :- closest_line(U, L), rust:comment_span(C, L, _, _, block),
+  !rust:comment_beside(C, before), rust:comment_beside(C, after).
+line_starts_comment(L) :- rust:comment_span(C, L, _, _, line), !rust:comment_beside(C, before).
+line_starts_block(L) :- rust:comment_span(C, L, _, _, block), !rust:comment_beside(C, before).
+first_comment_col(L, min(Col)) :- rust:comment_span(_, L, Col, _, _).
+trailing_comment(U, C) :- closest_line(U, L), !line_starts_comment(L), !line_starts_block(L),
+  first_comment_col(L, Col), rust:comment_span(C, L, Col, _, _), rust:comment_beside(C, before).
+
+explained(U) :- above_comment(U, C), rust:comment(C, _, Text, _, _), matchesRegex(Text, "(?i)safety:").
+explained(U) :- trailing_comment(U, C), rust:comment(C, _, Text, _, _), matchesRegex(Text, "(?i)^safety:").
+explained(U) :- opening(U, C), rust:comment(C, _, Text, _, _), matchesRegex(Text, "(?i)^safety:").
+
+found(File, Line) :- rust:file(File), unsafe_site(U, _, Line), !explained(U).
 found(File, Line)

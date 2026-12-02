@@ -503,48 +503,34 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
     );
     let analysis = analyze(root);
     assert!(
-        analysis.facts.get("rust:syntax").is_empty(),
-        "constructs are a file's syntax, never the project's"
+        analysis.facts.get("rust:node").is_empty(),
+        "AST nodes are a file's syntax, never the project's"
     );
     assert!(
         analysis.facts.get("rust:comment").is_empty(),
         "comments are a file's syntax, never the project's"
     );
-    let facts = analysis.file_sources()[0].facts();
-    assert_eq!(
-        rows(&facts, "rust:syntax"),
-        [
-            "src/lib.rs~s0 app::get_value local_use src/lib.rs 6",
-            // A `let … else`'s block, and each `if`'s branch.
-            "src/lib.rs~s1 app::get_value block src/lib.rs 8",
-            "src/lib.rs~s2 app::get_value block src/lib.rs 9",
-            "src/lib.rs~s3 app::get_value block src/lib.rs 10",
-            "src/lib.rs~s4 app::get_value rest_pattern src/lib.rs 14",
-            "src/lib.rs~s5 app::get_value ref_binding src/lib.rs 15",
-            "src/lib.rs~s6 app::get_value struct_base src/lib.rs 16",
-            "src/lib.rs~s7 app::get_value struct_base src/lib.rs 17",
-            "src/lib.rs~s8 app::get_value match src/lib.rs 18",
-            "src/lib.rs~s9 app::get_value match_arm src/lib.rs 19",
-            "src/lib.rs~s10 app::get_value match_arm src/lib.rs 20",
-        ]
-    );
-    assert_eq!(
-        rows(&facts, "rust:syntax_part"),
-        [
-            "src/lib.rs~s5 binding ident ref r 0",
-            "src/lib.rs~s6 base call Default::default() 0",
-            "src/lib.rs~s7 base struct S { a: 2, b: *r } 0",
-            "src/lib.rs~s9 pattern tuple_struct Some(_) 1",
-            "src/lib.rs~s10 pattern wild _ 0",
-        ]
-    );
-    assert_eq!(
-        rows(&facts, "rust:syntax_in"),
-        [
-            "src/lib.rs~s3 src/lib.rs~s2",
-            "src/lib.rs~s9 src/lib.rs~s8",
-            "src/lib.rs~s10 src/lib.rs~s8",
-        ]
+    let src = std::fs::read_to_string(root.join("src/lib.rs")).unwrap();
+    let facts = analysis.file_sources()[0].facts_from_text(&src);
+    let nodes = rows(&facts, "rust:node");
+    for expected in [
+        "ItemUse",
+        "ExprMatch",
+        "Arm",
+        "PatRest",
+        "PatWild",
+        "ExprStruct",
+        "ExprCall",
+    ] {
+        assert!(
+            nodes.iter().any(|r| r.contains(expected)),
+            "missing {expected} in {nodes:#?}"
+        );
+    }
+    let decl_nodes = rows(&facts, "rust:decl_node");
+    assert!(
+        decl_nodes.iter().any(|r| r.starts_with("app::get_value ")),
+        "{decl_nodes:#?}"
     );
     assert_eq!(
         rows(&facts, "rust:comment"),
@@ -568,7 +554,8 @@ fn a_file_s_context_digest_changes_when_its_enclosing_module_becomes_cfg_test() 
     let root = tmp.path();
     write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
     write(root, "src/lib.rs", "mod child;\n");
-    write(root, "src/child.rs", "pub fn f() { use std::fmt; }\n");
+    let child_src = "pub fn f() { use std::fmt; }\n";
+    write(root, "src/child.rs", child_src);
     let before = analyze(root);
     let child_before = before
         .file_sources()
@@ -577,7 +564,10 @@ fn a_file_s_context_digest_changes_when_its_enclosing_module_becomes_cfg_test() 
         .unwrap();
     let digest_before = child_before.digest();
     assert!(
-        child_before.facts().get("rust:test_only").is_empty(),
+        child_before
+            .facts_from_text(child_src)
+            .get("rust:test_only")
+            .is_empty(),
         "not under #[cfg(test)] yet"
     );
 
@@ -594,7 +584,10 @@ fn a_file_s_context_digest_changes_when_its_enclosing_module_becomes_cfg_test() 
         "enclosing #[cfg(test)] must invalidate cached per-file answers for untouched child.rs"
     );
     assert!(
-        !child_after.facts().get("rust:test_only").is_empty(),
+        !child_after
+            .facts_from_text(child_src)
+            .get("rust:test_only")
+            .is_empty(),
         "child's items are now rust:test_only"
     );
 }

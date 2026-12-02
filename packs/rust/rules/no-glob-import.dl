@@ -4,6 +4,9 @@
 % microsoft/rust-guidelines M-NO-GLOB-REEXPORTS, M-NO-PRELUDE. desloppify: "Public glob
 % re-export". `use super::*` in a test module, and another crate's `prelude::*`, made
 % to be imported so, are left alone.
-found(S, File, Line) :- rust:syntax(G, S, glob_use, File, Line), rust:syntax_part(G, path, _, Path, _),
-  notMatchesRegex(Path, "(^|::)prelude$"), !rust_test_code(S).
+glob_parent(G, P) :- rust:node(G, "UseGlob", _, _, _), rust:parent(G, P, _, _).
+glob_parent(G, P) :- glob_parent(G, M), rust:node(M, "UseGroup", _, _, _), rust:parent(M, P, _, _).
+is_prelude(G) :- glob_parent(G, P), rust:node(P, "UsePath", _, _, _), rust:text(P, "prelude").
+found(S, File, Line) :- rust:file(File), rust:node(G, "UseGlob", Line, _, _),
+  !is_prelude(G), rust_scope(G, S), !rust_test_code(S).
 found(S, File, Line)

@@ -2,4 +2,7 @@
 %
 % qdrant: "Ignore struct fields explicitly (`field: _`) instead of using `..`." Off by
 % default: one project's taste.
-rust:syntax(_, S, rest_pattern, File, Line), !rust_test_code(S)
+found(S, File, Line) :- rust:file(File), rust:node(P, "PatStruct", _, _, _),
+  rust:parent(R, P, rest, _), rust:node(R, "PatRest", Line, _, _),
+  rust_scope(P, S), !rust_test_code(S).
+found(S, File, Line)

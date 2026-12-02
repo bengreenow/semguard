@@ -59,6 +59,10 @@ impl Summarized for FileSource<'_> {
     fn facts(&self) -> FactSet {
         FileSource::facts(self)
     }
+
+    fn numbered(&self, root: &Path, inputs: &Inputs) -> Option<NumberedFile> {
+        FileSource::numbered(self, root, inputs)
+    }
 }
 
 impl<F: anvil_lang::Frontend> Summarized for anvil_lang::Source<F> {

@@ -1,4 +1,6 @@
 % Borrow with `&`, not `ref`.
 %
 % reth: "NEVER use `ref` / `ref mut` in patterns as the first resort."
-rust:syntax(_, S, ref_binding, File, Line)
+found(S, File, Line) :- rust:file(File), rust:node(P, "PatIdent", _, _, _),
+  rust:parent(R, P, by_ref, _), rust:node(R, "Token", Line, _, _), rust_scope(P, S).
+found(S, File, Line)

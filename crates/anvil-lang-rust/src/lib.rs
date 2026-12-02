@@ -8,13 +8,14 @@
 //! Resolution is syntactic: method calls, macro expansions and `cfg` are approximated as the
 //! RFD describes.
 
+mod ast;
 mod body;
 pub mod comments;
 pub mod extract;
 pub mod file_facts;
 pub mod resolve;
-mod safety;
-pub use file_facts::{FileContext, FileSource};
+pub use ast::FileSource;
+pub use file_facts::FileContext;
 pub use resolve::MethodCallSite;
 pub mod summary;
 mod syntax;
@@ -37,13 +38,20 @@ use crate::workspace::{TargetKind, Workspace, WorkspaceError};
 /// The extractor's name and version, for [`anvil_cache::extractor_key`].
 pub const EXTRACTOR: (&str, u32) = ("rust-syn", summary::VERSION);
 
-/// A Rust file's syntax: its constructs and comments (RFD0008, RFD0024). Checked one
-/// file at a time, over that file's syntax and its resolved slice of symbols and crates.
+/// A Rust file's syntax: its full `syn` AST, line tags, and comments (RFD0008, RFD0024).
+/// Checked one file at a time, over that file's syntax and its resolved slice of symbols
+/// and crates.
 pub const SYNTAX: &[&str] = &[
-    "rust:syntax",
-    "rust:syntax_part",
-    "rust:syntax_in",
+    "rust:file",
+    "rust:node",
+    "rust:parent",
+    "rust:text",
+    "rust:decl_node",
+    "rust:node_open_comment",
+    "rust:line_tag",
     "rust:comment",
+    "rust:comment_span",
+    "rust:comment_fenced",
     "rust:comment_word",
     "rust:comment_code_word",
     "rust:comment_beside",
@@ -73,11 +81,20 @@ pub fn of_a_file(relation: &str) -> bool {
     is_syntax(relation) || OF_A_FILE.contains(&relation)
 }
 
-/// The syntax facts of the file at `path` (relative to the project root) that `summary`
-/// summarizes.
+/// The full syntax facts of the Rust file at `path` (relative to the project root) from
+/// its source `text`, without project resolution (for `anvil facts --file`).
 #[must_use]
-pub fn syntax_facts(path: &str, summary: &FileSummary) -> FactSet {
-    comments::facts(path, &summary.comments)
+pub fn syntax_facts(path: &str, text: &str) -> FactSet {
+    let summary = Arc::new(extract::summarize(text.as_bytes()));
+    let graph = Graph::new();
+    let context = FileContext {
+        name: Arc::from(path),
+        summary,
+        digest: anvil_cache::Digest::of_bytes(text.as_bytes()),
+        instances: Vec::new(),
+    };
+    let (numbered, _) = ast::numbered(&context, &graph, text);
+    ast::to_fact_set(numbered)
 }
 
 /// [`EXTRACTOR`] as [`anvil_cache::extractor_key`] has it: what's kept of a file's syntax
@@ -135,16 +152,7 @@ impl Wanted {
     }
 }
 
-/// What `rust:syntax` has: each kind of [`summary::SyntaxKind`], as rules name it.
-#[must_use]
-pub fn syntax_kinds() -> Vec<&'static str> {
-    summary::SyntaxKind::ALL
-        .iter()
-        .map(|kind| kind.as_str())
-        .collect()
-}
-
-/// The relations only Rust has (RFD0001, "The Rust relations"; RFD0003).
+/// The relations only Rust has (RFD0001, "The Rust relations"; RFD0003; RFD0024).
 pub const RELATIONS: &[Relation] = &[
     Relation::new(
         "rust:crate",
@@ -257,24 +265,54 @@ pub const RELATIONS: &[Relation] = &[
         "A literal written in `S`, outside macro calls: `str` (its value, up to 100 characters), `int` or `float` (its digits).",
     ),
     Relation::new(
-        "rust:syntax",
-        &["Site", "S", "Kind", "File", "Line"],
-        "A construct of Rust written in `S` (a function or module), by its kind (`match_arm`, `glob_use`, `unsafe`, `block`, `closure`, `macro`, ...): what's written, never a verdict on it.",
+        "rust:file",
+        &["File"],
+        "The path of the Rust file currently being checked.",
     ),
     Relation::new(
-        "rust:syntax_part",
-        &["Site", "Role", "Node", "Text", "Children"],
-        "A part of construct `Site` by its role (`pattern`, `guard`, `literal`, `path`, `base`, `comment`, `label`, `body_of`): its kind of node (`wild`, `ident`, `call`), its text if on one line (else empty), and how many nodes it holds.",
+        "rust:node",
+        &["Id", "Kind", "Line", "EndLine", "Children"],
+        "Each node in a Rust file's `syn` AST, numbered within the file, with its kind, start and end lines, and child count.",
     ),
     Relation::new(
-        "rust:syntax_in",
-        &["Site", "Outer"],
-        "Construct `Site` is written in construct `Outer`, the innermost around it: a `match_arm` in its `match`.",
+        "rust:parent",
+        &["Id", "Parent", "Field", "Index"],
+        "A Rust AST node's parent, the field name in its parent, and its 0-based index.",
+    ),
+    Relation::new(
+        "rust:text",
+        &["Id", "Text"],
+        "The single-line source text of an atomic Rust AST node (identifiers, paths, tokens), up to 200 bytes.",
+    ),
+    Relation::new(
+        "rust:decl_node",
+        &["S", "Id"],
+        "Links a resolved Rust module or item symbol `S` to its AST node id `Id`.",
+    ),
+    Relation::new(
+        "rust:node_open_comment",
+        &["Id", "C"],
+        "Comment `C` is the first token immediately after the opening `{` of braced node `Id`.",
+    ),
+    Relation::new(
+        "rust:line_tag",
+        &["Line", "Tag"],
+        "Non-code metadata on 1-based `Line`: `blank` (whitespace-only) or `attr` (a single-line attribute).",
     ),
     Relation::new(
         "rust:comment",
         &["C", "Kind", "Text", "File", "Line"],
         "Each comment, by its kind: `line` (`//`), `block` (`/* */`) or `doc` (`///`, `//!`, `/** */`). Its text is without its delimiters, nor a block's leading `*`s, trimmed; `C` is the file and its place in it (`src/lib.rs~c3`).",
+    ),
+    Relation::new(
+        "rust:comment_span",
+        &["C", "StartLine", "StartCol", "EndLine", "Form"],
+        "1-based start line, byte column, end line, and lexical form (`line` for `//`/`///`/`//!`, `block` for `/*`/`/**`/`/*!`) of comment `C`.",
+    ),
+    Relation::new(
+        "rust:comment_fenced",
+        &["C"],
+        "Doc comment line `C` is inside a markdown fenced code block.",
     ),
     Relation::new(
         "rust:comment_word",
@@ -329,7 +367,7 @@ impl Analysis {
     pub fn file_sources(&self) -> Vec<FileSource<'_>> {
         self.file_contexts
             .iter()
-            .map(|ctx| ctx.as_source(&self.graph))
+            .map(|ctx| FileSource::new(ctx, &self.graph))
             .collect()
     }
 }

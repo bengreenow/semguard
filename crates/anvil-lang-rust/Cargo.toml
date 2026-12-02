@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 anvil-cache.workspace = true
 anvil-graph.workspace = true
+datafox.workspace = true
 glob.workspace = true
 postcard.workspace = true
 proc-macro2.workspace = true

@@ -87,6 +87,12 @@ pub(crate) struct Span {
     kind: CommentKind,
 }
 
+impl Span {
+    pub(crate) const fn kind(&self) -> CommentKind {
+        self.kind
+    }
+}
+
 /// Each comment in `bytes`, in order, as [`comments`] finds them.
 pub(crate) fn spans(bytes: &[u8]) -> Vec<Span> {
     let mut found = Vec::new();

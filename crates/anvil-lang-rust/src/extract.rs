@@ -1,20 +1,17 @@
 //! One file's bytes to its [`FileSummary`], with `syn`.
 
-use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
+use proc_macro2::{Span, TokenStream, TokenTree};
 use rustc_hash::FxHashSet;
 use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
-use syn::spanned::Spanned;
-
 use crate::body;
-use crate::safety::{Floors, Statement, Unsafe};
 use crate::summary::{
-    FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, Part,
-    PathKind, PathRef, RustPath, Scope, SyntaxKind, SyntaxSite, Use, UseKind, Visibility,
+    FileSummary, Item, ItemIx, ItemKind, Literal, LiteralKind, MAX_LITERAL, MethodCall, PathKind,
+    PathRef, RustPath, Scope, Use, UseKind, Visibility,
 };
-use crate::syntax::{line, rust_path, squash};
+use crate::syntax::{line, rust_path};
 
 /// Summarizes a file. Never fails: a file that isn't UTF-8 or doesn't parse is a summary
 /// with only an [`FileSummary::error`].
@@ -28,13 +25,11 @@ pub fn summarize(source: &[u8]) -> FileSummary {
     };
     match syn::parse_file(text) {
         Ok(file) => {
-            let mut extractor = Extractor::new(text);
+            let mut extractor = Extractor::new();
             extractor.visit_file(&file);
-            let unsafe_code = std::mem::take(&mut extractor.unsafe_code);
             let mut summary = extractor.summary;
             byte_columns(text, &mut summary.method_calls);
             summary.comments = crate::comments::comments(text);
-            crate::safety::leading_comments(&mut summary, text, &unsafe_code);
             summary.interface = Some(crate::resolve::interface(&summary));
             summary
         }
@@ -69,8 +64,7 @@ fn byte_columns(text: &str, calls: &mut [MethodCall]) {
     }
 }
 
-struct Extractor<'t> {
-    text: &'t str,
+struct Extractor {
     summary: FileSummary,
     /// The items being visited, innermost last.
     scopes: Vec<ItemIx>,
@@ -79,15 +73,6 @@ struct Extractor<'t> {
     locals: Vec<FxHashSet<String>>,
     /// How many macro calls deep the visit is: their literals aren't recorded.
     in_macro: u32,
-    /// The constructs being visited, innermost last: what one written in them is in.
-    open: Vec<u32>,
-    /// Each `unsafe` block and `unsafe impl`: the comments that lead it are its parts.
-    unsafe_code: Vec<Unsafe>,
-    /// The statement or item the expression being visited is part of, if any: the
-    /// comments above it also lead an `unsafe` block in it.
-    statement: Option<Statement>,
-    /// How far up the comments that lead the `unsafe` code being visited may be.
-    floors: Floors,
 }
 
 fn path_string(path: &syn::Path) -> String {
@@ -203,45 +188,13 @@ struct Declared<'a> {
     is_unsafe: bool,
 }
 
-impl<'t> Extractor<'t> {
-    fn new(text: &'t str) -> Self {
+impl Extractor {
+    fn new() -> Self {
         Self {
-            text,
             summary: FileSummary::default(),
             scopes: Vec::new(),
             locals: Vec::new(),
             in_macro: 0,
-            open: Vec::new(),
-            unsafe_code: Vec::new(),
-            statement: None,
-            floors: Floors::default(),
-        }
-    }
-
-    /// Visits what `visit` visits as part of `statement`, or of none.
-    fn in_statement(&mut self, statement: Option<Statement>, visit: impl FnOnce(&mut Self)) {
-        let outer = std::mem::replace(&mut self.statement, statement);
-        visit(self);
-        self.statement = outer;
-    }
-
-    /// Visits what `visit` visits under `floors`.
-    fn floored(&mut self, floors: Floors, visit: impl FnOnce(&mut Self)) {
-        let outer = std::mem::replace(&mut self.floors, floors);
-        visit(self);
-        self.floors = outer;
-    }
-
-    /// Visits the items of a module that starts at `starts`, or of a file.
-    fn module_items(&mut self, items: &[syn::Item], starts: Option<Span>) {
-        self.visit_items(items, Floors::module(starts));
-    }
-
-    /// Visits `items`, the first under `floors` and each other after the one before it.
-    fn visit_items(&mut self, items: &[syn::Item], mut floors: Floors) {
-        for item in items {
-            self.floored(floors, |this| this.visit_item(item));
-            floors = floors.after(item);
         }
     }
 
@@ -249,60 +202,6 @@ impl<'t> Extractor<'t> {
         self.scopes
             .last()
             .map_or(Scope::File, |&ix| Scope::Item(ix))
-    }
-
-    /// The construct `kind` written at `span`'s line, with its `parts`, in the innermost
-    /// one being visited; its index.
-    fn site(&mut self, kind: SyntaxKind, span: Span, parts: Vec<Part>) -> u32 {
-        let ix = u32::try_from(self.summary.syntax.len()).expect("fewer than 2^32 constructs");
-        self.summary.syntax.push(SyntaxSite {
-            scope: self.scope(),
-            kind,
-            line: line(span),
-            parts,
-            outer: self.open.last().copied(),
-        });
-        ix
-    }
-
-    /// Visits what `visit` visits inside the construct `site`.
-    fn within(&mut self, site: u32, visit: impl FnOnce(&mut Self)) {
-        self.open.push(site);
-        visit(self);
-        self.open.pop();
-    }
-
-    /// `node`, written as the part `role` of a construct: of the kind `kind`, holding
-    /// `children`.
-    fn part(&self, role: &str, kind: &str, node: &impl Spanned, children: usize) -> Part {
-        let span = node.span();
-        let one_line = span.start().line == span.end().line;
-        let text = if one_line {
-            self.text
-                .get(span.byte_range())
-                .map_or_else(String::new, squash)
-        } else {
-            String::new()
-        };
-        Part {
-            role: role.to_owned(),
-            node: kind.to_owned(),
-            text,
-            children: u32::try_from(children).unwrap_or(u32::MAX),
-        }
-    }
-
-    /// A pattern as the part `role`.
-    fn pattern(&self, role: &str, pat: &syn::Pat) -> Part {
-        let (kind, children) = pattern_kind(pat);
-        self.part(role, kind, pat, children)
-    }
-
-    /// Whether the innermost item being visited is a function.
-    fn in_function(&self) -> bool {
-        self.scopes
-            .last()
-            .is_some_and(|&ix| self.summary.items[ix as usize].kind == ItemKind::Function)
     }
 
     fn add_item(&mut self, declared: Declared<'_>, attrs: &[syn::Attribute]) -> ItemIx {
@@ -320,6 +219,7 @@ impl<'t> Extractor<'t> {
             scope: self.scope(),
             visibility: visibility(declared.visibility),
             line: line(declared.span),
+            byte_start: u32::try_from(declared.span.byte_range().start).unwrap_or(u32::MAX),
             attributes: attributes.paths,
             derives: attributes.derives,
             cfg_test: attributes.cfg_test,
@@ -339,14 +239,11 @@ impl<'t> Extractor<'t> {
 
     fn function(&mut self, ix: ItemIx, sig: &syn::Signature, body: Option<&syn::Block>) {
         self.summary.functions.push(body::function(ix, sig, body));
-        let floors = self.floors.within(sig.fn_token.span);
-        self.floored(floors, |this| {
-            this.inside(ix, locals(sig, body), |this| {
-                this.visit_signature(sig);
-                if let Some(body) = body {
-                    this.visit_block(body);
-                }
-            });
+        self.inside(ix, locals(sig, body), |this| {
+            this.visit_signature(sig);
+            if let Some(body) = body {
+                this.visit_block(body);
+            }
         });
     }
 
@@ -435,13 +332,6 @@ impl<'t> Extractor<'t> {
                 }
             }
             syn::UseTree::Glob(glob) => {
-                let path = Part {
-                    role: "path".to_owned(),
-                    node: "path".to_owned(),
-                    text: prefix.join("::"),
-                    children: u32::try_from(prefix.len()).unwrap_or(u32::MAX),
-                };
-                self.site(SyntaxKind::GlobUse, glob.star_token.span, vec![path]);
                 push(self, prefix.clone(), UseKind::Glob, glob.star_token.span);
             }
             syn::UseTree::Group(group) => {
@@ -537,19 +427,7 @@ fn declared<'a>(
     }
 }
 
-impl<'ast> Visit<'ast> for Extractor<'_> {
-    fn visit_file(&mut self, file: &'ast syn::File) {
-        for attr in &file.attrs {
-            self.visit_attribute(attr);
-        }
-        self.module_items(&file.items, None);
-    }
-
-    fn visit_block(&mut self, block: &'ast syn::Block) {
-        let floors = self.floors.block(block.brace_token.span.open());
-        self.floored(floors, |this| visit::visit_block(this, block));
-    }
-
+impl<'ast> Visit<'ast> for Extractor {
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
         let kind = if item.content.is_some() {
             ItemKind::InlineModule
@@ -559,7 +437,9 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
         let ix = self.add_item(declared(&item.ident, kind, &item.vis), &item.attrs);
         if let Some((_, items)) = &item.content {
             self.inside(ix, FxHashSet::default(), |this| {
-                this.module_items(items, Some(item.mod_token.span));
+                for sub in items {
+                    this.visit_item(sub);
+                }
             });
         }
     }
@@ -631,12 +511,9 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             for bound in &item.supertraits {
                 this.visit_type_param_bound(bound);
             }
-            let floors = this.floors.within(item.trait_token.span);
-            this.floored(floors, |this| {
-                for trait_item in &item.items {
-                    this.trait_item(trait_item, &item.vis);
-                }
-            });
+            for trait_item in &item.items {
+                this.trait_item(trait_item, &item.vis);
+            }
         });
     }
 
@@ -667,14 +544,6 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             is_unsafe: item.unsafety.is_some(),
         };
         let ix = self.add_item(declared, &item.attrs);
-        if let Some(token) = item.unsafety {
-            let of = self.part("of", "impl", &token, 0);
-            self.scopes.push(ix);
-            let site = self.site(SyntaxKind::Unsafe, token.span, vec![of]);
-            self.scopes.pop();
-            self.unsafe_code
-                .push(Unsafe::item(site, token.span, &item.attrs, self.floors));
-        }
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_generics(&item.generics);
             if let Some(path) = trait_path {
@@ -688,12 +557,9 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
                 }
                 None => this.visit_type(&item.self_ty),
             }
-            let floors = this.floors.within(item.impl_token.span);
-            this.floored(floors, |this| {
-                for impl_item in &item.items {
-                    this.impl_item(impl_item);
-                }
-            });
+            for impl_item in &item.items {
+                this.impl_item(impl_item);
+            }
         });
     }
 
@@ -713,10 +579,9 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             declared(&item.ident, ItemKind::Const, &item.vis),
             &item.attrs,
         );
-        let statement = Statement::of_item(&item.attrs, item.const_token.span);
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_type(&item.ty);
-            this.in_statement(Some(statement), |this| this.visit_expr(&item.expr));
+            this.visit_expr(&item.expr);
         });
     }
 
@@ -725,34 +590,26 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             declared(&item.ident, ItemKind::Static, &item.vis),
             &item.attrs,
         );
-        if let syn::StaticMutability::Mut(token) = &item.mutability {
-            self.inside(ix, FxHashSet::default(), |this| {
-                this.site(SyntaxKind::StaticMut, token.span, Vec::new());
-            });
-        }
-        let statement = Statement::of_item(&item.attrs, item.static_token.span);
         self.inside(ix, FxHashSet::default(), |this| {
             this.visit_type(&item.ty);
-            this.in_statement(Some(statement), |this| this.visit_expr(&item.expr));
+            this.visit_expr(&item.expr);
         });
     }
 
     fn visit_item_macro(&mut self, item: &'ast syn::ItemMacro) {
         match &item.ident {
             Some(name) => {
-                let ix = self.add_item(
+                self.add_item(
                     declared(name, ItemKind::Macro, &syn::Visibility::Inherited),
                     &item.attrs,
                 );
-                let floors = Floors::macro_rules(item.mac.path.span());
-                self.inside(ix, FxHashSet::default(), |this| {
-                    this.unsafe_in_transcribers(item.mac.tokens.clone(), floors);
-                });
             }
             None => {
                 if let Some(items) = written_as::<syn::Item>(&item.mac) {
                     self.record(&item.mac.path, PathKind::Macro);
-                    self.visit_items(&items, self.floors);
+                    for sub in &items {
+                        self.visit_item(sub);
+                    }
                 } else {
                     self.visit_macro(&item.mac);
                 }
@@ -761,9 +618,6 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
     }
 
     fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
-        if self.in_function() {
-            self.site(SyntaxKind::LocalUse, item.use_token.span, Vec::new());
-        }
         let vis = visibility(&item.vis);
         self.use_tree(
             &item.tree,
@@ -839,62 +693,14 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
     fn visit_expr_struct(&mut self, expr: &'ast syn::ExprStruct) {
         self.qualified(expr.qself.as_ref(), &expr.path, PathKind::Value);
         for field in &expr.fields {
-            // A field isn't an expression: clippy reads above what's in it, not above its
-            // statement.
-            self.in_statement(Statement::of_expr(&field.expr), |this| {
-                this.visit_expr(&field.expr);
-            });
+            self.visit_expr(&field.expr);
         }
         if let Some(rest) = &expr.rest {
-            let base = self.part("base", expr_kind(rest), &**rest, 0);
-            self.site(
-                SyntaxKind::StructBase,
-                expr.brace_token.span.open(),
-                vec![base],
-            );
             self.visit_expr(rest);
         }
     }
 
-    fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
-        let site = self.site(SyntaxKind::Match, expr.match_token.span, Vec::new());
-        self.within(site, |this| {
-            this.visit_expr(&expr.expr);
-            for arm in &expr.arms {
-                let mut parts = vec![this.pattern("pattern", &arm.pat)];
-                if let syn::Pat::Reference(reference) = &arm.pat {
-                    parts.push(this.pattern("deref", dereferenced(&reference.pat)));
-                }
-                if let Some((_, guard)) = &arm.guard {
-                    parts.push(this.part("guard", expr_kind(guard), &**guard, 0));
-                }
-                let mut literals = Vec::new();
-                literals_of(&arm.pat, &mut literals);
-                for literal in literals {
-                    parts.push(this.pattern("literal", literal));
-                }
-                let arm_site = this.site(SyntaxKind::MatchArm, arm.pat.span(), parts);
-                this.within(arm_site, |this| this.visit_arm(arm));
-            }
-        });
-    }
-
-    fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
-        if let Some(by_ref) = &pat.by_ref {
-            let binding = self.part("binding", "ident", pat, 0);
-            self.site(SyntaxKind::RefBinding, by_ref.span, vec![binding]);
-        }
-        visit::visit_pat_ident(self, pat);
-    }
-
     fn visit_pat_struct(&mut self, pat: &'ast syn::PatStruct) {
-        if let Some(rest) = &pat.rest {
-            self.site(
-                SyntaxKind::RestPattern,
-                rest.dot2_token.spans[0],
-                Vec::new(),
-            );
-        }
         self.qualified(pat.qself.as_ref(), &pat.path, PathKind::Value);
         for field in &pat.fields {
             self.visit_pat(&field.pat);
@@ -937,11 +743,7 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
 
     fn visit_expr_unsafe(&mut self, expr: &'ast syn::ExprUnsafe) {
         self.summary.unsafe_blocks.push(self.scope());
-        let of = self.part("of", "block", &expr.block, expr.block.stmts.len());
-        let site = self.site(SyntaxKind::Unsafe, expr.unsafe_token.span, vec![of]);
-        self.unsafe_code
-            .push(Unsafe::block(site, expr, self.statement, self.floors));
-        self.within(site, |this| visit::visit_expr_unsafe(this, expr));
+        visit::visit_expr_unsafe(self, expr);
     }
 
     fn visit_lit(&mut self, lit: &'ast syn::Lit) {
@@ -966,185 +768,13 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        let site = self.site(SyntaxKind::Macro, mac.bang_token.span, Vec::new());
         self.in_macro += 1;
-        self.within(site, |this| {
-            this.in_statement(None, |this| this.macro_arguments(mac));
-        });
+        self.macro_arguments(mac);
         self.in_macro -= 1;
-    }
-
-    fn visit_expr(&mut self, expr: &'ast syn::Expr) {
-        match expr {
-            syn::Expr::If(expr) => self.if_expr(expr),
-            syn::Expr::Block(expr) => self.block_expr(expr, None),
-            syn::Expr::Closure(expr) => self.closure(expr),
-            syn::Expr::Loop(expr) => self.opened(SyntaxKind::Loop, expr.loop_token.span, |this| {
-                visit::visit_expr_loop(this, expr);
-            }),
-            syn::Expr::While(expr) => {
-                self.opened(SyntaxKind::While, expr.while_token.span, |this| {
-                    visit::visit_expr_while(this, expr);
-                });
-            }
-            syn::Expr::ForLoop(expr) => self.opened(SyntaxKind::For, expr.for_token.span, |this| {
-                visit::visit_expr_for_loop(this, expr);
-            }),
-            syn::Expr::Async(expr) => {
-                self.opened(SyntaxKind::Async, expr.async_token.span, |this| {
-                    visit::visit_expr_async(this, expr);
-                });
-            }
-            expr => visit::visit_expr(self, expr),
-        }
-    }
-
-    fn visit_stmt(&mut self, stmt: &'ast syn::Stmt) {
-        let statement = match stmt {
-            syn::Stmt::Local(local) => Some(Statement::of_let(local)),
-            syn::Stmt::Expr(expr, _) => Statement::of_expr(expr),
-            syn::Stmt::Item(_) | syn::Stmt::Macro(_) => None,
-        };
-        self.in_statement(statement, |this| visit::visit_stmt(this, stmt));
-    }
-
-    fn visit_arm(&mut self, arm: &'ast syn::Arm) {
-        for attr in &arm.attrs {
-            self.visit_attribute(attr);
-        }
-        self.in_statement(None, |this| this.visit_pat(&arm.pat));
-        if let Some((_, guard)) = &arm.guard {
-            self.in_statement(Statement::of_expr(guard), |this| this.visit_expr(guard));
-        }
-        self.in_statement(Statement::of_expr(&arm.body), |this| {
-            this.body(&arm.body, SyntaxKind::MatchArm);
-        });
-    }
-
-    fn visit_expr_assign(&mut self, expr: &'ast syn::ExprAssign) {
-        let statement = Statement::of_assignment(expr);
-        self.in_statement(Some(statement), |this| visit::visit_expr_assign(this, expr));
-    }
-
-    fn visit_type(&mut self, ty: &'ast syn::Type) {
-        self.in_statement(None, |this| visit::visit_type(this, ty));
     }
 }
 
-impl Extractor<'_> {
-    /// Visits what `visit` visits inside a construct of `kind`, written at `span`.
-    fn opened(&mut self, kind: SyntaxKind, span: Span, visit: impl FnOnce(&mut Self)) {
-        let site = self.site(kind, span, Vec::new());
-        self.within(site, visit);
-    }
-
-    /// An `if`: its condition, then its branches, each a block.
-    fn if_expr(&mut self, expr: &syn::ExprIf) {
-        for attr in &expr.attrs {
-            self.visit_attribute(attr);
-        }
-        self.visit_expr(&expr.cond);
-        let then = expr.then_branch.brace_token.span.open();
-        self.opened(SyntaxKind::Block, then, |this| {
-            this.visit_block(&expr.then_branch);
-        });
-        if let Some((_, branch)) = &expr.else_branch {
-            self.visit_expr(branch);
-        }
-    }
-
-    /// A closure: its parameters and its body.
-    fn closure(&mut self, expr: &syn::ExprClosure) {
-        self.opened(SyntaxKind::Closure, expr.or1_token.span, |this| {
-            for attr in &expr.attrs {
-                this.visit_attribute(attr);
-            }
-            if let Some(lifetimes) = &expr.lifetimes {
-                this.visit_bound_lifetimes(lifetimes);
-            }
-            for input in &expr.inputs {
-                this.visit_pat(input);
-            }
-            this.visit_return_type(&expr.output);
-            this.body(&expr.body, SyntaxKind::Closure);
-        });
-    }
-
-    /// `body`, written as the body of a construct of kind `of`: a block there is that
-    /// construct's.
-    fn body(&mut self, body: &syn::Expr, of: SyntaxKind) {
-        match body {
-            syn::Expr::Block(block) => self.block_expr(block, Some(of)),
-            body => self.visit_expr(body),
-        }
-    }
-
-    /// The block `expr`, and what's written in it; the body of a construct of kind `of`,
-    /// if it's one.
-    fn block_expr(&mut self, expr: &syn::ExprBlock, of: Option<SyntaxKind>) {
-        let mut parts = Vec::new();
-        if let Some(label) = &expr.label {
-            parts.push(self.part("label", "label", &label.name, 0));
-        }
-        if let Some(of) = of {
-            parts.push(Part {
-                role: "body_of".to_owned(),
-                node: of.as_str().to_owned(),
-                text: String::new(),
-                children: 0,
-            });
-        }
-        let site = self.site(SyntaxKind::Block, expr.block.brace_token.span.open(), parts);
-        self.within(site, |this| visit::visit_expr_block(this, expr));
-    }
-
-    /// The `unsafe` code in what a `macro_rules!` written as `tokens` expands to: in each
-    /// group after a `=>`.
-    fn unsafe_in_transcribers(&mut self, tokens: TokenStream, floors: Floors) {
-        let trees: Vec<TokenTree> = tokens.into_iter().collect();
-        for (at, tree) in trees.iter().enumerate().skip(2) {
-            let arrow = matches!(
-                (&trees[at - 2], &trees[at - 1]),
-                (TokenTree::Punct(eq), TokenTree::Punct(gt)) if eq.as_char() == '=' && gt.as_char() == '>'
-            );
-            if let (true, TokenTree::Group(transcriber)) = (arrow, tree) {
-                self.unsafe_in_tokens(transcriber.stream(), floors);
-            }
-        }
-    }
-
-    /// Each `unsafe` block and `unsafe impl` written in `tokens`, which aren't parsed.
-    fn unsafe_in_tokens(&mut self, tokens: TokenStream, floors: Floors) {
-        let trees: Vec<TokenTree> = tokens.into_iter().collect();
-        for (at, tree) in trees.iter().enumerate() {
-            let brace = match (tree, trees.get(at + 1)) {
-                (TokenTree::Group(group), _) => {
-                    self.unsafe_in_tokens(group.stream(), floors);
-                    continue;
-                }
-                (TokenTree::Ident(token), Some(TokenTree::Group(block)))
-                    if token == "unsafe" && block.delimiter() == Delimiter::Brace =>
-                {
-                    Some(block)
-                }
-                (TokenTree::Ident(token), Some(TokenTree::Ident(next)))
-                    if token == "unsafe" && next == "impl" =>
-                {
-                    None
-                }
-                _ => continue,
-            };
-            let of = match brace {
-                Some(block) => self.part("of", "block", block, 0),
-                None => self.part("of", "impl", tree, 0),
-            };
-            let site = self.site(SyntaxKind::Unsafe, tree.span(), vec![of]);
-            let opens = brace.map(proc_macro2::Group::span_open);
-            self.unsafe_code
-                .push(Unsafe::in_tokens(site, tree.span(), opens, floors));
-        }
-    }
-
+impl Extractor {
     fn macro_arguments(&mut self, mac: &syn::Macro) {
         self.record(&mac.path, PathKind::Macro);
         let parsed =
@@ -1155,12 +785,8 @@ impl Extractor<'_> {
             }
         } else {
             self.scan_tokens(mac.tokens.clone());
-            self.unsafe_in_tokens(mac.tokens.clone(), self.floors);
         }
     }
-}
-
-impl Extractor<'_> {
     fn trait_item(&mut self, item: &syn::TraitItem, vis: &syn::Visibility) {
         match item {
             syn::TraitItem::Fn(function) => {
@@ -1174,11 +800,10 @@ impl Extractor<'_> {
                     declared(&constant.ident, ItemKind::Const, vis),
                     &constant.attrs,
                 );
-                let statement = Statement::of_item(&constant.attrs, constant.const_token.span);
                 self.inside(ix, FxHashSet::default(), |this| {
                     this.visit_type(&constant.ty);
                     if let Some((_, default)) = &constant.default {
-                        this.in_statement(Some(statement), |this| this.visit_expr(default));
+                        this.visit_expr(default);
                     }
                 });
             }
@@ -1220,10 +845,9 @@ impl Extractor<'_> {
                     declared(&constant.ident, ItemKind::Const, &constant.vis),
                     &constant.attrs,
                 );
-                let statement = Statement::of_item(&constant.attrs, constant.const_token.span);
                 self.inside(ix, FxHashSet::default(), |this| {
                     this.visit_type(&constant.ty);
-                    this.in_statement(Some(statement), |this| this.visit_expr(&constant.expr));
+                    this.visit_expr(&constant.expr);
                 });
             }
             syn::ImplItem::Type(ty) => {
@@ -1242,81 +866,6 @@ impl Extractor<'_> {
             }
             _ => {}
         }
-    }
-}
-
-/// Whether `pat` is, or holds, a literal: `"a"`, `1..=9`, `'a' | 'b'`, `(0, _)`.
-/// The literals `pat` holds, also inside a variant's fields (`Some(b'/')`,
-/// `Token { kind: '!', .. }`), a tuple's, a slice's, and an or-pattern's cases.
-fn literals_of<'p>(pat: &'p syn::Pat, found: &mut Vec<&'p syn::Pat>) {
-    match pat {
-        syn::Pat::Lit(_) | syn::Pat::Range(_) => found.push(pat),
-        syn::Pat::Or(or) => or.cases.iter().for_each(|p| literals_of(p, found)),
-        syn::Pat::Paren(paren) => literals_of(&paren.pat, found),
-        syn::Pat::Reference(reference) => literals_of(&reference.pat, found),
-        syn::Pat::Tuple(tuple) => tuple.elems.iter().for_each(|p| literals_of(p, found)),
-        syn::Pat::Slice(slice) => slice.elems.iter().for_each(|p| literals_of(p, found)),
-        syn::Pat::TupleStruct(tuple) => tuple.elems.iter().for_each(|p| literals_of(p, found)),
-        syn::Pat::Struct(fields) => fields
-            .fields
-            .iter()
-            .for_each(|field| literals_of(&field.pat, found)),
-        syn::Pat::Ident(ident) => {
-            if let Some((_, subpat)) = &ident.subpat {
-                literals_of(subpat, found);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// What a `&` pattern refers to, past every `&`.
-fn dereferenced(pat: &syn::Pat) -> &syn::Pat {
-    match pat {
-        syn::Pat::Reference(reference) => dereferenced(&reference.pat),
-        pat => pat,
-    }
-}
-
-/// A pattern's kind, and how many subpatterns it holds.
-fn pattern_kind(pat: &syn::Pat) -> (&'static str, usize) {
-    match pat {
-        syn::Pat::Wild(_) => ("wild", 0),
-        syn::Pat::Ident(ident) => ("ident", usize::from(ident.subpat.is_some())),
-        syn::Pat::Lit(_) => ("lit", 0),
-        syn::Pat::Range(_) => ("range", 0),
-        syn::Pat::Path(_) => ("path", 0),
-        syn::Pat::Tuple(tuple) => ("tuple", tuple.elems.len()),
-        syn::Pat::TupleStruct(tuple) => ("tuple_struct", tuple.elems.len()),
-        syn::Pat::Struct(fields) => ("struct", fields.fields.len()),
-        syn::Pat::Slice(slice) => ("slice", slice.elems.len()),
-        syn::Pat::Or(or) => ("or", or.cases.len()),
-        syn::Pat::Reference(_) => ("reference", 1),
-        syn::Pat::Paren(_) => ("paren", 1),
-        syn::Pat::Rest(_) => ("rest", 0),
-        syn::Pat::Macro(_) => ("macro", 0),
-        syn::Pat::Type(_) => ("type", 1),
-        syn::Pat::Const(_) => ("const", 0),
-        _ => ("other", 0),
-    }
-}
-
-/// An expression's kind: `call`, `path`, `method_call`.
-fn expr_kind(expr: &syn::Expr) -> &'static str {
-    match expr {
-        syn::Expr::Call(_) => "call",
-        syn::Expr::MethodCall(_) => "method_call",
-        syn::Expr::Path(_) => "path",
-        syn::Expr::Field(_) => "field",
-        syn::Expr::Struct(_) => "struct",
-        syn::Expr::Macro(_) => "macro",
-        syn::Expr::Lit(_) => "lit",
-        syn::Expr::Binary(_) => "binary",
-        syn::Expr::Unary(_) => "unary",
-        syn::Expr::Reference(_) => "reference",
-        syn::Expr::Paren(_) => "paren",
-        syn::Expr::Let(_) => "let",
-        _ => "other",
     }
 }
 
@@ -1361,109 +910,6 @@ mod tests {
         assert!(s.items[4].cfg_test);
         assert_eq!(s.items[1].visibility, Visibility::Public);
         assert_eq!(s.items[4].line, 3);
-    }
-
-    /// Each construct as `kind@line role=node:text/children ... in <outer>`.
-    fn syntax(source: &str) -> Vec<String> {
-        summary(source)
-            .syntax
-            .iter()
-            .map(|site| {
-                let parts: Vec<String> = site
-                    .parts
-                    .iter()
-                    .map(|p| format!(" {}={}:{}/{}", p.role, p.node, p.text, p.children))
-                    .collect();
-                let outer = site.outer.map_or_else(String::new, |o| format!(" in {o}"));
-                format!(
-                    "{}@{}{}{outer}",
-                    site.kind.as_str(),
-                    site.line,
-                    parts.concat()
-                )
-            })
-            .collect()
-    }
-
-    #[test]
-    fn a_match_arm_has_its_pattern_guard_and_literals_in_its_match() {
-        let found = syntax(
-            "fn f(o: Ordering, n: u8) {\n\
-             match o { Ordering::Less => {}, _ => {} }\n\
-             match n { 0 | 1 if n > 0 => {}, other => {} }\n\
-             match &[n][..] { &[a] => {}, ref all => {} }\n\
-             match o { Some(b'/') => {}, Greater => {} }\n\
-             }",
-        );
-        assert_eq!(
-            found,
-            [
-                "match@2",
-                "match_arm@2 pattern=path:Ordering::Less/0 in 0",
-                // An arm's block, as each arm's here, is its body.
-                "block@2 body_of=match_arm:/0 in 1",
-                "match_arm@2 pattern=wild:_/0 in 0",
-                "block@2 body_of=match_arm:/0 in 3",
-                "match@3",
-                "match_arm@3 pattern=or:0 | 1/2 guard=binary:n > 0/0 literal=lit:0/0 literal=lit:1/0 in 5",
-                "block@3 body_of=match_arm:/0 in 6",
-                "match_arm@3 pattern=ident:other/0 in 5",
-                "block@3 body_of=match_arm:/0 in 8",
-                "match@4",
-                "match_arm@4 pattern=reference:&[a]/1 deref=slice:[a]/1 in 10",
-                "block@4 body_of=match_arm:/0 in 11",
-                "match_arm@4 pattern=ident:ref all/0 in 10",
-                "ref_binding@4 binding=ident:ref all/0 in 13",
-                "block@4 body_of=match_arm:/0 in 13",
-                "match@5",
-                "match_arm@5 pattern=tuple_struct:Some(b'/')/1 literal=lit:b'/'/0 in 16",
-                "block@5 body_of=match_arm:/0 in 17",
-                "match_arm@5 pattern=ident:Greater/0 in 16",
-                "block@5 body_of=match_arm:/0 in 19",
-            ]
-        );
-    }
-
-    #[test]
-    fn unsafe_has_the_comments_right_above_its_line_and_opening_it() {
-        let found = syntax(
-            "fn f() {\n\
-             // SAFETY: the pointer is\n\
-             // valid for the call.\n\
-             let a = unsafe { g() };\n\
-             // Something else.\n\
-             \n\
-             let b = unsafe { g() };\n\
-             let c = unsafe { g() }; // SAFETY: as above.\n\
-             let d = unsafe {\n\
-             // SAFETY: as above.\n\
-             g()\n\
-             };\n\
-             }",
-        );
-        assert_eq!(
-            found,
-            [
-                "unsafe@4 of=block:{ g() }/1 comment=comment:valid for the call./0 comment=comment:SAFETY: the pointer is/0",
-                "unsafe@7 of=block:{ g() }/1 comment=comment:Something else./0",
-                "unsafe@8 of=block:{ g() }/1",
-                "unsafe@9 of=block:/1 trailing=comment:SAFETY: as above./0 opening=comment:SAFETY: as above./0",
-            ]
-        );
-    }
-
-    #[test]
-    fn a_glob_use_has_its_path() {
-        let found = syntax("use a::*;\nuse rayon::prelude::*;\nuse b::{c::*, prelude::*};");
-        assert_eq!(
-            found,
-            [
-                "glob_use@1 path=path:a/1",
-                "glob_use@2 path=path:rayon::prelude/2",
-                "glob_use@3 path=path:b::c/2",
-                "glob_use@3 path=path:b::prelude/2",
-            ]
-        );
     }
 
     #[test]

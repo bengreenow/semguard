@@ -3,4 +3,6 @@
 % Every access is `unsafe` and a data race waits on the second thread. desloppify:
 % "Mutable static item". microsoft/rust-guidelines M-AVOID-STATICS. awesome-copilot:
 % "Don't rely on global mutable state".
-rust:syntax(_, _, static_mut, File, Line)
+found(File, Line) :- rust:file(File), rust:node(I, "ItemStatic", _, _, _),
+  rust:parent(M, I, mut, _), rust:node(M, "Token", Line, _, _).
+found(File, Line)

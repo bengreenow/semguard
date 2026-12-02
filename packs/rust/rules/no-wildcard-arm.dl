@@ -7,13 +7,22 @@
 % it: a lowercase name, not a unit variant or a constant. A match on literals (`0`,
 % `"a"`, `Some(b'/')`) needs its `_`, and so does a tuple's or a slice's, whose `_` is
 % of combinations or lengths, not of one enum's variants.
-arm(A, M) :- rust:syntax(A, _, match_arm, _, _), rust:syntax_in(A, M).
-needs_rest(M) :- arm(A, M), rust:syntax_part(A, literal, _, _, _).
-needs_rest(M) :- arm(A, M), rust:syntax_part(A, pattern, Kind, _, _), combination(Kind).
-needs_rest(M) :- arm(A, M), rust:syntax_part(A, deref, Kind, _, _), combination(Kind).
-combination(tuple). combination(slice).
-catch_all(A) :- rust:syntax_part(A, pattern, wild, _, _).
-catch_all(A) :- rust:syntax_part(A, pattern, ident, Binding, 0), matchesRegex(Binding, "^(mut )?[a-z_][A-Za-z0-9_]*$").
-guarded(A) :- rust:syntax_part(A, guard, _, _, _).
-found(S, File, Line) :- rust:syntax(A, S, match_arm, File, Line), arm(A, M), catch_all(A), !guarded(A), !needs_rest(M), !rust_test_code(S).
+arm(A, M) :- rust:node(M, "ExprMatch", _, _, _), rust:parent(A, M, arm, _), rust:node(A, "Arm", _, _, _).
+arm_pat(A, P) :- rust:node(A, "Arm", _, _, _), rust:parent(P, A, pat, _).
+pat_desc(A, P) :- arm_pat(A, P).
+pat_desc(A, C) :- pat_desc(A, P), !rust:node(P, "PatConst", _, _, _), rust:parent(C, P, _, _).
+lit_pat("PatLit").
+lit_pat("PatRange").
+needs_rest(M) :- arm(A, M), pat_desc(A, L), rust:node(L, K, _, _, _), lit_pat(K).
+arm_deref(A, P) :- arm_pat(A, P).
+arm_deref(A, C) :- arm_deref(A, P), rust:node(P, "PatReference", _, _, _), rust:parent(C, P, pat, _).
+combination("PatTuple").
+combination("PatSlice").
+needs_rest(M) :- arm(A, M), arm_deref(A, P), rust:node(P, K, _, _, _), combination(K).
+catch_all(A) :- arm_pat(A, P), rust:node(P, "PatWild", _, _, _).
+catch_all(A) :- arm_pat(A, P), rust:node(P, "PatIdent", _, _, 0), !rust:parent(_, P, by_ref, _),
+  rust:text(P, Binding), matchesRegex(Binding, "^[a-z_][A-Za-z0-9_]*$").
+guarded(A) :- rust:node(A, "Arm", _, _, _), rust:parent(_, A, guard, _).
+found(S, File, Line) :- rust:file(File), rust:node(A, "Arm", Line, _, _),
+  arm(A, M), catch_all(A), !guarded(A), !needs_rest(M), rust_scope(A, S), !rust_test_code(S).
 found(S, File, Line)

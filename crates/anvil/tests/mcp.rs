@@ -147,11 +147,11 @@ fn relations_say_each_ones_arguments_scope_and_kinds() {
     let (swift, failed) = run(
         tmp.path(),
         "const r = anvil.relations().find((r) => r.name === 'swift:node');\n\
-         const rs = anvil.relations().find((r) => r.name === 'rust:syntax');\n\
-         return [r.syntax, rs.kinds.includes('unsafe'), anvil.relations().find((r) => r.name === 'ref').syntax].join()",
+         const rs = anvil.relations().find((r) => r.name === 'rust:node');\n\
+         return [r.syntax, rs.syntax, anvil.relations().find((r) => r.name === 'ref').syntax].join()",
     );
     assert!(!failed, "{swift}");
-    assert_eq!(swift, "swift,true,\n");
+    assert_eq!(swift, "swift,rust,\n");
 }
 
 #[test]

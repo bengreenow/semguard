@@ -105,6 +105,7 @@ pub fn interface(summary: &FileSummary) -> Digest {
         .iter()
         .map(|item| Item {
             line: 0,
+            byte_start: 0,
             ..item.clone()
         })
         .collect();

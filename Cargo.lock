@@ -218,6 +218,7 @@ version = "0.1.0"
 dependencies = [
  "anvil-cache",
  "anvil-graph",
+ "datafox",
  "glob",
  "postcard",
  "proc-macro2",

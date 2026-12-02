@@ -692,9 +692,14 @@ impl Project {
                 // Nothing is kept: a query's answers aren't the project's.
                 let mut answers = Vec::new();
                 for source in rust.file_sources() {
-                    let facts = source.facts();
-                    for found in checks.check(&facts)? {
-                        answers.extend(found.into_iter().map(|answer| answer.bindings));
+                    let found = match source.numbered(&self.root, inputs) {
+                        Some((numbered, definitions)) => {
+                            checks.check_numbered(numbered, source.name(), definitions)?
+                        }
+                        None => checks.check(&source.facts())?,
+                    };
+                    for rows in found {
+                        answers.extend(rows.into_iter().map(|answer| answer.bindings));
                     }
                 }
                 answers
@@ -777,12 +782,11 @@ impl Project {
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("rs"));
         if rust {
-            let text = inputs.read(&full).map_err(|source| Error::Read {
+            let text = inputs.read_to_string(&full).map_err(|source| Error::Read {
                 path: full.clone(),
                 source,
             })?;
-            let summary = anvil_lang_rust::extract::summarize(&text);
-            return Ok(anvil_lang_rust::syntax_facts(path, &summary));
+            return Ok(anvil_lang_rust::syntax_facts(path, &text));
         }
         let extraction = Extraction {
             syntax: Syntax::Wanted,

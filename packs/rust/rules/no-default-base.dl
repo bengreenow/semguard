@@ -2,6 +2,8 @@
 %
 % qdrant: "Don't fill structs with `..Default::default()`. Set every field so new fields
 % don't get defaults silently." Off by default: one project's taste.
-found(S, File, Line) :- rust:syntax(B, S, struct_base, File, Line), rust:syntax_part(B, base, call, Base, _),
-  matchesRegex(Base, "(^|::)default[(][)]$"), !rust_test_code(S).
+found(S, File, Line) :- rust:file(File), rust:node(E, "ExprStruct", Line, _, _),
+  rust:parent(C, E, rest, _), rust:node(C, "ExprCall", _, _, 0),
+  rust:parent(F, C, func, _), rust:node(F, "ExprPath", _, _, _), rust:text(F, Path),
+  matchesRegex(Path, "(^|::)default$"), rust_scope(E, S), !rust_test_code(S).
 found(S, File, Line)

@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 15;
+pub const VERSION: u32 = 16;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,8 +26,6 @@ pub struct FileSummary {
     /// Literals written in code, outside macro calls; strings only up to
     /// [`MAX_LITERAL`] characters.
     pub literals: Vec<Literal>,
-    /// How some code is written, where rules about style ask (`rust:syntax`).
-    pub syntax: Vec<SyntaxSite>,
     /// Every comment, in order.
     pub comments: Vec<Comment>,
     /// Why the file couldn't be parsed, if it couldn't.
@@ -57,6 +55,9 @@ pub struct Item {
     pub scope: Scope,
     pub visibility: Visibility,
     pub line: u32,
+    /// Byte offset of this item's name (or `impl` keyword) in the file, for linking
+    /// `rust:decl_node` during ephemeral AST emission.
+    pub byte_start: u32,
     /// Its attributes' paths (`test`, `cfg`, `tokio::test`).
     pub attributes: Vec<String>,
     /// What it derives, as written (`Debug`, `serde::Serialize`).
@@ -264,118 +265,6 @@ impl LiteralKind {
             Self::Str => "str",
             Self::Int => "int",
             Self::Float => "float",
-        }
-    }
-}
-
-/// A construct of Rust, as `rust:syntax` has it: what's written, never a verdict on it
-/// (RFD0018). A `match_arm` with its pattern, not a "wildcard arm".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SyntaxSite {
-    pub scope: Scope,
-    pub kind: SyntaxKind,
-    pub line: u32,
-    pub parts: Vec<Part>,
-    /// The innermost construct it's written in, by its index in [`FileSummary::syntax`]:
-    /// a `match_arm`'s `match`.
-    pub outer: Option<u32>,
-}
-
-/// A part of a construct, as written: a `match_arm`'s `pattern` or `guard`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Part {
-    /// What it is of its construct: `pattern`, `guard`, `comment`.
-    pub role: String,
-    /// Its kind of node: `wild`, `ident`, `tuple_struct`, `call`.
-    pub node: String,
-    /// Its text, with its runs of whitespace one space, if it's written on one line;
-    /// empty if it spans lines.
-    pub text: String,
-    /// How many nodes it holds: a pattern's subpatterns, a block's statements.
-    pub children: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SyntaxKind {
-    /// A `match`; its arms are `match_arm`s in it.
-    Match,
-    /// A `match` arm: its `pattern` (and `deref`, what a `&` pattern refers to), its
-    /// `guard`, and each `literal` its pattern holds (`Some(b'/')`).
-    MatchArm,
-    /// A `use` inside a function.
-    LocalUse,
-    /// A `use` of every name in its `path`: `use a::*`.
-    GlobUse,
-    /// A struct expression filled from its `base`: `S { a, ..base }`.
-    StructBase,
-    /// A `ref` or `ref mut` binding, by its `binding`.
-    RefBinding,
-    /// A struct pattern that ignores the rest of the fields: `S { a, .. }`.
-    RestPattern,
-    /// A `static mut`.
-    StaticMut,
-    /// An `unsafe` block or `unsafe impl` (`of`), with each line of `comment` on its
-    /// line and in the comments right above it.
-    Unsafe,
-    /// A block written as an expression (`{ … }`, `'a: { … }`, an `else`'s) or as an
-    /// `if`'s branch: its `label`, and, when it's a match arm's or a closure's body,
-    /// `body_of` that kind of construct.
-    Block,
-    /// A `loop`.
-    Loop,
-    /// A `while` loop: its condition is in it.
-    While,
-    /// A `for` loop: its pattern and what it iterates are in it.
-    For,
-    /// A closure: its parameters are in it.
-    Closure,
-    /// An `async` block.
-    Async,
-    /// A macro call: the code its arguments are written as, where they parse as
-    /// expressions, is in it.
-    Macro,
-}
-
-impl SyntaxKind {
-    /// Every kind.
-    pub const ALL: [Self; 16] = [
-        Self::Match,
-        Self::MatchArm,
-        Self::LocalUse,
-        Self::GlobUse,
-        Self::StructBase,
-        Self::RefBinding,
-        Self::RestPattern,
-        Self::StaticMut,
-        Self::Unsafe,
-        Self::Block,
-        Self::Loop,
-        Self::While,
-        Self::For,
-        Self::Closure,
-        Self::Async,
-        Self::Macro,
-    ];
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Match => "match",
-            Self::MatchArm => "match_arm",
-            Self::LocalUse => "local_use",
-            Self::GlobUse => "glob_use",
-            Self::StructBase => "struct_base",
-            Self::RefBinding => "ref_binding",
-            Self::RestPattern => "rest_pattern",
-            Self::StaticMut => "static_mut",
-            Self::Unsafe => "unsafe",
-            Self::Block => "block",
-            Self::Loop => "loop",
-            Self::While => "while",
-            Self::For => "for",
-            Self::Closure => "closure",
-            Self::Async => "async",
-            Self::Macro => "macro",
         }
     }
 }

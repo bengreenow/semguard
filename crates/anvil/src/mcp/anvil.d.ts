@@ -85,7 +85,7 @@ interface Pack {
 }
 
 interface Relation {
-  /** `ref`, `rust:syntax`. Core relations have no prefix. */
+  /** `ref`, `rust:node`. Core relations have no prefix. */
   name: string;
   /** Its arguments' names: `["From", "To", "Kind", "File", "Line"]`. */
   args: string[];

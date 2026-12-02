@@ -2,4 +2,6 @@
 %
 % ruff: "Rust imports should always go at the top of the file, never locally in
 % functions." reth: "NEVER put imports inside functions".
-rust:syntax(_, S, local_use, File, Line), !rust_test_code(S)
+found(S, File, Line) :- rust:file(File), rust:node(U, "ItemUse", Line, _, _),
+  rust_scope(U, S), symbol(S, function, _), !rust_test_code(S).
+found(S, File, Line)

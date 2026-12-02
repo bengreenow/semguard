@@ -30,11 +30,8 @@ pub fn relations() -> Vec<Documented> {
 }
 
 /// The kinds of the `*:syntax` relation `relation`; empty for any other.
-fn kinds(relation: &str) -> Vec<&'static str> {
-    match relation {
-        "rust:syntax" => anvil_lang_rust::syntax_kinds(),
-        _ => Vec::new(),
-    }
+fn kinds(_relation: &str) -> Vec<&'static str> {
+    Vec::new()
 }
 
 #[cfg(test)]
