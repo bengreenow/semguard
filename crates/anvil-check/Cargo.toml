@@ -24,8 +24,6 @@ anvil-lang-rust.workspace = true
 anvil-lang-swift.workspace = true
 anvil-lang-ts.workspace = true
 anvil-scip.workspace = true
-anvil-store.workspace = true
-async-trait.workspace = true
 datafox.workspace = true
 globset.workspace = true
 postcard.workspace = true
@@ -34,7 +32,6 @@ rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
 toml.workspace = true
 
 [build-dependencies]

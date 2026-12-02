@@ -1,42 +1,41 @@
-//! TypeScript's facts (RFD0004): in memory for a check without a cache; else kept in the
-//! project's fact database and brought up to date with the tree by extracting only the
-//! files that changed. The project is read through [`Inputs`], so `anvil server` sees a
-//! TypeScript file change as it sees a Rust one.
+//! TypeScript and JavaScript facts (RFD0024): cached per file in [`FileCache`] (in
+//! server memory and on disk), brought up to date by extracting only changed files and
+//! files whose imports moved, and evaluated in memory alongside every other language.
 //!
-//! Files are checked by the rules that read one file at a time as they're extracted
-//! (RFD0005): what those find is kept by the database, beside the file's facts, and its
-//! syntax isn't.
+//! Per-file syntax rules run during extraction and cache their answers beside each file's
+//! big facts; syntax facts themselves are dropped immediately and never stored on disk.
+
+mod stored;
 
 use std::path::Path;
+use std::sync::{Arc, OnceLock};
 
-use anvil_cache::{Digest, Inputs, Observation, Stat};
+use anvil_cache::{Digest, FileCache, Inputs, Observation, Stat};
 use anvil_graph::{FactSet, FactValue};
 use anvil_lang_rust::FileStats;
 use anvil_lang_ts::{Dep, Extraction, Imports, Walk};
-use anvil_store::{FactDb, SourceRecord, StoreError, Writer};
-
-use crate::evaluate::EvalError;
-use crate::files::{self, Answer, Checked, FileChecks};
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// The source of the directories files are in.
-const DIRECTORIES: &str = ":directories";
-/// The source of the cycles among lifted edges.
-const CYCLES: &str = ":cycles";
+use crate::evaluate::EvalError;
+use crate::files::{self, Answer, Checked, FileChecks};
+use stored::{KeptAnswers, KeptSource, KeptStamp, StoredFacts, TsState, filled_cell};
+
+/// Key under which a worktree's TypeScript state is kept in [`FileCache`].
+const STATE: &str = "ts-state";
 
 /// Paths from the project root that `files.exclude` excludes.
 pub type Excluded<'a> = &'a (dyn Fn(&str) -> bool + Sync);
 
-/// The project's TypeScript facts, extracted now, and what `checks` found in its files.
+/// The project's TypeScript facts (big facts only), file stats, and per-file rule answers.
 pub struct Extracted {
     pub facts: FactSet,
     pub files: FileStats,
     pub checked: Checked,
 }
 
-/// Every TypeScript fact of the tree at `root` but their syntax, extracted in parallel,
-/// each file checked by `checks`.
+/// Every TypeScript fact of the tree at `root` except syntax, extracted from scratch in
+/// parallel, with each file checked by `checks`.
 ///
 /// # Errors
 /// If a rule can't be evaluated.
@@ -66,7 +65,7 @@ pub fn in_memory(
         checked.add(checks, found);
     }
     checked.took = checks.took();
-    let deps = deps(facts.get("dep"));
+    let deps = deps_of(facts.get("dep"));
     facts.extend(anvil_lang_ts::directories(
         walk.sources.iter().map(String::as_str),
     ));
@@ -113,15 +112,52 @@ pub fn check_files(
     Ok(checked)
 }
 
-/// Extracts the file at `path` and checks it: its facts but their syntax, and what each of
-/// `checks`' rules found in it.
+/// Brings the cached TypeScript state up to date with `root` using `cache`, returning the
+/// assembled big facts, file stats, and per-file rule answers.
+///
+/// # Errors
+/// If a per-file rule fails to evaluate.
+pub fn sync(
+    cache: &FileCache,
+    root: &Path,
+    excluded: Excluded<'_>,
+    checks: &FileChecks<'_>,
+    inputs: &Inputs,
+) -> Result<Extracted, EvalError> {
+    let walk = anvil_lang_ts::walk(root, excluded, inputs);
+    let prev: Arc<TsState> = cache.kept(STATE).unwrap_or_default();
+    let mut plan = look_all(root, &walk, &prev, inputs);
+    let imports = Imports::new(root);
+    if !prev.sources.is_empty() && plan.moves_imports(&prev) {
+        let moved = moved_imports(&prev, &imports, &plan);
+        let reread: Vec<Changed> = moved
+            .par_iter()
+            .filter_map(|path| match look_entry(root, path, None, inputs) {
+                Seen::Changed(changed) => Some(changed),
+                _ => None,
+            })
+            .collect();
+        plan.extract_again(reread);
+    }
+    if !checks.is_empty() {
+        plan.find_unchecked(root, &prev, checks, inputs);
+    }
+    let next = apply_plan(&prev, &walk, &plan, &imports, checks)?;
+    if next.dirty {
+        cache.keep(STATE, next.state.clone());
+    }
+    Ok(assemble(&next.state, &walk, plan.files, checks))
+}
+
+type Done = Result<(FactSet, Vec<Vec<Answer>>), EvalError>;
+
 fn extract_checked(
     imports: &Imports,
     extraction: Extraction,
     checks: &FileChecks<'_>,
     path: &str,
     text: &str,
-) -> Result<(FactSet, Vec<Vec<Answer>>), EvalError> {
+) -> Done {
     let mut facts = anvil_lang_ts::extract(imports, extraction, path, text);
     let found = if checks.is_empty() {
         Vec::new()
@@ -132,97 +168,45 @@ fn extract_checked(
     Ok((facts, found))
 }
 
-/// What bringing the database up to date found, and what the files' checks found.
-pub struct Synced {
-    pub files: FileStats,
-    pub checked: Checked,
-}
-
-/// A file to extract: new, changed, or with an import that now leads elsewhere.
 struct Changed {
     path: String,
-    digest: Digest,
-    stamp: Vec<u8>,
+    stamp: KeptStamp,
     text: String,
 }
 
-/// What a file of the tree is, next to what the database has of it.
+struct Touched {
+    path: String,
+    observation: Observation,
+}
+
 enum Seen {
-    /// Its stamp holds: its facts are current, unread.
     Unchanged,
-    /// Its content is what its facts were extracted from; it was touched.
-    Touched {
-        stamp: Vec<u8>,
-    },
+    Touched { observation: Observation },
     Changed(Changed),
-    /// It went away while being looked at.
     Gone,
 }
 
-/// What to write to bring the database up to date.
 #[derive(Default)]
 struct Plan {
     files: FileStats,
     changed: Vec<Changed>,
-    /// Files whose facts are current, which a rule that reads one file at a time hasn't
-    /// checked: to check, not to write again.
     unchecked: Vec<Changed>,
-    touched: Vec<(String, Vec<u8>)>,
-    removed: Vec<String>,
+    touched: Vec<Touched>,
+    removed_sources: Vec<String>,
+    config_changed: bool,
+    next_configs: FxHashMap<String, KeptStamp>,
 }
 
 impl Plan {
-    /// Whether an unchanged file's import may now lead elsewhere: a file was added or
-    /// removed, or a configuration changed.
-    fn moves_imports(&self, known: &FxHashMap<String, SourceRecord>) -> bool {
-        let added = self.changed.iter().any(|c| !known.contains_key(&c.path));
-        let config = self
+    fn moves_imports(&self, prev: &TsState) -> bool {
+        let added = self
             .changed
             .iter()
-            .map(|c| c.path.as_str())
-            .chain(self.removed.iter().map(String::as_str))
-            .any(|path| anvil_lang_ts::is_config(Path::new(path)));
-        added || config || !self.removed.is_empty()
+            .any(|file| !prev.sources.contains_key(&file.path));
+        added || !self.removed_sources.is_empty() || self.config_changed
     }
 
-    /// Finds the files one of `checks`' rules hasn't checked; a file that changed since it
-    /// was looked at is extracted again.
-    fn find_unchecked(
-        &mut self,
-        db: &FactDb,
-        root: &Path,
-        known: &FxHashMap<String, SourceRecord>,
-        checks: &FileChecks<'_>,
-        inputs: &Inputs,
-    ) -> Result<(), StoreError> {
-        let extracting: FxHashSet<&str> = self.changed.iter().map(|c| c.path.as_str()).collect();
-        let lacking: Vec<String> = db
-            .lacking(checks.keys())?
-            .into_iter()
-            .filter(|path| anvil_lang_ts::is_source(Path::new(path)))
-            .filter(|path| !extracting.contains(path.as_str()))
-            .collect();
-        let seen: Vec<Seen> = lacking
-            .par_iter()
-            .map(|path| look(root, path, None, inputs))
-            .collect();
-        let mut changed = Vec::new();
-        for seen in seen {
-            let Seen::Changed(file) = seen else {
-                continue;
-            };
-            match known.get(&file.path) {
-                Some(known) if known.digest == file.digest.as_ref() => self.unchecked.push(file),
-                _ => changed.push(file),
-            }
-        }
-        self.extract_again(changed.into_iter());
-        Ok(())
-    }
-
-    /// Takes `moved`, sources looked at as unchanged or touched whose imports now resolve
-    /// elsewhere, to extract again: counted as computed, not where they were counted first.
-    fn extract_again(&mut self, moved: impl Iterator<Item = Changed>) {
+    fn extract_again(&mut self, moved: Vec<Changed>) {
         let start = self.changed.len();
         self.changed.extend(moved);
         let again: FxHashSet<&str> = self.changed[start..]
@@ -231,348 +215,384 @@ impl Plan {
             .collect();
         let before = self.touched.len();
         self.touched
-            .retain(|(path, _)| !again.contains(path.as_str()));
+            .retain(|entry| !again.contains(entry.path.as_str()));
         let were_touched = before - self.touched.len();
         self.files.by_content -= were_touched;
         self.files.by_stat -= again.len() - were_touched;
         self.files.computed += again.len();
     }
-}
 
-/// The `meta` key of what the database's files were extracted with: the digest of
-/// their extraction's key.
-const EXTRACTED: &str = "extracted";
-
-/// The `meta` key of the keys the database's files were last checked under: the digest
-/// of them. When the rules change, what was kept under others is forgotten.
-const CHECKED: &str = "checked";
-
-/// Brings the database up to date with the tree at `root`: extracts the sources that
-/// changed, forgets the ones that went away, extracts again those whose imports now
-/// resolve elsewhere, then derives directories and cycles. Files extracted by another
-/// version of the extractor are extracted again, into an empty database, as the
-/// relations' columns may be others. Every
-/// file extracted is checked by `checks`, and so is every file one of their rules hasn't
-/// checked yet; what they find is kept with the file's facts. One transaction: a check
-/// sees the facts before it or after it.
-///
-/// # Errors
-/// If the database can't be read or written, or a rule can't be evaluated.
-pub fn sync(
-    db: &FactDb,
-    root: &Path,
-    excluded: Excluded<'_>,
-    checks: &FileChecks<'_>,
-    inputs: &Inputs,
-) -> Result<Synced, SyncError> {
-    let walk = anvil_lang_ts::walk(root, excluded, inputs);
-    let extraction = checks.extraction();
-    let extracted = Digest::of_bytes(anvil_lang_ts::extractor_key().as_bytes()).to_string();
-    let again = db.meta(EXTRACTED)?.unwrap_or_default() != extracted;
-    let known: FxHashMap<String, SourceRecord> = if again {
-        FxHashMap::default()
-    } else {
-        db.sources()?
-            .into_iter()
-            .map(|record| (record.path.clone(), record))
-            .collect()
-    };
-    let mut plan = look_all(root, &walk, &known, inputs);
-    let imports = Imports::new(root);
-    // Extracted again, every file's imports are resolved as they are now.
-    if !again && plan.moves_imports(&known) {
-        let moved = moved_imports(db, &imports, &plan)?;
-        plan.extract_again(
-            moved
-                .iter()
-                .filter_map(|path| match look(root, path, None, inputs) {
-                    Seen::Changed(changed) => Some(changed),
-                    _ => None,
-                }),
-        );
-    }
-    if !again && !checks.is_empty() {
-        plan.find_unchecked(db, root, &known, checks, inputs)?;
-    }
-    let mut failed = None;
-    let work = Work {
-        imports: &imports,
-        extraction,
-        checks,
-        walk: &walk,
-        again,
-        extracted: &extracted,
-    };
-    let written = db.write(|w| write_plan(w, &work, &plan, &known, &mut failed));
-    if let Some(err) = failed {
-        return Err(err.into());
-    }
-    written?;
-    Ok(Synced {
-        files: plan.files,
-        checked: read_checked(db, checks)?,
-    })
-}
-
-/// Why the database couldn't be brought up to date.
-#[derive(Debug, thiserror::Error)]
-pub enum SyncError {
-    #[error(transparent)]
-    Store(#[from] StoreError),
-    /// A rule failed on a file: nothing was written.
-    #[error(transparent)]
-    Rule(#[from] EvalError),
-}
-
-/// What writing a plan extracts and checks files with.
-struct Work<'a> {
-    imports: &'a Imports,
-    extraction: Extraction,
-    checks: &'a FileChecks<'a>,
-    walk: &'a Walk,
-    /// Whether every file is extracted again, into an empty database.
-    again: bool,
-    /// The digest of the extraction's key.
-    extracted: &'a str,
-}
-
-/// Writes `plan`: if a rule fails on a file, it's in `failed`, and the change is abandoned.
-fn write_plan(
-    w: &mut Writer<'_>,
-    work: &Work<'_>,
-    plan: &Plan,
-    known: &FxHashMap<String, SourceRecord>,
-    failed: &mut Option<EvalError>,
-) -> Result<(), StoreError> {
-    if work.again {
-        w.clear()?;
-    }
-    let keys = work.checks.keys();
-    let checked = Digest::of_parts(keys.iter().map(String::as_bytes)).to_string();
-    if work.again || w.meta(CHECKED)?.unwrap_or_default() != checked {
-        w.forget_kept_but(keys)?;
-        w.set_meta(CHECKED, &checked)?;
-    }
-    let edges_moved = write_extracted(w, work, plan, failed)?;
-    for (path, stamp) in &plan.touched {
-        w.restamp(path, stamp)?;
-    }
-    for path in &plan.removed {
-        w.remove(path)?;
-    }
-    // Directories change as files come and go; cycles, as the edges between them do.
-    let files_moved = !plan.removed.is_empty()
-        || plan.changed.iter().any(|c| !known.contains_key(&c.path))
-        || !known.contains_key(DIRECTORIES);
-    if files_moved {
-        let sources = work.walk.sources.iter().map(String::as_str);
-        w.replace(DIRECTORIES, b"", b"", &anvil_lang_ts::directories(sources))?;
-    }
-    if edges_moved || !plan.removed.is_empty() || !known.contains_key(CYCLES) {
-        let deps = deps(&w.rows("dep")?);
-        w.replace(CYCLES, b"", b"", &anvil_lang_ts::cycles(deps))?;
-    }
-    if work.again {
-        w.set_meta(EXTRACTED, work.extracted)?;
-    }
-    Ok(())
-}
-
-/// How many extracted files wait for the writer: what bounds the memory a first check of
-/// a large project takes, as the writer is slower than the extractors.
-const WAITING: usize = 256;
-
-/// What a file is extracted for: its facts, written again, and its checks; or its checks
-/// alone, its facts being current.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Purpose {
-    Facts,
-    Checks,
-}
-
-/// A file extracted, and what its checks found; or the rule that failed on it.
-type Done = Result<(FactSet, Vec<Vec<Answer>>), EvalError>;
-
-/// Extracts the changed and unchecked files in parallel and writes each one's facts and
-/// what its checks found as it's ready; and whether any one's edges (its `dep` rows) are
-/// not what they were. A rule failing on a file is put in `failed`.
-fn write_extracted(
-    w: &mut Writer<'_>,
-    work: &Work<'_>,
-    plan: &Plan,
-    failed: &mut Option<EvalError>,
-) -> Result<bool, StoreError> {
-    let files: Vec<(&Changed, Purpose)> = plan
-        .changed
-        .iter()
-        .map(|file| (file, Purpose::Facts))
-        .chain(plan.unchecked.iter().map(|file| (file, Purpose::Checks)))
-        .collect();
-    let (tx, rx) = std::sync::mpsc::sync_channel::<(&Changed, Purpose, Done)>(WAITING);
-    std::thread::scope(|scope| {
-        scope.spawn(move || {
-            files.par_iter().for_each_with(tx, |tx, &(file, purpose)| {
-                let done = if anvil_lang_ts::is_source(Path::new(&file.path)) {
-                    let path = &file.path;
-                    extract_checked(work.imports, work.extraction, work.checks, path, &file.text)
-                } else {
-                    Ok((FactSet::new(), Vec::new()))
-                };
-                // The writer stopped on an error, which it returns; the rest is dropped.
-                let _ = tx.send((file, purpose, done));
-            });
-        });
-        // On an error the channel closes, and the extractors' sends fail fast.
-        let mut edges_moved = false;
-        for (file, purpose, done) in rx {
-            let (facts, found) = done.map_err(|err| {
-                *failed = Some(err);
-                StoreError::Abandoned
-            })?;
-            if purpose == Purpose::Facts {
-                edges_moved = edges_moved || moves_edges(w, &file.path, &facts)?;
-                w.replace(&file.path, file.digest.as_ref(), &file.stamp, &facts)?;
-            }
-            for (key, answers) in work.checks.keys().iter().zip(&found) {
-                w.keep(&file.path, key, &files::encode(answers))?;
+    fn find_unchecked(
+        &mut self,
+        root: &Path,
+        prev: &TsState,
+        checks: &FileChecks<'_>,
+        inputs: &Inputs,
+    ) {
+        let extracting: FxHashSet<&str> = self.changed.iter().map(|c| c.path.as_str()).collect();
+        let lacking: Vec<&str> = prev
+            .sources
+            .iter()
+            .filter(|(path, entry)| {
+                !extracting.contains(path.as_str())
+                    && !self.removed_sources.iter().any(|r| r == *path)
+                    && !entry.has_all(checks.keys())
+            })
+            .map(|(path, _)| path.as_str())
+            .collect();
+        if lacking.is_empty() {
+            return;
+        }
+        let seen: Vec<Seen> = lacking
+            .par_iter()
+            .map(|path| look_entry(root, path, None, inputs))
+            .collect();
+        let mut changed = Vec::new();
+        for seen in seen {
+            let Seen::Changed(file) = seen else { continue };
+            match prev.sources.get(&file.path) {
+                Some(known) if known.stamp.digest == file.stamp.digest => self.unchecked.push(file),
+                _ => changed.push(file),
             }
         }
-        Ok(edges_moved)
+        if !changed.is_empty() {
+            self.extract_again(changed);
+        }
+    }
+}
+
+struct NextState {
+    state: TsState,
+    dirty: bool,
+}
+
+struct DerivedFacts {
+    directories: StoredFacts,
+    decoded_directories: OnceLock<FactSet>,
+    cycles: StoredFacts,
+    decoded_cycles: OnceLock<FactSet>,
+}
+
+struct AppliedSources {
+    sources: FxHashMap<String, Arc<KeptSource>>,
+    structure_moved: bool,
+    edges_moved: bool,
+}
+
+fn apply_sources(
+    prev: &TsState,
+    walk: &Walk,
+    plan: &Plan,
+    imports: &Imports,
+    checks: &FileChecks<'_>,
+) -> Result<AppliedSources, EvalError> {
+    let extraction = checks.extraction();
+    let changed_done: Vec<Done> = plan
+        .changed
+        .par_iter()
+        .map(|file| extract_checked(imports, extraction, checks, &file.path, &file.text))
+        .collect();
+    let unchecked_done: Vec<Done> = plan
+        .unchecked
+        .par_iter()
+        .map(|file| extract_checked(imports, extraction, checks, &file.path, &file.text))
+        .collect();
+
+    let mut sources = prev.sources.clone();
+    let mut structure_moved = prev.sources.is_empty() && !walk.sources.is_empty();
+    let mut edges_moved = structure_moved;
+    for removed in &plan.removed_sources {
+        if sources.remove(removed).is_some() {
+            structure_moved = true;
+            edges_moved = true;
+        }
+    }
+    for touched in &plan.touched {
+        if let Some(existing) = sources.get(&touched.path) {
+            sources.insert(
+                touched.path.clone(),
+                Arc::new(existing.with_observation(touched.observation)),
+            );
+        }
+    }
+    for (file, done) in plan.changed.iter().zip(changed_done) {
+        let (facts, found) = done?;
+        structure_moved |= !prev.sources.contains_key(&file.path);
+        edges_moved |= !edges_moved && deps_differ(prev.sources.get(&file.path), &facts);
+        let encoded = StoredFacts::encode(&facts);
+        sources.insert(
+            file.path.clone(),
+            Arc::new(KeptSource {
+                stamp: file.stamp,
+                facts: encoded,
+                checked: encode_answers(checks.keys(), &found),
+                decoded: filled_cell(facts),
+            }),
+        );
+    }
+    for (file, done) in plan.unchecked.iter().zip(unchecked_done) {
+        let (_, found) = done?;
+        if let Some(existing) = sources.get(&file.path) {
+            let updated = existing.with_checked(encode_answers(checks.keys(), &found));
+            sources.insert(file.path.clone(), Arc::new(updated));
+        }
+    }
+    Ok(AppliedSources {
+        sources,
+        structure_moved,
+        edges_moved,
     })
 }
 
-/// Whether `facts` has other edges (`dep` rows) than the database has of `path`.
-fn moves_edges(w: &Writer<'_>, path: &str, facts: &FactSet) -> Result<bool, StoreError> {
-    let mut before = w.rows_of(path, "dep")?;
-    let mut after = facts.get("dep").to_vec();
-    before.sort_unstable();
-    after.sort_unstable();
-    Ok(before != after)
+fn derive_project_facts(prev: &TsState, walk: &Walk, applied: &AppliedSources) -> DerivedFacts {
+    let (directories, decoded_directories) = if applied.structure_moved {
+        let dir_facts = anvil_lang_ts::directories(walk.sources.iter().map(String::as_str));
+        (StoredFacts::encode(&dir_facts), filled_cell(dir_facts))
+    } else {
+        (
+            prev.directories.clone(),
+            filled_cell(prev.directories().clone()),
+        )
+    };
+    let (cycles, decoded_cycles) = if applied.edges_moved {
+        let mut all_deps = Vec::new();
+        for path in &walk.sources {
+            if let Some(source) = applied.sources.get(path) {
+                all_deps.extend(deps_of(source.facts().get("dep")));
+            }
+        }
+        let cyc_facts = anvil_lang_ts::cycles(all_deps);
+        (StoredFacts::encode(&cyc_facts), filled_cell(cyc_facts))
+    } else {
+        (prev.cycles.clone(), filled_cell(prev.cycles().clone()))
+    };
+    DerivedFacts {
+        directories,
+        decoded_directories,
+        cycles,
+        decoded_cycles,
+    }
 }
 
-/// What the database keeps of what `checks` found in its files.
-fn read_checked(db: &FactDb, checks: &FileChecks<'_>) -> Result<Checked, StoreError> {
+fn apply_plan(
+    prev: &TsState,
+    walk: &Walk,
+    plan: &Plan,
+    imports: &Imports,
+    checks: &FileChecks<'_>,
+) -> Result<NextState, EvalError> {
+    let applied = apply_sources(prev, walk, plan, imports, checks)?;
+    let derived = derive_project_facts(prev, walk, &applied);
+    let dirty = !plan.changed.is_empty()
+        || !plan.unchecked.is_empty()
+        || !plan.touched.is_empty()
+        || !plan.removed_sources.is_empty()
+        || plan.config_changed
+        || applied.structure_moved
+        || applied.edges_moved;
+    Ok(NextState {
+        state: TsState {
+            sources: applied.sources,
+            configs: plan.next_configs.clone(),
+            directories: derived.directories,
+            cycles: derived.cycles,
+            decoded_directories: derived.decoded_directories,
+            decoded_cycles: derived.decoded_cycles,
+        },
+        dirty,
+    })
+}
+
+fn assemble(state: &TsState, walk: &Walk, files: FileStats, checks: &FileChecks<'_>) -> Extracted {
+    let mut facts = FactSet::new();
     let mut checked = Checked::default();
-    for kept in db.kept(checks.keys())? {
-        let Some(rule) = checks.rule_of(&kept.key) else {
+    let keys = checks.keys();
+    for path in &walk.sources {
+        let Some(source) = state.sources.get(path) else {
             continue;
         };
-        let answers = files::decode(&kept.value).ok_or_else(|| {
-            StoreError::Read(format!(
-                "what {} found in {} is unreadable",
-                rule.name, kept.source
-            ))
-        })?;
-        checked.found.extend(
-            answers
-                .into_iter()
-                .map(|answer| (rule.name.clone(), answer)),
-        );
+        facts.extend(source.facts().clone());
+        for key in keys {
+            let Some(rule) = checks.rule_of(key) else {
+                continue;
+            };
+            let Some(kept) = source.checked.iter().find(|entry| entry.key == *key) else {
+                continue;
+            };
+            if let Some(answers) = files::decode(&kept.bytes) {
+                checked.found.extend(
+                    answers
+                        .into_iter()
+                        .map(|answer| (rule.name.clone(), answer)),
+                );
+            }
+        }
     }
+    facts.extend(state.directories().clone());
+    facts.extend(state.cycles().clone());
     checked.took = checks.took();
-    Ok(checked)
+    Extracted {
+        facts,
+        files,
+        checked,
+    }
 }
 
-/// Looks at every file of the walk next to what the database has of it.
-fn look_all(
-    root: &Path,
-    walk: &Walk,
-    known: &FxHashMap<String, SourceRecord>,
-    inputs: &Inputs,
-) -> Plan {
-    let paths: Vec<&String> = walk.sources.iter().chain(&walk.configs).collect();
-    let seen: Vec<Seen> = paths
-        .par_iter()
-        .map(|path| look(root, path, known.get(path.as_str()), inputs))
-        .collect();
+fn encode_answers(keys: &[String], found: &[Vec<Answer>]) -> Vec<KeptAnswers> {
+    keys.iter()
+        .zip(found)
+        .map(|(key, answers)| KeptAnswers {
+            key: key.clone(),
+            bytes: files::encode(answers),
+        })
+        .collect()
+}
+
+fn deps_differ(previous: Option<&Arc<KeptSource>>, now: &FactSet) -> bool {
+    let Some(previous) = previous else {
+        return !now.get("dep").is_empty();
+    };
+    let mut before = previous.facts().get("dep").to_vec();
+    let mut after = now.get("dep").to_vec();
+    before.sort_unstable();
+    after.sort_unstable();
+    before != after
+}
+
+fn look_all(root: &Path, walk: &Walk, prev: &TsState, inputs: &Inputs) -> Plan {
     let mut plan = Plan::default();
-    for (at, (path, seen)) in paths.iter().zip(seen).enumerate() {
-        // Configurations are kept to see imports move, but aren't the project's files: a
-        // check counts what it extracts facts from, as one without the database does.
-        let counted = usize::from(at < walk.sources.len());
+    let seen_sources: Vec<Seen> = walk
+        .sources
+        .par_iter()
+        .map(|path| look_entry(root, path, prev.sources.get(path).map(|s| s.stamp), inputs))
+        .collect();
+    for (path, seen) in walk.sources.iter().zip(seen_sources) {
         match seen {
-            Seen::Unchanged => plan.files.by_stat += counted,
-            Seen::Touched { stamp } => {
-                plan.files.by_content += counted;
-                plan.touched.push(((*path).clone(), stamp));
+            Seen::Unchanged => plan.files.by_stat += 1,
+            Seen::Touched { observation } => {
+                plan.files.by_content += 1;
+                plan.touched.push(Touched {
+                    path: path.clone(),
+                    observation,
+                });
             }
             Seen::Changed(changed) => {
-                plan.files.computed += counted;
+                plan.files.computed += 1;
                 plan.changed.push(changed);
             }
             Seen::Gone => {}
         }
     }
-    let present: FxHashSet<&str> = paths.iter().map(|path| path.as_str()).collect();
-    plan.removed = known
+    let present_sources: FxHashSet<&str> = walk.sources.iter().map(String::as_str).collect();
+    plan.removed_sources = prev
+        .sources
         .keys()
-        .filter(|path| !path.starts_with(':') && !present.contains(path.as_str()))
+        .filter(|path| !present_sources.contains(path.as_str()))
         .cloned()
         .collect();
+
+    let seen_configs: Vec<Seen> = walk
+        .configs
+        .par_iter()
+        .map(|path| look_entry(root, path, prev.configs.get(path).copied(), inputs))
+        .collect();
+    for (path, seen) in walk.configs.iter().zip(seen_configs) {
+        match seen {
+            Seen::Unchanged => {
+                if let Some(&kept) = prev.configs.get(path) {
+                    plan.next_configs.insert(path.clone(), kept);
+                }
+            }
+            Seen::Touched { observation } => {
+                if let Some(&kept) = prev.configs.get(path) {
+                    plan.next_configs.insert(
+                        path.clone(),
+                        KeptStamp {
+                            observation,
+                            digest: kept.digest,
+                        },
+                    );
+                }
+            }
+            Seen::Changed(changed) => {
+                plan.config_changed = true;
+                plan.next_configs.insert(path.clone(), changed.stamp);
+            }
+            Seen::Gone => {}
+        }
+    }
+    if prev
+        .configs
+        .keys()
+        .any(|path| !plan.next_configs.contains_key(path))
+    {
+        plan.config_changed = true;
+    }
     plan
 }
 
-/// Looks at the file at `path` next to what the database has of it, recording what was
-/// seen in `inputs`.
-fn look(root: &Path, path: &str, known: Option<&SourceRecord>, inputs: &Inputs) -> Seen {
+fn look_entry(root: &Path, path: &str, known: Option<KeptStamp>, inputs: &Inputs) -> Seen {
     let full = root.join(path);
     let Some(stat) = Stat::of_path(&full) else {
         inputs.kind(&full);
         return Seen::Gone;
     };
-    if let Some(known) = known
-        && let Ok(observed) = postcard::from_bytes::<Observation>(&known.stamp)
-        && observed.holds_for(&stat)
-        && let Ok(digest) = <[u8; 32]>::try_from(known.digest.as_slice())
+    if let Some(kept) = known
+        && kept.observation.holds_for(&stat)
     {
-        inputs.saw_read(&full, stat, Digest::from_bytes(digest));
+        inputs.saw_read(&full, stat, kept.digest);
         return Seen::Unchanged;
     }
     let Ok(text) = inputs.read_to_string(&full) else {
         return Seen::Gone;
     };
     let digest = Digest::of_bytes(text.as_bytes());
-    let stamp = postcard::to_stdvec(&Observation::new(stat, inputs.started())).unwrap_or_default();
+    let observation = Observation::new(stat, inputs.started());
     match known {
-        Some(known) if known.digest == digest.as_ref() => Seen::Touched { stamp },
+        Some(kept) if kept.digest == digest => Seen::Touched { observation },
         _ => Seen::Changed(Changed {
             path: path.to_owned(),
-            digest,
-            stamp,
+            stamp: KeptStamp {
+                observation,
+                digest,
+            },
             text,
         }),
     }
 }
 
-/// The unchanged sources one of whose imports now resolves somewhere else.
-fn moved_imports(db: &FactDb, imports: &Imports, plan: &Plan) -> Result<Vec<String>, StoreError> {
+/// Unchanged sources one of whose imports now resolves somewhere else.
+fn moved_imports(prev: &TsState, imports: &Imports, plan: &Plan) -> Vec<String> {
     let skip: FxHashSet<&str> = plan
         .changed
         .iter()
         .map(|changed| changed.path.as_str())
-        .chain(plan.removed.iter().map(String::as_str))
+        .chain(plan.removed_sources.iter().map(String::as_str))
         .collect();
-    let rows = db
-        .reader()
-        .rows("ts:resolved", &[None, None, None])
-        .map_err(|err| StoreError::Read(err.to_string()))?;
-    let moved: FxHashSet<String> = rows
+    let mut moved: Vec<String> = prev
+        .sources
         .par_iter()
-        .filter_map(|row| {
-            let [file, specifier, target] = row.as_slice() else {
-                return None;
-            };
-            let (file, specifier, target) = (file.as_str()?, specifier.as_str()?, target.as_str()?);
-            let moved = !skip.contains(file) && imports.resolve(file, specifier).id() != target;
-            moved.then(|| file.to_owned())
+        .filter(|(path, _)| !skip.contains(path.as_str()))
+        .filter_map(|(path, source)| {
+            let changed = source.facts().get("ts:resolved").iter().any(|row| {
+                let [
+                    FactValue::Str(file),
+                    FactValue::Str(spec),
+                    FactValue::Str(target),
+                ] = row.as_slice()
+                else {
+                    return false;
+                };
+                imports.resolve(file, spec).id() != target.as_ref()
+            });
+            changed.then(|| path.clone())
         })
         .collect();
-    let mut moved: Vec<String> = moved.into_iter().collect();
     moved.sort_unstable();
-    Ok(moved)
+    moved
 }
 
-fn deps(rows: &[Vec<FactValue>]) -> Vec<Dep> {
+fn deps_of(rows: &[Vec<FactValue>]) -> Vec<Dep> {
     rows.iter()
         .filter_map(|row| match row.as_slice() {
             [

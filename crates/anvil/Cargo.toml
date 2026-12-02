@@ -16,7 +16,6 @@ lang-java = ["anvil-check/lang-java"]
 [dependencies]
 anvil-cache.workspace = true
 anvil-check.workspace = true
-anvil-store.workspace = true
 datafox.workspace = true
 anvil-graph.workspace = true
 anvil-server.workspace = true

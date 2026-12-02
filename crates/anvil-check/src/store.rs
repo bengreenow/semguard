@@ -86,28 +86,16 @@ impl FactIndex {
     /// The `wanted` relations of `facts`. A relation no query names is never converted.
     #[must_use]
     pub fn new<'a>(facts: &FactSet, wanted: impl IntoIterator<Item = &'a str>) -> Self {
-        Self::with(facts, wanted, |_| Vec::new())
-    }
-
-    /// The `wanted` relations of `facts`, each with the tuples `stored` has of it besides:
-    /// what a fact database holds.
-    #[must_use]
-    pub fn with<'a>(
-        facts: &FactSet,
-        wanted: impl IntoIterator<Item = &'a str>,
-        mut stored: impl FnMut(&str) -> Vec<FactTuple>,
-    ) -> Self {
         let mut relations = FxHashMap::default();
         for name in wanted {
             if relations.contains_key(name) {
                 continue;
             }
-            let mut tuples: Vec<FactTuple> = facts
+            let tuples: Vec<FactTuple> = facts
                 .get(name)
                 .iter()
                 .map(|tuple| tuple.iter().map(value).collect())
                 .collect();
-            tuples.extend(stored(name));
             relations.insert(name.to_owned(), Relation::new(tuples));
         }
         Self { relations }

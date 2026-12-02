@@ -4,16 +4,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anvil_graph::{FactSet, FactValue};
-use anvil_store::Reader;
 use datafox::{
-    DatafoxClient, DatafoxConfig, DatafoxEnvironment, Derived, FactStore, Layered, LayeredStorage,
-    Storage, Value,
+    DatafoxClient, DatafoxConfig, DatafoxEnvironment, Derived, FactStore, Layered, Value,
 };
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
-use crate::database::Combined;
 use crate::rules::{Library, Rule};
 use crate::severity::Severity;
 use crate::store::FactIndex;
@@ -92,10 +89,6 @@ pub struct Violation {
 /// where each symbol is defined.
 pub struct Store {
     storage: FactIndex,
-    /// The fact database the check reads besides the facts in memory: TypeScript's.
-    db: Option<Reader>,
-    /// Runs datafox over the database; none without one.
-    runtime: Option<tokio::runtime::Runtime>,
     /// The library's relations the rules read.
     derived: Derived,
     definitions: FxHashMap<Arc<str>, Site>,
@@ -107,20 +100,12 @@ impl Store {
     /// The store for `rules`: [`Store::answers`] finds nothing in any relation of anvil's
     /// they don't read, nor in the library's until [`Store::evaluate_library`].
     #[must_use]
-    pub fn new(facts: &FactSet, rules: &[&Rule], db: Option<Reader>) -> Self {
+    pub fn new(facts: &FactSet, rules: &[&Rule]) -> Self {
         let relations: Vec<&str> = rules
             .iter()
             .flat_map(|rule| rule.relations.iter().map(String::as_str))
             .collect();
-        let (storage, db) = match db {
-            Some(db) if stored_rows(&db, &relations) <= memory_rows(facts, &relations) => {
-                match read_stored(facts, &relations, &db) {
-                    Some(storage) => (storage, None),
-                    None => (FactIndex::new(facts, relations), Some(db)),
-                }
-            }
-            db => (FactIndex::new(facts, relations), db),
-        };
+        let storage = FactIndex::new(facts, relations);
         let mut definitions = FxHashMap::default();
         for row in facts.get("defined_at") {
             if let [
@@ -139,16 +124,8 @@ impl Store {
                 );
             }
         }
-        let runtime = db.is_some().then(|| {
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .expect("a runtime for reading the fact database")
-        });
         Self {
             storage,
-            db,
-            runtime,
             derived: Derived::default(),
             definitions,
             environment: DatafoxEnvironment::new(),
@@ -161,14 +138,6 @@ impl Store {
     pub fn with_environment(mut self, environment: DatafoxEnvironment) -> Self {
         self.environment = environment;
         self
-    }
-
-    /// The facts in memory and in the databases, as one storage.
-    fn combined(&self) -> Combined<'_> {
-        Combined {
-            memory: &self.storage,
-            db: self.db.as_ref(),
-        }
     }
 
     /// Evaluates the library's relations `rules` read, so their answers see them.
@@ -197,20 +166,13 @@ impl Store {
         if wanted.is_empty() {
             return Ok(());
         }
-        let derived = match &self.runtime {
-            Some(runtime) => runtime.block_on(datafox::evaluate_streaming(
-                &library.program,
-                &self.combined(),
-                Some(&wanted),
-            )),
-            None => datafox::evaluate_in(
-                &self.environment,
-                &library.program,
-                &self.storage,
-                Some(&wanted),
-            ),
-        };
-        self.derived = derived.map_err(|source| EvalError {
+        self.derived = datafox::evaluate_in(
+            &self.environment,
+            &library.program,
+            &self.storage,
+            Some(&wanted),
+        )
+        .map_err(|source| EvalError {
             rule: "the library".to_owned(),
             source,
         })?;
@@ -226,11 +188,6 @@ impl Store {
             rule: rule.name.clone(),
             source,
         };
-        if let Some(runtime) = &self.runtime {
-            return runtime
-                .block_on(self.answers_streamed(rule))
-                .map_err(failed);
-        }
         let below = Layered::new(&self.storage, &self.derived);
         let environment = &self.environment;
         if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
@@ -238,35 +195,6 @@ impl Store {
         }
         let own = datafox::evaluate_in(environment, &rule.program, &below, None).map_err(failed)?;
         answers(environment, &Layered::new(&below, &own), rule).map_err(failed)
-    }
-
-    /// [`Self::answers`], over the databases too.
-    async fn answers_streamed(
-        &self,
-        rule: &Rule,
-    ) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
-        let combined = self.combined();
-        let below = LayeredStorage::new(&combined, &self.derived);
-        if rule.program.facts.is_empty() && rule.program.rules.is_empty() {
-            return answers_streamed(&below, rule).await;
-        }
-        let own = datafox::evaluate_streaming(&rule.program, &below, None).await?;
-        answers_streamed(&LayeredStorage::new(&below, &own), rule).await
-    }
-
-    /// Where `symbol` is defined, if it's in a database.
-    fn stored_definition(&self, symbol: &str) -> Option<Site> {
-        let db = self.db.as_ref()?;
-        let rows = db
-            .rows("defined_at", &[Some(Value::string(symbol)), None, None])
-            .ok()?;
-        match rows.first()?.as_slice() {
-            [_, Value::String(file), Value::Integer(line)] => Some(Site {
-                file: file.to_string(),
-                line: u32::try_from(*line).unwrap_or(0),
-            }),
-            _ => None,
-        }
     }
 
     pub(crate) fn site(&self, bindings: &[(String, Binding)]) -> Option<Site> {
@@ -284,53 +212,10 @@ impl Store {
             });
         }
         bindings.iter().find_map(|(_, value)| match value {
-            Binding::Str(symbol) => self
-                .definitions
-                .get(symbol.as_str())
-                .cloned()
-                .or_else(|| self.stored_definition(symbol)),
+            Binding::Str(symbol) => self.definitions.get(symbol.as_str()).cloned(),
             Binding::Int(_) => None,
         })
     }
-}
-
-/// How many rows of `relations` the database holds.
-fn stored_rows(db: &Reader, relations: &[&str]) -> usize {
-    relations
-        .iter()
-        .filter_map(|relation| {
-            let any = vec![None; db.arity(relation)?];
-            db.estimate_matches(relation, &any)
-        })
-        .map(|estimate| estimate.rows)
-        .sum()
-}
-
-/// How many rows of `relations` are in memory.
-fn memory_rows(facts: &FactSet, relations: &[&str]) -> usize {
-    relations
-        .iter()
-        .map(|relation| facts.get(relation).len())
-        .sum()
-}
-
-/// `relations` of `facts` and of the database together, in memory, so the rules are
-/// evaluated there; `None` if the database can't be read, and the rules read it as they
-/// go (and fail as it does). Read when the database holds no more of them than memory
-/// does: then reading it costs no more than the facts in memory already did, and the
-/// rules are evaluated in memory, which is many times faster than reading as they go.
-fn read_stored(facts: &FactSet, relations: &[&str], db: &Reader) -> Option<FactIndex> {
-    let mut failed = false;
-    let storage = FactIndex::with(facts, relations.iter().copied(), |relation| {
-        let Some(arity) = db.arity(relation) else {
-            return Vec::new();
-        };
-        db.rows(relation, &vec![None; arity]).unwrap_or_else(|_| {
-            failed = true;
-            Vec::new()
-        })
-    });
-    (!failed).then_some(storage)
 }
 
 fn answers<S: FactStore + Sync>(
@@ -353,33 +238,6 @@ fn answers<S: FactStore + Sync>(
                 found.push(bindings);
             }
         }
-    }
-    Ok(found)
-}
-
-async fn answers_streamed<S: Storage>(
-    store: &S,
-    rule: &Rule,
-) -> Result<Vec<Vec<(String, Binding)>>, datafox::Error> {
-    let client = DatafoxClient::new(DatafoxConfig::new(store))?;
-    let mut seen = FxHashSet::default();
-    let mut found = Vec::new();
-    for query in &rule.queries {
-        client
-            .stream(query, &mut |answer| {
-                let bindings: Vec<(String, Binding)> = rule
-                    .variables
-                    .iter()
-                    .filter_map(|variable| {
-                        Some((variable.clone(), binding(answer.lookup(variable)?)))
-                    })
-                    .collect();
-                if seen.insert(bindings.clone()) {
-                    found.push(bindings);
-                }
-                Ok(())
-            })
-            .await?;
     }
     Ok(found)
 }
@@ -417,13 +275,7 @@ pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> 
             .answers(rule)
             .map(|answers| (answers, started.elapsed()))
     };
-    // The rules read the facts in memory, and only read them, at once; the databases'
-    // runtime has one thread, so their rules run one at a time.
-    let answered: Vec<_> = if store.runtime.is_none() {
-        running.par_iter().map(answer).collect()
-    } else {
-        running.iter().map(answer).collect()
-    };
+    let answered: Vec<_> = running.par_iter().map(answer).collect();
     let mut violations = Vec::new();
     let mut took = Vec::new();
     for (rule, answered) in running.iter().zip(answered) {
@@ -498,7 +350,7 @@ mod tests {
     }
 
     fn store(rule: &Rule) -> Store {
-        Store::new(&facts(), &[rule], None)
+        Store::new(&facts(), &[rule])
     }
 
     fn rule(source: &str, severity: Severity) -> Rule {
@@ -607,7 +459,7 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(&facts(), &[&rule], None);
+        let mut store = Store::new(&facts(), &[&rule]);
         store.evaluate_library(&lib, &[&rule]).unwrap();
         evaluate(&[&rule], &store).unwrap().violations
     }
@@ -679,7 +531,7 @@ mod program_tests {
             &lib,
         )
         .unwrap();
-        let mut store = Store::new(&facts, &[&rule], None);
+        let mut store = Store::new(&facts, &[&rule]);
         store.evaluate_library(&lib, &[&rule]).unwrap();
         evaluate(&[&rule], &store).unwrap().violations
     }

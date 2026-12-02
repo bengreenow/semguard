@@ -13,7 +13,6 @@ use anvil_lang_python::Python;
 use anvil_lang_rust::{FileStats, MethodCallSite};
 use anvil_lang_swift::Swift;
 use anvil_lang_ts::{Extraction, Syntax};
-use anvil_store::{FactDb, Reader, StoreError};
 
 use crate::files::{Checked, FileChecks};
 use crate::rules::{Language, Scope};
@@ -41,10 +40,6 @@ pub enum Error {
     Baseline(#[from] BaselineError),
     #[error("type facts: {0}")]
     Types(#[from] anvil_scip::ScipError),
-    #[error("the fact database: {0}")]
-    Store(#[from] StoreError),
-    #[error(transparent)]
-    Sync(#[from] typescript::SyncError),
     #[error("reading {path}")]
     Read {
         path: PathBuf,
@@ -139,35 +134,20 @@ impl Stages {
 #[derive(Debug)]
 pub struct Analysis {
     pub graph: Graph,
-    /// The facts in memory: Rust's, and TypeScript's without a cache.
+    /// The project's big facts in memory across all languages.
     pub facts: FactSet,
-    /// TypeScript's facts, with a cache.
-    pub db: Option<Arc<FactDb>>,
     /// What the rules that read one file at a time found in the project's files.
     pub checked: Checked,
     pub files: FileStats,
-    /// `cache.*`, `rust.*` and `ts.*` (extracting), then `derive`.
+    /// `cache.*`, `rust.*`, `<lang>.*`, `ts.*`, then `derive`.
     pub stages: Stages,
 }
 
 impl Analysis {
-    /// The database rules read besides the facts in memory: TypeScript's, if it has one.
+    /// How many symbols and facts the analysis has.
     #[must_use]
-    pub fn reader(&self) -> Option<Reader> {
-        self.db.as_ref().map(|db| db.reader())
-    }
-
-    /// How many symbols and facts the analysis has, in memory and in its database.
-    ///
-    /// # Errors
-    /// If the database can't be read.
-    pub fn counts(&self) -> Result<(usize, usize), StoreError> {
-        let (mut symbols, mut facts) = (self.facts.get("symbol").len(), self.facts.len());
-        if let Some(db) = &self.db {
-            symbols += db.count_rows("symbol")?;
-            facts += db.count()?;
-        }
-        Ok((symbols, facts))
+    pub fn counts(&self) -> (usize, usize) {
+        (self.facts.get("symbol").len(), self.facts.len())
     }
 }
 
@@ -420,7 +400,6 @@ impl Project {
             let wanted = |relation: &str| wanted.core.contains(&relation);
             facts.extend(core_facts_of(&graph, &wanted).facts);
         });
-        let mut db = None;
         if languages.typescript {
             let place = Place {
                 tree,
@@ -429,7 +408,6 @@ impl Project {
             };
             let ts = self.typescript(&place, inputs, &mut stages, &mut facts)?;
             add_files(&mut file_stats, ts.files);
-            db = ts.db;
             checked.extend(ts.checked);
         }
         if wanted.types {
@@ -443,7 +421,6 @@ impl Project {
         Ok(Analysis {
             graph,
             facts,
-            db,
             checked,
             files: file_stats,
             stages,
@@ -577,9 +554,8 @@ impl Project {
         Ok(())
     }
 
-    /// The TypeScript facts of the tree at `tree`: into its database with a cache (and
-    /// the database), else into `facts`; and what the rules that read one file at a time
-    /// found in its files.
+    /// The TypeScript facts of the tree at `tree`, cached via [`FileCache`] when enabled,
+    /// else extracted from scratch; and what per-file rules found in its files.
     fn typescript(
         &self,
         place: &Place<'_>,
@@ -590,26 +566,22 @@ impl Project {
         let Place { tree, home, files } = *place;
         let checks = FileChecks::new(&self.library, files, Language::TypeScript);
         let excluded = |path: &str| self.config.excludes(path);
-        let Some((home, id)) = home else {
-            let extracted = stages.time("ts.extract", || {
+        let extracted = match home {
+            None => stages.time("ts.extract", || {
                 typescript::in_memory(tree, &excluded, &checks, inputs)
-            })?;
-            facts.extend(extracted.facts);
-            return Ok(TypeScript {
-                files: extracted.files,
-                db: None,
-                checked: extracted.checked,
-            });
+            })?,
+            Some((home, id)) => {
+                let cache = FileCache::open(home, id, tree, &anvil_lang_ts::extractor_key())
+                    .remembering(self.memory.as_deref());
+                stages.time("ts.sync", || {
+                    typescript::sync(&cache, tree, &excluded, &checks, inputs)
+                })?
+            }
         };
-        let path = home.project_cache(id).join("facts.db");
-        let db = stages.time("ts.open", || FactDb::open(&path))?;
-        let synced = stages.time("ts.sync", || {
-            typescript::sync(&db, tree, &excluded, &checks, inputs)
-        })?;
+        facts.extend(extracted.facts);
         Ok(TypeScript {
-            files: synced.files,
-            db: Some(Arc::new(db)),
-            checked: synced.checked,
+            files: extracted.files,
+            checked: extracted.checked,
         })
     }
 
@@ -623,8 +595,7 @@ impl Project {
             by_rule: Stages::default(),
         };
         let running = self.running();
-        let mut violations =
-            self.violations(&analysis.facts, analysis.reader(), &running, &mut timed)?;
+        let mut violations = self.violations(&analysis.facts, &running, &mut timed)?;
         violations.extend(analysis.checked.violations(&running));
         timed
             .by_rule
@@ -632,7 +603,7 @@ impl Project {
             .extend(analysis.checked.took.iter().cloned());
         crate::evaluate::sort(&mut violations);
         let gone = classify(&mut violations, &self.baseline);
-        let (symbols, facts) = analysis.counts()?;
+        let (symbols, facts) = analysis.counts();
         Ok(Report {
             violations,
             rules: running.iter().map(|rule| RuleInfo::of(rule)).collect(),
@@ -645,12 +616,11 @@ impl Project {
         })
     }
 
-    /// The violations of those of `rules` that read the project over `facts` (and `db`),
-    /// timed as stages. The rest checked each file as it was extracted.
+    /// The violations of those of `rules` that read the project over `facts`, timed as
+    /// stages. The rest checked each file as it was extracted.
     fn violations(
         &self,
         facts: &FactSet,
-        db: Option<Reader>,
         rules: &[&Rule],
         timed: &mut Timed,
     ) -> Result<Vec<Violation>, Error> {
@@ -661,7 +631,7 @@ impl Project {
             .collect();
         let rules = rules.as_slice();
         let started = Instant::now();
-        let mut store = Store::new(facts, rules, db);
+        let mut store = Store::new(facts, rules);
         timed.stages.push("store", started.elapsed());
         let started = Instant::now();
         store.evaluate_library(&self.library, rules)?;
@@ -918,11 +888,9 @@ struct Place<'a> {
     files: &'a [&'a Rule],
 }
 
-/// A tree's TypeScript: how its files were looked at, its database if it has one, and
-/// what its files' checks found.
+/// A tree's TypeScript: how its files were looked at, and what its files' checks found.
 struct TypeScript {
     files: FileStats,
-    db: Option<Arc<FactDb>>,
     checked: Checked,
 }
 

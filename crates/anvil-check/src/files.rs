@@ -113,8 +113,7 @@ impl<'a> FileChecks<'a> {
     /// If the library or a rule can't be evaluated.
     pub fn check(&self, facts: &FactSet) -> Result<Vec<Vec<Answer>>, EvalError> {
         let started = Instant::now();
-        let mut store =
-            Store::new(facts, &self.rules, None).with_environment(self.environment.clone());
+        let mut store = Store::new(facts, &self.rules).with_environment(self.environment.clone());
         store.evaluate_library(self.library, &self.rules)?;
         self.add(0, started);
         // A rule only reads the store, so a file's rules run at once, as files do: a

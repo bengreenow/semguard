@@ -356,7 +356,7 @@ fn query_answers(root: &Path, cache: &CacheMode, query: &str) -> Result<Vec<Answ
         return Ok(project.query_files(&rule, cache, &inputs)?);
     }
     let analysis = project.analyze_for(cache, &inputs, &[&rule])?;
-    let mut store = Store::new(&analysis.facts, &[&rule], analysis.reader());
+    let mut store = Store::new(&analysis.facts, &[&rule]);
     store.evaluate_library(&project.library, &[&rule])?;
     Ok(store.answers(&rule)?)
 }
@@ -421,19 +421,6 @@ fn facts_text(
     }
     let analysis = project.analyze_all(cache, &inputs)?;
     render_facts(&analysis.facts, &wanted, &mut out);
-    if let Some(db) = &analysis.db {
-        let reader = db.reader();
-        for relation in db.relations() {
-            if !wanted(&relation) {
-                continue;
-            }
-            let arity = reader.arity(&relation).unwrap_or(0);
-            for tuple in reader.rows(&relation, &vec![None; arity])? {
-                out.push_str(&render::fact_values(&relation, &tuple));
-                out.push('\n');
-            }
-        }
-    }
     Ok(out)
 }
 

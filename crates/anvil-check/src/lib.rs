@@ -4,7 +4,6 @@
 pub mod catalog;
 pub mod compare;
 pub mod config;
-mod database;
 pub mod evaluate;
 pub mod files;
 pub mod grammars;
