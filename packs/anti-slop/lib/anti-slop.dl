@@ -89,3 +89,61 @@ anti_slop_array_type(T) :- anti_slop_builtin(T, "Array").
 anti_slop_array_type(T) :- anti_slop_builtin(T, "ReadonlyArray").
 anti_slop_array_copy("map"). anti_slop_array_copy("filter"). anti_slop_array_copy("flatMap"). anti_slop_array_copy("slice").
 anti_slop_array_copy("concat"). anti_slop_array_copy("toSorted"). anti_slop_array_copy("toReversed"). anti_slop_array_copy("toSpliced").
+
+% Comments leading an expression or any ancestor up to its enclosing statement (and an
+% enclosing export declaration), derived from oxc's AST and comment attachment.
+anti_slop_comment_owner("ExpressionStatement").
+anti_slop_comment_owner("PropertyDefinition").
+anti_slop_comment_owner("ReturnStatement").
+anti_slop_comment_owner("ThrowStatement").
+anti_slop_comment_owner("VariableDeclaration").
+anti_slop_comment_export("ExportDeclaration").
+anti_slop_comment_export("ExportNamedDeclaration").
+anti_slop_comment_export("ExportDefaultDeclaration").
+anti_slop_comment_anc(N, N) :- ts:expr_node(_, N).
+anti_slop_comment_anc(N, P) :-
+  anti_slop_comment_anc(N, M), ts:node(M, MK, _, _, _),
+  !anti_slop_comment_owner(MK), MK != "Program",
+  ts:parent(M, P), ts:node(P, PK, _, _, _), PK != "Program".
+anti_slop_comment_anc(N, Exp) :-
+  anti_slop_comment_anc(N, M), ts:node(M, MK, _, _, _), anti_slop_comment_owner(MK),
+  ts:parent(M, Exp), ts:node(Exp, EK, _, _, _), anti_slop_comment_export(EK).
+anti_slop_comment_before(E, Text) :-
+  ts:expr_node(E, N), anti_slop_comment_anc(N, Anc),
+  ts:node_comment(Anc, C), ts:comment(C, _, Text, _, _).
+
+% A statement led by a comment on a line of its own.
+anti_slop_documented(S) :- ts:statement_node(S, N), ts:node_comment(N, C), !ts:comment_beside(C, before).
+
+% A statement that ends with a block's `}`, is a `do { } while`, or is an IIFE.
+anti_slop_block_kind("BlockStatement").
+anti_slop_block_kind("FunctionBody").
+anti_slop_block_kind("SwitchStatement").
+anti_slop_block_like(S) :-
+  ts:statement_node(S, N), ts:node(N, "DoWhileStatement", _, _, _),
+  ts:parent(B, N), ts:node(B, "BlockStatement", _, _, _).
+anti_slop_block_like(S) :-
+  ts:statement_node(S, N), ts:node_span(N, SStart, SEnd),
+  anti_slop_block_kind(BK), ts:node(B, BK, _, _, _),
+  ts:node_span(B, BStart, BEnd), BStart >= SStart, BEnd <= SEnd, BEnd >= (SEnd - 1).
+anti_slop_iife_skip("ParenthesizedExpression").
+anti_slop_iife_skip("UnaryExpression").
+anti_slop_iife_root(N, E) :- ts:node(N, "ExpressionStatement", _, _, _), ts:parent(E, N).
+anti_slop_iife_root(N, Inner) :-
+  anti_slop_iife_root(N, E), ts:node(E, K, _, _, _), anti_slop_iife_skip(K), ts:parent(Inner, E).
+anti_slop_callee_fn(N) :- ts:node(N, "Function", _, _, _).
+anti_slop_callee_fn(N) :- ts:node(N, "ArrowFunctionExpression", _, _, _).
+anti_slop_callee_fn(N) :- ts:node(N, "ParenthesizedExpression", _, _, _), ts:parent(C, N), anti_slop_callee_fn(C).
+anti_slop_callee_fn(N) :-
+  ts:node(N, "SequenceExpression", _, _, _), ts:node_span(N, _, End),
+  ts:parent(C, N), ts:node_span(C, _, End), anti_slop_callee_fn(C).
+anti_slop_block_like(S) :-
+  ts:statement_node(S, N), anti_slop_iife_root(N, Call),
+  ts:node(Call, "CallExpression", _, _, _),
+  ts:expr_node(CallExpr, Call), ts:operand(CallExpr, 0, Callee),
+  ts:function(Callee, _, _, _, _).
+anti_slop_block_like(S) :-
+  ts:statement_node(S, N), anti_slop_iife_root(N, Call),
+  ts:node(Call, "CallExpression", _, _, _),
+  ts:expr_node(CallExpr, Call), ts:operand(CallExpr, 0, CalleeExpr),
+  ts:expr_node(CalleeExpr, Callee), anti_slop_callee_fn(Callee).

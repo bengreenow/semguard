@@ -2,5 +2,5 @@
 %
 % desloppify: "Empty catch blocks", "Catch blocks that only log (swallowed errors)".
 % Slopwatch SW003: "Empty catch blocks that swallow exceptions".
-found(File, Line) :- ts:syntax(C, _, catch, File, Line), ts:syntax_part(C, body, _, _, 0).
+found(File, Line) :- ts:node(C, "CatchClause", Line, _, _), ts:parent(B, C), ts:node(B, "BlockStatement", _, _, 0), ts:file(File).
 found(File, Line)

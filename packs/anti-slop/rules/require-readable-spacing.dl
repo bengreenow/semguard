@@ -26,11 +26,11 @@ wanted(A, B) :- close(A, B), plain(A, K), apart(K).
 wanted(A, B) :- close(A, B), multiline_binding(B).
 wanted(A, B) :- close(A, B), multiline_binding(A).
 wanted(A, B) :- close(A, B), plain(B, K), flow(K).
-wanted(A, B) :- close(A, B), ts:block_like(A).
+wanted(A, B) :- close(A, B), anti_slop_block_like(A).
 % ... but not between imports, one-line bindings, or overloads ("any"): its later
 % entries, and the last that matches decides.
 together(A, B) :- close(A, B), import(A), import(B).
-together(A, B) :- close(A, B), oneline_binding(A), oneline_binding(B), !ts:documented(B).
+together(A, B) :- close(A, B), oneline_binding(A), oneline_binding(B), !anti_slop_documented(B).
 together(A, B) :- close(A, B), overload(A), overload(B).
 together(A, B) :- close(A, B), overload(A), implementation(B).
 wanted(A, B), !together(A, B), ts:statement(B, _, _, File, Line)

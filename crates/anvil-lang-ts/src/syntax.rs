@@ -14,9 +14,8 @@ use crate::cx::Cx;
 use crate::ids::{Ids, Known};
 use crate::out::Out;
 use crate::repeated::Repeats;
-use crate::statements::Blocks;
 use crate::types::Expansions;
-use crate::{bindings, comments, identifiers, statements, types, values};
+use crate::{ast, bindings, comments, identifiers, statements, types, values};
 
 /// The syntax facts of the file at `path`, given what its extraction already named.
 pub(crate) fn extract(
@@ -29,12 +28,12 @@ pub(crate) fn extract(
     let path = out.path.to_string();
     let ids = Ids::new(known, &path, nodes, scoping);
     let mut cx = Cx::new(out, ids, scoping, nodes);
+    ast::file(&mut cx);
     bindings::symbols(&mut cx);
     comments::file(&mut cx);
     let mut walker = Walker {
         cx,
         expansions: Expansions::default(),
-        blocks: Blocks::default(),
         repeats: Repeats::default(),
     };
     walker.visit_program(program);
@@ -47,7 +46,6 @@ pub(crate) fn extract(
 struct Walker<'s, 'a> {
     cx: Cx<'s, 'a>,
     expansions: Expansions,
-    blocks: Blocks,
     repeats: Repeats<'a>,
 }
 
@@ -55,7 +53,7 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         bindings::node(&mut self.cx, kind);
         types::node(&mut self.cx, kind);
-        statements::node(&mut self.cx, &mut self.blocks, kind);
+        statements::node(&mut self.cx, kind);
         identifiers::node(&mut self.cx, kind);
     }
 

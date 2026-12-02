@@ -1,6 +1,7 @@
 //! TypeScript and JavaScript for anvil (RFD0004): each file's facts from its text alone,
 //! with oxc, so a changed file's facts are replaced without reading any other file.
 
+mod ast;
 mod bindings;
 mod comments;
 mod cx;
@@ -30,6 +31,13 @@ pub use walk::{Walk, is_config, is_source, relative, walk};
 /// only for a rule that reads one, which checks one file at a time, and never kept
 /// (RFD0005).
 pub const SYNTAX: &[&str] = &[
+    "ts:file",
+    "ts:node",
+    "ts:parent",
+    "ts:node_span",
+    "ts:node_comment",
+    "ts:expr_node",
+    "ts:statement_node",
     "ts:expr",
     "ts:operand",
     "ts:argument",
@@ -37,7 +45,6 @@ pub const SYNTAX: &[&str] = &[
     "ts:property",
     "ts:spread",
     "ts:expr_type",
-    "ts:comment_before",
     "ts:comment",
     "ts:comment_word",
     "ts:comment_code_word",
@@ -46,8 +53,6 @@ pub const SYNTAX: &[&str] = &[
     "ts:assigned",
     "ts:return",
     "ts:switch",
-    "ts:syntax",
-    "ts:syntax_part",
     "ts:binding",
     "ts:binding_type",
     "ts:binding_init",
@@ -73,8 +78,6 @@ pub const SYNTAX: &[&str] = &[
     "ts:next_statement",
     "ts:exported",
     "ts:multiline",
-    "ts:documented",
-    "ts:block_like",
     "ts:identifier",
     "ts:repeated",
 ];
@@ -129,10 +132,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 7);
-
-/// What `ts:syntax` has.
-pub const SYNTAX_KINDS: &[&str] = &[bindings::NON_NULL_ASSERTION, bindings::CATCH];
+pub const EXTRACTOR: (&str, u32) = ("typescript", 8);
 
 /// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
 /// that reads it.
@@ -203,14 +203,44 @@ pub const RELATIONS: &[Relation] = &[
         "`...Of` in the array or object literal `E`.",
     ),
     Relation::new(
+        "ts:file",
+        &["File"],
+        "The path of the TypeScript or JavaScript file being checked.",
+    ),
+    Relation::new(
+        "ts:node",
+        &["Id", "Kind", "Line", "EndLine", "Children"],
+        "Each node in a TypeScript/JavaScript file's oxc AST, numbered within the file, with its kind, start and end lines, and child count.",
+    ),
+    Relation::new(
+        "ts:parent",
+        &["Id", "Parent"],
+        "AST node `Id`'s parent node `Parent`.",
+    ),
+    Relation::new(
+        "ts:node_span",
+        &["Id", "Start", "End"],
+        "The byte span (`Start`..`End`) of AST node `Id` in the file.",
+    ),
+    Relation::new(
+        "ts:node_comment",
+        &["Id", "C"],
+        "Leading comment `C` is attached to the start of AST node `Id`.",
+    ),
+    Relation::new(
+        "ts:expr_node",
+        &["E", "Id"],
+        "Links expression `E` to its AST node id `Id`.",
+    ),
+    Relation::new(
+        "ts:statement_node",
+        &["S", "Id"],
+        "Links statement `S` to its AST node id `Id`.",
+    ),
+    Relation::new(
         "ts:expr_type",
         &["E", "T"],
         "The type an `as`, `<T>x` or `satisfies` expression `E` asserts.",
-    ),
-    Relation::new(
-        "ts:comment_before",
-        &["E", "C"],
-        "Comment `C` is written right before the assertion `E`.",
     ),
     Relation::new(
         "ts:comment",
@@ -248,16 +278,6 @@ pub const RELATIONS: &[Relation] = &[
         "The function (or file) `F` returns `E`.",
     ),
     Relation::new("ts:switch", &["E"], "`E` is what a `switch` switches on."),
-    Relation::new(
-        "ts:syntax",
-        &["Site", "S", "Kind", "File", "Line"],
-        "A construct no other fact has, in the innermost function or the file `S`: `non_null_assertion` (`x!`), `catch`. What's written, never a verdict on it.",
-    ),
-    Relation::new(
-        "ts:syntax_part",
-        &["Site", "Role", "Node", "Text", "Children"],
-        "A part of construct `Site` by its role (a `catch`'s `body`): its kind of node, its text if on one line (else empty), and how many it holds (a block's statements).",
-    ),
     Relation::new(
         "ts:binding",
         &["B", "In", "Kind", "Name", "File", "Line"],
@@ -370,16 +390,6 @@ pub const RELATIONS: &[Relation] = &[
         "ts:multiline",
         &["S"],
         "Statement `S` spans more than one line.",
-    ),
-    Relation::new(
-        "ts:documented",
-        &["S"],
-        "A comment on a line of its own leads statement `S`.",
-    ),
-    Relation::new(
-        "ts:block_like",
-        &["S"],
-        "Statement `S` ends with a block's `}`, or calls a function it writes.",
     ),
     Relation::new(
         "ts:identifier",

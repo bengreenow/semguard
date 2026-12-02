@@ -78,54 +78,8 @@ pub(crate) fn node(cx: &mut Cx<'_, '_>, kind: AstKind<'_>) {
             let on = cx.expression(&statement.discriminant);
             cx.put("ts:switch", &[&on]);
         }
-        AstKind::TSNonNullExpression(expression) => {
-            syntax(
-                cx,
-                expression.node_id(),
-                NON_NULL_ASSERTION,
-                expression.span,
-                &[],
-            );
-        }
-        AstKind::CatchClause(clause) => {
-            let statements = u32::try_from(clause.body.body.len()).unwrap_or(u32::MAX);
-            let body = ("body", "block", clause.body.span, statements);
-            syntax(cx, clause.node_id(), CATCH, clause.span, &[body]);
-        }
         AstKind::TSThisParameter(this) => this_parameter(cx, this),
         kind => function_node(cx, kind),
-    }
-}
-
-/// `x!`, a `ts:syntax` kind.
-pub(crate) const NON_NULL_ASSERTION: &str = "non_null_assertion";
-/// `catch (e) { ... }`, a `ts:syntax` kind: its `body`, by its statements.
-pub(crate) const CATCH: &str = "catch";
-
-/// `ts:syntax(Site, S, Kind, File, Line)`: a construct no other fact has, in the
-/// innermost function or the file `S`, and each of its `parts` (role, node, span, how
-/// many it holds) in `ts:syntax_part` (RFD0018).
-fn syntax(
-    cx: &mut Cx<'_, '_>,
-    node: NodeId,
-    kind: &str,
-    span: Span,
-    parts: &[(&str, &str, Span, u32)],
-) {
-    let site = cx.id(node, Kind::Construct);
-    let within = cx.within(node);
-    cx.put_at("ts:syntax", &[&site, &within, kind], span);
-    for &(role, node, at, children) in parts {
-        let written = cx.text(at).trim_end();
-        let text = if written.contains('\n') {
-            String::new()
-        } else {
-            written.split_whitespace().collect::<Vec<_>>().join(" ")
-        };
-        let mut tuple = vec![cx.out.str(&site), cx.out.str(role), cx.out.str(node)];
-        tuple.push(cx.out.str(&text));
-        tuple.push(children.into());
-        cx.out.row("ts:syntax_part", tuple);
     }
 }
 

@@ -33,8 +33,6 @@ pub(crate) enum Kind {
     Type,
     Function,
     Statement,
-    /// A construct (`ts:syntax`).
-    Construct,
 }
 
 impl Kind {
@@ -44,7 +42,6 @@ impl Kind {
             Self::Type => 't',
             Self::Function => 'f',
             Self::Statement => 's',
-            Self::Construct => 'c',
         }
     }
 }

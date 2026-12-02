@@ -11,7 +11,6 @@ use oxc_ast::ast::{
     TemplateLiteral,
 };
 use oxc_span::{GetSpan, Span};
-use oxc_syntax::node::NodeId;
 
 use crate::cx::{Cx, expression_node};
 use crate::ids::Kind;
@@ -36,6 +35,7 @@ pub(crate) fn expression(cx: &mut Cx<'_, '_>, expression: &Expression<'_>) -> Op
     let id = cx.expression(expression);
     let within = cx.within(node);
     cx.put_at("ts:expr", &[&id, &within, kind, &text], expression.span());
+    cx.node_link("ts:expr_node", &id, node);
     parts(cx, &id, expression);
     Some(Written {
         id,
@@ -57,6 +57,7 @@ fn element(cx: &mut Cx<'_, '_>, element: &ChainElement<'_>) -> Option<Written> {
         ChainElement::TSNonNullExpression(_) => return None,
     };
     cx.put_at("ts:expr", &[&id, &within, kind, &text], span);
+    cx.node_link("ts:expr_node", &id, node);
     match element {
         ChainElement::CallExpression(call) => call_parts(cx, &id, call),
         ChainElement::StaticMemberExpression(m) => static_member(cx, &id, m),
@@ -162,10 +163,10 @@ fn operator_parts(cx: &mut Cx<'_, '_>, id: &str, expression: &Expression<'_>) {
         Expression::TaggedTemplateExpression(t) => operands(cx, id, [&t.tag]),
         Expression::ImportExpression(i) => operands(cx, id, [&i.source]),
         Expression::TSAsExpression(a) => {
-            assertion(cx, id, a.node_id(), &a.expression, &a.type_annotation);
+            assertion(cx, id, &a.expression, &a.type_annotation);
         }
         Expression::TSTypeAssertion(a) => {
-            assertion(cx, id, a.node_id(), &a.expression, &a.type_annotation);
+            assertion(cx, id, &a.expression, &a.type_annotation);
         }
         Expression::TSSatisfiesExpression(s) => {
             operands(cx, id, [&s.expression]);
@@ -200,12 +201,13 @@ pub(crate) fn assertion_target(cx: &mut Cx<'_, '_>, target: &SimpleAssignmentTar
     let id = cx.id(node, Kind::Expression);
     let within = cx.within(node);
     cx.put_at("ts:expr", &[&id, &within, kind, ""], span);
+    cx.node_link("ts:expr_node", &id, node);
     match target {
         SimpleAssignmentTarget::TSAsExpression(a) => {
-            assertion(cx, &id, node, &a.expression, &a.type_annotation);
+            assertion(cx, &id, &a.expression, &a.type_annotation);
         }
         SimpleAssignmentTarget::TSTypeAssertion(a) => {
-            assertion(cx, &id, node, &a.expression, &a.type_annotation);
+            assertion(cx, &id, &a.expression, &a.type_annotation);
         }
         SimpleAssignmentTarget::TSSatisfiesExpression(s) => {
             operands(cx, &id, [&s.expression]);
@@ -216,20 +218,11 @@ pub(crate) fn assertion_target(cx: &mut Cx<'_, '_>, target: &SimpleAssignmentTar
     }
 }
 
-/// `x as T` and `<T>x`: what's asserted, the type, and the comments before it.
-fn assertion(
-    cx: &mut Cx<'_, '_>,
-    id: &str,
-    node: NodeId,
-    of: &Expression<'_>,
-    ty: &oxc_ast::ast::TSType<'_>,
-) {
+/// `x as T` and `<T>x`: what's asserted and the type.
+fn assertion(cx: &mut Cx<'_, '_>, id: &str, of: &Expression<'_>, ty: &oxc_ast::ast::TSType<'_>) {
     operands(cx, id, [of]);
     let ty = cx.ty(ty);
     cx.put("ts:expr_type", &[id, &ty]);
-    for comment in cx.comments_before(node) {
-        cx.put("ts:comment_before", &[id, comment]);
-    }
 }
 
 /// `x = value`: what `x` is given, if it's a name.

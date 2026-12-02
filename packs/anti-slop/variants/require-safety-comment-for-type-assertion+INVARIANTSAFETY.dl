@@ -2,5 +2,5 @@
 %
 % State the invariant the checker can't see, right before the assertion or its
 % statement. `as const` needs none.
-justified(E) :- ts:comment_before(E, Text), matchesRegex(Text, "(?:^|[^\p{L}\p{N}_])(?:INVARIANT|SAFETY)\s*:\s*\S").
+justified(E) :- anti_slop_comment_before(E, Text), matchesRegex(Text, "(?:^|[^\p{L}\p{N}_])(?:INVARIANT|SAFETY)\s*:\s*\S").
 ts:expr(E, _, as, _, File, Line), ts:expr_type(E, T), !ts:type(T, const, _, _, _), !justified(E)
