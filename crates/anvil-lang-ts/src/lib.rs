@@ -24,7 +24,7 @@ use anvil_graph::Relation;
 pub use derive::{Dep, cycles, directories};
 pub use extract::extract;
 pub use resolve::{Imports, Target};
-pub use walk::{Walk, is_config, is_source, relative, walk};
+pub use walk::{SKIPPED, Walk, is_config, is_source, relative, walk};
 
 /// The syntax facts (`syntax`): a file's expressions, bindings, functions, types and
 /// statements. They're many, and mean nothing outside their file, so they're extracted

@@ -41,11 +41,10 @@ pub struct Extracted {
 /// If a rule can't be evaluated.
 pub fn in_memory(
     root: &Path,
-    excluded: Excluded<'_>,
+    walk: &Walk,
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Extracted, EvalError> {
-    let walk = anvil_lang_ts::walk(root, excluded, inputs);
     let imports = Imports::new(root);
     let extraction = checks.extraction();
     let extracted: Vec<Done> = walk
@@ -120,13 +119,12 @@ pub fn check_files(
 pub fn sync(
     cache: &FileCache,
     root: &Path,
-    excluded: Excluded<'_>,
+    walk: &Walk,
     checks: &FileChecks<'_>,
     inputs: &Inputs,
 ) -> Result<Extracted, EvalError> {
-    let walk = anvil_lang_ts::walk(root, excluded, inputs);
     let prev: Arc<TsState> = cache.kept(STATE).unwrap_or_default();
-    let mut plan = look_all(root, &walk, &prev, inputs);
+    let mut plan = look_all(root, walk, &prev, inputs);
     let imports = Imports::new(root);
     if !prev.sources.is_empty() && plan.moves_imports(&prev) {
         let moved = moved_imports(&prev, &imports, &plan);
@@ -142,11 +140,11 @@ pub fn sync(
     if !checks.is_empty() {
         plan.find_unchecked(root, &prev, checks, inputs);
     }
-    let next = apply_plan(&prev, &walk, &plan, &imports, checks)?;
+    let next = apply_plan(&prev, walk, &plan, &imports, checks)?;
     if next.dirty {
         cache.keep(STATE, next.state.clone());
     }
-    Ok(assemble(&next.state, &walk, plan.files, checks))
+    Ok(assemble(&next.state, walk, plan.files, checks))
 }
 
 type Done = Result<(FactSet, Vec<Vec<Answer>>), EvalError>;

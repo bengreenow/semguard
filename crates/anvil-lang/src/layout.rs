@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use anvil_cache::Inputs;
-use anvil_cache::walk::{self, Wanted};
+use anvil_cache::walk::{self, Walked, Wanted};
 use rustc_hash::FxHashMap;
 
 use crate::frontend::Frontend;
@@ -34,20 +34,31 @@ pub fn layout<F: Frontend>(
     excluded: &(dyn Fn(&str) -> bool + Sync),
     inputs: &Inputs,
 ) -> Layout {
-    let mut found: Vec<(String, PathBuf)> = Vec::new();
-    let mut markers: Vec<String> = Vec::new();
     let skipped = |name: &str| F::SKIPPED.contains(&name);
     let wanted = Wanted {
         excluded,
         skipped: &skipped,
     };
-    for file in walk::walk(root, inputs, &wanted) {
+    let walked = walk::walk(root, inputs, &wanted);
+    from_walked::<F>(root, &walked)
+}
+
+/// Filters a shared repository walk for `F`'s files and markers, respecting `F::SKIPPED`
+/// directory names, and computes what compiles each file.
+#[must_use]
+pub fn from_walked<F: Frontend>(root: &Path, walked: &[Walked]) -> Layout {
+    let mut found: Vec<(String, PathBuf)> = Vec::new();
+    let mut markers: Vec<String> = Vec::new();
+    for file in walked {
+        if under_skipped(&file.relative, F::SKIPPED) {
+            continue;
+        }
         let base = file.path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if F::is_marker(base) {
             markers.push(file.relative.clone());
         }
         if F::reads(&file.relative) {
-            found.push((file.relative, file.path));
+            found.push((file.relative.clone(), file.path.clone()));
         }
     }
     found.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -69,6 +80,27 @@ pub fn layout<F: Frontend>(
     Layout {
         units: units.all,
         files,
+    }
+}
+
+fn under_skipped(relative: &str, skipped: &[&str]) -> bool {
+    relative
+        .rsplit_once('/')
+        .is_some_and(|(dir, _)| dir.split('/').any(|part| skipped.contains(&part)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::under_skipped;
+
+    #[test]
+    fn skipped_matches_directory_components_not_filenames() {
+        let skipped = &["vendor", "testdata"];
+        assert!(under_skipped("vendor/a.go", skipped));
+        assert!(under_skipped("pkg/testdata/b.go", skipped));
+        assert!(!under_skipped("vendor.go", skipped));
+        assert!(!under_skipped("pkg/vendor.go", skipped));
+        assert!(!under_skipped("pkg/vendor_ext/a.go", skipped));
     }
 }
 

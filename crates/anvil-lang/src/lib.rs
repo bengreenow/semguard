@@ -148,6 +148,26 @@ pub fn load<F: Frontend>(
     inputs: &Inputs,
 ) -> Project<F> {
     let layout = layout::layout::<F>(root, excluded, inputs);
+    load_layout::<F>(layout, cache, inputs)
+}
+
+/// Like [`load`], but reuses a shared repository walk (`Step 0`, RFD0024) instead of
+/// walking the filesystem again per language.
+pub fn load_walked<F: Frontend>(
+    root: &Path,
+    walked: &[anvil_cache::walk::Walked],
+    cache: &FileCache,
+    inputs: &Inputs,
+) -> Project<F> {
+    let layout = layout::from_walked::<F>(root, walked);
+    load_layout::<F>(layout, cache, inputs)
+}
+
+fn load_layout<F: Frontend>(
+    layout: layout::Layout,
+    cache: &FileCache,
+    inputs: &Inputs,
+) -> Project<F> {
     // In a process that checks this worktree again (`anvil server`), what was kept of the
     // files summarized after an edit: a file edited again is summarized from it, as an
     // agent edits the same few files turn after turn. A file the last check didn't see

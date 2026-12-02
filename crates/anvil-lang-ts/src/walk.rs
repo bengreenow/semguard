@@ -5,6 +5,10 @@
 use std::path::Path;
 
 use anvil_cache::Inputs;
+use anvil_cache::walk::Walked;
+
+/// Directories TypeScript/JavaScript never looks in.
+pub const SKIPPED: &[&str] = &["node_modules"];
 
 /// The extensions anvil reads as TypeScript or JavaScript.
 const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -48,21 +52,30 @@ pub struct Walk {
 /// nor `excluded` (given paths from the root); hidden entries and `node_modules` aren't
 /// looked in.
 pub fn walk(root: &Path, excluded: &(dyn Fn(&str) -> bool + Sync), inputs: &Inputs) -> Walk {
-    let mut found = Walk::default();
     let wanted = anvil_cache::walk::Wanted {
         excluded,
-        skipped: &|name| name == "node_modules",
+        skipped: &|name| SKIPPED.contains(&name),
     };
-    for file in anvil_cache::walk::walk(root, inputs, &wanted) {
-        if is_source(&file.path) {
-            found.sources.push(file.relative);
-        } else if is_config(&file.path) {
-            found.configs.push(file.relative);
+    let walked = anvil_cache::walk::walk(root, inputs, &wanted);
+    Walk::from_walked(&walked)
+}
+
+impl Walk {
+    /// Filters a shared repository walk for TypeScript/JavaScript sources and configs.
+    #[must_use]
+    pub fn from_walked(walked: &[Walked]) -> Self {
+        let mut found = Self::default();
+        for file in walked {
+            if is_source(&file.path) {
+                found.sources.push(file.relative.clone());
+            } else if is_config(&file.path) {
+                found.configs.push(file.relative.clone());
+            }
         }
+        found.sources.sort_unstable();
+        found.configs.sort_unstable();
+        found
     }
-    found.sources.sort_unstable();
-    found.configs.sort_unstable();
-    found
 }
 
 pub use anvil_cache::walk::relative;

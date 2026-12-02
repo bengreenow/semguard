@@ -70,6 +70,14 @@ macro_rules! grammar_enum {
                 }
             }
 
+            /// Directory names this grammar never looks in.
+            #[must_use]
+            pub const fn skipped(self) -> &'static [&'static str] {
+                match self {
+                    $(#[cfg(feature = $feature)] Self::$variant => <$frontend as anvil_lang::Frontend>::SKIPPED,)*
+                }
+            }
+
             /// Whether `path` is one of its files.
             #[must_use]
             pub fn reads(self, path: &str) -> bool {

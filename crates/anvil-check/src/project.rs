@@ -384,10 +384,12 @@ impl Project {
             RustAnalysis::none()
         };
         stages.time("cache.save", || files.save());
+        let walked = self.walk_repo(tree, inputs, &mut stages);
         let home = project.as_ref().map(|(home, id)| (*home, id));
         let place = Place {
             tree,
             home,
+            walked: &walked,
             files: &[],
         };
         for summarized in
@@ -404,6 +406,7 @@ impl Project {
             let place = Place {
                 tree,
                 home,
+                walked: &walked,
                 files: &wanted.files.typescript,
             };
             let ts = self.typescript(&place, inputs, &mut stages, &mut facts)?;
@@ -503,9 +506,8 @@ impl Project {
             }
             None => FileCache::disabled(),
         };
-        let excluded = |path: &str| self.config.excludes(path);
         let project = stages.time(format!("{}.load", F::NAME), || {
-            anvil_lang::load::<F>(place.tree, &files, &excluded, inputs)
+            anvil_lang::load_walked::<F>(place.tree, place.walked, &files, inputs)
         });
         // What the last check of this worktree resolved, in a process that checks it again.
         let last = files.left::<anvil_lang::resolve::Resolutions>("resolutions");
@@ -561,6 +563,44 @@ impl Project {
         Ok(())
     }
 
+    /// Step 0 (RFD0024): walks `tree` once for all active walked languages (TypeScript,
+    /// Swift, C#, Python, and grammars). Skips directories skipped by every active walked
+    /// language; each language still filters its own `SKIPPED` dirs from the shared list.
+    fn walk_repo(
+        &self,
+        tree: &Path,
+        inputs: &Inputs,
+        stages: &mut Stages,
+    ) -> Vec<anvil_cache::walk::Walked> {
+        let langs = self.config.languages;
+        let mut lists: Vec<&'static [&'static str]> = Vec::new();
+        if langs.typescript {
+            lists.push(anvil_lang_ts::SKIPPED);
+        }
+        if langs.swift {
+            lists.push(<Swift as Frontend>::SKIPPED);
+        }
+        if langs.csharp {
+            lists.push(<CSharp as Frontend>::SKIPPED);
+        }
+        if langs.python {
+            lists.push(<Python as Frontend>::SKIPPED);
+        }
+        for grammar in langs.grammars.iter() {
+            lists.push(grammar.skipped());
+        }
+        if lists.is_empty() {
+            return Vec::new();
+        }
+        let excluded = |path: &str| self.config.excludes(path);
+        let skipped = |name: &str| lists.iter().all(|list| list.contains(&name));
+        let wanted = anvil_cache::walk::Wanted {
+            excluded: &excluded,
+            skipped: &skipped,
+        };
+        stages.time("walk", || anvil_cache::walk::walk(tree, inputs, &wanted))
+    }
+
     /// The TypeScript facts of the tree at `tree`, cached via [`FileCache`] when enabled,
     /// else extracted from scratch; and what per-file rules found in its files.
     fn typescript(
@@ -570,18 +610,23 @@ impl Project {
         stages: &mut Stages,
         facts: &mut FactSet,
     ) -> Result<TypeScript, Error> {
-        let Place { tree, home, files } = *place;
+        let Place {
+            tree,
+            home,
+            walked,
+            files,
+        } = *place;
         let checks = FileChecks::new(&self.library, files, Language::TypeScript);
-        let excluded = |path: &str| self.config.excludes(path);
+        let walk = anvil_lang_ts::Walk::from_walked(walked);
         let extracted = match home {
             None => stages.time("ts.extract", || {
-                typescript::in_memory(tree, &excluded, &checks, inputs)
+                typescript::in_memory(tree, &walk, &checks, inputs)
             })?,
             Some((home, id)) => {
                 let cache = FileCache::open(home, id, tree, &anvil_lang_ts::extractor_key())
                     .remembering(self.memory.as_deref());
                 stages.time("ts.sync", || {
-                    typescript::sync(&cache, tree, &excluded, &checks, inputs)
+                    typescript::sync(&cache, tree, &walk, &checks, inputs)
                 })?
             }
         };
@@ -902,6 +947,7 @@ impl RustAnalysis {
 struct Place<'a> {
     tree: &'a Path,
     home: Option<(&'a Home, &'a anvil_cache::ProjectId)>,
+    walked: &'a [anvil_cache::walk::Walked],
     files: &'a [&'a Rule],
 }
 
