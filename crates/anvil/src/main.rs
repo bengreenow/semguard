@@ -135,9 +135,10 @@ fn main() -> ExitCode {
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn run(cli: Cli) -> Result<ExitCode> {
-    let root = match cli.root {
-        Some(root) => root,
-        None => find_root(&std::env::current_dir()?),
+    let root = match (cli.root, &cli.command) {
+        (Some(root), _) => root,
+        (None, Command::Init) => std::env::current_dir()?,
+        (None, _) => find_root(&std::env::current_dir()?),
     };
     // The server needs an absolute root, and the paths in errors are the same whether the
     // server or this process checked.

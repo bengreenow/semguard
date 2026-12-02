@@ -54,17 +54,28 @@ pub fn find_root(start: &Path) -> PathBuf {
     project_root(start).unwrap_or_else(|| start.to_path_buf())
 }
 
-/// The nearest directory from `start` up with an anvil.toml, else with an .anvil
-/// directory; `None` if `start` isn't in an anvil project.
+/// The nearest directory from `start` up with an `anvil.toml`, else with a project `.anvil`
+/// directory (never anvil's global home `~/.anvil` / `$ANVIL_HOME`); `None` if `start` isn't
+/// in an anvil project.
 #[must_use]
 pub fn project_root(start: &Path) -> Option<PathBuf> {
-    let has = |marker: &str| {
+    project_root_with_home(start, Home::from_env().as_ref())
+}
+
+fn project_root_with_home(start: &Path, home: Option<&Home>) -> Option<PathBuf> {
+    let by_config = start
+        .ancestors()
+        .find(|dir| dir.join(crate::config::FILE).exists())
+        .map(Path::to_path_buf);
+    by_config.or_else(|| {
         start
             .ancestors()
-            .find(|dir| dir.join(marker).exists())
+            .find(|dir| {
+                let marker = dir.join(".anvil");
+                marker.exists() && !home.is_some_and(|h| h.is_root(&marker))
+            })
             .map(Path::to_path_buf)
-    };
-    has(crate::config::FILE).or_else(|| has(".anvil"))
+    })
 }
 
 /// Where per-file results are kept.
@@ -1109,5 +1120,21 @@ mod tests {
             Some(("rust.resolve", ms(1))),
             "resolving besides its phases"
         );
+    }
+
+    #[test]
+    fn project_root_ignores_anvil_global_home_dir() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let global_home = dir.path().join(".anvil");
+        std::fs::create_dir_all(&global_home).expect("global home");
+        let repo = dir.path().join("code").join("myrepo");
+        let sub = repo.join("src");
+        std::fs::create_dir_all(&sub).expect("sub");
+
+        let home = Home::at(global_home);
+        assert_eq!(project_root_with_home(&sub, Some(&home)), None);
+
+        std::fs::create_dir_all(repo.join(".anvil")).expect("repo .anvil");
+        assert_eq!(project_root_with_home(&sub, Some(&home)), Some(repo));
     }
 }

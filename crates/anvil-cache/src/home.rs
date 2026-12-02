@@ -105,6 +105,22 @@ impl Home {
         &self.root
     }
 
+    /// Whether `path` names this anvil home directory (comparing canonical paths when both
+    /// exist so symlinks like `/var` → `/private/var` match).
+    #[must_use]
+    pub fn is_root(&self, path: &Path) -> bool {
+        if path == self.root {
+            return true;
+        }
+        match (
+            std::fs::canonicalize(&self.root),
+            std::fs::canonicalize(path),
+        ) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        }
+    }
+
     /// The id of the project at `root`: [`ProjectId::discover`], remembered by `root`'s
     /// canonical path, so a check doesn't walk the repository's history every time (25 ms
     /// for 22 thousand commits).

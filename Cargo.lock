@@ -632,7 +632,7 @@ dependencies = [
 [[package]]
 name = "datafox"
 version = "0.2.0"
-source = "git+https://github.com/leostera/datafox?rev=1fb81e8#1fb81e8e8da97413c8748d7d98466dfdde3c87bc"
+source = "git+https://github.com/leostera/datafox?rev=ba4ff2e#ba4ff2e9c22c5cd140514f23e093596ca6fa20db"
 dependencies = [
  "async-trait",
  "hashbrown 0.15.5",
