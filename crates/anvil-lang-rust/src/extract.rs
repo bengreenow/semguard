@@ -966,9 +966,37 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        let site = self.site(SyntaxKind::Macro, mac.bang_token.span, Vec::new());
         self.in_macro += 1;
-        self.in_statement(None, |this| this.macro_arguments(mac));
+        self.within(site, |this| {
+            this.in_statement(None, |this| this.macro_arguments(mac));
+        });
         self.in_macro -= 1;
+    }
+
+    fn visit_expr(&mut self, expr: &'ast syn::Expr) {
+        match expr {
+            syn::Expr::If(expr) => self.if_expr(expr),
+            syn::Expr::Block(expr) => self.block_expr(expr, None),
+            syn::Expr::Closure(expr) => self.closure(expr),
+            syn::Expr::Loop(expr) => self.opened(SyntaxKind::Loop, expr.loop_token.span, |this| {
+                visit::visit_expr_loop(this, expr);
+            }),
+            syn::Expr::While(expr) => {
+                self.opened(SyntaxKind::While, expr.while_token.span, |this| {
+                    visit::visit_expr_while(this, expr);
+                });
+            }
+            syn::Expr::ForLoop(expr) => self.opened(SyntaxKind::For, expr.for_token.span, |this| {
+                visit::visit_expr_for_loop(this, expr);
+            }),
+            syn::Expr::Async(expr) => {
+                self.opened(SyntaxKind::Async, expr.async_token.span, |this| {
+                    visit::visit_expr_async(this, expr);
+                });
+            }
+            expr => visit::visit_expr(self, expr),
+        }
     }
 
     fn visit_stmt(&mut self, stmt: &'ast syn::Stmt) {
@@ -989,7 +1017,7 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
             self.in_statement(Statement::of_expr(guard), |this| this.visit_expr(guard));
         }
         self.in_statement(Statement::of_expr(&arm.body), |this| {
-            this.visit_expr(&arm.body);
+            this.body(&arm.body, SyntaxKind::MatchArm);
         });
     }
 
@@ -1004,6 +1032,72 @@ impl<'ast> Visit<'ast> for Extractor<'_> {
 }
 
 impl Extractor<'_> {
+    /// Visits what `visit` visits inside a construct of `kind`, written at `span`.
+    fn opened(&mut self, kind: SyntaxKind, span: Span, visit: impl FnOnce(&mut Self)) {
+        let site = self.site(kind, span, Vec::new());
+        self.within(site, visit);
+    }
+
+    /// An `if`: its condition, then its branches, each a block.
+    fn if_expr(&mut self, expr: &syn::ExprIf) {
+        for attr in &expr.attrs {
+            self.visit_attribute(attr);
+        }
+        self.visit_expr(&expr.cond);
+        let then = expr.then_branch.brace_token.span.open();
+        self.opened(SyntaxKind::Block, then, |this| {
+            this.visit_block(&expr.then_branch);
+        });
+        if let Some((_, branch)) = &expr.else_branch {
+            self.visit_expr(branch);
+        }
+    }
+
+    /// A closure: its parameters and its body.
+    fn closure(&mut self, expr: &syn::ExprClosure) {
+        self.opened(SyntaxKind::Closure, expr.or1_token.span, |this| {
+            for attr in &expr.attrs {
+                this.visit_attribute(attr);
+            }
+            if let Some(lifetimes) = &expr.lifetimes {
+                this.visit_bound_lifetimes(lifetimes);
+            }
+            for input in &expr.inputs {
+                this.visit_pat(input);
+            }
+            this.visit_return_type(&expr.output);
+            this.body(&expr.body, SyntaxKind::Closure);
+        });
+    }
+
+    /// `body`, written as the body of a construct of kind `of`: a block there is that
+    /// construct's.
+    fn body(&mut self, body: &syn::Expr, of: SyntaxKind) {
+        match body {
+            syn::Expr::Block(block) => self.block_expr(block, Some(of)),
+            body => self.visit_expr(body),
+        }
+    }
+
+    /// The block `expr`, and what's written in it; the body of a construct of kind `of`,
+    /// if it's one.
+    fn block_expr(&mut self, expr: &syn::ExprBlock, of: Option<SyntaxKind>) {
+        let mut parts = Vec::new();
+        if let Some(label) = &expr.label {
+            parts.push(self.part("label", "label", &label.name, 0));
+        }
+        if let Some(of) = of {
+            parts.push(Part {
+                role: "body_of".to_owned(),
+                node: of.as_str().to_owned(),
+                text: String::new(),
+                children: 0,
+            });
+        }
+        let site = self.site(SyntaxKind::Block, expr.block.brace_token.span.open(), parts);
+        self.within(site, |this| visit::visit_expr_block(this, expr));
+    }
+
     /// The `unsafe` code in what a `macro_rules!` written as `tokens` expands to: in each
     /// group after a `=>`.
     fn unsafe_in_transcribers(&mut self, tokens: TokenStream, floors: Floors) {
@@ -1306,17 +1400,26 @@ mod tests {
             [
                 "match@2",
                 "match_arm@2 pattern=path:Ordering::Less/0 in 0",
+                // An arm's block, as each arm's here, is its body.
+                "block@2 body_of=match_arm:/0 in 1",
                 "match_arm@2 pattern=wild:_/0 in 0",
+                "block@2 body_of=match_arm:/0 in 3",
                 "match@3",
-                "match_arm@3 pattern=or:0 | 1/2 guard=binary:n > 0/0 literal=lit:0/0 literal=lit:1/0 in 3",
-                "match_arm@3 pattern=ident:other/0 in 3",
+                "match_arm@3 pattern=or:0 | 1/2 guard=binary:n > 0/0 literal=lit:0/0 literal=lit:1/0 in 5",
+                "block@3 body_of=match_arm:/0 in 6",
+                "match_arm@3 pattern=ident:other/0 in 5",
+                "block@3 body_of=match_arm:/0 in 8",
                 "match@4",
-                "match_arm@4 pattern=reference:&[a]/1 deref=slice:[a]/1 in 6",
-                "match_arm@4 pattern=ident:ref all/0 in 6",
-                "ref_binding@4 binding=ident:ref all/0 in 8",
+                "match_arm@4 pattern=reference:&[a]/1 deref=slice:[a]/1 in 10",
+                "block@4 body_of=match_arm:/0 in 11",
+                "match_arm@4 pattern=ident:ref all/0 in 10",
+                "ref_binding@4 binding=ident:ref all/0 in 13",
+                "block@4 body_of=match_arm:/0 in 13",
                 "match@5",
-                "match_arm@5 pattern=tuple_struct:Some(b'/')/1 literal=lit:b'/'/0 in 10",
-                "match_arm@5 pattern=ident:Greater/0 in 10",
+                "match_arm@5 pattern=tuple_struct:Some(b'/')/1 literal=lit:b'/'/0 in 16",
+                "block@5 body_of=match_arm:/0 in 17",
+                "match_arm@5 pattern=ident:Greater/0 in 16",
+                "block@5 body_of=match_arm:/0 in 19",
             ]
         );
     }

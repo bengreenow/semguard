@@ -78,7 +78,7 @@ The relations (\`anvil facts <relation>\` prints them; \`anvil query '<query>'\`
   \`rust:attribute\`, \`rust:derive\`, \`rust:test_only\`, \`rust:unsafe\`, \`rust:method_call\`,
   \`rust:unresolved\`
 - Bodies and signatures: \`rust:lines\`, \`rust:params\`, \`rust:param\`, \`rust:returns\`,
-  \`rust:nesting\`, \`rust:body_hash\`, \`rust:body_shape\`, \`rust:forwards\`, \`rust:delegates\`,
+  \`rust:body_hash\`, \`rust:body_shape\`, \`rust:forwards\`, \`rust:delegates\`,
   \`rust:field\`, \`rust:literal\`
 - Cargo: \`cargo:package(P, Dir)\`, \`cargo:dependency(P, Name, Kind, Source)\`
 - \`rust:method_target(From, Target, File, Line)\`: what a method call calls, by its receiver's

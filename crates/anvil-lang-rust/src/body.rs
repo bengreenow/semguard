@@ -4,7 +4,6 @@
 use anvil_cache::Digest;
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
-use syn::visit::{self, Visit};
 
 use crate::summary::{Body, Field, Forward, Function, ItemIx, Param};
 use crate::syntax::{line, line_end, rust_path};
@@ -31,7 +30,6 @@ pub fn function(item: ItemIx, sig: &syn::Signature, body: Option<&syn::Block>) -
             syn::ReturnType::Type(_, ty) => text(ty),
         },
         body: body.map(|body| Body {
-            nesting: nesting(body),
             hash: digest(body, Tokens::AsWritten),
             shape: digest(body, Tokens::Shape),
             forwards: forwards(sig, body),
@@ -133,96 +131,6 @@ const fn delimiters(delimiter: Delimiter) -> (&'static str, &'static str) {
         Delimiter::Bracket => ("[", "]"),
         Delimiter::None => ("", ""),
     }
-}
-
-/// The deepest nesting of branches, loops, closures and blocks in a body: 0 for straight
-/// code. An `else if` is no deeper than its `if`.
-fn nesting(body: &syn::Block) -> u32 {
-    let mut nesting = Nesting::default();
-    nesting.visit_block(body);
-    nesting.deepest
-}
-
-#[derive(Default)]
-struct Nesting {
-    depth: u32,
-    deepest: u32,
-}
-
-impl Nesting {
-    fn deeper(&mut self, visit: impl FnOnce(&mut Self)) {
-        self.depth += 1;
-        self.deepest = self.deepest.max(self.depth);
-        visit(self);
-        self.depth -= 1;
-    }
-}
-
-impl Nesting {
-    /// A branch's or closure's body: a block there is no deeper than the branch.
-    fn flat(&mut self, body: &syn::Expr) {
-        match body {
-            syn::Expr::Block(block) if block.label.is_none() => self.visit_block(&block.block),
-            body => self.visit_expr(body),
-        }
-    }
-}
-
-impl<'ast> Visit<'ast> for Nesting {
-    fn visit_expr_if(&mut self, expr: &'ast syn::ExprIf) {
-        self.visit_expr(&expr.cond);
-        self.deeper(|this| this.visit_block(&expr.then_branch));
-        match expr.else_branch.as_ref().map(|(_, branch)| &**branch) {
-            Some(syn::Expr::If(else_if)) => self.visit_expr_if(else_if),
-            Some(syn::Expr::Block(block)) => self.deeper(|this| this.visit_block(&block.block)),
-            Some(branch) => self.deeper(|this| this.visit_expr(branch)),
-            None => {}
-        }
-    }
-
-    fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
-        self.visit_expr(&expr.expr);
-        self.deeper(|this| {
-            for arm in &expr.arms {
-                this.visit_pat(&arm.pat);
-                if let Some((_, guard)) = &arm.guard {
-                    this.visit_expr(guard);
-                }
-                this.flat(&arm.body);
-            }
-        });
-    }
-
-    fn visit_expr_loop(&mut self, expr: &'ast syn::ExprLoop) {
-        self.deeper(|this| visit::visit_expr_loop(this, expr));
-    }
-
-    fn visit_expr_while(&mut self, expr: &'ast syn::ExprWhile) {
-        self.deeper(|this| visit::visit_expr_while(this, expr));
-    }
-
-    fn visit_expr_for_loop(&mut self, expr: &'ast syn::ExprForLoop) {
-        self.deeper(|this| visit::visit_expr_for_loop(this, expr));
-    }
-
-    fn visit_expr_closure(&mut self, expr: &'ast syn::ExprClosure) {
-        self.deeper(|this| this.flat(&expr.body));
-    }
-
-    fn visit_expr_block(&mut self, expr: &'ast syn::ExprBlock) {
-        self.deeper(|this| visit::visit_expr_block(this, expr));
-    }
-
-    fn visit_expr_unsafe(&mut self, expr: &'ast syn::ExprUnsafe) {
-        self.deeper(|this| visit::visit_expr_unsafe(this, expr));
-    }
-
-    fn visit_expr_async(&mut self, expr: &'ast syn::ExprAsync) {
-        self.deeper(|this| visit::visit_expr_async(this, expr));
-    }
-
-    /// A nested item is its own function.
-    fn visit_item(&mut self, _: &'ast syn::Item) {}
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -414,20 +322,6 @@ mod tests {
     fn lines_run_from_fn_to_the_closing_brace() {
         let f = summarize("fn f() {\n    a();\n\n    b();\n}");
         assert_eq!(f.lines, 5);
-    }
-
-    #[test]
-    fn nesting_counts_branches_loops_and_closures_but_not_else_if() {
-        let flat = summarize("fn f() { a(); b(); }");
-        assert_eq!(flat.body.unwrap().nesting, 0);
-        let chain =
-            summarize("fn f(x: u8) { if x == 1 { a() } else if x == 2 { b() } else { c() } }");
-        assert_eq!(chain.body.unwrap().nesting, 1);
-        let deep = summarize(
-            "fn f(xs: Vec<u8>) { for x in xs { match x { 0 => xs.iter().for_each(|y| { if *y > 0 { a() } }), _ => {} } } }",
-        );
-        // for, match, closure, if: the closure's block and the arm's are no deeper.
-        assert_eq!(deep.body.unwrap().nesting, 4);
     }
 
     #[test]

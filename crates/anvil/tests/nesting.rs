@@ -557,3 +557,166 @@ fn python_nests_a_level_at_each_if_loop_with_match_and_try() {
         ])
     );
 }
+
+const RUST: &str = r"pub fn flat() -> u8 {
+    1
+}
+
+pub fn ifs(n: u8) -> u8 {
+    if n > 0 {
+        return 1;
+    }
+    0
+}
+
+pub fn else_ifs(n: u8) -> u8 {
+    if n > 2 {
+        3
+    } else if n > 1 {
+        if n > 1 { 2 } else { 1 }
+    } else {
+        0
+    }
+}
+
+pub fn condition(xs: &[u8]) -> u8 {
+    if xs.iter().any(|x| *x > 0) { 1 } else { 0 }
+}
+
+pub fn scrutinee(xs: &[u8]) -> usize {
+    match xs.iter().position(|x| *x == 0) {
+        Some(at) => at,
+        None => 0,
+    }
+}
+
+pub fn arms(n: u8) -> u8 {
+    match n {
+        0 => {
+            if n == 0 { 1 } else { 2 }
+        }
+        _ => 0,
+    }
+}
+
+pub fn guards(n: u8, xs: &[u8]) -> u8 {
+    match n {
+        m if xs.iter().any(|x| *x == m) => 1,
+        _ => 0,
+    }
+}
+
+pub fn labeled(n: u8) -> u8 {
+    match n {
+        0 => 'found: {
+            break 'found 1;
+        }
+        _ => 0,
+    }
+}
+
+pub fn loops(n: u8) {
+    loop {
+        while n > 0 {
+            for i in 0..n {
+                if i > 0 {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+pub fn closures(n: u8) -> u8 {
+    let pick = |x: u8| {
+        if x > 0 { x } else { 0 }
+    };
+    pick(n)
+}
+
+pub fn blocks(n: u8) -> u8 {
+    let x = {
+        unsafe {
+            let _later = async { 1 };
+            n
+        }
+    };
+    x
+}
+
+pub fn macros(xs: &[u8]) {
+    assert!(xs.iter().all(|x| {
+        if *x > 0 { true } else { false }
+    }));
+    if xs.is_empty() {
+        return;
+    }
+}
+
+pub fn outer(n: u8) -> u8 {
+    if n > 0 {
+        fn inner(n: u8) -> u8 {
+            if n > 1 { 2 } else { 1 }
+        }
+        inner(n)
+    } else {
+        0
+    }
+}
+
+pub static TABLE: std::sync::LazyLock<u8> = std::sync::LazyLock::new(|| {
+    if true { 1 } else { 0 }
+});
+
+pub struct Thing;
+
+impl Thing {
+    pub fn method(&self) {
+        for _ in 0..1 {}
+    }
+}
+";
+
+#[test]
+fn rust_nests_a_level_at_each_block_branch_arm_loop_closure_and_unsafe_or_async_block() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "anvil.toml", "[rules]\npacks = [\"rust\"]\n");
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname = \"nest\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    write(root, "src/lib.rs", RUST);
+    assert_eq!(
+        nesting(root, "rust_nesting"),
+        depths(&[
+            ("nest::Thing::method", 1),
+            // An arm's block is the arm's.
+            ("nest::arms", 2),
+            // A block > `unsafe` > `async`.
+            ("nest::blocks", 3),
+            // A closure's block is the closure's.
+            ("nest::closures", 2),
+            // An `if`'s condition is outside its branches.
+            ("nest::condition", 1),
+            // An `else if`'s branches are as deep as its `if`'s.
+            ("nest::else_ifs", 2),
+            // An arm's guard is in the arm.
+            ("nest::guards", 2),
+            ("nest::ifs", 1),
+            // A labeled block is a level, even as an arm's body.
+            ("nest::labeled", 2),
+            // `loop` > `while` > `for` > `if`.
+            ("nest::loops", 4),
+            // What a macro call's arguments hold isn't counted.
+            ("nest::macros", 1),
+            // A function written in another is its own.
+            ("nest::outer", 1),
+            ("nest::outer::inner", 1),
+            // A `match`'s scrutinee is outside its arms.
+            ("nest::scrutinee", 1),
+            // A static's initializer isn't measured.
+        ])
+    );
+}

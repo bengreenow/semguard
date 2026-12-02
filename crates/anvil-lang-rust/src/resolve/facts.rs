@@ -142,7 +142,6 @@ impl<'a> Builder<'a> {
             self.facts.insert("rust:returns", row);
         }
         let Some(body) = &function.body else { return };
-        self.fact("rust:nesting", || vec![id.clone(), body.nesting.into()]);
         self.fact("rust:body_hash", || {
             vec![id.clone(), body.hash.as_str().into()]
         });
@@ -222,13 +221,12 @@ const ITEM_RELATIONS: [&str; 6] = [
 ];
 
 /// The relations [`Builder::function_facts`] writes.
-const FUNCTION_RELATIONS: [&str; 10] = [
+const FUNCTION_RELATIONS: [&str; 9] = [
     "rust:lines",
     "rust:code_lines",
     "rust:params",
     "rust:param",
     "rust:returns",
-    "rust:nesting",
     "rust:body_hash",
     "rust:body_shape",
     "rust:forwards",

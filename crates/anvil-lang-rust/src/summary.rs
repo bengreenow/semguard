@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The summary format's version: part of the cache key.
-pub const VERSION: u32 = 14;
+pub const VERSION: u32 = 15;
 
 /// What one file declares and names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,8 +211,6 @@ pub struct Param {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Body {
-    /// The deepest nesting of branches, loops, closures and blocks; 0 for straight code.
-    pub nesting: u32,
     /// The digest of its tokens.
     pub hash: String,
     /// The digest of its tokens with every name and literal the same.
@@ -319,11 +317,28 @@ pub enum SyntaxKind {
     /// An `unsafe` block or `unsafe impl` (`of`), with each line of `comment` on its
     /// line and in the comments right above it.
     Unsafe,
+    /// A block written as an expression (`{ … }`, `'a: { … }`, an `else`'s) or as an
+    /// `if`'s branch: its `label`, and, when it's a match arm's or a closure's body,
+    /// `body_of` that kind of construct.
+    Block,
+    /// A `loop`.
+    Loop,
+    /// A `while` loop: its condition is in it.
+    While,
+    /// A `for` loop: its pattern and what it iterates are in it.
+    For,
+    /// A closure: its parameters are in it.
+    Closure,
+    /// An `async` block.
+    Async,
+    /// A macro call: the code its arguments are written as, where they parse as
+    /// expressions, is in it.
+    Macro,
 }
 
 impl SyntaxKind {
     /// Every kind.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 16] = [
         Self::Match,
         Self::MatchArm,
         Self::LocalUse,
@@ -333,6 +348,13 @@ impl SyntaxKind {
         Self::RestPattern,
         Self::StaticMut,
         Self::Unsafe,
+        Self::Block,
+        Self::Loop,
+        Self::While,
+        Self::For,
+        Self::Closure,
+        Self::Async,
+        Self::Macro,
     ];
 
     #[must_use]
@@ -347,6 +369,13 @@ impl SyntaxKind {
             Self::RestPattern => "rest_pattern",
             Self::StaticMut => "static_mut",
             Self::Unsafe => "unsafe",
+            Self::Block => "block",
+            Self::Loop => "loop",
+            Self::While => "while",
+            Self::For => "for",
+            Self::Closure => "closure",
+            Self::Async => "async",
+            Self::Macro => "macro",
         }
     }
 }
