@@ -1,4 +1,4 @@
-// Onboard your agent: copy the prompt, and say so.
+// Copy buttons (onboarding prompt and install commands).
 for (const button of document.querySelectorAll('[data-copy]')) {
   const toast = button.parentElement.querySelector('.copy-toast');
   let timer;
@@ -16,10 +16,25 @@ for (const button of document.querySelectorAll('[data-copy]')) {
       copied = document.execCommand('copy');
       field.remove();
     }
-    toast.textContent = copied ? 'Prompt copied: paste it into your agent' : 'Couldn’t copy. Please try again.';
+    toast.textContent = copied
+      ? (button.dataset.toast || 'Copied')
+      : 'Couldn’t copy. Please try again.';
     toast.hidden = false;
     clearTimeout(timer);
-    timer = setTimeout(() => (toast.hidden = true), 3000);
+    timer = setTimeout(() => (toast.hidden = true), 2500);
+  });
+}
+
+// Install method switcher (cargo / npm / curl).
+const installTabs = [...document.querySelectorAll('.install-tab')];
+const installCmd = document.querySelector('.install-cmd');
+const installCopy = document.querySelector('.install-copy');
+for (const tab of installTabs) {
+  tab.addEventListener('click', () => {
+    for (const t of installTabs) t.setAttribute('aria-pressed', String(t === tab));
+    const cmd = tab.dataset.installCmd;
+    if (installCmd) installCmd.textContent = cmd;
+    if (installCopy) installCopy.dataset.copy = cmd;
   });
 }
 

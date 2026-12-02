@@ -1,7 +1,6 @@
 /**
- * The page: faster lints for every agent turn, shown with the benchmark's largest speedups,
- * then onboarding an agent, how fast and what it finds that linters can't (the benchmark's
- * tables), the one line of CI, and semguard at work on a small crate.
+ * The semguard landing page: warm paper, the shield mark, headline speedups, 1-click agent
+ * onboarding + install, semguard in an agent's turn, benchmark tables, and one line of CI.
  */
 import { BENCHMARK } from './benchmark.ts';
 import { esc } from './html.ts';
@@ -13,40 +12,27 @@ import { paint, SESSIONS } from './sessions.ts';
 /** The one line of CI: checks the project as the pull request leaves it. */
 const ACTION = `- uses: leostera/semguard@v0`;
 
-/**
- * The rules a TypeScript project checks with `semguard init`'s packs, `typescript` (29 on) and
- * `structure` (4): what the forge's `semguard check` says it ran.
- */
-const FORGE_RULES = 33;
-
-/**
- * The forge, the whole first screen: Claude hammers code __ON_THE_SEMGUARD__ and semguard checks each
- * strike (`forge.js`), with what semguard does for a person over it. Its `semguard check` takes as
- * long as semguard took after an edit on the benchmark's TypeScript project, on as many files.
- */
-function scene(copy: string): string {
-  const ts = BENCHMARK.speed.find((row) => row.language === 'typescript');
-  const took = ts?.warm.semguard ? `${Math.round(ts.warm.semguard)}ms` : '';
-  return `<header class="scene" data-took="${took}" data-files="${ts?.files?.toLocaleString('en-US') ?? ''}" data-rules="${FORGE_RULES}">
-  <canvas content="drawable" role="img" aria-label="Claude hammers a function __ON_AN_SEMGUARD__. At the first strike semguard check finds what's wrong with it; at the next the flagged line burns away, the code is fixed and the check passes.">
-    <pre class="billet" drawable aria-hidden="true"></pre>
-    <div class="verdict" drawable aria-hidden="true"></div>
-  </canvas>
-  <div class="scene-copy">
-${copy}
-  </div>
-</header>`;
-}
-
-/** Any agent that runs commands can be onboarded; Pi also gets pi-semguard. */
+/** Any agent that runs commands can be onboarded; plugins ship for all four. */
 const AGENTS = ['pi', 'claude', 'codex', 'opencode'];
+
+const INSTALLS = [
+  { id: 'cargo', label: 'cargo', cmd: 'cargo install semguard' },
+  { id: 'npm', label: 'npm', cmd: 'npx semguard check' },
+  {
+    id: 'curl',
+    label: 'curl',
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/leostera/semguard/main/scripts/install.sh | sh',
+  },
+];
 
 export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
   ).join('');
-  // One window and the steps beside it, as tabs: each step shows its session in the window.
-  // Every panel sits in the same place, so the window is as tall as the longest and never moves.
+  const installTabs = INSTALLS.map(
+    (item, i) =>
+      `<button type="button" class="install-tab" data-install-cmd="${esc(item.cmd)}" aria-pressed="${i === 0}">${esc(item.label)}</button>`,
+  ).join('');
   const tabs = SESSIONS.map(
     (session, i) =>
       `<button type="button" role="tab" id="tab-${session.id}" aria-controls="shot-${session.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="n">${i + 1}</span><span><b>${esc(session.name)}</b> ${esc(session.caption)}</span></button>`,
@@ -62,36 +48,55 @@ export function landing(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0908">
-<meta name="description" content="Faster lints for every agent turn: semguard checks the whole project between your agent's edits, with ${RULES} rules for ${languageList()} and your project's own, so the agent fixes what it broke before its next turn.">
-<meta property="og:title" content="semguard: faster lints for every agent turn">
+<meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Faster semantic lints for every agent turn: semguard checks the whole project between your agent's edits, with ${RULES} rules for ${languageList()} and your project's own in Datalog.">
+<meta property="og:title" content="semguard: faster semantic lints for every agent turn">
 <meta property="og:description" content="The whole project checked between your agent's edits, faster than clippy, ESLint, oxlint, Biome, SwiftLint and Ruff, with rules that see what linters can't.">
+<meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<link rel="preload" as="image" href="__FORGE_SEMGUARD_WEBP__" type="image/webp">
-<link rel="preload" as="image" href="/forge/hammer.webp" type="image/webp">
-<script src="/forge.js" defer></script>
-<title>semguard: faster lints for every agent turn</title>
+<title>semguard: faster semantic lints for every agent turn</title>
 </head>
 <body>
-${scene(`    <img class="mark" src="/semguard.png" width="96" height="96" alt="">
-    <h1 id="title">semguard</h1>
-    <p class="tagline">faster lints for every agent turn</p>
+<div class="page">
+<header class="hero">
+  <img class="mark" src="/semguard.png" width="88" height="88" alt="">
+  <h1 id="title">semguard</h1>
+  <p class="tagline">faster semantic lints for every agent turn</p>
+  <p class="description">Your agent edits; semguard checks the whole project and hands it what broke before its next turn, so it’s fixed now, not in review. ${RULES} rules for ${languageList()}, plus your project’s own in a few lines of Datalog.</p>
 ${speedupList(BENCHMARK, 3)}
-    <div class="actions">
-      <div class="onboard-action">
-        <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}">
-          <span>Onboard your agent</span><span class="marks">${marks}</span>
-        </button>
+  <div class="actions">
+    <div class="onboard-action">
+      <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
+        <span>Onboard your agent</span><span class="marks">${marks}</span>
+      </button>
+      <p class="copy-toast" role="status" hidden></p>
+    </div>
+    <div class="install" aria-label="Install semguard">
+      <div class="install-tabs" role="group" aria-label="Install method">${installTabs}</div>
+      <div class="install-cmd-wrap">
+        <code class="install-cmd">${esc(INSTALLS[0]!.cmd)}</code>
+        <button type="button" class="install-copy" data-copy="${esc(INSTALLS[0]!.cmd)}" data-toast="Command copied">Copy</button>
         <p class="copy-toast" role="status" hidden></p>
       </div>
-      <p class="small">${LANGUAGES.join(' · ')} · MCP, hooks and one line of CI</p>
-    </div>`)}
-<div class="page">
+    </div>
+    <p class="small">${LANGUAGES.join(' · ')} · MCP, hooks and one line of CI</p>
+  </div>
+</header>
 <main>
-  <section class="intro" aria-label="What semguard does">
-    <p class="description">Your agent edits; semguard checks the whole project and hands it what broke before its next turn, so it's fixed now, not in review. Its rules see what a linter's can't: which layer calls which, import cycles, what a handler reaches through everything it calls. ${RULES} of them for ${languageList()}, and your project's own in a few lines.</p>
+  <section class="results shots" aria-labelledby="turn">
+    <h2 id="turn">A rule, in an agent’s turn</h2>
+    <p>On a small crate: a rule of the project’s own, what semguard reports for it, the baseline that lets it land, and what the agent is handed when its turn breaks it.</p>
+    <div class="turn">
+      <div class="steps" role="tablist" aria-orientation="vertical" aria-label="Steps">
+      ${tabs}
+      </div>
+      <div class="screen">
+      ${panels}
+      </div>
+    </div>
   </section>
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">How fast, after every edit</h2>
@@ -110,20 +115,11 @@ ${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n
     <pre class="code"><code>${esc(ACTION)}</code></pre>
     <p>It installs semguard, checks the project as the pull request leaves it, marks each new violation on the diff and sums them up in the job's summary. A violation in the project's baseline doesn't fail it. Install the project's dependencies in a step before, as its build does.</p>
   </section>
-  <section class="results shots" aria-labelledby="turn">
-    <h2 id="turn">A rule, in an agent’s turn</h2>
-    <p>On a small crate: a rule of the project’s own, what semguard reports for it, the baseline that lets it land, and what the agent is handed when its turn breaks it.</p>
-    <div class="turn">
-      <div class="steps" role="tablist" aria-orientation="vertical" aria-label="Steps">
-      ${tabs}
-      </div>
-      <div class="screen">
-      ${panels}
-      </div>
-    </div>
-  </section>
 </main>
-<footer>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></footer>
+<footer>
+  <p>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></p>
+  <p class="links"><a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="/llms.txt">llms.txt</a></p>
+</footer>
 </div>
 </body>
 </html>`;

@@ -44,12 +44,12 @@ test('the page has both tables, from the benchmark, with where they came from', 
   expect(page).toContain('- uses: leostera/semguard@v0');
 });
 
-test('the forge says how long semguard took on the benchmark\'s TypeScript project', async () => {
+test('the hero shows the shield mark, install methods, and no forge canvas', async () => {
   const page = await handle(new Request('https://x/'))!.text();
-  const ts = BENCHMARK.speed.find((row) => row.language === 'typescript')!;
-  expect(page).toContain(`data-took="${Math.round(ts.warm.semguard!)}ms"`);
-  expect(page).toContain('<canvas content="drawable"');
-  expect(page).toContain('<script src="/forge.js" defer></script>');
+  expect(page).toContain('src="/semguard.png"');
+  expect(page).toContain('cargo install semguard');
+  expect(page).toContain('npx semguard check');
+  expect(page).not.toContain('forge.js');
 });
 
 test('the page leads with the largest speedups, one per tool, rounded down', () => {
