@@ -6,9 +6,11 @@
 % setup-ts-deep-modules: "No cycles".
 in_scc_unit(Scc, Module) :- scc(_, Scc, _), scc_member(Scc, Module), structure_unit(Module).
 in_scc_sym(Scc, Module, Sym) :- in_scc_unit(Scc, Module), within(Sym, Module).
-cycle_edge(Scc, Module, File, min(Line)) :-
+out_ref(Scc, Module, To, File, Line) :-
   in_scc_sym(Scc, Module, From),
-  ref(From, To, _, File, Line),
+  ref(From, To, _, File, Line).
+cycle_edge(Scc, Module, File, min(Line)) :-
+  out_ref(Scc, Module, To, File, Line),
   in_scc_sym(Scc, Other, To),
   Other != Module.
 later_edge_file(Scc, Module, File) :-
