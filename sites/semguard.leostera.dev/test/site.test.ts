@@ -121,10 +121,11 @@ test('the /try playground route serves WASM-enabled CSP and covers all 32 langua
   const html = await res.text();
   expect(html).toContain('<script type="module" src="/try.bundle.js"></script>');
   expect(html).toContain('<ui-resizable');
+  expect(html).toContain('id="files-panel"');
+  expect(html).toContain('collapsible');
+  expect(html).toContain('id="cm-host"');
   expect(html).toContain('<ui-segmented-control');
   expect(html).toContain('<ui-command');
-  expect(html).toContain('id="highlight"');
-  expect(html).toContain('id="editor"');
   expect(html).not.toContain('wasm ready');
   expect(html).not.toContain('100% client-side');
 

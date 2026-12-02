@@ -1,6 +1,6 @@
 /**
  * Server-rendered HTML shell for the live in-browser WASM playground at `/try`,
- * built with @ui-sdk/web behaviors and transitions.dev motion tokens.
+ * built with CodeMirror 6, @ui-sdk/web behaviors, and transitions.dev motion tokens.
  */
 import { RULES } from './languages.ts';
 
@@ -29,6 +29,13 @@ export function playground(): string {
       <img src="/semguard.png" width="22" height="22" alt="">
       <span>semguard</span>
     </a>
+
+    <button id="tree-toggle" class="icon-btn" type="button" aria-label="Toggle file tree" aria-pressed="true" title="Toggle files (⌘B)">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="1.5" y="2" width="13" height="12" rx="2"/>
+        <path d="M5.5 2v12"/>
+      </svg>
+    </button>
 
     <div class="controls">
       <div class="picker">
@@ -69,21 +76,31 @@ export function playground(): string {
     </div>
   </header>
 
-  <ui-resizable class="workspace">
-    <ui-resizable-panel default-size="58" min-size="30" class="pane pane-editor">
-      <div id="filebar" class="filebar" aria-label="Project files"></div>
-      <div class="editor-shell">
-        <div id="gutter" class="gutter" aria-hidden="true"></div>
-        <div class="code-stage">
-          <pre id="highlight" class="code-layer code-highlight" aria-hidden="true"></pre>
-          <textarea id="editor" class="code-layer code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Code editor"></textarea>
+  <ui-resizable id="workspace" class="workspace">
+    <ui-resizable-panel id="files-panel" default-size="18" min-size="12" collapsible class="pane pane-files">
+      <div class="pane-head">
+        <span class="pane-title">Files</span>
+        <div class="pane-head-actions">
+          <button id="add-rule-btn" class="tiny-btn" type="button" title="Add custom Datalog rule">+ .dl</button>
+          <button id="add-file-btn" class="tiny-btn" type="button" title="Add project file">+ file</button>
         </div>
       </div>
+      <div id="tree-host" class="tree-scroll"></div>
     </ui-resizable-panel>
 
-    <ui-resizable-handle class="split-handle" aria-label="Resize editor and diagnostics"></ui-resizable-handle>
+    <ui-resizable-handle class="split-handle" aria-label="Resize file tree"></ui-resizable-handle>
 
-    <ui-resizable-panel default-size="42" min-size="25" class="pane pane-results">
+    <ui-resizable-panel id="editor-panel" default-size="48" min-size="28" class="pane pane-editor">
+      <div class="pane-head editor-head">
+        <div id="breadcrumb" class="breadcrumb"></div>
+        <div id="editor-head-meta" class="editor-head-meta"></div>
+      </div>
+      <div id="cm-host" class="cm-host"></div>
+    </ui-resizable-panel>
+
+    <ui-resizable-handle class="split-handle" aria-label="Resize diagnostics"></ui-resizable-handle>
+
+    <ui-resizable-panel id="results-panel" default-size="34" min-size="22" class="pane pane-results">
       <div class="results-head">
         <div class="results-meta">
           <div id="verdict" class="verdict"></div>

@@ -1,4 +1,5 @@
 import '@ui-sdk/web/resizable';
+import '@ui-sdk/web/tree';
 import '@ui-sdk/web/segmented-control';
 import '@ui-sdk/web/dialog';
 import '@ui-sdk/web/command';
@@ -7,8 +8,14 @@ import '@ui-sdk/web/toast';
 import { createToaster } from '@ui-sdk/web';
 
 import { loadSemguardWasm } from '../../public/wasi-vfs.js';
-import { BUNDLE_FOR_LANG, PLAYGROUND_LANGUAGES, type PlaygroundExample, type PlaygroundLanguage } from '../../public/playground-examples.js';
-import { highlightCode, highlightSnippet } from './highlight.ts';
+import {
+  BUNDLE_FOR_LANG,
+  PLAYGROUND_LANGUAGES,
+  type PlaygroundExample,
+  type PlaygroundLanguage,
+} from '../../public/playground-examples.js';
+import { CodeEditor } from './editor.ts';
+import { highlightSnippet } from './highlight.ts';
 
 interface Violation {
   rule: string;
@@ -47,16 +54,27 @@ interface SemguardInstance {
   packs(): PackInfo[];
 }
 
+interface TreeNode {
+  path: string;
+  name: string;
+  children?: TreeNode[];
+}
+
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const loadBar = byId<HTMLDivElement>('load-bar');
+const workspaceEl = byId<HTMLElement & { layout?: number[] }>('workspace');
+const filesPanel = byId<HTMLElement>('files-panel');
+const treeToggle = byId<HTMLButtonElement>('tree-toggle');
+const treeHost = byId<HTMLDivElement>('tree-host');
+const addRuleBtn = byId<HTMLButtonElement>('add-rule-btn');
+const addFileBtn = byId<HTMLButtonElement>('add-file-btn');
+const breadcrumbEl = byId<HTMLDivElement>('breadcrumb');
+const editorHeadMeta = byId<HTMLDivElement>('editor-head-meta');
+const cmHost = byId<HTMLDivElement>('cm-host');
 const langSelect = byId<HTMLSelectElement>('lang-select');
 const langIcon = byId<HTMLImageElement>('lang-icon');
 const exampleSelect = byId<HTMLSelectElement>('example-select');
-const filebar = byId<HTMLDivElement>('filebar');
-const gutter = byId<HTMLDivElement>('gutter');
-const highlightEl = byId<HTMLPreElement>('highlight');
-const editor = byId<HTMLTextAreaElement>('editor');
 const verdictEl = byId<HTMLDivElement>('verdict');
 const statsEl = byId<HTMLDivElement>('stats');
 const filterControl = byId<HTMLElement & { value?: string }>('filter-control');
@@ -81,11 +99,20 @@ const state = {
   activeFile: 'src/lib.rs',
   filter: 'all' as 'all' | 'error' | 'warning' | 'rules',
   lastResult: null as CheckResult | null,
-  focusedLine: null as number | null,
+  savedTreeWidth: 18,
 };
 
 let checkTimer: ReturnType<typeof setTimeout> | null = null;
 let checkSeq = 0;
+
+const editor = new CodeEditor(
+  cmHost,
+  (value) => {
+    state.files[state.activeFile] = value;
+    scheduleCheck(45);
+  },
+  () => scheduleCheck(0),
+);
 
 function getLang(id: string): PlaygroundLanguage {
   return PLAYGROUND_LANGUAGES.find((l) => l.id === id) ?? PLAYGROUND_LANGUAGES[0]!;
@@ -93,6 +120,10 @@ function getLang(id: string): PlaygroundLanguage {
 
 function getExample(lang: PlaygroundLanguage, id: string | null): PlaygroundExample {
   return lang.examples.find((e) => e.id === id) ?? lang.examples[0]!;
+}
+
+function escapeText(s: string): string {
+  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 async function getBundle(langId: string): Promise<SemguardInstance> {
@@ -145,6 +176,7 @@ function populateCommandPalette() {
 
   parts.push(`<ui-command-group><ui-command-group-label>Actions</ui-command-group-label>
     <ui-command-item value="action:share"><span>Copy shareable link</span></ui-command-item>
+    <ui-command-item value="action:toggle-tree"><span>Toggle file tree</span></ui-command-item>
     <ui-command-item value="action:new-rule"><span>New custom Datalog rule (.dl)</span></ui-command-item>
     <ui-command-item value="action:new-file"><span>New project file</span></ui-command-item>
     <ui-command-item value="action:reset"><span>Reset current example</span></ui-command-item>
@@ -162,9 +194,9 @@ function populateCommandPalette() {
     for (const l of langs) {
       for (const ex of l.examples) {
         const val = `ex:${l.id}:${ex.id}`;
-        const kw = `${l.name} ${l.id} ${ex.title} ${group}`;
+        const kw = `${l.name} ${l.id} ${ex.title} ${group}`.replaceAll('"', '');
         parts.push(
-          `<ui-command-item value="${val}" keywords="${kw.replaceAll('"', '')}"><ui-command-item-icon><img src="/langs/${l.id}.svg" width="14" height="14" alt=""></ui-command-item-icon><span><strong>${l.name}</strong> <span class="cmd-sub">${ex.title}</span></span></ui-command-item>`,
+          `<ui-command-item value="${val}" keywords="${kw}"><ui-command-item-icon><img src="/langs/${l.id}.svg" width="14" height="14" alt=""></ui-command-item-icon><span><strong>${escapeText(l.name)}</strong> <span class="cmd-sub">${escapeText(ex.title)}</span></span></ui-command-item>`,
         );
       }
     }
@@ -191,7 +223,6 @@ function loadExample(langId: string, exampleId: string | null) {
   state.exampleId = ex.id;
   state.files = { ...ex.files };
   state.activeFile = ex.entry in state.files ? ex.entry : Object.keys(state.files)[0]!;
-  state.focusedLine = null;
 
   langSelect.value = lang.id;
   langIcon.src = `/langs/${lang.id}.svg`;
@@ -199,20 +230,17 @@ function loadExample(langId: string, exampleId: string | null) {
   populateExamples(lang);
   exampleSelect.value = ex.id;
 
-  syncEditor();
-  renderFilebar();
+  openActiveFile();
+  renderFileTree();
   scheduleCheck(0);
 }
 
-function orderedFileNames(): string[] {
-  const keys = Object.keys(state.files);
-  const rank = (k: string) => {
-    if (k.startsWith('.semguard/rules/')) return 2;
-    if (k === 'semguard.toml') return 3;
-    if (k === 'Cargo.toml' || k === 'package.json' || k === 'pyproject.toml' || k === 'go.mod') return 4;
-    return 1;
-  };
-  return keys.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+function openActiveFile() {
+  editor.openFile(state.activeFile, state.files[state.activeFile] ?? '', state.langId);
+  if (state.lastResult) {
+    editor.setViolations(state.lastResult.violations, state.activeFile);
+  }
+  renderEditorHeader();
 }
 
 function fileCounts(): Map<string, { err: number; warn: number }> {
@@ -226,94 +254,153 @@ function fileCounts(): Map<string, { err: number; warn: number }> {
   return counts;
 }
 
-function sevByLineForActive(): Map<number, string> {
-  const map = new Map<number, string>();
-  for (const v of state.lastResult?.violations ?? []) {
-    if (v.file !== state.activeFile || !v.line) continue;
-    const prev = map.get(v.line);
-    if (v.severity === 'error' || !prev) map.set(v.line, v.severity);
-  }
-  return map;
+function renderEditorHeader() {
+  const segs = state.activeFile.split('/');
+  breadcrumbEl.innerHTML = segs
+    .map((s, i) =>
+      i === segs.length - 1
+        ? `<span class="crumb-file">${escapeText(s)}</span>`
+        : `<span class="crumb-dir">${escapeText(s)}</span><span class="crumb-sep">/</span>`,
+    )
+    .join('');
+
+  const c = fileCounts().get(state.activeFile);
+  const bits: string[] = [];
+  if (c && c.err > 0) bits.push(`<span class="fcount fcount-err">${c.err}</span>`);
+  if (c && c.warn > 0) bits.push(`<span class="fcount fcount-warn">${c.warn}</span>`);
+  editorHeadMeta.innerHTML = bits.join('');
 }
 
-function renderFilebar() {
-  const counts = fileCounts();
-  const names = orderedFileNames();
-  filebar.innerHTML = '';
+function buildTree(paths: string[]): { nodes: TreeNode[]; dirs: string[] } {
+  const root: TreeNode[] = [];
+  const dirSet = new Set<string>();
 
-  for (const name of names) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ftab' + (name === state.activeFile ? ' active' : '');
-    btn.title = name;
-
-    const isRule = name.startsWith('.semguard/rules/');
-    if (isRule) {
-      const tag = document.createElement('span');
-      tag.className = 'ftab-kind';
-      tag.textContent = 'dl';
-      btn.appendChild(tag);
+  for (const raw of paths) {
+    const parts = raw.split('/');
+    let level = root;
+    let prefix = '';
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i]!;
+      prefix = prefix ? `${prefix}/${part}` : part;
+      const isDir = i < parts.length - 1;
+      let node = level.find((n) => n.name === part && Boolean(n.children) === isDir);
+      if (!node) {
+        node = isDir ? { path: prefix, name: part, children: [] } : { path: prefix, name: part };
+        level.push(node);
+      }
+      if (isDir) {
+        dirSet.add(prefix);
+        level = node.children!;
+      }
     }
-
-    const label = document.createElement('span');
-    label.textContent = isRule ? name.slice('.semguard/rules/'.length) : name;
-    btn.appendChild(label);
-
-    const c = counts.get(name);
-    if (c && c.err > 0) {
-      const b = document.createElement('span');
-      b.className = 'fcount fcount-err';
-      b.textContent = String(c.err);
-      btn.appendChild(b);
-    } else if (c && c.warn > 0) {
-      const b = document.createElement('span');
-      b.className = 'fcount fcount-warn';
-      b.textContent = String(c.warn);
-      btn.appendChild(b);
-    }
-
-    if (names.length > 1 && name !== 'semguard.toml') {
-      const x = document.createElement('span');
-      x.className = 'close-tab';
-      x.textContent = '×';
-      x.title = `Remove ${name}`;
-      x.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        delete state.files[name];
-        if (state.activeFile === name) {
-          state.activeFile = orderedFileNames()[0]!;
-          syncEditor();
-        }
-        renderFilebar();
-        scheduleCheck(0);
-      });
-      btn.appendChild(x);
-    }
-
-    btn.addEventListener('click', () => {
-      state.activeFile = name;
-      state.focusedLine = null;
-      syncEditor();
-      renderFilebar();
-    });
-    filebar.appendChild(btn);
   }
 
-  const addRule = document.createElement('button');
-  addRule.type = 'button';
-  addRule.className = 'add-btn';
-  addRule.textContent = '+ .dl';
-  addRule.title = 'Add custom Datalog rule';
-  addRule.addEventListener('click', promptAddRule);
-  filebar.appendChild(addRule);
+  const sortNodes = (list: TreeNode[]) => {
+    list.sort((a, b) => {
+      const aDir = a.children ? 0 : 1;
+      const bDir = b.children ? 0 : 1;
+      if (aDir !== bDir) return aDir - bDir;
+      return a.name.localeCompare(b.name);
+    });
+    for (const n of list) if (n.children) sortNodes(n.children);
+  };
+  sortNodes(root);
+  return { nodes: root, dirs: [...dirSet] };
+}
 
-  const addFile = document.createElement('button');
-  addFile.type = 'button';
-  addFile.className = 'add-btn';
-  addFile.textContent = '+ file';
-  addFile.title = 'Add project file';
-  addFile.addEventListener('click', promptAddFile);
-  filebar.appendChild(addFile);
+function renderFileTree() {
+  const counts = fileCounts();
+  const paths = Object.keys(state.files);
+  const { nodes, dirs } = buildTree(paths);
+  const canDelete = paths.length > 1;
+
+  const renderNodes = (items: TreeNode[]): string =>
+    items
+      .map((item) => {
+        if (item.children) {
+          return `<ui-tree-item value="dir:${escapeText(item.path)}">
+            <ui-tree-item-label>
+              <ui-tree-item-indicator><span class="tchev" aria-hidden="true">▸</span></ui-tree-item-indicator>
+              <span class="tname tdir">${escapeText(item.name)}</span>
+            </ui-tree-item-label>
+            <ui-tree-group>${renderNodes(item.children)}</ui-tree-group>
+          </ui-tree-item>`;
+        }
+        const c = counts.get(item.path);
+        const isRule = item.path.startsWith('.semguard/rules/');
+        const badge = c?.err
+          ? `<span class="fcount fcount-err">${c.err}</span>`
+          : c?.warn
+            ? `<span class="fcount fcount-warn">${c.warn}</span>`
+            : '';
+        const kind = isRule ? `<span class="tkind">dl</span>` : '';
+        const del =
+          canDelete && item.path !== 'semguard.toml'
+            ? `<button type="button" class="tdel" data-del="${escapeText(item.path)}" title="Remove ${escapeText(item.path)}" aria-label="Remove ${escapeText(item.name)}">×</button>`
+            : '';
+        return `<ui-tree-item value="${escapeText(item.path)}">
+          <ui-tree-item-label>
+            <span class="tspacer" aria-hidden="true"></span>
+            ${kind}
+            <span class="tname">${escapeText(item.name)}</span>
+            <span class="tmeta">${badge}${del}</span>
+          </ui-tree-item-label>
+        </ui-tree-item>`;
+      })
+      .join('');
+
+  const expandedAttr = dirs.map((d) => `dir:${d}`).join(',');
+  treeHost.innerHTML = `<ui-tree id="file-tree" aria-label="Project files" activation="automatic" default-expanded="${escapeText(expandedAttr)}" default-value="${escapeText(state.activeFile)}">${renderNodes(nodes)}</ui-tree>`;
+
+  const tree = treeHost.querySelector('ui-tree')!;
+  const openSelected = (val: string | undefined) => {
+    if (!val || val.startsWith('dir:') || !(val in state.files)) return;
+    if (val === state.activeFile) return;
+    state.activeFile = val;
+    openActiveFile();
+  };
+
+  tree.addEventListener('valuechange', (ev) => {
+    const val = (ev as CustomEvent<{ value: string }>).detail?.value;
+    openSelected(val);
+  });
+  tree.addEventListener('action', (ev) => {
+    const val = (ev as CustomEvent<{ value: string }>).detail?.value;
+    openSelected(val);
+  });
+
+  treeHost.querySelectorAll<HTMLButtonElement>('.tdel').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const target = btn.dataset.del;
+      if (!target || !(target in state.files)) return;
+      delete state.files[target];
+      if (state.activeFile === target) {
+        state.activeFile = Object.keys(state.files)[0]!;
+        openActiveFile();
+      }
+      renderFileTree();
+      scheduleCheck(0);
+    });
+  });
+}
+
+function toggleFileTree() {
+  const layout = workspaceEl.layout ?? [18, 48, 34];
+  const isCollapsed = filesPanel.hasAttribute('data-collapsed') || (layout[0] ?? 0) < 1;
+  if (isCollapsed) {
+    const w = Math.max(14, Math.min(30, state.savedTreeWidth));
+    const ed = Math.max(28, (layout[1] ?? 50) - w);
+    const res = Math.max(22, 100 - w - ed);
+    workspaceEl.layout = [w, ed, res];
+    treeToggle.setAttribute('aria-pressed', 'true');
+  } else {
+    state.savedTreeWidth = layout[0] ?? 18;
+    const ed = (layout[1] ?? 48) + state.savedTreeWidth;
+    const res = Math.max(22, 100 - ed);
+    workspaceEl.layout = [0, ed, res];
+    treeToggle.setAttribute('aria-pressed', 'false');
+  }
 }
 
 function promptAddRule() {
@@ -326,8 +413,8 @@ function promptAddRule() {
     state.files[path] = `% Describe why this rule exists.\n%\n% Every answer with File and Line is reported as an error.\ndefined_at(S, File, Line), symbol(S, _, Name), matchesRegex(Name, "debug")\n`;
   }
   state.activeFile = path;
-  syncEditor();
-  renderFilebar();
+  openActiveFile();
+  renderFileTree();
   scheduleCheck(0);
 }
 
@@ -338,76 +425,18 @@ function promptAddFile() {
   if (!clean) return;
   if (!(clean in state.files)) state.files[clean] = '';
   state.activeFile = clean;
-  syncEditor();
-  renderFilebar();
+  openActiveFile();
+  renderFileTree();
   scheduleCheck(0);
-}
-
-function renderCodeView() {
-  const src = editor.value;
-  const sevByLine = sevByLineForActive();
-  const lines = src.split('\n').length;
-
-  highlightEl.innerHTML = highlightCode(src, state.activeFile, state.langId, sevByLine, state.focusedLine) + '\n';
-
-  const frag = document.createDocumentFragment();
-  for (let i = 1; i <= lines; i++) {
-    const div = document.createElement('div');
-    const sev = sevByLine.get(i);
-    div.className =
-      'gline' +
-      (sev === 'error' ? ' has-err' : sev === 'warning' ? ' has-warn' : '') +
-      (state.focusedLine === i ? ' focused' : '');
-    if (sev) {
-      const dot = document.createElement('span');
-      dot.className = 'gdot';
-      div.appendChild(dot);
-    }
-    const num = document.createElement('span');
-    num.textContent = String(i);
-    div.appendChild(num);
-    frag.appendChild(div);
-  }
-  gutter.innerHTML = '';
-  gutter.appendChild(frag);
-  syncScroll();
-}
-
-function syncScroll() {
-  gutter.scrollTop = editor.scrollTop;
-  highlightEl.scrollTop = editor.scrollTop;
-  highlightEl.scrollLeft = editor.scrollLeft;
-}
-
-function syncEditor() {
-  editor.value = state.files[state.activeFile] ?? '';
-  renderCodeView();
 }
 
 function jumpTo(file: string, line: number) {
   if (file && file in state.files && file !== state.activeFile) {
     state.activeFile = file;
-    editor.value = state.files[state.activeFile] ?? '';
-    renderFilebar();
+    openActiveFile();
+    renderFileTree();
   }
-  state.focusedLine = line || 1;
-  renderCodeView();
-
-  const text = editor.value;
-  let offset = 0;
-  let cur = 1;
-  while (cur < state.focusedLine && offset < text.length) {
-    const nl = text.indexOf('\n', offset);
-    if (nl === -1) break;
-    offset = nl + 1;
-    cur++;
-  }
-  const endNl = text.indexOf('\n', offset);
-  editor.focus();
-  editor.setSelectionRange(offset, endNl === -1 ? text.length : endNl);
-  const lineH = parseFloat(getComputedStyle(editor).lineHeight) || 20.8;
-  editor.scrollTop = Math.max(0, (state.focusedLine - 6) * lineH);
-  syncScroll();
+  editor.jumpToLine(line || 1);
 }
 
 function findRuleSource(ruleId: string): string | null {
@@ -429,7 +458,7 @@ function makeCollapsibleSource(title: string, source: string, help?: string, cus
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.setAttribute('aria-expanded', 'false');
-  btn.innerHTML = `<span class="chev" aria-hidden="true">▸</span><span>${title}</span>`;
+  btn.innerHTML = `<span class="chev" aria-hidden="true">▸</span><span>${escapeText(title)}</span>`;
   trig.appendChild(btn);
 
   const panel = document.createElement('ui-collapsible-panel');
@@ -445,12 +474,14 @@ function makeCollapsibleSource(title: string, source: string, help?: string, cus
     inner.appendChild(p);
   }
 
-  const pre = document.createElement('pre');
-  pre.className = 'dl-code';
-  pre.innerHTML = highlightSnippet(source.trim(), 'rule.dl', 'datalog');
-  inner.appendChild(pre);
+  if (source) {
+    const pre = document.createElement('pre');
+    pre.className = 'dl-code';
+    pre.innerHTML = highlightSnippet(source.trim(), 'rule.dl', 'datalog');
+    inner.appendChild(pre);
+  }
 
-  if (customizeName) {
+  if (customizeName && source) {
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'mini-btn';
@@ -459,8 +490,8 @@ function makeCollapsibleSource(title: string, source: string, help?: string, cus
       const path = `.semguard/rules/${customizeName}.dl`;
       state.files[path] = source.trim() + '\n';
       state.activeFile = path;
-      syncEditor();
-      renderFilebar();
+      openActiveFile();
+      renderFileTree();
       scheduleCheck(0);
       toast(`Forked ${customizeName}.dl`, { description: 'Edit the Datalog rule live.' });
     });
@@ -489,7 +520,7 @@ function renderResults() {
 
   if (!res.ok) {
     verdictEl.innerHTML = `<span class="vbadge vbadge-err">error</span>`;
-    statsEl.textContent = `${res.elapsed_ms ?? 0}ms`;
+    statsEl.textContent = '';
     resultsEl.innerHTML = '';
     const banner = document.createElement('div');
     banner.className = 'err-banner';
@@ -539,7 +570,7 @@ function renderResults() {
     const p = document.createElement('p');
     if (res.violations.length === 0) {
       h.textContent = `0 violations across ${res.rules_count} rules`;
-      p.textContent = `${res.symbols} symbols · ${res.facts} facts · ${res.elapsed_ms} ms`;
+      p.textContent = `${res.symbols} symbols · ${res.facts} facts`;
     } else {
       h.textContent = `No ${state.filter}s`;
       p.textContent = 'Switch filter to inspect other diagnostics.';
@@ -587,7 +618,7 @@ function renderResults() {
       for (const [k, val] of useful.slice(0, 4)) {
         const chip = document.createElement('span');
         chip.className = 'bchip';
-        chip.innerHTML = `<span class="bk">${k}</span>${escapeText(val)}`;
+        chip.innerHTML = `<span class="bk">${escapeText(k)}</span>${escapeText(val)}`;
         bw.appendChild(chip);
       }
       row.appendChild(bw);
@@ -608,10 +639,6 @@ function renderResults() {
 
     resultsEl.appendChild(row);
   }
-}
-
-function escapeText(s: string): string {
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 function renderPackRules() {
@@ -644,8 +671,9 @@ async function runCheck() {
     const res = sg.check(state.files);
     if (seq !== checkSeq) return;
     state.lastResult = res;
-    renderFilebar();
-    renderCodeView();
+    editor.setViolations(res.violations, state.activeFile);
+    renderEditorHeader();
+    renderFileTree();
     renderResults();
   } catch (err) {
     if (seq !== checkSeq) return;
@@ -697,18 +725,32 @@ function decodeSharedHash(hash: string): { lang: string; example?: string; activ
       return parsed;
     }
   } catch {
-    // Support legacy base64 share links from earlier snapshots.
-    try {
-      const parsed = JSON.parse(decodeURIComponent(escape(atob(hash.slice(3)))));
-      if (parsed && parsed.lang && parsed.files) return parsed;
-    } catch {
-      return null;
-    }
+    return null;
   }
   return null;
 }
 
 // ── Wire events ───────────────────────────────────────────────────────────
+treeToggle.addEventListener('click', toggleFileTree);
+addRuleBtn.addEventListener('click', promptAddRule);
+addFileBtn.addEventListener('click', promptAddFile);
+
+workspaceEl.addEventListener('layoutchange', (ev) => {
+  const sizes = (ev as CustomEvent<{ value: number[] }>).detail?.value;
+  if (sizes) {
+    const collapsed = (sizes[0] ?? 0) < 1;
+    treeToggle.setAttribute('aria-pressed', String(!collapsed));
+    if (!collapsed && sizes[0] && sizes[0] >= 12) state.savedTreeWidth = sizes[0];
+  }
+});
+
+window.addEventListener('keydown', (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'b') {
+    ev.preventDefault();
+    toggleFileTree();
+  }
+});
+
 langSelect.addEventListener('change', () => {
   loadExample(langSelect.value, null);
   history.replaceState(null, '', `?lang=${encodeURIComponent(state.langId)}`);
@@ -732,6 +774,8 @@ cmdRoot.addEventListener('action', (ev) => {
   if (!val) return;
   if (val === 'action:share') {
     void copyShareLink();
+  } else if (val === 'action:toggle-tree') {
+    toggleFileTree();
   } else if (val === 'action:new-rule') {
     promptAddRule();
   } else if (val === 'action:new-file') {
@@ -744,31 +788,6 @@ cmdRoot.addEventListener('action', (ev) => {
       loadExample(lId, exId ?? null);
       history.replaceState(null, '', `?lang=${encodeURIComponent(lId)}`);
     }
-  }
-});
-
-editor.addEventListener('input', () => {
-  state.files[state.activeFile] = editor.value;
-  state.focusedLine = null;
-  renderCodeView();
-  scheduleCheck(45);
-});
-
-editor.addEventListener('scroll', syncScroll);
-
-editor.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Tab') {
-    ev.preventDefault();
-    const s = editor.selectionStart;
-    const e = editor.selectionEnd;
-    editor.value = editor.value.slice(0, s) + '  ' + editor.value.slice(e);
-    editor.selectionStart = editor.selectionEnd = s + 2;
-    state.files[state.activeFile] = editor.value;
-    renderCodeView();
-    scheduleCheck(45);
-  } else if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
-    ev.preventDefault();
-    scheduleCheck(0);
   }
 });
 
@@ -797,8 +816,8 @@ if (shared) {
   langIcon.alt = lang.name;
   populateExamples(lang);
   exampleSelect.value = state.exampleId;
-  syncEditor();
-  renderFilebar();
+  openActiveFile();
+  renderFileTree();
   scheduleCheck(0);
 } else {
   const params = new URLSearchParams(location.search);
