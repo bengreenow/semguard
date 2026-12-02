@@ -1,0 +1,9 @@
+% `dbg_trace` left in source; remove debugging traces before finishing.
+found(File, Line) :-
+  lean:file(File),
+  lean:node(_, "do_dbg_trace", Line, _, _).
+found(File, Line) :-
+  lean:file(File),
+  lean:node(N, _, Line, _, _),
+  lean:text(N, "dbg_trace").
+found(File, Line)

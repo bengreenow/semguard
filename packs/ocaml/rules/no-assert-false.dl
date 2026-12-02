@@ -1,0 +1,9 @@
+% `assert false` aborts at runtime; make impossible states unrepresentable or return an explicit error.
+found(File, Line) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:node(A, "assert_expression", Line, _, _),
+  ocaml:parent(B, A, _, _),
+  ocaml:node(B, "boolean", _, _, _),
+  ocaml:text(B, "false").
+found(File, Line)

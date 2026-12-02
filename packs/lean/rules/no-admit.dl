@@ -1,0 +1,6 @@
+% `admit` closes a tactic goal without proving it (equivalent to `sorry`).
+found(File, Line) :-
+  lean:file(File),
+  lean:node(N, _, Line, _, _),
+  lean:text(N, "admit").
+found(File, Line)

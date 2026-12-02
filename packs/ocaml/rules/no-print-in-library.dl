@@ -1,0 +1,8 @@
+% Direct stdout printing (`print_endline`, `Printf.printf`) in library code; pass a formatter or logger instead.
+found(File, Line) :-
+  ocaml:file(File),
+  !ocaml_bin_file(File),
+  !ocaml_test_file(File),
+  ocaml:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^((Stdlib[.])?print_(endline|string|int|float|newline)|Printf[.]e?printf)$").
+found(File, Line)

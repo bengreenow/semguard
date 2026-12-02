@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: extract a helper or match tuples directly.
+ocaml_nesting(F, D), D > 4, !ocaml_test(F), defined_at(F, File, Line)

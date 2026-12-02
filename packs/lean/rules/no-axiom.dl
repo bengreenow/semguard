@@ -1,0 +1,5 @@
+% `axiom` introduces an unproven assumption into the logical kernel; prove a theorem instead.
+found(File, Line) :-
+  lean:file(File),
+  lean:node(_, "axiom", Line, _, _).
+found(File, Line)

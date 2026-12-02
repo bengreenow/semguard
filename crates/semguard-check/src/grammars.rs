@@ -17,6 +17,11 @@ macro_rules! each_grammar {
             Ruby: semguard_lang_ruby::Frontend, "ruby", "Ruby", "lang-ruby", ["Gemfile", "Gemfile.lock", "Rakefile", "*.gemspec", "*.rb"];
             Bash: semguard_lang_bash::Frontend, "bash", "Bash", "lang-bash", [".shellcheckrc", "*.sh", "*.bash"];
             Kotlin: semguard_lang_kotlin::Frontend, "kotlin", "Kotlin", "lang-kotlin", ["build.gradle.kts", "settings.gradle.kts", "build.gradle", "pom.xml", "*.kt"];
+            Ocaml: semguard_lang_ocaml::Frontend, "ocaml", "OCaml", "lang-ocaml", ["dune-project", "dune", "*.opam", "*.ml"];
+            Erlang: semguard_lang_erlang::Frontend, "erlang", "Erlang", "lang-erlang", ["rebar.config", "erlang.mk", "*.erl"];
+            Elixir: semguard_lang_elixir::Frontend, "elixir", "Elixir", "lang-elixir", ["mix.exs", "*.ex"];
+            Haskell: semguard_lang_haskell::Frontend, "haskell", "Haskell", "lang-haskell", ["stack.yaml", "cabal.project", "package.yaml", "*.cabal", "*.hs"];
+            Lean: semguard_lang_lean::Frontend, "lean", "Lean", "lang-lean", ["lakefile.lean", "lakefile.toml", "lean-toolchain", "*.lean"];
         }
     };
 }

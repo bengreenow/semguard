@@ -1,0 +1,5 @@
+% Legacy `catch Expr` conflates normal returns and exceptions; use `try ... catch` instead.
+found(File, Line) :-
+  erlang:file(File),
+  erlang:node(_, "catch_expr", Line, _, _).
+found(File, Line)

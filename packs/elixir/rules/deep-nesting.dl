@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: use pipes, `with`, or pattern-matched helper clauses.
+elixir_nesting(F, D), D > 4, !elixir_test(F), defined_at(F, File, Line)

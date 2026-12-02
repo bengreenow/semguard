@@ -1,0 +1,3 @@
+[rules]
+packs = ["ocaml"]
+warn = ["ocaml/comment-ai-vocabulary", "ocaml/comment-em-dash"]

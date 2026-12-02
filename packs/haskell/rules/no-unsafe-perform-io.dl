@@ -1,0 +1,7 @@
+% `unsafePerformIO`, `unsafeCoerce`, and friends break referential transparency or type safety.
+found(File, Line) :-
+  haskell:file(File),
+  haskell:node(V, "variable", Line, _, _),
+  haskell:text(V, Name),
+  matchesRegex(Name, "^(unsafePerformIO|unsafeCoerce|unsafeInterleaveIO|unsafeDupablePerformIO)$").
+found(File, Line)

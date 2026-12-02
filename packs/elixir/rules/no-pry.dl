@@ -1,0 +1,6 @@
+% `IEx.pry` left in source; remove interactive debugger breakpoints.
+found(File, Line) :-
+  elixir:file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^IEx[.]pry$").
+found(File, Line)

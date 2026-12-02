@@ -1,0 +1,22 @@
+% Shared predicates for the OCaml pack.
+
+ocaml_test_file(File) :- ocaml:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]ml$").
+ocaml_test(S) :- defined_at(S, File, _), ocaml_test_file(File).
+
+ocaml_bin_file(File) :- ocaml:file(File), matchesRegex(File, "(^|/)(bin|cli|cmd)/|(^|/)main[.]ml$").
+
+% Control-flow nesting depth per function (`else if` stays flat).
+ocaml_nests("if_expression").
+ocaml_nests("match_expression").
+ocaml_nests("try_expression").
+ocaml_nests("for_expression").
+ocaml_nests("while_expression").
+ocaml_else_if(X) :-
+  ocaml:node(X, "if_expression", _, _, _),
+  ocaml:parent(X, E, _, _),
+  ocaml:node(E, "else_clause", _, _, _).
+ocaml_level(X) :- ocaml:node(X, Kind, _, _, _), ocaml_nests(Kind), !ocaml_else_if(X).
+ocaml_anc(X, X) :- ocaml_level(X).
+ocaml_anc(X, P) :- ocaml_anc(X, M), ocaml:parent(M, P, _, _), !ocaml:decl_node(_, M).
+ocaml_depth(X, count(A)) :- ocaml_anc(X, A), ocaml_level(A).
+ocaml_nesting(S, max(D)) :- ocaml_depth(X, D), ocaml_anc(X, DNode), ocaml:decl_node(S, DNode).

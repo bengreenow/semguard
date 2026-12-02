@@ -8,7 +8,19 @@ license.workspace = true
 repository.workspace = true
 
 [features]
-default = ["lang-go", "lang-java", "lang-php", "lang-ruby", "lang-bash", "lang-kotlin"]
+default = [
+    "lang-go",
+    "lang-java",
+    "lang-php",
+    "lang-ruby",
+    "lang-bash",
+    "lang-kotlin",
+    "lang-ocaml",
+    "lang-erlang",
+    "lang-elixir",
+    "lang-haskell",
+    "lang-lean",
+]
 # Each language read with its tree-sitter grammar (RFD0016): `cargo install
 # --no-default-features --features lang-go` builds a semguard with only the ones named.
 lang-go = ["semguard-check/lang-go"]
@@ -17,6 +29,11 @@ lang-php = ["semguard-check/lang-php"]
 lang-ruby = ["semguard-check/lang-ruby"]
 lang-bash = ["semguard-check/lang-bash"]
 lang-kotlin = ["semguard-check/lang-kotlin"]
+lang-ocaml = ["semguard-check/lang-ocaml"]
+lang-erlang = ["semguard-check/lang-erlang"]
+lang-elixir = ["semguard-check/lang-elixir"]
+lang-haskell = ["semguard-check/lang-haskell"]
+lang-lean = ["semguard-check/lang-lean"]
 
 [dependencies]
 semguard-cache.workspace = true

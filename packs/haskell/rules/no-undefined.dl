@@ -1,0 +1,8 @@
+% `undefined` and `error` crash at runtime; return `Maybe`/`Either` or finish the implementation.
+found(File, Line) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:node(V, "variable", Line, _, _),
+  haskell:text(V, Name),
+  matchesRegex(Name, "^(undefined|error|errorWithoutStackTrace)$").
+found(File, Line)

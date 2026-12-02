@@ -1,0 +1,2 @@
+% A definition or theorem fits in 150 lines.
+lean:lines(F, N), N > 150, symbol(F, function, _), !lean_test(F), defined_at(F, File, Line)

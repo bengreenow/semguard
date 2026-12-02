@@ -207,6 +207,23 @@ pub fn directory_unit(path: &str, root_name: &str) -> Place {
     }
 }
 
+/// The parent directory segments of a dotted module import: `Shop.Pricing.Prices` names
+/// `["Shop", "Pricing"]`; a single-segment import `Prices` names `["Prices"]`.
+#[must_use]
+pub fn dotted_parent(written: &str) -> Vec<String> {
+    let mut parts: Vec<String> = written
+        .trim()
+        .split('.')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if parts.len() > 1 {
+        parts.pop();
+    }
+    parts
+}
+
 /// `written` without the quotes around it: `"fmt"`, `'./a'`, `<stdio.h>`.
 #[must_use]
 pub fn unquote(written: &str) -> &str {

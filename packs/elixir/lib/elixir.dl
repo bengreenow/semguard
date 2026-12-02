@@ -1,0 +1,24 @@
+% Shared predicates for the Elixir pack.
+
+elixir_test_file(File) :- elixir:file(File), matchesRegex(File, "(^|/)tests?/|_(test|spec)[.]exs$").
+elixir_test(S) :- defined_at(S, File, _), elixir_test_file(File).
+
+% Control-flow nesting depth per function: `if`, `unless`, `case`, `cond`, `with`, `try`, `receive`, `for`.
+elixir_nest_kw("if").
+elixir_nest_kw("unless").
+elixir_nest_kw("case").
+elixir_nest_kw("cond").
+elixir_nest_kw("with").
+elixir_nest_kw("try").
+elixir_nest_kw("receive").
+elixir_nest_kw("for").
+elixir_level(X) :-
+  elixir:node(X, "call", _, _, _),
+  elixir:parent(Target, X, "target", _),
+  elixir:text(Target, Kw),
+  elixir_nest_kw(Kw).
+elixir_anc(X, X) :- elixir_level(X).
+elixir_anc(X, P) :- elixir_anc(X, M), elixir:parent(M, P, _, _), !elixir:decl_node(_, M).
+elixir_depth(X, count(A)) :- elixir_anc(X, A), elixir_level(A).
+elixir_nesting(S, max(D)) :- elixir_depth(X, D), elixir_anc(X, DNode), elixir:decl_node(S, DNode), !elixir_mod(S).
+elixir_mod(S) :- symbol(S, module, _).

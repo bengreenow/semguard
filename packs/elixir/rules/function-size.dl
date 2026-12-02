@@ -1,0 +1,3 @@
+% A function fits in 150 lines.
+function(function). function(method).
+elixir:lines(F, N), N > 150, symbol(F, Kind, _), function(Kind), !elixir_test(F), defined_at(F, File, Line)

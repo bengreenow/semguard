@@ -1,0 +1,6 @@
+% `String.to_atom` and `List.to_atom` allocate unbounded BEAM atoms; prefer `to_existing_atom`.
+found(File, Line) :-
+  elixir:file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(String|List)[.]to_atom$").
+found(File, Line)

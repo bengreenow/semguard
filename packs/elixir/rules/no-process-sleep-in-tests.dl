@@ -1,0 +1,7 @@
+% `Process.sleep` and `:timer.sleep` in tests make suites slow and flaky; synchronize on messages or monitors instead.
+found(File, Line) :-
+  elixir:file(File),
+  elixir_test_file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Process|:timer)[.]sleep$").
+found(File, Line)

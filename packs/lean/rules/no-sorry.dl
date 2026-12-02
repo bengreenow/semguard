@@ -1,0 +1,9 @@
+% `sorry` leaves a proof or definition unfinished and unsound.
+found(File, Line) :-
+  lean:file(File),
+  lean:node(_, "sorry", Line, _, _).
+found(File, Line) :-
+  lean:file(File),
+  lean:node(N, _, Line, _, _),
+  lean:text(N, "sorry").
+found(File, Line)

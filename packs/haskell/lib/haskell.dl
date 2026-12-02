@@ -1,0 +1,20 @@
+% Shared predicates for the Haskell pack.
+
+haskell_test_file(File) :- haskell:file(File), matchesRegex(File, "(^|/)tests?/|(Spec|Tests?)[.]hs$").
+haskell_test(S) :- defined_at(S, File, _), haskell_test_file(File).
+
+haskell_main_file(File) :- haskell:file(File), matchesRegex(File, "(^|/)app/|(^|/)Main[.]hs$").
+
+% Control-flow nesting depth per function (`else if` stays flat).
+haskell_nests("conditional").
+haskell_nests("case").
+haskell_nests("lambda_case").
+haskell_else_if(X) :-
+  haskell:node(X, "conditional", _, _, _),
+  haskell:parent(X, P, "else", _),
+  haskell:node(P, "conditional", _, _, _).
+haskell_level(X) :- haskell:node(X, Kind, _, _, _), haskell_nests(Kind), !haskell_else_if(X).
+haskell_anc(X, X) :- haskell_level(X).
+haskell_anc(X, P) :- haskell_anc(X, M), haskell:parent(M, P, _, _), !haskell:decl_node(_, M).
+haskell_depth(X, count(A)) :- haskell_anc(X, A), haskell_level(A).
+haskell_nesting(S, max(D)) :- haskell_depth(X, D), haskell_anc(X, DNode), haskell:decl_node(S, DNode).

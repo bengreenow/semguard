@@ -1,0 +1,6 @@
+% `dbg` left in source; remove debugging macros before finishing.
+found(File, Line) :-
+  elixir:file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Kernel[.])?dbg$").
+found(File, Line)

@@ -1,0 +1,10 @@
+% `-compile(export_all)` exposes every internal function; write an explicit `-export([...])` list.
+in_compile(X, C) :- erlang:node(C, "compile_options_attribute", _, _, _), erlang:parent(X, C, _, _).
+in_compile(X, C) :- in_compile(P, C), erlang:parent(X, P, _, _).
+found(File, Line) :-
+  erlang:file(File),
+  !erlang_test_file(File),
+  erlang:node(C, "compile_options_attribute", Line, _, _),
+  in_compile(A, C),
+  erlang:text(A, "export_all").
+found(File, Line)

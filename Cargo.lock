@@ -2050,9 +2050,14 @@ dependencies = [
  "semguard-lang",
  "semguard-lang-bash",
  "semguard-lang-csharp",
+ "semguard-lang-elixir",
+ "semguard-lang-erlang",
  "semguard-lang-go",
+ "semguard-lang-haskell",
  "semguard-lang-java",
  "semguard-lang-kotlin",
+ "semguard-lang-lean",
+ "semguard-lang-ocaml",
  "semguard-lang-php",
  "semguard-lang-python",
  "semguard-lang-ruby",
@@ -2124,6 +2129,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-elixir"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-elixir",
+]
+
+[[package]]
+name = "semguard-lang-erlang"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-erlang",
+]
+
+[[package]]
 name = "semguard-lang-go"
 version = "0.1.0"
 dependencies = [
@@ -2133,6 +2162,18 @@ dependencies = [
  "tempfile",
  "tree-sitter",
  "tree-sitter-go",
+]
+
+[[package]]
+name = "semguard-lang-haskell"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-haskell",
 ]
 
 [[package]]
@@ -2157,6 +2198,30 @@ dependencies = [
  "tempfile",
  "tree-sitter",
  "tree-sitter-kotlin-ng",
+]
+
+[[package]]
+name = "semguard-lang-lean"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-lean4",
+]
+
+[[package]]
+name = "semguard-lang-ocaml"
+version = "0.1.0"
+dependencies = [
+ "semguard-cache",
+ "semguard-graph",
+ "semguard-lang",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-ocaml",
 ]
 
 [[package]]
@@ -2740,10 +2805,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-elixir"
+version = "0.3.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66dd064a762ed95bfc29857fa3cb7403bb1e5cb88112de0f6341b7e47284ba40"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-erlang"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eaed63bab6eb0495c89f3befa2c9ef02510aee73c01ca0ce544d3afea3bb9900"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-go"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8560a4d2f835cc0d4d2c2e03cbd0dde2f6114b43bc491164238d333e28b16ea"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-haskell"
+version = "0.24.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "781de30e0d1ec8e6db4ed799d36ce1cedaf4684374dada45ebe2a8ea44c3f814"
 dependencies = [
  "cc",
  "tree-sitter-language",
@@ -2774,6 +2869,26 @@ name = "tree-sitter-language"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
+
+[[package]]
+name = "tree-sitter-lean4"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e4754e1403ae141b9e66c49c0374f09f87122f6b03c41c624c84ab890966d8a"
+dependencies = [
+ "cc",
+ "tree-sitter",
+]
+
+[[package]]
+name = "tree-sitter-ocaml"
+version = "0.26.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43adb10fcccbcbbce0f4adc9dab7cd55f0a5eafc2d71bd4c03fcc5d6767066e0"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
 
 [[package]]
 name = "tree-sitter-php"

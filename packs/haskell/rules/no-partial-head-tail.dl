@@ -1,0 +1,7 @@
+% Partial functions (`head`, `tail`, `init`, `last`, `fromJust`) crash on empty inputs; pattern-match or use total helpers.
+found(File, Line) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^((Data[.]List|Data[.]Maybe|Prelude)[.])?(head|tail|init|last|fromJust)$").
+found(File, Line)

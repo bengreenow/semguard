@@ -1,0 +1,6 @@
+% `Debug.Trace` calls left in source; remove ad-hoc tracing before finishing.
+found(File, Line) :-
+  haskell:file(File),
+  haskell:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Debug[.]Trace[.])?(trace|traceShow|traceShowId|traceM|traceShowM)$").
+found(File, Line)

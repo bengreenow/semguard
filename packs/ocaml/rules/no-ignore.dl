@@ -1,0 +1,7 @@
+% `ignore` discards a value or error silently; handle the result or bind an explicit `_ : unit`.
+found(File, Line) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Stdlib[.])?ignore$").
+found(File, Line)

@@ -1,0 +1,7 @@
+% `unsafe`, `native_decide`, and `@[implemented_by]` bypass Lean's kernel soundness guarantees.
+found(File, Line) :-
+  lean:file(File),
+  lean:node(N, _, Line, _, _),
+  lean:text(N, Tok),
+  matchesRegex(Tok, "^(unsafe|native_decide|implemented_by)$").
+found(File, Line)

@@ -24,6 +24,11 @@ off = ["swift/one-type-per-file"]
 | [ruby](ruby) | 19 | Inline `rescue` modifiers, empty `rescue` blocks, `eval` family, custom `$global` variables, leftover debugger calls (`binding.pry`, `byebug`, `debugger`), `sleep` in tests, deep nesting, and oversized methods. |
 | [bash](bash) | 18 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in test scripts, deep nesting, and oversized functions. |
 | [kotlin](kotlin) | 19 | Unsafe `!!` not-null assertions, empty catches, catching `Throwable`/`Error`, `println` in libraries, `@Suppress("ALL")`, `Thread.sleep` in tests, deep nesting, and oversized functions. |
+| [ocaml](ocaml) | 18 | `Obj.magic`, `failwith`/`invalid_arg` in libraries, `assert false`, `ignore`, leftover `print_endline`/`Printf.printf`, deep nesting, and oversized functions. |
+| [erlang](erlang) | 18 | `-compile(export_all)`, legacy `catch`, `list_to_atom`/`binary_to_atom` atom leaks, leftover `io:format`, `timer:sleep` in tests, deep nesting, and oversized functions. |
+| [elixir](elixir) | 19 | Leftover `IO.inspect`/`dbg`/`IEx.pry`, `String.to_atom`/`List.to_atom`, `Code.eval_string`, `Process.sleep` in tests, deep nesting, and oversized functions. |
+| [haskell](haskell) | 19 | `unsafePerformIO`/`unsafeCoerce`, `undefined`/`error` placeholders, partial list functions (`head`/`tail`/`fromJust`), `Debug.Trace`, `putStrLn` in libraries, `threadDelay` in tests, deep nesting, and oversized functions. |
+| [lean](lean) | 18 | Unfinished `sorry`, unverified `axiom`, `admit` tactic, soundness escape hatches (`unsafe`/`native_decide`/`implemented_by`), leftover `dbg_trace`, deep nesting, and oversized definitions. |
 | [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 

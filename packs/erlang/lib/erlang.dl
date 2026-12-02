@@ -1,0 +1,26 @@
+% Shared predicates for the Erlang pack.
+
+erlang_test_file(File) :- erlang:file(File), matchesRegex(File, "(^|/)tests?/|(_SUITE|_tests?)[.]erl$").
+erlang_test(S) :- defined_at(S, File, _), erlang_test_file(File).
+
+% A remote call `Mod:Fun(...)`.
+erlang_remote_call(ModName, FunName, File, Line) :-
+  erlang:file(File),
+  erlang:node(R, "remote", Line, _, _),
+  erlang:parent(RM, R, "module", _),
+  erlang:parent(Mod, RM, "module", _),
+  erlang:text(Mod, ModName),
+  erlang:parent(RF, R, "fun", _),
+  erlang:parent(Fun, RF, "expr", _),
+  erlang:text(Fun, FunName).
+
+% Control-flow nesting depth per function.
+erlang_nests("case_expr").
+erlang_nests("if_expr").
+erlang_nests("receive_expr").
+erlang_nests("try_expr").
+erlang_level(X) :- erlang:node(X, Kind, _, _, _), erlang_nests(Kind).
+erlang_anc(X, X) :- erlang_level(X).
+erlang_anc(X, P) :- erlang_anc(X, M), erlang:parent(M, P, _, _), !erlang:decl_node(_, M).
+erlang_depth(X, count(A)) :- erlang_anc(X, A), erlang_level(A).
+erlang_nesting(S, max(D)) :- erlang_depth(X, D), erlang_anc(X, DNode), erlang:decl_node(S, DNode).

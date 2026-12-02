@@ -1,0 +1,8 @@
+% `putStrLn` and `print` write directly to stdout; inject logging or keep IO in `Main`.
+found(File, Line) :-
+  haskell:file(File),
+  !haskell_main_file(File),
+  !haskell_test_file(File),
+  haskell:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Prelude[.])?(putStrLn|putStr|print)$").
+found(File, Line)

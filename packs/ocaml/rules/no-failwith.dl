@@ -1,0 +1,7 @@
+% `failwith` and `invalid_arg` raise untyped exceptions; return a `Result` or variant error in library code.
+found(File, Line) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Stdlib[.])?(failwith|invalid_arg)$").
+found(File, Line)

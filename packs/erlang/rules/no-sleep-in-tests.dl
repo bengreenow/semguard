@@ -1,0 +1,5 @@
+% `timer:sleep` in tests makes suites slow and flaky; synchronize on messages or monitors instead.
+found(File, Line) :-
+  erlang_remote_call("timer", "sleep", File, Line),
+  erlang_test_file(File).
+found(File, Line)

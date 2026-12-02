@@ -1,0 +1,6 @@
+% `list_to_atom` and `binary_to_atom` allocate unbounded BEAM atoms; prefer `*_to_existing_atom`.
+found(File, Line) :-
+  erlang:file(File),
+  erlang:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(erlang[.:])?(list_to_atom|binary_to_atom)$").
+found(File, Line)

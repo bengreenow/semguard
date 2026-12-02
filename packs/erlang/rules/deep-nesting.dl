@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: extract a helper clause or pattern-match in the function head.
+erlang_nesting(F, D), D > 4, !erlang_test(F), defined_at(F, File, Line)

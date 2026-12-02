@@ -1,0 +1,7 @@
+% `IO.inspect` left in source; use `Logger` or remove debug output before finishing.
+found(File, Line) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^IO[.]inspect$").
+found(File, Line)

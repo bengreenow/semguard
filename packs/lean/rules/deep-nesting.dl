@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: extract helper lemmas or pattern-match cleanly.
+lean_nesting(F, D), D > 4, !lean_test(F), defined_at(F, File, Line)

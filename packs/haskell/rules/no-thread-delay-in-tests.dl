@@ -1,0 +1,7 @@
+% `threadDelay` in tests makes suites slow and flaky; synchronize with `MVar`/`STM` instead.
+found(File, Line) :-
+  haskell:file(File),
+  haskell_test_file(File),
+  haskell:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(Control[.]Concurrent[.])?threadDelay$").
+found(File, Line)

@@ -1,0 +1,20 @@
+% Shared predicates for the Lean 4 pack.
+
+lean_test_file(File) :- lean:file(File), matchesRegex(File, "(^|/)tests?/|Tests?[.]lean$").
+lean_test(S) :- defined_at(S, File, _), lean_test_file(File).
+
+% Control-flow nesting depth per definition (`else if` stays flat).
+lean_nests("if").
+lean_nests("do_if").
+lean_nests("do_if_let").
+lean_nests("match").
+lean_nests("do_match").
+lean_else_if(X) :-
+  lean:node(X, "if", _, _, _),
+  lean:parent(X, P, "else", _),
+  lean:node(P, "if", _, _, _).
+lean_level(X) :- lean:node(X, Kind, _, _, _), lean_nests(Kind), !lean_else_if(X).
+lean_anc(X, X) :- lean_level(X).
+lean_anc(X, P) :- lean_anc(X, M), lean:parent(M, P, _, _), !lean:decl_node(_, M).
+lean_depth(X, count(A)) :- lean_anc(X, A), lean_level(A).
+lean_nesting(S, max(D)) :- lean_depth(X, D), lean_anc(X, DNode), lean:decl_node(S, DNode).

@@ -1,0 +1,6 @@
+% `io:format` / `io:fwrite` debug prints left in module; use `logger` instead.
+found(File, Line) :-
+  erlang_remote_call("io", Name, File, Line),
+  !erlang_test_file(File),
+  matchesRegex(Name, "^(format|fwrite)$").
+found(File, Line)

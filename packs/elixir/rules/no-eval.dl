@@ -1,0 +1,6 @@
+% `Code.eval_string` and `Code.eval_quoted` execute dynamic code.
+found(File, Line) :-
+  elixir:file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^Code[.]eval_(string|quoted|file)$").
+found(File, Line)

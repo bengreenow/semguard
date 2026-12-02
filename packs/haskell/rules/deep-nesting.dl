@@ -1,0 +1,2 @@
+% Code nests at most 4 deep: use pattern-matching clauses, guards, or helper functions.
+haskell_nesting(F, D), D > 4, !haskell_test(F), defined_at(F, File, Line)
