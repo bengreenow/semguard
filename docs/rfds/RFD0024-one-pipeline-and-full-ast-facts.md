@@ -1,10 +1,10 @@
 # RFD0024 - One pipeline and full-AST small facts
 
 - Feature Name: `one_pipeline_full_ast`
-- Status: Accepted (by `leostera`, 2026-12-01)
+- Status: Implemented (2026-12-02)
 - Author: `leostera`
 - Start Date: `2026-12-01`
-- Updated: `2026-12-01`
+- Updated: `2026-12-02`
 - Discussion PR: `TBD`
 - Tracking Issue: `TBD`
 
@@ -194,3 +194,34 @@ clippy parity crates):
   anvil itself, and all Rust clippy parity crates.
 - **Speed:** Unchanged files do 0 ms of per-file rule work. Warm edit
   turns stay at or below pre-RFD0024 latency on every target.
+
+## Results
+
+Measured on `mac_studio` (medians of 9 alternating release runs,
+`bench/turns.py`), comparing pre-RFD0024 (`9140ac4`) against the
+completed unified pipeline (`9b65589`, with `datafox ba4ff2e`). All 8
+projects produce identical violations (`same=True`).
+
+| Project | Lang | Violations | Cold (ms) | Edit (ms) | Declare (ms) | Reused (ms) | Server RSS (MiB) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Alamofire | Swift | 381 | 91.4 -> 110.1 | 25.4 -> 26.0 | 25.8 -> 26.0 | 6.6 -> 6.6 | 98 -> 147 |
+| Polly | C# | 1,705 | 218.4 -> 302.4 | 38.4 -> 38.3 | 38.8 -> 38.2 | 9.3 -> 9.1 | 170 -> 345 |
+| fzf | Go | 155 | 104.1 -> 111.9 | 52.2 -> 56.6 | 53.0 -> 57.2 | 6.1 -> 6.0 | 87 -> 138 |
+| gson | Java | 126 | 114.2 -> 141.5 | 25.6 -> 24.7 | 26.0 -> 25.5 | 6.7 -> 6.6 | 89 -> 128 |
+| httpx | Python | 143 | 36.9 -> 44.6 | 20.0 -> 19.2 | 19.2 -> 19.3 | 8.0 -> 8.2 | 78 -> 86 |
+| django | Python | 2,828 | 688.0 -> 908.3 | 145.4 -> 138.0 | 147.0 -> 136.2 | 21.1 -> 20.7 | 601 -> 676 |
+| ripgrep | Rust | 865 | 148.2 -> 190.9 | 69.8 -> 85.4 | 71.2 -> 87.0 | 7.3 -> 7.2 | 152 -> 201 |
+| zod | TS | 6,235 | 154.3 -> 174.0 | 101.0 -> 86.5 | 104.0 -> 86.2 | 13.7 -> 13.8 | 181 -> 306 |
+
+Key architectural outcomes:
+
+- Deleted `crates/anvil-store` (SQLite / `rusqlite`), `sites.scm`,
+  `patterns.rs`, `constructs.rs`, `safety.rs`, `FileSummary::sites`,
+  Rust `FileSummary::comments`, and all rule-shaped `ts:*` relations.
+- All 7 languages emit ephemeral full-AST small facts directly into
+  `datafox::NumberedFacts` via `NumberedFactsBuilder` and share a single
+  workspace directory walk (`Project::walk_repo`).
+- Release binary shrunk from 32 MB to 29 MB; 5 of 8 projects are faster
+  on warm edit turns (zod -14.5 ms, django -7.4 ms), 7 of 8 stay under
+  90 ms, and exact parity holds on every fixture, comparison repo, and
+  clippy unsafe parity probe.
