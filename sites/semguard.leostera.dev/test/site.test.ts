@@ -45,12 +45,10 @@ test('the page has both tables, from the benchmark, with clean user-facing prove
   expect(page).toContain('- uses: leostera/semguard@v0');
 });
 
-test('the hero shows the shield mark, install methods, and real agent screenshots', async () => {
+test('the hero shows the shield mark, language logos, and real agent screenshots', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('src="/semguard.png"');
-  expect(page).toContain('cargo install semguard');
-  expect(page).toContain('npx semguard check');
-  expect(page).toContain('https://semguard.leostera.dev/install.sh');
+  expect(page).not.toContain('install-tabs');
   for (const lang of ['rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java']) {
     expect(page).toContain(`src="/langs/${lang}.svg"`);
   }

@@ -25,19 +25,6 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   });
 }
 
-// Install method switcher (cargo / npm / curl).
-const installTabs = [...document.querySelectorAll('.install-tab')];
-const installCmd = document.querySelector('.install-cmd');
-const installCopy = document.querySelector('.install-copy');
-for (const tab of installTabs) {
-  tab.addEventListener('click', () => {
-    for (const t of installTabs) t.setAttribute('aria-pressed', String(t === tab));
-    const cmd = tab.dataset.installCmd;
-    if (installCmd) installCmd.textContent = cmd;
-    if (installCopy) installCopy.dataset.copy = cmd;
-  });
-}
-
 // Real agent sessions composite: hover/legend brings a window forward; clicking a window opens the lightbox.
 const windows = [...document.querySelectorAll('.window')];
 const legendButtons = [...document.querySelectorAll('.legend [data-shot]')];

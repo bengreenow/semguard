@@ -4,7 +4,7 @@
  */
 import { BENCHMARK } from './benchmark.ts';
 import { esc } from './html.ts';
-import { LANGUAGES, languageList, RULES } from './languages.ts';
+import { languageList, RULES } from './languages.ts';
 import { onboardPrompt } from './onboarding.ts';
 import { capabilityTable, provenance, speedTable, speedupList } from './results.ts';
 import { paint, SESSIONS } from './sessions.ts';
@@ -14,16 +14,6 @@ const ACTION = `- uses: leostera/semguard@v0`;
 
 /** Any agent that runs commands can be onboarded; plugins ship for all four. */
 const AGENTS = ['pi', 'claude', 'codex', 'opencode'];
-
-const INSTALLS = [
-  { id: 'cargo', label: 'cargo', cmd: 'cargo install semguard' },
-  { id: 'npm', label: 'npm', cmd: 'npx semguard check' },
-  {
-    id: 'curl',
-    label: 'curl',
-    cmd: 'curl -fsSL https://semguard.leostera.dev/install.sh | sh',
-  },
-];
 
 /** Real coding-agent sessions with semguard wired in: once installed, it runs automatically. */
 export const AGENT_SHOTS: { agent: string; name: string; file: string; caption: string }[] = [
@@ -118,10 +108,6 @@ export function landing(): string {
     (lang) =>
       `<li><img src="/langs/${lang.id}.svg" width="18" height="18" alt=""><span>${esc(lang.name)}</span></li>`,
   ).join('');
-  const installTabs = INSTALLS.map(
-    (item, i) =>
-      `<button type="button" class="install-tab" data-install-cmd="${esc(item.cmd)}" aria-pressed="${i === 0}">${esc(item.label)}</button>`,
-  ).join('');
   const windows = AGENT_SHOTS.map(
     (shot, i) => `<figure class="window w-${shot.file}${i === 0 ? ' front' : ''}" data-shot="${shot.file}" data-name="${esc(shot.name)}" data-agent="${shot.agent}" data-caption="${esc(shot.caption)}" tabindex="0" role="button" aria-label="Open ${esc(shot.name)} session screenshot">
       <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(shot.name)}</span><em class="zoom-hint">↗</em></div>
@@ -182,15 +168,6 @@ ${speedupList(BENCHMARK, 3)}
       </button>
       <p class="copy-toast" role="status" hidden></p>
     </div>
-    <div class="install" aria-label="Install semguard">
-      <div class="install-tabs" role="group" aria-label="Install method">${installTabs}</div>
-      <div class="install-cmd-wrap">
-        <code class="install-cmd">${esc(INSTALLS[0]!.cmd)}</code>
-        <button type="button" class="install-copy" data-copy="${esc(INSTALLS[0]!.cmd)}" data-toast="Command copied">Copy</button>
-        <p class="copy-toast" role="status" hidden></p>
-      </div>
-    </div>
-    <p class="small">works automatically in your agent and CI</p>
   </div>
 </header>
 <main>
