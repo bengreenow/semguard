@@ -1,10 +1,10 @@
 /**
- * What anvil reads and ships, said once for the page and llms.txt: its languages, and how
+ * What semguard reads and ships, said once for the page and llms.txt: its languages, and how
  * many rules its packs have. A test counts the rules in `packs/<pack>/rules` and keeps the count true.
  */
 export const LANGUAGES = ['Rust', 'TypeScript', 'Swift', 'C#', 'Python', 'Go', 'Java'];
 
-/** Every rule of every pack anvil ships. */
+/** Every rule of every pack semguard ships. */
 export const RULES = 257;
 
 /** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */

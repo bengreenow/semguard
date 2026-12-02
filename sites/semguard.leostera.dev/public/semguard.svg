@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="heat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffa51f"/>
+      <stop offset="0.45" stop-color="#fd7c29"/>
+      <stop offset="1" stop-color="#fd4533"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="#141017"/>
+  <path fill="url(#heat)" d="M128 36 C158 50 186 56 206 58 Q214 59 214 67 L214 122 C214 172 178 206 134 220 Q128 222 122 220 C78 206 42 172 42 122 L42 67 Q42 59 50 58 C70 56 98 50 128 36 Z"/>
+  <path fill="#141017" d="M128 84 C132 108 140 116 164 120 C140 124 132 132 128 156 C124 132 116 124 92 120 C116 116 124 108 128 84 Z"/>
+</svg>

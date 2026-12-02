@@ -42,7 +42,7 @@ export interface Benchmark {
   }[];
 }
 
-/** The language each tool other than anvil checks. */
+/** The language each tool other than semguard checks. */
 const TOOL_LANGUAGE: Record<string, string> = {
   clippy: 'Rust',
   eslint: 'TypeScript',
@@ -75,12 +75,12 @@ export function capabilityTable(b: Benchmark): string {
   const head = tools
     .map(
       (tool) =>
-        `<th scope="col"${tool === 'anvil' ? ' class="us"' : ''}>${esc(b.tools[tool]!)}${TOOL_LANGUAGE[tool] ? `<small>${TOOL_LANGUAGE[tool]}</small>` : '<small>every language</small>'}</th>`,
+        `<th scope="col"${tool === 'semguard' ? ' class="us"' : ''}>${esc(b.tools[tool]!)}${TOOL_LANGUAGE[tool] ? `<small>${TOOL_LANGUAGE[tool]}</small>` : '<small>every language</small>'}</th>`,
     )
     .join('');
   const cell = (tool: string, { cell, how }: { cell: Cell; how?: string }) => {
     const { mark, says } = MARKS[cell];
-    return `<td class="${cell}${tool === 'anvil' ? ' us' : ''}"><span aria-hidden="true">${mark}</span><span class="sr">${says}</span>${how ? `<small>${esc(how)}</small>` : ''}</td>`;
+    return `<td class="${cell}${tool === 'semguard' ? ' us' : ''}"><span aria-hidden="true">${mark}</span><span class="sr">${says}</span>${how ? `<small>${esc(how)}</small>` : ''}</td>`;
   };
   const rows = (group: Capability[]) =>
     group
@@ -108,50 +108,50 @@ export function speedTable(b: Benchmark): string {
   const rows = b.speed
     .map((row) => {
       const others = Object.keys(row.warm)
-        .filter((tool) => tool !== 'anvil')
+        .filter((tool) => tool !== 'semguard')
         .map(
           (tool) =>
             `<span class="tool">${esc(b.tools[tool]!)} ${seconds(row.warm[tool]!)}${row.cold[tool] ? `<small>${seconds(row.cold[tool])} cold</small>` : ''}</span>`,
         )
         .join('');
-      const anvil = row.warm.anvil
-        ? `${seconds(row.warm.anvil)}${row.cold.anvil ? `<small>${seconds(row.cold.anvil)} cold</small>` : ''}`
+      const semguard = row.warm.semguard
+        ? `${seconds(row.warm.semguard)}${row.cold.semguard ? `<small>${seconds(row.cold.semguard)} cold</small>` : ''}`
         : '';
-      return `<tr><th scope="row">${esc(row.target)}<small>${esc(b.languages[row.language]!)}</small></th><td class="num">${row.files?.toLocaleString('en-US') ?? ''}</td><td class="num us">${anvil}</td><td class="others">${others}</td></tr>`;
+      return `<tr><th scope="row">${esc(row.target)}<small>${esc(b.languages[row.language]!)}</small></th><td class="num">${row.files?.toLocaleString('en-US') ?? ''}</td><td class="num us">${semguard}</td><td class="others">${others}</td></tr>`;
     })
     .join('\n');
   return `<div class="scroll"><table class="speed">
-<thead><tr><th scope="col">Project</th><th scope="col" class="num">Files</th><th scope="col" class="num us">anvil</th><th scope="col">Its language's linters</th></tr></thead>
+<thead><tr><th scope="col">Project</th><th scope="col" class="num">Files</th><th scope="col" class="num us">semguard</th><th scope="col">Its language's linters</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>
 </table></div>`;
 }
 
-/** How much faster anvil was than one tool on one project, between edits. */
+/** How much faster semguard was than one tool on one project, between edits. */
 export interface Speedup {
   target: string;
   tool: string;
-  anvil: number;
+  semguard: number;
   other: number;
-  /** `other / anvil`. */
+  /** `other / semguard`. */
   times: number;
 }
 
 /**
- * anvil's largest speedups between edits, at most one per tool (so they span languages), the
- * largest first, and only where anvil was at least 1.5 times as fast: what the page leads
+ * semguard's largest speedups between edits, at most one per tool (so they span languages), the
+ * largest first, and only where semguard was at least 1.5 times as fast: what the page leads
  * with, from the same runs as the table.
  */
 export function speedups(b: Benchmark, count: number): Speedup[] {
   const best = new Map<string, Speedup>();
   for (const row of b.speed) {
-    const anvil = row.warm.anvil;
-    if (!anvil) continue;
+    const semguard = row.warm.semguard;
+    if (!semguard) continue;
     for (const [tool, other] of Object.entries(row.warm)) {
-      const times = other / anvil;
-      if (tool === 'anvil' || times < 1.5) continue;
-      if (times > (best.get(tool)?.times ?? 0)) best.set(tool, { target: row.target, tool, anvil, other, times });
+      const times = other / semguard;
+      if (tool === 'semguard' || times < 1.5) continue;
+      if (times > (best.get(tool)?.times ?? 0)) best.set(tool, { target: row.target, tool, semguard, other, times });
     }
   }
   return [...best.values()].sort((a, b) => b.times - a.times).slice(0, count);
@@ -167,7 +167,7 @@ export function speedupList(b: Benchmark, count: number): string {
   const items = speedups(b, count)
     .map(
       (s) =>
-        `<li><b>${times(s.times)}</b><span>faster than ${esc(b.tools[s.tool]!)} on ${esc(s.target)}</span><small>${seconds(s.anvil)} against ${seconds(s.other)}</small></li>`,
+        `<li><b>${times(s.times)}</b><span>faster than ${esc(b.tools[s.tool]!)} on ${esc(s.target)}</span><small>${seconds(s.semguard)} against ${seconds(s.other)}</small></li>`,
     )
     .join('');
   return `<ul class="speedups">${items}</ul>`;
@@ -182,5 +182,5 @@ export function provenance(b: Benchmark): string {
   const versions = Object.entries(p.tools)
     .map(([, version]) => version)
     .join(', ');
-  return `Medians of ${p.runs} runs (3 cold), each one edit and then the whole project checked, on an ${esc(p.machine.cpu)} (${p.machine.cpus} cores, ${memory} GB) at load ${load}, ${day}, anvil at <code>${esc(p.commits.map((c) => c.slice(0, 7)).join(', '))}</code>. ${esc(versions)}. The harness and every run's raw data: <code>bench/defects.ts</code> and <code>bench/results/</code>.`;
+  return `Medians of ${p.runs} runs (3 cold), each one edit and then the whole project checked, on an ${esc(p.machine.cpu)} (${p.machine.cpus} cores, ${memory} GB) at load ${load}, ${day}, semguard at <code>${esc(p.commits.map((c) => c.slice(0, 7)).join(', '))}</code>. ${esc(versions)}. The harness and every run's raw data: <code>bench/defects.ts</code> and <code>bench/results/</code>.`;
 }

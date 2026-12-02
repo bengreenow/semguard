@@ -30,7 +30,7 @@ export const BENCHMARK: Benchmark = {
     ],
     "runs": 7,
     "tools": {
-      "anvil": "anvil 0.1.0",
+      "semguard": "semguard 0.1.0",
       "clippy": "clippy 0.1.100",
       "eslint": "eslint v10.15.0",
       "oxlint": "oxlint 1.95.0",
@@ -40,7 +40,7 @@ export const BENCHMARK: Benchmark = {
     }
   },
   "tools": {
-    "anvil": "anvil",
+    "semguard": "semguard",
     "clippy": "clippy",
     "eslint": "ESLint",
     "oxlint": "oxlint",
@@ -59,7 +59,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Types",
       "example": "what `x.save()` calls; an unawaited promise",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "some",
           "how": "as written; Rust's inferred, by rust-analyzer"
         },
@@ -93,7 +93,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Control flow",
       "example": "unreachable code; a path that doesn't return",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "no",
           "how": "nesting and order only"
         },
@@ -125,7 +125,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Imports and exports, resolved",
       "example": "what `import { x } from './a'` names",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes",
           "how": "to files and symbols"
         },
@@ -159,7 +159,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Rules over many files",
       "example": "unused exports; a layer; a cycle",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes",
           "how": "any, whole program"
         },
@@ -192,7 +192,7 @@ export const BENCHMARK: Benchmark = {
       "check": "The call graph, transitively",
       "example": "nothing a handler calls reads the clock",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -219,7 +219,7 @@ export const BENCHMARK: Benchmark = {
       "check": "One rule for every language",
       "example": "no module cycles, in every language",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes",
           "how": "all it reads"
         },
@@ -253,7 +253,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Only what a change introduced",
       "example": "no new callers of `legacy`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "some",
           "how": "baseline file"
         },
@@ -285,7 +285,7 @@ export const BENCHMARK: Benchmark = {
       "check": "A rule of your own",
       "example": "in your repo, checked with the rest",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes",
           "how": "Datalog, whole program"
         },
@@ -317,7 +317,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Fixes what it finds",
       "example": "`--fix`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "no"
         },
         "clippy": {
@@ -346,7 +346,7 @@ export const BENCHMARK: Benchmark = {
       "check": "A pattern in one file",
       "example": "`dbg!(n)`, `console.log(n)`, `x!`, `except:`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -373,7 +373,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Commented-out code",
       "example": "`// buffer.resize(capacity, 0);`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -400,7 +400,7 @@ export const BENCHMARK: Benchmark = {
       "check": "A comment that narrates a change",
       "example": "`// Changed this to use the new buffer instead of the old one.`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -427,7 +427,7 @@ export const BENCHMARK: Benchmark = {
       "check": "A stubbed function (Python)",
       "example": "`def charge(order): pass`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -454,7 +454,7 @@ export const BENCHMARK: Benchmark = {
       "check": "Modules that import each other",
       "example": "`a` imports `b`, `b` imports `a`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -481,7 +481,7 @@ export const BENCHMARK: Benchmark = {
       "check": "A layer that depends on the one above it",
       "example": "`core` calls into `http`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes",
           "how": "a project rule"
         },
@@ -514,7 +514,7 @@ export const BENCHMARK: Benchmark = {
       "check": "What a function reaches through others",
       "example": "a handler → `core.settings()` → `os.environ`",
       "cells": {
-        "anvil": {
+        "semguard": {
           "cell": "yes"
         },
         "clippy": {
@@ -539,7 +539,7 @@ export const BENCHMARK: Benchmark = {
     }
   ],
   "notes": [
-    "The linters keep a layer by path: a file glob and the text of an import, or a regex. anvil's rule is about what the names resolve to."
+    "The linters keep a layer by path: a file glob and the text of an import, or a regex. semguard's rule is about what the names resolve to."
   ],
   "speed": [
     {
@@ -547,11 +547,11 @@ export const BENCHMARK: Benchmark = {
       "language": "rust",
       "files": 105,
       "warm": {
-        "anvil": 43.800062499999996,
+        "semguard": 43.800062499999996,
         "clippy": 560.2532085
       },
       "cold": {
-        "anvil": 159.87702050000001,
+        "semguard": 159.87702050000001,
         "clippy": 4681.961687999999
       }
     },
@@ -560,13 +560,13 @@ export const BENCHMARK: Benchmark = {
       "language": "typescript",
       "files": 517,
       "warm": {
-        "anvil": 103.799958,
+        "semguard": 103.799958,
         "eslint": 525.658167,
         "oxlint": 760.887,
         "biome": 1591.843625
       },
       "cold": {
-        "anvil": 436.342417,
+        "semguard": 436.342417,
         "eslint": 8043.680959,
         "oxlint": 761.472083,
         "biome": 1604.780666
@@ -577,11 +577,11 @@ export const BENCHMARK: Benchmark = {
       "language": "swift",
       "files": 101,
       "warm": {
-        "anvil": 21.428958,
+        "semguard": 21.428958,
         "swiftlint": 103.9937495
       },
       "cold": {
-        "anvil": 107.644458,
+        "semguard": 107.644458,
         "swiftlint": 166.17710399999999
       }
     },
@@ -590,11 +590,11 @@ export const BENCHMARK: Benchmark = {
       "language": "swift",
       "files": 558,
       "warm": {
-        "anvil": 54.32,
+        "semguard": 54.32,
         "swiftlint": 191.0511875
       },
       "cold": {
-        "anvil": 356.701625,
+        "semguard": 356.701625,
         "swiftlint": 454.69835450000005
       }
     },
@@ -603,11 +603,11 @@ export const BENCHMARK: Benchmark = {
       "language": "python",
       "files": 60,
       "warm": {
-        "anvil": 13.639416,
+        "semguard": 13.639416,
         "ruff": 15.893334
       },
       "cold": {
-        "anvil": 73.688625,
+        "semguard": 73.688625,
         "ruff": 19.24375
       }
     },
@@ -616,11 +616,11 @@ export const BENCHMARK: Benchmark = {
       "language": "python",
       "files": 2943,
       "warm": {
-        "anvil": 177.833916,
+        "semguard": 177.833916,
         "ruff": 185.470333
       },
       "cold": {
-        "anvil": 1577.5505,
+        "semguard": 1577.5505,
         "ruff": 580.560583
       }
     },
@@ -629,11 +629,11 @@ export const BENCHMARK: Benchmark = {
       "language": "rust",
       "files": 772,
       "warm": {
-        "anvil": 231.8289585,
+        "semguard": 231.8289585,
         "clippy": 3753.177958
       },
       "cold": {
-        "anvil": 729.4395205000001,
+        "semguard": 729.4395205000001,
         "clippy": 41900.9875205
       }
     }

@@ -7,17 +7,17 @@ import { join } from 'node:path';
 import { LANGUAGES, RULES } from '../src/languages.ts';
 import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
-test('the page names anvil, shows every session, and onboards from llms.txt', async () => {
+test('the page names semguard, shows every session, and onboards from llms.txt', async () => {
   const page = await handle(new Request('https://x/'))!.text();
-  expect(page).toContain('<h1 id="title">anvil</h1>');
+  expect(page).toContain('<h1 id="title">semguard</h1>');
   for (const session of SESSIONS) expect(page).toContain(`role="tabpanel" id="shot-${session.id}"`);
-  expect(page).toContain('https://anvil.leostera.dev/llms.txt');
+  expect(page).toContain('https://semguard.leostera.dev/llms.txt');
   expect(page).toContain('error[env-chokepoint]');
 });
 
 test('llms.txt tells an agent how to install, set up, write rules and keep checking', async () => {
   const text = await handle(new Request('https://x/llms.txt'))!.text();
-  for (const step of ['## Install', '## Set up', '## Write the project', '## Keep checking', 'anvil init'])
+  for (const step of ['## Install', '## Set up', '## Write the project', '## Keep checking', 'semguard init'])
     expect(text).toContain(step);
 });
 
@@ -27,8 +27,8 @@ test('what the static assets serve is not a page, and pages are only read', asyn
   expect(await handle(new Request('https://x/', { method: 'HEAD' }))!.text()).toBe('');
 });
 
-test('a session is escaped, and what anvil prints is set apart', () => {
-  expect(paint('$ anvil check')).toBe('<span class="p">$</span> anvil check');
+test('a session is escaped, and what semguard prints is set apart', () => {
+  expect(paint('$ semguard check')).toBe('<span class="p">$</span> semguard check');
   expect(paint('error[x]: <a>')).toBe('<span class="e">error[x]</span><b>: &lt;a&gt;</b>');
   expect(paint('  --> src/a.rs:1')).toBe('<span class="d">  --&gt; src/a.rs:1</span>');
   expect(paint('% why')).toBe('<span class="c">% why</span>');
@@ -41,13 +41,13 @@ test('the page has both tables, from the benchmark, with where they came from', 
   for (const row of BENCHMARK.speed) expect(page).toContain(`<th scope="row">${row.target}<small>`);
   for (const tool of Object.values(BENCHMARK.tools)) expect(page).toContain(`>${tool}<small>`);
   expect(page).toContain(BENCHMARK.provenance.commits[0]!.slice(0, 7));
-  expect(page).toContain('- uses: leostera/anvil@v0');
+  expect(page).toContain('- uses: leostera/semguard@v0');
 });
 
-test('the forge says how long anvil took on the benchmark\'s TypeScript project', async () => {
+test('the forge says how long semguard took on the benchmark\'s TypeScript project', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   const ts = BENCHMARK.speed.find((row) => row.language === 'typescript')!;
-  expect(page).toContain(`data-took="${Math.round(ts.warm.anvil!)}ms"`);
+  expect(page).toContain(`data-took="${Math.round(ts.warm.semguard!)}ms"`);
   expect(page).toContain('<canvas content="drawable"');
   expect(page).toContain('<script src="/forge.js" defer></script>');
 });
@@ -55,11 +55,11 @@ test('the forge says how long anvil took on the benchmark\'s TypeScript project'
 test('the page leads with the largest speedups, one per tool, rounded down', () => {
   const b: Benchmark = {
     ...BENCHMARK,
-    tools: { anvil: 'anvil', clippy: 'clippy', ruff: 'Ruff' },
+    tools: { semguard: 'semguard', clippy: 'clippy', ruff: 'Ruff' },
     speed: [
-      { target: 'ripgrep', language: 'rust', files: 1, warm: { anvil: 74, clippy: 554 }, cold: {} },
-      { target: 'uv', language: 'rust', files: 1, warm: { anvil: 382, clippy: 3760 }, cold: {} },
-      { target: 'httpx', language: 'python', files: 1, warm: { anvil: 25, ruff: 15 }, cold: {} },
+      { target: 'ripgrep', language: 'rust', files: 1, warm: { semguard: 74, clippy: 554 }, cold: {} },
+      { target: 'uv', language: 'rust', files: 1, warm: { semguard: 382, clippy: 3760 }, cold: {} },
+      { target: 'httpx', language: 'python', files: 1, warm: { semguard: 25, ruff: 15 }, cold: {} },
     ],
   };
   expect(speedups(b, 3).map((s) => [s.target, s.tool])).toEqual([['uv', 'clippy']]);
@@ -69,9 +69,9 @@ test('the page leads with the largest speedups, one per tool, rounded down', () 
 test('a cell says what it means to a screen reader, and a time reads as ms or s', () => {
   const b: Benchmark = {
     ...BENCHMARK,
-    tools: { anvil: 'anvil', ruff: 'Ruff' },
-    capabilities: [{ check: 'Cycles', example: '`a`', cells: { anvil: { cell: 'yes', how: 'a rule' }, ruff: { cell: 'no' } } }],
-    speed: [{ target: 'httpx', language: 'python', files: 1234, warm: { anvil: 26, ruff: 15.6 }, cold: { anvil: 1340, ruff: 79 } }],
+    tools: { semguard: 'semguard', ruff: 'Ruff' },
+    capabilities: [{ check: 'Cycles', example: '`a`', cells: { semguard: { cell: 'yes', how: 'a rule' }, ruff: { cell: 'no' } } }],
+    speed: [{ target: 'httpx', language: 'python', files: 1234, warm: { semguard: 26, ruff: 15.6 }, cold: { semguard: 1340, ruff: 79 } }],
   };
   const caps = capabilityTable(b);
   expect(caps).toContain('<span class="sr">finds it</span><small>a rule</small>');

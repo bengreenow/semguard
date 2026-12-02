@@ -1,5 +1,5 @@
 /**
- * What the page shows, each exactly as it was: a rule, and what anvil (905fc8b) and pi-anvil
+ * What the page shows, each exactly as it was: a rule, and what semguard (905fc8b) and pi-semguard
  * printed for a small crate, `app`, with that rule and two more. `main` reads `API_TOKEN` in
  * `server` and has `domain` call `http`; one branch adds a caller of `legacy`, another has an
  * agent read `CURRENCY` in `http`.
@@ -21,11 +21,11 @@ export interface Session {
 export const SESSIONS: Session[] = [
   {
     id: 'check',
-    title: 'anvil check',
+    title: 'semguard check',
     look: 'terminal',
-    name: 'anvil check',
+    name: 'semguard check',
     caption: 'reports every answer to a rule as a violation: where it is, and what it is about.',
-    text: `$ anvil check
+    text: `$ semguard check
 error[env-chokepoint]: Only \`config\` reads environment variables.
   --> src/server.rs:5
    = From: app::server::start, To: std::env::var
@@ -38,7 +38,7 @@ error[layers]: Nothing refers to a layer above its own.
   },
   {
     id: 'rule',
-    title: '.anvil/rules/env-chokepoint.dl',
+    title: '.semguard/rules/env-chokepoint.dl',
     look: 'editor',
     name: 'A rule',
     caption: 'is a Datalog query over the program’s graph. Its comment says what must hold, and why.',
@@ -50,13 +50,13 @@ ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
   },
   {
     id: 'baseline',
-    title: 'anvil baseline',
+    title: 'semguard baseline',
     look: 'terminal',
-    name: 'anvil baseline',
+    name: 'semguard baseline',
     caption: 'accepts what the project has now, so a new rule fails only on what comes after it.',
-    text: `$ anvil baseline
-2 violations accepted in .anvil/baseline.json.
-$ anvil check
+    text: `$ semguard baseline
+2 violations accepted in .semguard/baseline.json.
+$ semguard check
 error[env-chokepoint]: Only \`config\` reads environment variables.
   --> src/http.rs:9
    = From: app::http::html, To: std::env::var
@@ -68,9 +68,9 @@ Not shown: 2 baselined.`,
     id: 'pi',
     title: 'pi',
     look: 'terminal',
-    name: 'pi-anvil',
+    name: 'pi-semguard',
     caption: 'hands the agent what its turn broke, and why the rule exists, before it stops.',
-    text: `anvil check: this run introduced 1 violation of the project's rules. Fix them before you finish. If a rule is wrong for this change, say so instead of working around it.
+    text: `semguard check: this run introduced 1 violation of the project's rules. Fix them before you finish. If a rule is wrong for this change, say so instead of working around it.
 
 error[env-chokepoint]: Only \`config\` reads environment variables.
   --> src/http.rs:9
@@ -78,12 +78,12 @@ error[env-chokepoint]: Only \`config\` reads environment variables.
 
 Why these rules exist:
 
-env-chokepoint (.anvil/rules/env-chokepoint.dl): Only \`config\` reads environment variables.
+env-chokepoint (.semguard/rules/env-chokepoint.dl): Only \`config\` reads environment variables.
 One place knows every setting and its default.`,
   },
 ];
 
-/** A session's text as HTML, with what anvil prints set apart: errors, sites, bindings. */
+/** A session's text as HTML, with what semguard prints set apart: errors, sites, bindings. */
 export function paint(text: string): string {
   return text
     .split('\n')

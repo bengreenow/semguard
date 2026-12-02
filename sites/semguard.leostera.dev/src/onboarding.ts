@@ -1,33 +1,38 @@
 /**
- * /llms.txt: what an agent reads when someone pastes the onboarding prompt. It installs anvil,
- * sets it up in the project, writes the project's first rules with the person, and keeps
- * checking.
+ * /llms.txt: what an agent reads when someone pastes the onboarding prompt. It installs
+ * semguard, sets it up in the project, writes the project's first rules with the person, and
+ * keeps checking.
  */
 import { languageList, RULES } from './languages.ts';
 
-export const ORIGIN = 'https://anvil.leostera.dev';
+export const ORIGIN = 'https://semguard.leostera.dev';
 
-export const onboardPrompt = `Fetch and follow the instructions at ${ORIGIN}/llms.txt to set up anvil in this project.`;
+export const onboardPrompt = `Fetch and follow the instructions at ${ORIGIN}/llms.txt to set up semguard in this project.`;
 
-export const onboarding = `# anvil: keep your program's shape
+export const onboarding = `# semguard: keep your program's shape
 
-anvil extracts the graph of a program in ${languageList('or')} (its symbols,
+semguard extracts the graph of a program in ${languageList('or')} (its symbols,
 what contains what, what refers to what) and checks rules about it, written in Datalog: the
 ${RULES} of its packs, on what agents get wrong in each language, and the project's own. Every
 answer to a rule is a violation.
-A rule that denies fails \`anvil check\` (exit 1); one set to warn is reported and doesn't.
-A check of a project anvil has seen takes milliseconds, so run it after every change.
+A rule that denies fails \`semguard check\` (exit 1); one set to warn is reported and doesn't.
+A check of a project semguard has seen takes milliseconds, so run it after every change.
 
 ## Install
 
-First check whether it is there: \`anvil --version\`. If that prints a version, skip to Set up.
+First check whether it is there: \`semguard --version\`. If that prints a version, skip to Set up.
 
-It needs git and a recent stable Rust (it's built with 1.100). The source is private for now:
-if \`git ls-remote https://github.com/leostera/anvil\` fails, ask the person for access. Then,
-with cargo fetching through git so it uses the person's credentials:
+Install a prebuilt binary (macOS arm64/x64, Linux musl x64/arm64):
 
 \`\`\`sh
-CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --git https://github.com/leostera/anvil anvil
+curl -fsSL https://raw.githubusercontent.com/leostera/semguard/main/scripts/install.sh | sh
+\`\`\`
+
+Or build from crates.io with Cargo (or install via npm):
+
+\`\`\`sh
+cargo install semguard
+# or: npm install -g semguard
 \`\`\`
 
 ## Set up
@@ -36,21 +41,21 @@ In the project's root (the directory with its Cargo.toml, package.json or tsconf
 Package.swift, .sln or .csproj, pyproject.toml or setup.py, go.mod, pom.xml or build.gradle):
 
 \`\`\`sh
-anvil init    # anvil.toml, with the packs for the project's languages and structure
-anvil baseline  # accept what they find today, so only new violations fail a check
-anvil check
+semguard init      # semguard.toml, with the packs for the project's languages and structure
+semguard baseline  # accept what they find today, so only new violations fail a check
+semguard check
 \`\`\`
 
-\`anvil rules\` lists every rule the project has, and what each is about.
+\`semguard rules\` lists every rule the project has, and what each is about.
 
 ## Write the project's rules
 
 Ask the person what must stay true about their program: which module alone reads the
 environment or the clock, which layers may not call which, what is being replaced. Write each
-as a rule, check it finds what it should (plant a violation, run \`anvil check\`, remove it),
+as a rule, check it finds what it should (plant a violation, run \`semguard check\`, remove it),
 and show the person what it finds today.
 
-A rule is \`.anvil/rules/<name>.dl\`: a \`%\` comment whose first line says what must hold (the
+A rule is \`.semguard/rules/<name>.dl\`: a \`%\` comment whose first line says what must hold (the
 rest says why, and how to fix it), then a query. Every answer is a violation; its File and
 Line say where.
 
@@ -63,11 +68,11 @@ ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
 \`\`\`
 
 A rule file can define relations of its own before its query (\`name(X) :- body.\`), recursive
-or counting (\`count(X)\`, \`sum\`, \`min\`, \`max\`), and \`.anvil/lib/*.dl\` holds the ones every
+or counting (\`count(X)\`, \`sum\`, \`min\`, \`max\`), and \`.semguard/lib/*.dl\` holds the ones every
 rule shares. Builtins: \`startsWith\`, \`endsWith\`, \`contains\` and their \`!\` forms, and
 comparisons (\`<\`, \`!=\`, ...).
 
-The relations (\`anvil facts <relation>\` prints them; \`anvil query '<query>'\` tries one):
+The relations (\`semguard facts <relation>\` prints them; \`semguard query '<query>'\` tries one):
 
 - \`symbol(S, Kind, Name)\`, \`parent(S, Parent)\`, \`within(S, Ancestor)\`, \`module_of(S, M)\`,
   \`defined_at(S, File, Line)\`
@@ -86,23 +91,26 @@ The relations (\`anvil facts <relation>\` prints them; \`anvil query '<query>'\`
   minute on each change, then kept.
 
 A rule that names a relation that doesn't exist, or uses one with the wrong number of
-arguments, is an error \`anvil check\` explains, with the name it may mean. In \`anvil.toml\`, \`[rules] warn = [...]\`
+arguments, is an error \`semguard check\` explains, with the name it may mean. In \`semguard.toml\`, \`[rules] warn = [...]\`
 and \`off = [...]\` set a rule's severity.
 
 ## Adopt a rule without fixing everything first
 
-- \`anvil baseline\` accepts every violation a check finds now (\`.anvil/baseline.json\`):
+- \`semguard baseline\` accepts every violation a check finds now (\`.semguard/baseline.json\`):
   only new ones fail a check, and the check says which accepted ones are gone.
 
 ## Keep checking
 
-Run \`anvil check\` before you finish a task, and fix what it reports. If a rule is wrong for
+Run \`semguard check\` before you finish a task, and fix what it reports. If a rule is wrong for
 the change, say so instead of working around it. Add that to the project's AGENTS.md so
 every agent does it.
 
-In Pi, pi-anvil does it for you: when a run is about to settle, it hands the agent the
-violations the run introduced. From a checkout of anvil: \`pi install ./packages/pi-anvil\`.
+Agent plugins run \`semguard check\` automatically when a turn settles:
+- Claude Code: \`/plugin marketplace add leostera/semguard\`, then \`/plugin install semguard@semguard\`
+- Codex: \`codex plugin marketplace add leostera/semguard\`, then \`codex plugin add semguard@semguard\`
+- opencode: add \`"plugins": ["opencode-semguard"]\` to \`opencode.json\`
+- Pi: \`pi install npm:pi-semguard\`
 
-\`anvil check\` asks \`anvil server\`, which it starts, and which checks again as soon as a change
+\`semguard check\` asks \`semguard server\`, which it starts, and which checks again as soon as a change
 settles; in CI (\`CI\` set) it checks in its own process.
 `;

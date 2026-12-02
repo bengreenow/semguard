@@ -1,5 +1,5 @@
 /**
- * The anvil website at anvil.leostera.dev: the page, /llms.txt for agents, and the mark,
+ * The semguard website at semguard.leostera.dev: the page, /llms.txt for agents, and the mark,
  * logos and styles from static assets.
  */
 import { landing } from './landing.ts';

@@ -1,4 +1,4 @@
-/* anvil: one narrow column, warm paper, the anvil, as small as it can be (after Infermode's). */
+/* semguard: one narrow column, warm paper, the semguard, as small as it can be (after Infermode's). */
 @font-face {
   font-family: 'Bricolage';
   src: url(/fonts/bricolage.woff2) format('woff2');
@@ -43,7 +43,7 @@ code { font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; }
 .hero { text-align: center; padding: 48px 0 28px; }
 /*
  * The forge: the whole first screen, drawn by forge.js (WebGL over live HTML), with what
- * anvil does over it. Until it's drawn, and where it can't be, an ember glow and the mark.
+ * semguard does over it. Until it's drawn, and where it can't be, an ember glow and the mark.
  */
 .scene {
   position: relative;
@@ -290,7 +290,7 @@ h1.small-title { font-size: 40px; letter-spacing: -1.5px; margin: 8px 0 20px; }
   overflow-wrap: anywhere;
 }
 .panel b { font-weight: 600; }
-/* A terminal: anvil's output, in the forge's colors. */
+/* A terminal: semguard's output, in the forge's colors. */
 .terminal { background: #1b1513; color: #efe6df; border-color: #ffffff12; }
 .terminal .chrome { background: #261e1b; border-bottom: 1px solid #ffffff0d; }
 .terminal .chrome i { background: #4a3d37; }

@@ -1,5 +1,5 @@
 {
-  "name": "@anvil/site",
+  "name": "@semguard/site",
   "private": true,
   "type": "module",
   "scripts": {

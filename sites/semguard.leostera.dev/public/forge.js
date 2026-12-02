@@ -1,5 +1,5 @@
 // The forge, full screen and isometric: Claude hammers a bar of code on a photographed anvil,
-// and after each strike anvil checks it. The scene is painted in 2D (a far layer at low
+// and after each strike semguard checks it. The scene is painted in 2D (a far layer at low
 // resolution, so it's out of focus; a near one with the anvil and the hammer; a glow layer for
 // the bloom), then one WebGL2 pass composites it with the live HTML (the code, laid on the
 // bar's top face in the anvil's isometric projection, and the check's answer, both uploaded
@@ -19,12 +19,12 @@ function forge(stage) {
   if (!gl) return;
   const html = typeof gl.texElementSubImage2D === 'function';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Measured: anvil's median check after an edit, on the benchmark's TypeScript project.
+  // Measured: semguard's median check after an edit, on the benchmark's TypeScript project.
   const took = stage.dataset.took;
   const files = stage.dataset.files;
   const rules = stage.dataset.rules;
 
-  /** Agent slop, the rule of anvil's that finds it, and the code once it's fixed. */
+  /** Agent slop, the rule of semguard's that finds it, and the code once it's fixed. */
   const EXAMPLES = [
     {
       file: 'src/users.js',
@@ -136,7 +136,7 @@ function forge(stage) {
     0.78 + 0.1 * Math.sin(t / 97) + 0.07 * Math.sin(t / 41 + 1.3) + 0.05 * Math.sin(t / 23 + 4.1);
 
   // ---------------------------------------------------------------------------------------
-  // The code and anvil's answer, as HTML (and as text, where HTML can't be drawn).
+  // The code and semguard's answer, as HTML (and as text, where HTML can't be drawn).
 
   const KEYWORDS = /^(export|async|function|return|await|try|catch|const|let|if|throw|new)$/;
   const tokens = (text) => text.match(/\/\/.*|"[^"]*"|\w+|\s+|[^\w\s]/g) ?? [];
@@ -155,7 +155,7 @@ function forge(stage) {
     return el;
   }
   function verdictRows(ex, what) {
-    const rows = [['p', '$ anvil check']];
+    const rows = [['p', '$ semguard check']];
     if (what === 'error') {
       const errors = ex.severity === 'error' ? 1 : 0;
       rows.push([ex.severity === 'error' ? 'e' : 'w', `${ex.severity}[${ex.rule}]`, `: ${ex.summary}`]);
