@@ -356,3 +356,24 @@ model bug_skip_inputs_check {
     const CHECK_INPUTS = false;
     expect = invariant(State::never_stale);
 }
+
+fn valid_ver() -> Bool {
+    MAX_VER >= 1
+}
+
+// Unbounded inductive proof for arbitrarily many clients and arbitrarily many edits.
+model unbounded {
+    const CHECK_OPENED = true;
+    const CHECK_INPUTS = true;
+    assumptions = [valid_ver];
+    init = State::init;
+    next = State::next;
+    invariants = [State::never_stale, State::single_checker, State::kept_matches_opened];
+    inductive = [
+        State::never_stale,
+        State::single_checker,
+        State::kept_matches_opened,
+        State::versions_monotone,
+    ];
+    deadlock = false;
+}

@@ -256,3 +256,20 @@ model bug_no_context_digest {
     const INCLUDE_CONTEXT = false;
     expect = invariant(State::no_stale_answers);
 }
+
+fn valid_bounds() -> Bool {
+    MAX_TIME >= 1 && MAX_VER >= 1 && RACY >= 1
+}
+
+// Unbounded inductive proof for all MAX_TIME >= 1, MAX_VER >= 1, RACY >= 1.
+model unbounded {
+    const ENFORCE_RACY = true;
+    const CHECK_AGAINST_OBSERVED = true;
+    const INCLUDE_CONTEXT = true;
+    assumptions = [valid_bounds];
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_stale_summary, State::no_stale_answers];
+    inductive = [State::no_stale_summary, State::no_stale_answers, State::cache_sound];
+    deadlock = false;
+}
