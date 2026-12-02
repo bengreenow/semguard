@@ -185,7 +185,17 @@ impl Projects {
         );
         *locked(&project.rust_analyzer) = rust_analyzer;
         let checked = project.check(&self.home, By::Client, Some(form));
-        Project::watch(&project, &self.home);
+        if checked.is_ok() && project.watchable() {
+            Project::watch(&project, &self.home);
+        } else if !project.watchable() && project.watcher.get().is_none() {
+            let mut by_root = locked(&self.by_root);
+            if by_root
+                .get(root)
+                .is_some_and(|existing| Arc::ptr_eq(existing, &project))
+            {
+                by_root.remove(root);
+            }
+        }
         checked
     }
 
@@ -309,6 +319,13 @@ impl Project {
             .clone_from(&locked(&self.rust_analyzer));
         project.memory = Some(Arc::clone(&self.memory));
         project.check(&CacheMode::Home(home.clone()), inputs)
+    }
+
+    fn watchable(&self) -> bool {
+        locked(&self.state)
+            .kept
+            .as_ref()
+            .is_some_and(|kept| !kept.inputs.is_empty())
     }
 
     fn status(&self) -> ProjectStatus {

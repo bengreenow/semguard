@@ -419,3 +419,22 @@ fn a_typescript_file_changed_added_or_removed_is_seen() {
     assert_eq!(after.len(), 1, "a file removed: {after:#?}");
     assert!(after[0].contains("src/lib/b.ts#b"), "{after:#?}");
 }
+
+#[test]
+fn an_empty_non_project_directory_is_not_watched_or_kept() {
+    let real = project();
+    let empty = tempfile::tempdir().unwrap();
+    let home = Home::new();
+
+    // Start the server on a real project, then invoke check in an empty non-project dir.
+    home.check(real.path());
+    let output = home.anvil(empty.path(), &["check", "--format", "json"]);
+    assert!(output.status.success(), "{output:?}");
+
+    let status = home.status();
+    assert!(status.contains(real.path().to_str().unwrap()), "{status}");
+    assert!(
+        !status.contains(empty.path().to_str().unwrap()),
+        "empty non-project directory must not be watched or kept: {status}"
+    );
+}
