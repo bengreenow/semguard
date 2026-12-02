@@ -58,6 +58,8 @@ impl ImportName {
 pub fn extract(imports: &Imports, extraction: Extraction, path: &str, text: &str) -> FactSet {
     let mut out = Out::new(path, text);
     out.file();
+    let file_path = out.path();
+    out.row("ts:file", vec![file_path]);
     let source_type = SourceType::from_path(path).unwrap_or_default();
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, text, source_type)
@@ -276,7 +278,8 @@ impl File<'_, '_> {
     fn imports(&mut self, record: &ModuleRecord<'_>) {
         let path = self.path();
         for entry in &record.import_entries {
-            let target = self.resolve(entry.module_request.name.as_str());
+            let specifier = entry.module_request.name.as_str();
+            let target = self.resolve(specifier);
             let name = match &entry.import_name {
                 ImportImportName::Name(name) => ImportName::Named(name.name.to_string()),
                 ImportImportName::Default(_) => ImportName::Default,
@@ -291,6 +294,14 @@ impl File<'_, '_> {
                 FactValue::from(self.line(entry.local_name.span)),
             ];
             self.out.row("ts:import", row);
+            let import_kind = if entry.is_type { "type" } else { "value" };
+            let kind_row = vec![
+                self.out.path(),
+                self.out.str(specifier),
+                self.out.str(target.id()),
+                self.out.str(import_kind),
+            ];
+            self.out.row("ts:import_kind", kind_row);
             let to = imported(&target, &name);
             let kind = if entry.is_type { "type" } else { "use" };
             let line = self.line(entry.statement_span);
@@ -332,6 +343,13 @@ impl File<'_, '_> {
                 FactValue::from(line),
             ];
             self.out.row("ts:import", row);
+            let kind_row = vec![
+                self.out.path(),
+                self.out.str(&specifier),
+                self.out.str(target.id()),
+                self.out.str("value"),
+            ];
+            self.out.row("ts:import_kind", kind_row);
             self.out.reference(
                 &path,
                 &imported(&target, &ImportName::Namespace),
@@ -406,7 +424,8 @@ impl File<'_, '_> {
             ExportImportName::All | ExportImportName::AllButDefault => ImportName::Namespace,
             ExportImportName::Null => return,
         };
-        let target = self.resolve(request.name.as_str());
+        let specifier = request.name.as_str();
+        let target = self.resolve(specifier);
         let row = vec![
             self.out.path(),
             self.out.str(&name),
@@ -414,11 +433,20 @@ impl File<'_, '_> {
             self.out.str(imported_name.as_str()),
         ];
         self.out.row("ts:reexport", row);
+        let import_kind = if entry.is_type { "type" } else { "value" };
+        let kind_row = vec![
+            self.out.path(),
+            self.out.str(specifier),
+            self.out.str(target.id()),
+            self.out.str(import_kind),
+        ];
+        self.out.row("ts:import_kind", kind_row);
         let alias = id::declaration(&path, &name);
         let line = self.line(entry.span);
         self.out.symbol(&alias, "export", &name, &path, line);
+        let ref_kind = if entry.is_type { "type" } else { "use" };
         self.out
-            .reference(&alias, &imported(&target, &imported_name), "use", line);
+            .reference(&alias, &imported(&target, &imported_name), ref_kind, line);
     }
 
     /// `export * from "./m"`.
@@ -427,7 +455,8 @@ impl File<'_, '_> {
         let Some(request) = &entry.module_request else {
             return;
         };
-        let target = self.resolve(request.name.as_str());
+        let specifier = request.name.as_str();
+        let target = self.resolve(specifier);
         let row = vec![
             self.out.path(),
             self.out.str("*"),
@@ -435,11 +464,20 @@ impl File<'_, '_> {
             self.out.str("*"),
         ];
         self.out.row("ts:reexport", row);
+        let import_kind = if entry.is_type { "type" } else { "value" };
+        let kind_row = vec![
+            self.out.path(),
+            self.out.str(specifier),
+            self.out.str(target.id()),
+            self.out.str(import_kind),
+        ];
+        self.out.row("ts:import_kind", kind_row);
         let line = self.line(entry.span);
+        let ref_kind = if entry.is_type { "type" } else { "use" };
         self.out.reference(
             &path,
             &imported(&target, &ImportName::Namespace),
-            "use",
+            ref_kind,
             line,
         );
     }

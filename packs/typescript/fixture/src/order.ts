@@ -88,3 +88,7 @@ function fit(n: number): number {
 }
 
 export const fitted = fit(1);
+
+// init follows from key.
+// eslint-disable-next-line no-console
+export const explainedAbove = 3;

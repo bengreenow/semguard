@@ -31,7 +31,6 @@ pub use walk::{SKIPPED, Walk, is_config, is_source, relative, walk};
 /// only for a rule that reads one, which checks one file at a time, and never kept
 /// (RFD0005).
 pub const SYNTAX: &[&str] = &[
-    "ts:file",
     "ts:node",
     "ts:parent",
     "ts:node_span",
@@ -132,7 +131,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 8);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 9);
 
 /// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
 /// that reads it.
@@ -141,6 +140,11 @@ pub const RELATIONS: &[Relation] = &[
         "ts:import",
         &["File", "Local", "Target", "Name", "Line"],
         "`File` imports `Name` (`default`, `*` for a namespace, or the name) from `Target` (a file, or a package as written) as `Local`.",
+    ),
+    Relation::new(
+        "ts:import_kind",
+        &["File", "Specifier", "Target", "Kind"],
+        "`File` imports or re-exports from `Specifier` (resolved to `Target`) with `Kind` `value` (runtime) or `type` (compile-time only).",
     ),
     Relation::new(
         "ts:export",

@@ -4,4 +4,20 @@
 % they share into a module they all use. deslop-please's module-cycle: "sibling modules
 % that use each other in a circle, so there is no order to read them in". mattpocock's
 % setup-ts-deep-modules: "No cycles".
-scc(_, Scc, _), scc_member(Scc, Module), structure_unit(Module), structure_at(Module, File, Line)
+cycle_edge(Scc, Module, File, Line) :-
+  scc(_, Scc, _), scc_member(Scc, Module), structure_unit(Module),
+  scc_member(Scc, Other), Other != Module,
+  within(From, Module), within(To, Other),
+  ref(From, To, _, File, Line).
+later_edge_file(Scc, Module, File) :-
+  cycle_edge(Scc, Module, File, _), cycle_edge(Scc, Module, OtherFile, _), OtherFile < File.
+first_edge_file(Scc, Module, File) :-
+  cycle_edge(Scc, Module, File, _), !later_edge_file(Scc, Module, File).
+has_edge(Scc, Module) :- cycle_edge(Scc, Module, _, _).
+edge_at(Scc, Module, File, min(Line)) :-
+  first_edge_file(Scc, Module, File), cycle_edge(Scc, Module, File, Line).
+found(Scc, Module, File, Line) :- edge_at(Scc, Module, File, Line).
+found(Scc, Module, File, Line) :-
+  scc(_, Scc, _), scc_member(Scc, Module), structure_unit(Module),
+  !has_edge(Scc, Module), structure_at(Module, File, Line).
+found(Scc, Module, File, Line)

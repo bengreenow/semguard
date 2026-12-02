@@ -464,3 +464,39 @@ fn comments_are_facts_with_their_words_where_they_are_and_the_code_after_them() 
         ]
     );
 }
+
+#[test]
+fn files_and_type_vs_value_import_kinds_are_project_facts() {
+    let tmp = project(&[
+        (
+            "src/types.ts",
+            "export type T = number;\nexport const v = 1;\n",
+        ),
+        ("src/poly.ts", "export {};\n"),
+        (
+            "src/a.ts",
+            "import type { T } from './types';\n\
+             import { v } from './types';\n\
+             import './poly';\n\
+             export type { T as Out } from './types';\n\
+             export { v as out } from './types';\n\
+             export type X = T;\n\
+             export const y = v;\n",
+        ),
+    ]);
+    let facts = extract(
+        &Imports::new(tmp.path()),
+        anvil_lang_ts::Extraction::default(),
+        "src/a.ts",
+        &std::fs::read_to_string(tmp.path().join("src/a.ts")).unwrap(),
+    );
+    assert_eq!(rows(&facts, "ts:file"), ["src/a.ts"]);
+    assert_eq!(
+        rows(&facts, "ts:import_kind"),
+        [
+            "src/a.ts ./poly src/poly.ts value",
+            "src/a.ts ./types src/types.ts type",
+            "src/a.ts ./types src/types.ts value",
+        ]
+    );
+}
