@@ -1,13 +1,14 @@
 # semguard
 
-Faster lints for every agent turn.
+Fast semantic rules for every agent turn.
 
-Your agent edits; semguard checks the whole project and hands it what broke
-before its next turn, so it's fixed now, not in review. After an edit, it's
-up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint,
-3× faster than SwiftLint, and right alongside Ruff on Python — while checking
-what single-file linters can't: which layer calls which, import cycles, and
-what a handler reaches through everything it calls.
+Your agent edits; semguard runs right alongside your existing linters,
+checking the whole project in milliseconds and handing back what broke
+before the next turn. Keep clippy, ESLint, Biome, SwiftLint, and Ruff for
+compiler lints, control flow, and auto-fixes — add semguard for custom
+semantic rules at any scope, from single-file anti-slop checks to
+whole-program module layers, import cycles, and transitive call paths
+across languages.
 
 It ships 257 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
 Go and Java, and your project's own take a few lines.
@@ -107,7 +108,7 @@ The time from an edit to the report, with the whole project checked by each tool
 
 Medians of 7 runs on an Apple M1 Ultra, 2026-12-02.
 
-## What it sees that linters can't
+## Built to complement your linters
 
 | check | example | semguard | clippy | ESLint | oxlint | Biome | SwiftLint | Ruff |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -146,7 +147,8 @@ ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
 !within(From, "app::config")
 ```
 
-Rules can be about the whole program, which a linter's can't:
+Rules work at any scope — from single-file conventions to whole-program
+architecture across languages:
 
 ```prolog
 % .semguard/lib/layers.dl

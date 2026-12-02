@@ -88,22 +88,22 @@ export function landing(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Faster semantic lints for every agent turn: semguard checks the whole project automatically between edits, with ${RULES} built-in rules across ${languageList()} plus your project's own in Datalog.">
-<meta property="og:title" content="semguard: faster semantic lints for every agent turn">
-<meta property="og:description" content="Install it once in Claude Code, Codex, Pi, or OpenCode. semguard checks your whole project in milliseconds after every edit and sends the agent back to fix what broke.">
+<meta name="description" content="Fast semantic rules for every agent turn: semguard runs alongside your linters after every edit, with ${RULES} built-in rules across ${languageList()} plus custom Datalog rules at any scope.">
+<meta property="og:title" content="semguard: fast semantic rules for every agent turn">
+<meta property="og:description" content="Install it once in Claude Code, Codex, Pi, or OpenCode. Runs alongside your linters in milliseconds after every edit with custom whole-program rules across languages.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<title>semguard: faster semantic lints for every agent turn</title>
+<title>semguard: fast semantic rules for every agent turn</title>
 </head>
 <body>
 <div class="page">
 <header class="hero">
   <img class="mark" src="/semguard.png" width="88" height="88" alt="">
   <h1 id="title">semguard</h1>
-  <p class="tagline">faster semantic lints for every agent turn</p>
-  <p class="description">Install it once in your coding agent. After every edit, semguard checks the whole project in milliseconds and sends your agent back to fix what broke — before it ever reaches review. ${RULES} rules for ${languageList()}, plus your own in Datalog.</p>
+  <p class="tagline">fast semantic rules for every agent turn</p>
+  <p class="description">Install it once in your coding agent. Runs alongside your linters after every edit — checking the whole project in milliseconds and sending your agent back to fix what broke before review. ${RULES} rules for ${languageList()}, plus your own Datalog rules from single files to cross-language architecture.</p>
 ${speedupList(BENCHMARK, 3)}
   <div class="actions">
     <div class="onboard-action">
@@ -147,14 +147,14 @@ ${speedupList(BENCHMARK, 3)}
     </div>
   </section>
   <section class="results" aria-labelledby="speed">
-    <h2 id="speed">How fast, after every edit</h2>
-    <p>After an edit, semguard checks the whole project in milliseconds — up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint, 3× faster than SwiftLint, and right alongside Ruff on Python.</p>
+    <h2 id="speed">Fast enough for every edit</h2>
+    <p>Light enough to run right alongside your existing linters on every agent turn — checking the whole project in milliseconds (up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint, 3× faster than SwiftLint, and right alongside Ruff on Python).</p>
 ${speedTable(BENCHMARK)}
     <p class="note">${provenance(BENCHMARK)}</p>
   </section>
   <section class="results" aria-labelledby="caps">
-    <h2 id="caps">What it sees that linters can’t</h2>
-    <p>Linters check one file at a time. semguard builds the whole program graph across every language it reads, so a single rule can guard module boundaries, import cycles, and transitive call paths. ✓ supported / caught; ◐ partial; — not supported.</p>
+    <h2 id="caps">Built to complement your linters</h2>
+    <p>Keep clippy, ESLint, Biome, SwiftLint, and Ruff for deep type checks, control flow, and auto-fixes. Pair them with semguard for custom semantic rules at any scope — from single-file anti-slop checks to whole-program module layers, import cycles, and transitive call paths across every language you use. ✓ supported / caught; ◐ partial; — not supported.</p>
 ${capabilityTable(BENCHMARK)}
 ${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n')}
   </section>

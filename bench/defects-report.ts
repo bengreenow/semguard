@@ -352,7 +352,7 @@ function markdown(caps: Capability[], speed: Speed[], p: Provenance): string {
     "",
     `Medians of ${p.runs} runs on an ${p.machine.cpu}, ${p.generatedAt.slice(0, 10)}.`,
     "",
-    "## What it sees that linters can't",
+    "## Built to complement your linters",
     "",
     `| check | example | ${tools.map((t) => TOOLS[t]).join(" | ")} |`,
     `| --- | --- | ${tools.map(() => ":-:").join(" | ")} |`,

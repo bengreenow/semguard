@@ -176,5 +176,5 @@ export function speedupList(b: Benchmark, count: number): string {
 /** Where the numbers come from, in a clean user-facing line. */
 export function provenance(b: Benchmark): string {
   const p = b.provenance;
-  return `Medians of ${p.runs} runs (3 cold) on ${esc(p.machine.cpu)} · semguard 0.1.0 vs clippy, ESLint, oxlint, Biome, SwiftLint, and Ruff · <a href="https://github.com/leostera/semguard/tree/main/bench">methodology &amp; raw runs</a>.`;
+  return `Medians of ${p.runs} runs (3 cold) on ${esc(p.machine.cpu)} · semguard 0.1.0 alongside clippy, ESLint, oxlint, Biome, SwiftLint, and Ruff · <a href="https://github.com/leostera/semguard/tree/main/bench">methodology &amp; raw runs</a>.`;
 }
