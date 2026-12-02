@@ -38,6 +38,18 @@ for (const tab of installTabs) {
   });
 }
 
+// Real agent sessions composite: bring a window to the front from it or its legend button.
+const windows = document.querySelectorAll('.window');
+const legendButtons = document.querySelectorAll('.legend [data-shot]');
+function bringFront(name) {
+  for (const w of windows) w.classList.toggle('front', w.dataset.shot === name);
+  for (const l of legendButtons) l.setAttribute('aria-pressed', String(l.dataset.shot === name));
+}
+for (const el of [...windows, ...legendButtons]) {
+  el.addEventListener('click', () => bringFront(el.dataset.shot));
+  el.addEventListener('mouseenter', () => bringFront(el.dataset.shot));
+}
+
 // The steps beside the window: each shows its session. Arrow keys move between them.
 const tabs = [...document.querySelectorAll('.steps [role="tab"]')];
 function show(tab) {

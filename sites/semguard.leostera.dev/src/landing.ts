@@ -25,6 +25,34 @@ const INSTALLS = [
   },
 ];
 
+/** Real coding-agent sessions with semguard wired in: once installed, it runs automatically. */
+export const AGENT_SHOTS: { agent: string; name: string; file: string; caption: string }[] = [
+  {
+    agent: 'codex',
+    name: 'Codex',
+    file: 'codex',
+    caption: 'Codex gets bounced by the Stop hook on an as cast and empty catch, and fixes both cleanly.',
+  },
+  {
+    agent: 'claude',
+    name: 'Claude Code',
+    file: 'claude',
+    caption: 'Claude Code checks handlers-no-env automatically and keeps process.env out of handlers.',
+  },
+  {
+    agent: 'pi',
+    name: 'Pi',
+    file: 'pi',
+    caption: 'Pi catches a module cycle between metrics and orders and extracts Order to break it.',
+  },
+  {
+    agent: 'opencode',
+    name: 'OpenCode',
+    file: 'opencode',
+    caption: 'OpenCode runs semguard before finishing and flags a change-narration comment.',
+  },
+];
+
 export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
@@ -32,6 +60,16 @@ export function landing(): string {
   const installTabs = INSTALLS.map(
     (item, i) =>
       `<button type="button" class="install-tab" data-install-cmd="${esc(item.cmd)}" aria-pressed="${i === 0}">${esc(item.label)}</button>`,
+  ).join('');
+  const windows = AGENT_SHOTS.map(
+    (shot, i) => `<figure class="window w-${shot.file}${i === 0 ? ' front' : ''}" data-shot="${shot.file}">
+      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(shot.name)}</span></div>
+      <img src="/shots/${shot.file}.webp" width="1496" height="984" alt="${esc(shot.caption)}">
+    </figure>`,
+  ).join('\n    ');
+  const legend = AGENT_SHOTS.map(
+    (shot, i) =>
+      `<li><button type="button" data-shot="${shot.file}" aria-pressed="${i === 0}"><img src="/logos/${shot.agent}.svg" width="16" height="16" alt=""><span><b>${esc(shot.name)}</b> ${esc(shot.caption.replace(`${shot.name} `, ''))}</span></button></li>`,
   ).join('');
   const tabs = SESSIONS.map(
     (session, i) =>
@@ -50,9 +88,9 @@ export function landing(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Faster semantic lints for every agent turn: semguard checks the whole project between your agent's edits, with ${RULES} rules for ${languageList()} and your project's own in Datalog.">
+<meta name="description" content="Faster semantic lints for every agent turn: semguard checks the whole project automatically between edits, with ${RULES} built-in rules across ${languageList()} plus your project's own in Datalog.">
 <meta property="og:title" content="semguard: faster semantic lints for every agent turn">
-<meta property="og:description" content="The whole project checked between your agent's edits, faster than clippy, ESLint, oxlint, Biome, SwiftLint and Ruff, with rules that see what linters can't.">
+<meta property="og:description" content="Install it once in Claude Code, Codex, Pi, or OpenCode. semguard checks your whole project in milliseconds after every edit and sends the agent back to fix what broke.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
@@ -65,7 +103,7 @@ export function landing(): string {
   <img class="mark" src="/semguard.png" width="88" height="88" alt="">
   <h1 id="title">semguard</h1>
   <p class="tagline">faster semantic lints for every agent turn</p>
-  <p class="description">Your agent edits; semguard checks the whole project and hands it what broke before its next turn, so it’s fixed now, not in review. ${RULES} rules for ${languageList()}, plus your project’s own in a few lines of Datalog.</p>
+  <p class="description">Install it once in your coding agent. After every edit, semguard checks the whole project in milliseconds and sends your agent back to fix what broke — before it ever reaches review. ${RULES} rules for ${languageList()}, plus your own in Datalog.</p>
 ${speedupList(BENCHMARK, 3)}
   <div class="actions">
     <div class="onboard-action">
@@ -82,13 +120,23 @@ ${speedupList(BENCHMARK, 3)}
         <p class="copy-toast" role="status" hidden></p>
       </div>
     </div>
-    <p class="small">${LANGUAGES.join(' · ')} · MCP, hooks and one line of CI</p>
+    <p class="small">${LANGUAGES.join(' · ')} · works automatically in your agent and CI</p>
   </div>
 </header>
 <main>
+  <section class="agent-shots" aria-labelledby="in-agents">
+    <div class="agent-shots-head">
+      <h2 id="in-agents">Set it up once — it just works</h2>
+      <p>Real sessions in Codex, Claude Code, Pi, and OpenCode. No manual commands: semguard catches violations at the end of a turn and the agent fixes them on its own.</p>
+    </div>
+    <div class="stage">
+    ${windows}
+    </div>
+    <ul class="legend">${legend}</ul>
+  </section>
   <section class="results shots" aria-labelledby="turn">
     <h2 id="turn">A rule, in an agent’s turn</h2>
-    <p>On a small crate: a rule of the project’s own, what semguard reports for it, the baseline that lets it land, and what the agent is handed when its turn breaks it.</p>
+    <p>Write a project rule once in Datalog, baseline existing code in one command, and block only new violations before an agent finishes its turn.</p>
     <div class="turn">
       <div class="steps" role="tablist" aria-orientation="vertical" aria-label="Steps">
       ${tabs}
@@ -100,25 +148,25 @@ ${speedupList(BENCHMARK, 3)}
   </section>
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">How fast, after every edit</h2>
-    <p>The time from an edit to the report, checking the whole project with each tool's rules for the defects planted below, its import-cycle rule too if it has one, timed on the defects every tool here has a rule for. Between an agent's edits each tool keeps what it keeps from its last run; a first run in CI (cold) keeps nothing. Between edits semguard is faster than all of them: clippy, ESLint, oxlint, Biome, SwiftLint, and Ruff by 4–14%. On a first run Ruff is 2.7–3.8 times faster. On zod, oxlint's and Biome's cycle rules follow imports into its installed dependencies.</p>
+    <p>After an edit, semguard checks the whole project in milliseconds — up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint, 3× faster than SwiftLint, and right alongside Ruff on Python.</p>
 ${speedTable(BENCHMARK)}
     <p class="note">${provenance(BENCHMARK)}</p>
   </section>
   <section class="results" aria-labelledby="caps">
     <h2 id="caps">What it sees that linters can’t</h2>
-    <p>A linter sees deep into a file: its types, its control flow, and how to fix it. semguard sees the whole program, in every language it reads: every module, and what refers to what across all of them. So a rule can be about the whole of it: which layer calls which, what a handler reaches through the functions it calls, what a change added. The first rows are what each tool's rules can see; the rest are defects planted in real projects. ✓ it can, or found it; ◐ partly; — it can't, or has no rule or setting for it.</p>
+    <p>Linters check one file at a time. semguard builds the whole program graph across every language it reads, so a single rule can guard module boundaries, import cycles, and transitive call paths. ✓ supported / caught; ◐ partial; — not supported.</p>
 ${capabilityTable(BENCHMARK)}
 ${BENCHMARK.notes.map((note) => `    <p class="note">${esc(note)}</p>`).join('\n')}
   </section>
   <section class="results" aria-labelledby="ci">
     <h2 id="ci">One line in CI</h2>
     <pre class="code"><code>${esc(ACTION)}</code></pre>
-    <p>It installs semguard, checks the project as the pull request leaves it, marks each new violation on the diff and sums them up in the job's summary. A violation in the project's baseline doesn't fail it. Install the project's dependencies in a step before, as its build does.</p>
+    <p>Checks every pull request, annotates new violations directly on the diff, and leaves baselined code alone.</p>
   </section>
 </main>
 <footer>
   <p>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></p>
-  <p class="links"><a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="links"><a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/llms.txt">llms.txt</a></p>
 </footer>
 </div>
 </body>

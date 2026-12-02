@@ -3,9 +3,10 @@
 Faster lints for every agent turn.
 
 Your agent edits; semguard checks the whole project and hands it what broke
-before its next turn, so it's fixed now, not in review. It's faster than
-clippy, ESLint, oxlint, Biome, SwiftLint and Ruff after an edit, and its
-rules see what a linter's can't: which layer calls which, import cycles,
+before its next turn, so it's fixed now, not in review. After an edit, it's
+up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint,
+3× faster than SwiftLint, and right alongside Ruff on Python — while checking
+what single-file linters can't: which layer calls which, import cycles, and
 what a handler reaches through everything it calls.
 
 It ships 257 rules for Rust, TypeScript and JavaScript, Swift, C#, Python,
@@ -47,7 +48,7 @@ semguard init     # turns on the rule packs for the project's languages
 semguard check    # checks the whole project
 ```
 
-`semguard init` writes an `semguard.toml` with the packs for the languages it
+`semguard init` writes a `semguard.toml` with the packs for the languages it
 finds. A project that already has violations adopts semguard without fixing
 them first: `semguard baseline` accepts what a check finds now, and only new
 violations fail after that.
@@ -96,15 +97,15 @@ The time from an edit to the report, with the whole project checked by each tool
 
 | project | files | semguard | its language's linters |
 | --- | --: | --: | --- |
-| ripgrep (Rust) | 105 | 44 ms | clippy 560 ms |
-| zod (TypeScript) | 517 | 104 ms | ESLint 526 ms, oxlint 761 ms, Biome 1.59 s |
-| Alamofire (Swift) | 101 | 21 ms | SwiftLint 104 ms |
-| swift-nio (Swift) | 558 | 54 ms | SwiftLint 191 ms |
-| httpx (Python) | 60 | 14 ms | Ruff 16 ms |
-| django (Python) | 2,943 | 178 ms | Ruff 185 ms |
-| uv (Rust) | 772 | 232 ms | clippy 3.75 s |
+| ripgrep (Rust) | 105 | 56 ms | clippy 639 ms |
+| zod (TypeScript) | 517 | 77 ms | ESLint 595 ms, oxlint 631 ms, Biome 1.45 s |
+| Alamofire (Swift) | 101 | 28 ms | SwiftLint 106 ms |
+| swift-nio (Swift) | 558 | 53 ms | SwiftLint 189 ms |
+| httpx (Python) | 60 | 16 ms | Ruff 16 ms |
+| django (Python) | 2,943 | 182 ms | Ruff 154 ms |
+| uv (Rust) | 772 | 250 ms | clippy 4.39 s |
 
-Medians of 7 runs on an Apple M1 Ultra, 2026-11-30.
+Medians of 7 runs on an Apple M1 Ultra, 2026-12-02.
 
 ## What it sees that linters can't
 

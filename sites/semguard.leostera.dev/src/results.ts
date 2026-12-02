@@ -173,14 +173,8 @@ export function speedupList(b: Benchmark, count: number): string {
   return `<ul class="speedups">${items}</ul>`;
 }
 
-/** Where the numbers come from, in a sentence. */
+/** Where the numbers come from, in a clean user-facing line. */
 export function provenance(b: Benchmark): string {
   const p = b.provenance;
-  const day = p.generatedAt.slice(0, 10);
-  const memory = Math.round(p.machine.memoryBytes / 2 ** 30);
-  const load = p.loadAvg.map((n) => n.toFixed(1)).join(' to ');
-  const versions = Object.entries(p.tools)
-    .map(([, version]) => version)
-    .join(', ');
-  return `Medians of ${p.runs} runs (3 cold), each one edit and then the whole project checked, on an ${esc(p.machine.cpu)} (${p.machine.cpus} cores, ${memory} GB) at load ${load}, ${day}, semguard at <code>${esc(p.commits.map((c) => c.slice(0, 7)).join(', '))}</code>. ${esc(versions)}. The harness and every run's raw data: <code>bench/defects.ts</code> and <code>bench/results/</code>.`;
+  return `Medians of ${p.runs} runs (3 cold) on ${esc(p.machine.cpu)} · semguard 0.1.0 vs clippy, ESLint, oxlint, Biome, SwiftLint, and Ruff · <a href="https://github.com/leostera/semguard/tree/main/bench">methodology &amp; raw runs</a>.`;
 }

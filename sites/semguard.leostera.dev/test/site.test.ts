@@ -35,20 +35,25 @@ test('a session is escaped, and what semguard prints is set apart', () => {
   expect(paint('startsWith(To, "std")')).toBe('startsWith(To, <span class="s">&quot;std&quot;</span>)');
 });
 
-test('the page has both tables, from the benchmark, with where they came from', async () => {
+test('the page has both tables, from the benchmark, with clean user-facing provenance', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   for (const row of BENCHMARK.capabilities) expect(page).toContain(row.check);
   for (const row of BENCHMARK.speed) expect(page).toContain(`<th scope="row">${row.target}<small>`);
   for (const tool of Object.values(BENCHMARK.tools)) expect(page).toContain(`>${tool}<small>`);
-  expect(page).toContain(BENCHMARK.provenance.commits[0]!.slice(0, 7));
+  expect(page).toContain('methodology &amp; raw runs');
+  expect(page).not.toContain('at load ');
   expect(page).toContain('- uses: leostera/semguard@v0');
 });
 
-test('the hero shows the shield mark, install methods, and no forge canvas', async () => {
+test('the hero shows the shield mark, install methods, and real agent screenshots', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('src="/semguard.png"');
   expect(page).toContain('cargo install semguard');
   expect(page).toContain('npx semguard check');
+  expect(page).toContain('https://semguard.leostera.dev/install.sh');
+  for (const agent of ['codex', 'claude', 'pi', 'opencode']) {
+    expect(page).toContain(`src="/shots/${agent}.webp"`);
+  }
   expect(page).not.toContain('forge.js');
 });
 

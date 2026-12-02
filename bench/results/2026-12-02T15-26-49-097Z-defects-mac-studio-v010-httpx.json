@@ -1,0 +1,1429 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T15:26:49.098Z",
+  "label": "mac-studio-v010-httpx",
+  "commit": "cd90004dc7c30db8f703f9f8451c7b8608f5039c",
+  "dirty": false,
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472
+  },
+  "tools": {
+    "semguard": "semguard 0.1.0",
+    "ruff": "ruff 0.17.6"
+  },
+  "targets": [
+    {
+      "name": "httpx",
+      "language": "python",
+      "url": "https://github.com/encode/httpx.git",
+      "rev": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "place": {
+        "file": "httpx/_utils.py",
+        "dir": "httpx",
+        "package": "httpx"
+      }
+    }
+  ],
+  "config": {
+    "runs": 7,
+    "scenarios": [
+      "warm",
+      "cold"
+    ]
+  },
+  "defects": [
+    {
+      "id": "rust-dbg",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`dbg!` left in"
+    },
+    {
+      "id": "rust-unwrap",
+      "language": "rust",
+      "category": "pattern",
+      "label": "`unwrap()` in a library"
+    },
+    {
+      "id": "rust-cycle",
+      "language": "rust",
+      "category": "cycle",
+      "label": "two modules that depend on each other"
+    },
+    {
+      "id": "rust-commented-out",
+      "language": "rust",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "ts-console",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "`console.log` left in"
+    },
+    {
+      "id": "ts-non-null",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "a non-null assertion (`x!`)"
+    },
+    {
+      "id": "ts-empty-catch",
+      "language": "typescript",
+      "category": "pattern",
+      "label": "an empty `catch`"
+    },
+    {
+      "id": "ts-cycle",
+      "language": "typescript",
+      "category": "cycle",
+      "label": "two files that import each other"
+    },
+    {
+      "id": "swift-force-unwrap",
+      "language": "swift",
+      "category": "pattern",
+      "label": "a force unwrap (`x!`)"
+    },
+    {
+      "id": "swift-force-try",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`try!`"
+    },
+    {
+      "id": "swift-print",
+      "language": "swift",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-print",
+      "language": "python",
+      "category": "pattern",
+      "label": "`print` left in a library"
+    },
+    {
+      "id": "py-bare-except",
+      "language": "python",
+      "category": "pattern",
+      "label": "a bare `except:`"
+    },
+    {
+      "id": "py-mutable-default",
+      "language": "python",
+      "category": "pattern",
+      "label": "a mutable default argument"
+    },
+    {
+      "id": "py-placeholder",
+      "language": "python",
+      "category": "placeholder",
+      "label": "a function stubbed with `pass`"
+    },
+    {
+      "id": "py-cycle",
+      "language": "python",
+      "category": "cycle",
+      "label": "two modules that import each other"
+    },
+    {
+      "id": "rust-narration",
+      "language": "rust",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "rust-layer",
+      "language": "rust",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "rust-reach",
+      "language": "rust",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-narration",
+      "language": "typescript",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "ts-layer",
+      "language": "typescript",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "ts-reach",
+      "language": "typescript",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "ts-commented-out",
+      "language": "typescript",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "swift-narration",
+      "language": "swift",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "swift-layer",
+      "language": "swift",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "swift-reach",
+      "language": "swift",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "swift-commented-out",
+      "language": "swift",
+      "category": "commented-out",
+      "label": "commented-out code"
+    },
+    {
+      "id": "py-narration",
+      "language": "python",
+      "category": "narration",
+      "label": "a comment that narrates a change"
+    },
+    {
+      "id": "py-layer",
+      "language": "python",
+      "category": "layer",
+      "label": "the core calls into the handlers"
+    },
+    {
+      "id": "py-reach",
+      "language": "python",
+      "category": "reach",
+      "label": "a handler reads the environment, through the core"
+    },
+    {
+      "id": "py-commented-out",
+      "language": "python",
+      "category": "commented-out",
+      "label": "commented-out code"
+    }
+  ],
+  "notes": "Wall time of the tool's process, from the harness (process.hrtime), checking the whole project after one edit. warm: the tool ran on the tree before the edit, keeping what it keeps (semguard: its server; clippy: its target dir; ESLint and SwiftLint: their caches; oxlint and Biome keep nothing). cold: nothing kept. A defect is found when the tool reports its rule for it on the edited file. Tools take turns, rotated each run.",
+  "points": [
+    {
+      "target": "httpx",
+      "defect": "py-print",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "python/no-print",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 16.892167,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.576458,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.791458,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 17.256084,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.588167,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.643,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.434583,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-print",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "T201",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.00775,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.241417,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 15.792125,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 14.770916,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 14.244209,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.123584,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.2615,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-bare-except",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "python/no-bare-except",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.605416,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.29625,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.398375,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.674417,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.699209,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.686416,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.35775,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-bare-except",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "E722",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.628375,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 17.342042,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 22.224917,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 15.030334,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 17.134333,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.795208,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 15.9595,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-mutable-default",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "python/no-mutable-defaults",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 14.438291,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.23375,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.231875,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.4635,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 19.145666,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.280667,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.011,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-mutable-default",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "B006",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 16.043167,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 15.378208,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.095792,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 17.891208,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.310125,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.287084,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 17.443458,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-placeholder",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "python/no-placeholder-bodies",
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.1905,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.7395,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.066209,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.755667,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.088958,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.495666,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 17.49325,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-placeholder",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        15.01953125,
+        16.697265625,
+        14.0634765625
+      ],
+      "runs": [
+        {
+          "wallMs": 17.068083,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.804583,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.870375,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.733375,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 15.207334,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 14.820666,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.44825,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-cycle",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "structure/no-module-cycles",
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 14.616584,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 15.754625,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.580791,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.598833,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 15.265625,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 15.71825,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.489,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-cycle",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 18.995625,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 14.877792,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.090125,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.150833,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.143541,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.156959,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 15.187084,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-narration",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "python/comment-change-narration",
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.158334,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.989083,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.317375,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 17.362125,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.61175,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.641375,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.654833,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-narration",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.377125,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.729917,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 15.917708,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 15.503208,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 17.508125,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 15.729208,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 17.07725,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-layer",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "layers",
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 15.200375,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.202041,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.178208,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 15.307667,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.395,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 15.222625,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        },
+        {
+          "wallMs": 14.791708,
+          "exit": 1,
+          "found": true,
+          "findings": 145
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-layer",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "TID251",
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 17.170333,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 14.794375,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.033208,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.023209,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 16.306709,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 18.50975,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 15.9805,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-reach",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "handlers-are-given-config",
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 14.991875,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.963791,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.106583,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.247542,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.180333,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.747125,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 17.287959,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-reach",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": null,
+      "loadAvg": [
+        14.216796875,
+        16.5029296875,
+        14.01025390625
+      ],
+      "runs": [
+        {
+          "wallMs": 17.421917,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 14.752458,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 16.797792,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 17.349625,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 15.850708,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 18.598583,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        },
+        {
+          "wallMs": 17.083167,
+          "exit": 0,
+          "found": false,
+          "findings": 12
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-commented-out",
+      "tool": "semguard",
+      "scenario": "warm",
+      "rule": "python/comment-commented-out-code",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 14.896875,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.719,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.529625,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.073083,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 15.705667,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 16.219666,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 14.801708,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-commented-out",
+      "tool": "ruff",
+      "scenario": "warm",
+      "rule": "ERA001",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 17.965166,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        },
+        {
+          "wallMs": 17.004542,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        },
+        {
+          "wallMs": 17.5845,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        },
+        {
+          "wallMs": 16.207666,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        },
+        {
+          "wallMs": 16.432375,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        },
+        {
+          "wallMs": 14.667167,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        },
+        {
+          "wallMs": 15.5715,
+          "exit": 0,
+          "found": true,
+          "findings": 14
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-print",
+      "tool": "semguard",
+      "scenario": "cold",
+      "rule": "python/no-print",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 76.812584,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 81.07275,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 79.612208,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-print",
+      "tool": "ruff",
+      "scenario": "cold",
+      "rule": "T201",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 20.678709,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 19.513666,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 20.817,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-bare-except",
+      "tool": "semguard",
+      "scenario": "cold",
+      "rule": "python/no-bare-except",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 79.441333,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 74.033083,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 76.8125,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-bare-except",
+      "tool": "ruff",
+      "scenario": "cold",
+      "rule": "E722",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 19.431791,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 17.981708,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 19.818708,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-mutable-default",
+      "tool": "semguard",
+      "scenario": "cold",
+      "rule": "python/no-mutable-defaults",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 80.369625,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 77.086875,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        },
+        {
+          "wallMs": 77.889209,
+          "exit": 1,
+          "found": true,
+          "findings": 144
+        }
+      ]
+    },
+    {
+      "target": "httpx",
+      "defect": "py-mutable-default",
+      "tool": "ruff",
+      "scenario": "cold",
+      "rule": "B006",
+      "loadAvg": [
+        13.87890625,
+        16.39453125,
+        13.986328125
+      ],
+      "runs": [
+        {
+          "wallMs": 21.171625,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 21.145375,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        },
+        {
+          "wallMs": 21.1075,
+          "exit": 0,
+          "found": true,
+          "findings": 13
+        }
+      ]
+    }
+  ]
+}
