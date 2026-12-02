@@ -11,8 +11,10 @@
 mod body;
 pub mod comments;
 pub mod extract;
+pub mod file_facts;
 pub mod resolve;
 mod safety;
+pub use file_facts::{FileContext, FileSource};
 pub use resolve::MethodCallSite;
 pub mod summary;
 mod syntax;
@@ -35,10 +37,12 @@ use crate::workspace::{TargetKind, Workspace, WorkspaceError};
 /// The extractor's name and version, for [`anvil_cache::extractor_key`].
 pub const EXTRACTOR: (&str, u32) = ("rust-syn", summary::VERSION);
 
-/// A Rust file's syntax: its comments (RFD0008). As TypeScript's syntax (RFD0005), it
-/// means nothing outside its file, so it's never the project's: a rule that reads it is
-/// checked one file at a time, over that file's syntax alone.
+/// A Rust file's syntax: its constructs and comments (RFD0008, RFD0024). Checked one
+/// file at a time, over that file's syntax and its resolved slice of symbols and crates.
 pub const SYNTAX: &[&str] = &[
+    "rust:syntax",
+    "rust:syntax_part",
+    "rust:syntax_in",
     "rust:comment",
     "rust:comment_word",
     "rust:comment_code_word",
@@ -46,10 +50,27 @@ pub const SYNTAX: &[&str] = &[
     "rust:comment_run",
 ];
 
+/// The project relations a Rust file's per-file facts also carry, scoped to that file's
+/// symbols and crates.
+pub const OF_A_FILE: &[&str] = &[
+    "symbol",
+    "parent",
+    "within",
+    "defined_at",
+    "rust:crate",
+    "rust:test_only",
+];
+
 /// Whether `relation` is a file's syntax ([`SYNTAX`]).
 #[must_use]
 pub fn is_syntax(relation: &str) -> bool {
     SYNTAX.contains(&relation)
+}
+
+/// Whether a rule that reads Rust's syntax one file at a time may read `relation`.
+#[must_use]
+pub fn of_a_file(relation: &str) -> bool {
+    is_syntax(relation) || OF_A_FILE.contains(&relation)
 }
 
 /// The syntax facts of the file at `path` (relative to the project root) that `summary`
@@ -79,6 +100,14 @@ impl Wanted {
     #[must_use]
     pub fn all() -> Self {
         Self { only: None }
+    }
+
+    /// No project-wide `rust:*` facts: only the graph and per-file contexts.
+    #[must_use]
+    pub fn none() -> Self {
+        Self {
+            only: Some(FxHashSet::default()),
+        }
     }
 
     /// The relations `read`.
@@ -291,12 +320,23 @@ pub struct Analysis {
     pub facts: FactSet,
     /// Each `rust:method_call`, with its column.
     pub method_calls: Vec<MethodCallSite>,
-    /// Every module file, with its summary: what its syntax is made of.
-    pub sources: Vec<LoadedFile>,
+    /// Every module file, with its resolved context: what its per-file syntax is made of.
+    pub file_contexts: Vec<FileContext>,
     pub files: FileStats,
     /// How many module files' references were replayed from the last run, not resolved.
     pub replayed: usize,
     pub stages: Stages,
+}
+
+impl Analysis {
+    /// Each loaded file ready for per-file rule evaluation.
+    #[must_use]
+    pub fn file_sources(&self) -> Vec<FileSource<'_>> {
+        self.file_contexts
+            .iter()
+            .map(|ctx| ctx.as_source(&self.graph))
+            .collect()
+    }
 }
 
 /// What the cache keeps of the last run's resolution, per worktree.
@@ -418,7 +458,6 @@ pub fn analyze(
         cache.keep(RESOLUTIONS, resolved.resolutions);
     }
     cargo_facts(root, &workspace, &mut resolved.facts);
-    let sources = tree.files.clone();
     // Freeing every file's summary, one allocation at a time, was 4% of a cached check;
     // nothing waits for it.
     std::thread::spawn(move || drop(tree));
@@ -426,7 +465,7 @@ pub fn analyze(
         graph: resolved.graph,
         facts: resolved.facts,
         method_calls: resolved.method_calls,
-        sources,
+        file_contexts: resolved.file_contexts,
         files: loader.stats,
         replayed: resolved.replayed,
         stages: Stages {

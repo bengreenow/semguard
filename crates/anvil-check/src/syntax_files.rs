@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anvil_cache::{Digest, FileCache};
 use anvil_graph::FactSet;
-use anvil_lang_rust::resolve::LoadedFile;
+use anvil_lang_rust::FileSource;
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
@@ -37,17 +37,17 @@ impl<S: Summarized> Summarized for &S {
     }
 }
 
-impl Summarized for LoadedFile {
+impl Summarized for FileSource<'_> {
     fn name(&self) -> &str {
-        &self.name
+        FileSource::name(self)
     }
 
     fn digest(&self) -> Digest {
-        self.digest
+        FileSource::digest(self)
     }
 
     fn facts(&self) -> FactSet {
-        anvil_lang_rust::syntax_facts(&self.name, &self.summary)
+        FileSource::facts(self)
     }
 }
 

@@ -251,8 +251,7 @@ impl Language {
     fn of_a_file(self, relation: &str) -> bool {
         match self {
             Self::TypeScript => anvil_lang_ts::of_a_file(relation),
-            // A Rust file's facts are its syntax alone.
-            Self::Rust => anvil_lang_rust::is_syntax(relation),
+            Self::Rust => anvil_lang_rust::of_a_file(relation),
             Self::Swift => anvil_lang::of_a_file::<anvil_lang_swift::Swift>(relation),
             Self::CSharp => anvil_lang::of_a_file::<anvil_lang_csharp::CSharp>(relation),
             Self::Python => anvil_lang::of_a_file::<anvil_lang_python::Python>(relation),
@@ -755,13 +754,10 @@ mod tests {
         .unwrap();
         assert_eq!(todo.scope, Scope::File(Language::Rust));
 
-        let err = rule("% Mixed.\nrust:comment(C, _, _, File, Line), defined_at(S, File, Line)\n")
+        let err = rule("% Mixed.\nrust:comment(C, _, _, File, Line), ref(A, B, _, File, Line)\n")
             .unwrap_err()
             .to_string();
-        assert!(
-            err.contains("and `defined_at`, which is the project's"),
-            "{err}"
-        );
+        assert!(err.contains("and `ref`, which is the project's"), "{err}");
         let err = rule("% Both.\nrust:comment(_, _, T, F, L), ts:comment(_, _, T, F, L)\n")
             .unwrap_err()
             .to_string();

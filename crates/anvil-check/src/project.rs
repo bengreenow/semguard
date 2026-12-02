@@ -465,7 +465,8 @@ impl Project {
         push_rust_stages(stages, &rust.stages);
         let checks = FileChecks::new(&self.library, &wanted.files.rust, Language::Rust);
         let started = Instant::now();
-        let checked = syntax_files::check(&checks, &rust.sources, files, "rust-checked")?;
+        let sources = rust.file_sources();
+        let checked = syntax_files::check(&checks, &sources, files, "rust-checked")?;
         stages.push("rust.files", started.elapsed());
         Ok(RustAnalysis {
             graph: rust.graph,
@@ -703,12 +704,18 @@ impl Project {
             }
             Language::Rust if self.config.languages.rust => {
                 let files = self.file_cache(cache);
-                let sources = anvil_lang_rust::sources(&self.root, &files, &excluded, inputs)?;
+                let rust = anvil_lang_rust::analyze(
+                    &self.root,
+                    &files,
+                    &excluded,
+                    inputs,
+                    &anvil_lang_rust::Wanted::none(),
+                )?;
                 files.save();
                 // Nothing is kept: a query's answers aren't the project's.
                 let mut answers = Vec::new();
-                for source in &sources {
-                    let facts = anvil_lang_rust::syntax_facts(&source.name, &source.summary);
+                for source in rust.file_sources() {
+                    let facts = source.facts();
                     for found in checks.check(&facts)? {
                         answers.extend(found.into_iter().map(|answer| answer.bindings));
                     }

@@ -15,6 +15,7 @@ use anvil_graph::{
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use crate::file_facts::{FileContext, FileInstance};
 use crate::summary::{FileSummary, Item, ItemIx, ItemKind, PathKind, RustPath, Scope, UseKind};
 
 mod facts;
@@ -78,6 +79,9 @@ pub struct Resolved {
     pub graph: Graph,
     pub facts: FactSet,
     pub method_calls: Vec<MethodCallSite>,
+    /// Each loaded file together with its resolved module instances and combined digest,
+    /// for per-file syntax rules.
+    pub file_contexts: Vec<FileContext>,
     /// What resolving each instance found, by its key: what the next run replays.
     pub resolutions: Resolutions,
     /// How many instances were replayed, not resolved.
@@ -273,15 +277,17 @@ pub fn resolve(tree: &Tree, previous: &Resolutions, wanted: &crate::Wanted) -> R
     } = builder.resolve_references(previous);
     let references = started.elapsed();
     let started = std::time::Instant::now();
-    builder.item_facts();
+    let test_only = builder.test_only();
+    builder.item_facts(&test_only);
     builder.body_facts();
-    builder.syntax_facts();
     builder.impl_facts();
+    let file_contexts = builder.file_contexts(&test_only);
     builder.graph.dedup_refs();
     Resolved {
         graph: builder.graph,
         facts: builder.facts,
         method_calls: builder.method_calls,
+        file_contexts,
         resolutions,
         replayed,
         stages: ResolveStages {
@@ -1164,6 +1170,53 @@ impl<'a> Builder<'a> {
             }
         }
         test_only
+    }
+
+    fn file_contexts(&mut self, test_only: &FxHashSet<SymbolIx>) -> Vec<FileContext> {
+        let mut by_file: Vec<Vec<FileInstance>> = vec![Vec::new(); self.tree.files.len()];
+        let packages: Vec<Arc<str>> = self
+            .tree
+            .crates
+            .iter()
+            .map(|spec| Arc::from(spec.package.as_str()))
+            .collect();
+        for (instance_ix, instance) in self.tree.instances.iter().enumerate() {
+            let items = std::mem::take(&mut self.item_symbols[instance_ix]);
+            let module = self.instance_modules[instance_ix];
+            let mut local_test = FxHashSet::default();
+            if let Some(m) = module
+                && test_only.contains(&m)
+            {
+                local_test.insert(m);
+            }
+            for sym in items.iter().flatten().copied() {
+                if test_only.contains(&sym) {
+                    local_test.insert(sym);
+                }
+            }
+            by_file[instance.file].push(FileInstance {
+                krate: self.crate_symbols[instance.krate],
+                crate_package: Arc::clone(&packages[instance.krate]),
+                crate_target: self.tree.crates[instance.krate].target,
+                module,
+                items,
+                test_only: local_test,
+            });
+        }
+        self.tree
+            .files
+            .iter()
+            .zip(by_file)
+            .map(|(file, instances)| {
+                FileContext::new(
+                    Arc::clone(&file.name),
+                    Arc::clone(&file.summary),
+                    file.digest,
+                    instances,
+                    &self.graph,
+                )
+            })
+            .collect()
     }
 
     // Facts.

@@ -502,7 +502,16 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
 }
 ",
     );
-    let facts = analyze(root).facts;
+    let analysis = analyze(root);
+    assert!(
+        analysis.facts.get("rust:syntax").is_empty(),
+        "constructs are a file's syntax, never the project's"
+    );
+    assert!(
+        analysis.facts.get("rust:comment").is_empty(),
+        "comments are a file's syntax, never the project's"
+    );
+    let facts = analysis.file_sources()[0].facts();
     assert_eq!(
         rows(&facts, "rust:syntax"),
         [
@@ -530,13 +539,6 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
         rows(&facts, "rust:syntax_in"),
         ["src/lib.rs~s6 src/lib.rs~s5", "src/lib.rs~s7 src/lib.rs~s5"]
     );
-    assert!(
-        facts.get("rust:comment").is_empty(),
-        "comments are a file's syntax, never the project's"
-    );
-    let text = std::fs::read(root.join("src/lib.rs")).unwrap();
-    let facts =
-        anvil_lang_rust::syntax_facts("src/lib.rs", &anvil_lang_rust::extract::summarize(&text));
     assert_eq!(
         rows(&facts, "rust:comment"),
         [
@@ -550,5 +552,42 @@ pub fn get_value(x: Option<u8>, y: Option<u8>, s: &S) -> u8 {
     assert_eq!(
         rows(&facts, "rust:comment_beside"),
         ["src/lib.rs~c1 before"]
+    );
+}
+
+#[test]
+fn a_file_s_context_digest_changes_when_its_enclosing_module_becomes_cfg_test() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(root, "src/lib.rs", "mod child;\n");
+    write(root, "src/child.rs", "pub fn f() { use std::fmt; }\n");
+    let before = analyze(root);
+    let child_before = before
+        .file_sources()
+        .into_iter()
+        .find(|s| s.name() == "src/child.rs")
+        .unwrap();
+    let digest_before = child_before.digest();
+    assert!(
+        child_before.facts().get("rust:test_only").is_empty(),
+        "not under #[cfg(test)] yet"
+    );
+
+    write(root, "src/lib.rs", "#[cfg(test)]\nmod child;\n");
+    let after = analyze(root);
+    let child_after = after
+        .file_sources()
+        .into_iter()
+        .find(|s| s.name() == "src/child.rs")
+        .unwrap();
+    assert_ne!(
+        digest_before,
+        child_after.digest(),
+        "enclosing #[cfg(test)] must invalidate cached per-file answers for untouched child.rs"
+    );
+    assert!(
+        !child_after.facts().get("rust:test_only").is_empty(),
+        "child's items are now rust:test_only"
     );
 }

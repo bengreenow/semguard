@@ -10,7 +10,7 @@ use super::{Builder, Origin, Target, TraitImpl, ns_of};
 use crate::summary::{Forward, Function, ItemKind, PathKind};
 
 impl<'a> Builder<'a> {
-    pub(super) fn item_facts(&mut self) {
+    pub(super) fn item_facts(&mut self, test_only: &FxHashSet<SymbolIx>) {
         if !self.wanted.any(&ITEM_RELATIONS) {
             return;
         }
@@ -23,7 +23,6 @@ impl<'a> Builder<'a> {
             symbols.sort_unstable_by_key(|(ix, _)| *ix);
             symbols
         };
-        let test_only = self.test_only();
         let mut unsafe_scopes: FxHashSet<SymbolIx> = FxHashSet::default();
         for instance in 0..self.tree.instances.len() {
             for &scope in &self.summary(instance).unsafe_blocks {
@@ -180,56 +179,6 @@ impl<'a> Builder<'a> {
     fn fact(&mut self, relation: &'static str, row: impl FnOnce() -> Vec<FactValue>) {
         if self.wanted.wants(relation) {
             self.facts.insert(relation, row());
-        }
-    }
-
-    /// Rust's constructs and their parts (`rust:syntax`, `rust:syntax_part`,
-    /// `rust:syntax_in`).
-    pub(super) fn syntax_facts(&mut self) {
-        if !self
-            .wanted
-            .any(&["rust:syntax", "rust:syntax_part", "rust:syntax_in"])
-        {
-            return;
-        }
-        let mut atoms = Atoms::default();
-        for instance in 0..self.tree.instances.len() {
-            let summary = self.summary(instance);
-            let file = self.file(instance);
-            // Each construct's id, made once for every row that names it.
-            let ids: Vec<FactValue> = (0..summary.syntax.len())
-                .map(|n| FactValue::Str(format!("{file}~s{n}").into()))
-                .collect();
-            for (site, id) in summary.syntax.iter().zip(&ids) {
-                let Some(symbol) = self.scope_symbol(instance, site.scope) else {
-                    continue;
-                };
-                let scope: FactValue = Arc::clone(&self.graph.symbol(symbol).id).into();
-                self.fact("rust:syntax", || {
-                    vec![
-                        id.clone(),
-                        scope,
-                        atoms.get(site.kind.as_str()),
-                        Arc::clone(&file).into(),
-                        site.line.into(),
-                    ]
-                });
-                for part in &site.parts {
-                    self.fact("rust:syntax_part", || {
-                        vec![
-                            id.clone(),
-                            atoms.get(&part.role),
-                            atoms.get(&part.node),
-                            atoms.get(&part.text),
-                            part.children.into(),
-                        ]
-                    });
-                }
-                if let Some(outer) = site.outer {
-                    let outer = ids[outer as usize].clone();
-                    self.fact("rust:syntax_in", || vec![id.clone(), outer]);
-                }
-            }
         }
     }
 
