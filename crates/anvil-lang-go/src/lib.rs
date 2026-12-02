@@ -10,7 +10,7 @@
 use anvil_graph::Relation;
 use anvil_lang::grammar::{C_COMMENTS, Comments, Grammar, Queries, Sitter, directory_unit};
 use anvil_lang::units::Units;
-use anvil_lang::{Place, grammar_queries, syntax_relations};
+use anvil_lang::{Place, ast_relations, grammar_queries};
 
 /// Go, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
@@ -20,19 +20,10 @@ pub struct Go;
 pub type Frontend = Sitter<Go>;
 
 /// Go's syntax relations: a rule that reads one is checked one file at a time.
-pub const SYNTAX: &[Relation] = syntax_relations!("go");
+pub const SYNTAX: &[Relation] = ast_relations!("go");
 
-/// The kinds of `go:syntax`: what `queries/sites.scm` captures.
-pub const SITES: &[&str] = &[
-    "package",
-    "if",
-    "for",
-    "switch",
-    "type_switch",
-    "select",
-    "interface",
-    "type_name",
-];
+/// Unused for full-AST languages.
+pub const SITES: &[&str] = &[];
 
 /// A Go package is a directory: its files see one another's declarations.
 impl Units for Go {
@@ -46,11 +37,10 @@ impl Grammar for Go {
     const SKIPPED: &'static [&'static str] = &["vendor", "testdata", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 9;
+    const VERSION: u32 = 10;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
-    const SITES_QUERY: &'static str = include_str!("../queries/sites.scm");
     const SEPARATORS: &'static [&'static str] = &["/"];
     const COMMENT_NODES: &'static [&'static str] = &["comment"];
     const COMMENTS: Comments = C_COMMENTS;

@@ -3,10 +3,12 @@
 //! summary has. What each finds in a file is kept by the file's path and content, so a
 //! check evaluates them again only in files that changed.
 
+use std::path::Path;
 use std::sync::Arc;
 
-use anvil_cache::{Digest, FileCache};
+use anvil_cache::{Digest, FileCache, Inputs};
 use anvil_graph::FactSet;
+use anvil_lang::NumberedFile;
 use anvil_lang_rust::FileSource;
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
@@ -15,12 +17,16 @@ use serde::{Deserialize, Serialize};
 use crate::evaluate::EvalError;
 use crate::files::{self, Answer, Checked, FileChecks};
 
-/// A summarized file: its syntax's facts come from its summary.
+/// A summarized file: its per-file facts come either as pre-numbered full-AST facts or
+/// as a [`FactSet`] from its summary.
 pub trait Summarized: Sync {
     /// Its path from the root.
     fn name(&self) -> &str;
     fn digest(&self) -> Digest;
     fn facts(&self) -> FactSet;
+    fn numbered(&self, _root: &Path, _inputs: &Inputs) -> Option<NumberedFile> {
+        None
+    }
 }
 
 impl<S: Summarized> Summarized for &S {
@@ -34,6 +40,10 @@ impl<S: Summarized> Summarized for &S {
 
     fn facts(&self) -> FactSet {
         (*self).facts()
+    }
+
+    fn numbered(&self, root: &Path, inputs: &Inputs) -> Option<NumberedFile> {
+        (*self).numbered(root, inputs)
     }
 }
 
@@ -62,6 +72,10 @@ impl<F: anvil_lang::Frontend> Summarized for anvil_lang::Source<F> {
 
     fn facts(&self) -> FactSet {
         anvil_lang::Source::facts(self)
+    }
+
+    fn numbered(&self, root: &Path, inputs: &Inputs) -> Option<NumberedFile> {
+        anvil_lang::Source::numbered_facts(self, root, inputs)
     }
 }
 
@@ -98,6 +112,8 @@ impl KeptFile {
 pub fn check<S: Summarized>(
     checks: &FileChecks<'_>,
     sources: &[S],
+    root: &Path,
+    inputs: &Inputs,
     cache: &FileCache,
     kept_as: &str,
 ) -> Result<Checked, EvalError> {
@@ -116,7 +132,13 @@ pub fn check<S: Summarized>(
             if let Some(answers) = reused {
                 return Ok((answers, false));
             }
-            Ok((checks.check(&source.facts())?, true))
+            let answers = match source.numbered(root, inputs) {
+                Some((numbered, definitions)) => {
+                    checks.check_numbered(numbered, source.name(), definitions)?
+                }
+                None => checks.check(&source.facts())?,
+            };
+            Ok((answers, true))
         })
         .collect::<Result<_, EvalError>>()?;
     let checked_now = found.iter().any(|(_, now)| *now);

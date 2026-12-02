@@ -1,0 +1,594 @@
+//! Rule-agnostic full-CST small facts for tree-sitter languages, emitted directly into
+//! [`datafox::NumberedFacts`] (RFD0024).
+//!
+//! Each file emits its core/summary header relations (`symbol`, `parent`, `module_of`,
+//! `defined_at`, `L:lines`, `L:params`, `L:param`, `L:returns`, `L:modifier`, `L:call`,
+//! `L:argument`, `L:import`, `L:inherits`, `L:comment*`) alongside the full CST:
+//! - `L:file(File)` — the file's path
+//! - `L:node(Id, Kind, Line, EndLine, Children)` — every named, field-labeled, or keyword
+//!   CST node with 1-based start/end lines and tree-sitter named child count
+//! - `L:parent(Id, Parent, Field, Index)` — parent node, grammar field name (`""` if
+//!   positional), and 0-based emitted child index
+//! - `L:text(Id, Text)` — single-line source text (`trim_end()`, up to 200 bytes)
+//! - `L:decl_node(S, Id)` — maps each declaration symbol `S` (and the file symbol `File`
+//!   at root node `1`) to its CST node `Id`
+
+use std::sync::Arc;
+
+use datafox::{FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
+use rustc_hash::FxHashMap;
+use tree_sitter::{Language, Tree};
+
+use crate::facts::is_callable;
+use crate::frontend::Frontend;
+use crate::ids::{self, base_name};
+use crate::summary::{Decl, FileSummary, NameUse};
+
+/// Maximum byte length of a node's single-line source text emitted into `L:text`.
+const MAX_TEXT: usize = 200;
+
+/// Full-AST syntax relations for a tree-sitter language, named with `$prefix`, then
+/// `$extra`.
+#[macro_export]
+macro_rules! ast_relations {
+    ($prefix:literal $(, $extra:expr)* $(,)?) => {
+        &[
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":lines"),
+                &["S", "N"],
+                "Declaration `S` spans `N` lines.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":params"),
+                &["F", "N"],
+                "Function `F` has `N` parameters.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":param"),
+                &["F", "Ix", "Name", "Type"],
+                "`F`'s parameter `Ix` (0-based): its name and its type as written (empty if it isn't).",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":returns"),
+                &["S", "Type"],
+                "A function's return type, or a property's or field's type, as written.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":modifier"),
+                &["S", "M"],
+                "A modifier, attribute or decorator of `S`, as written: `public`, `static`, `async`, `throws`, `@MainActor`, `[Obsolete]`.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":file"),
+                &["File"],
+                "The path of the file whose CST is being checked.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":node"),
+                &["Id", "Kind", "Line", "EndLine", "Children"],
+                "A syntax tree node in the file: its dense integer `Id`, grammar `Kind`, 1-based start and end lines, and named child count.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":parent"),
+                &["Id", "Parent", "Field", "Index"],
+                "Node `Id`'s parent `Parent`, grammar `Field` name (empty if positional), and 0-based child `Index`.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":text"),
+                &["Id", "Text"],
+                "Single-line source text of syntax node `Id` (trimmed of trailing newline, up to 200 bytes).",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":decl_node"),
+                &["S", "Id"],
+                "Symbol `S` (a declaration or the file itself) corresponds to syntax node `Id`.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":call"),
+                &["S", "Callee", "Arguments", "File", "Line"],
+                "A call in `S`, by its callee as written and how many arguments it's given.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":argument"),
+                &["S", "Callee", "Label", "File", "Line"],
+                "A labeled or named argument of a call (or attribute) to `Callee`, on the call's line.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":import"),
+                &["File", "Path", "Line"],
+                "An import, by the path it names.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":inherits"),
+                &["S", "Name", "Line"],
+                "A base type, protocol or extended type of `S`, as written.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment"),
+                &["C", "Kind", "Text", "File", "Line"],
+                "Each comment, by its kind: `line`, `block` or `doc`. Its text is without its delimiters, trimmed.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment_word"),
+                &["C", "Word"],
+                "The words of comment `C`'s text, lowercased, split where an identifier's case changes.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment_code_word"),
+                &["C", "Word"],
+                "The words of the first line of the code right after comment `C`, outside strings.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment_beside"),
+                &["C", "Side"],
+                "Something is written beside comment `C`: `before` it on its first line, or `after` it on its last.",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":comment_run"),
+                &["C", "Next"],
+                "Comment `Next` follows comment `C` with nothing but whitespace between.",
+            ),
+            $($extra,)*
+        ]
+    };
+}
+
+/// Relation names for one language prefix, avoiding repeated `format!` allocations.
+struct RelNames {
+    prefix: &'static str,
+    syntax: &'static [anvil_graph::Relation],
+}
+
+impl RelNames {
+    fn of(&self, suffix: &str) -> &'static str {
+        for rel in self.syntax {
+            if let Some(rest) = rel.name.strip_prefix(self.prefix)
+                && let Some(rest) = rest.strip_prefix(':')
+                && rest == suffix
+            {
+                return rel.name;
+            }
+        }
+        panic!("relation `{}:{suffix}` not declared", self.prefix)
+    }
+
+    fn optional(&self, suffix: &str) -> Option<&'static str> {
+        self.syntax.iter().find_map(|rel| {
+            let rest = rel.name.strip_prefix(self.prefix)?.strip_prefix(':')?;
+            (rest == suffix).then_some(rel.name)
+        })
+    }
+}
+
+/// Emits a file's summary header facts + full CST small facts straight into
+/// [`NumberedFacts`], returning the numbered store and `(symbol_id, line)` definitions.
+#[must_use]
+pub fn numbered<F: Frontend>(
+    path: &str,
+    summary: &FileSummary,
+    tree: &Tree,
+    text: &str,
+    language: &Language,
+) -> (NumberedFacts, Vec<(Arc<str>, u32)>) {
+    let rels = RelNames {
+        prefix: F::PREFIX,
+        syntax: F::SYNTAX,
+    };
+    let mut builder = NumberedFactsBuilder::new();
+    let file_arc: Arc<str> = path.into();
+    let file_num = builder.str(path);
+    builder.push(rels.of("file"), &[file_num]);
+
+    let decl_ids = ids::decls(path, &summary.decls);
+    let mut definitions = Vec::with_capacity(decl_ids.len() + 1);
+    definitions.push((Arc::clone(&file_arc), 1));
+    let mut decl_nums = Vec::with_capacity(decl_ids.len());
+    for (id, decl) in decl_ids.iter().zip(&summary.decls) {
+        decl_nums.push(builder.str(id));
+        definitions.push((Arc::clone(id), decl.line));
+    }
+
+    emit_declarations::<F>(&mut builder, &rels, path, file_num, &decl_nums, summary);
+    emit_summary_facts(&mut builder, &rels, file_num, &decl_nums, summary);
+    emit_comments(&mut builder, &rels, path, file_num, summary);
+    let cst = CstInput {
+        rels: &rels,
+        file_num,
+        decl_nums: &decl_nums,
+        summary,
+        tree,
+        text,
+        language,
+    };
+    emit_cst(&mut builder, &cst);
+
+    (builder.finish(), definitions)
+}
+
+#[derive(Default)]
+struct DeclBuffers {
+    params_count: Vec<u32>,
+    param_rows: Vec<u32>,
+    returns_rows: Vec<u32>,
+    modifier_rows: Vec<u32>,
+    namespace_rows: Vec<u32>,
+}
+
+fn scope_num(decl: Option<u32>, file_num: u32, decl_nums: &[u32]) -> u32 {
+    decl.map_or(file_num, |ix| decl_nums[ix as usize])
+}
+
+fn emit_declarations<F: Frontend>(
+    builder: &mut NumberedFactsBuilder,
+    rels: &RelNames,
+    path: &str,
+    file_num: u32,
+    decl_nums: &[u32],
+    summary: &FileSummary,
+) {
+    let file_kind = builder.str(<F::Scopes as crate::resolve::Scopes>::FILE);
+    let base = builder.str(base_name(path));
+    let one = builder.u32(1);
+
+    let mut symbols = Vec::with_capacity((summary.decls.len() + 1) * 3);
+    let mut parents = Vec::with_capacity(summary.decls.len() * 2);
+    let mut module_of = Vec::with_capacity(summary.decls.len() * 2);
+    let mut defined_at = Vec::with_capacity((summary.decls.len() + 1) * 3);
+    let mut lines = Vec::with_capacity(summary.decls.len() * 2);
+    let mut details = DeclBuffers::default();
+
+    symbols.extend_from_slice(&[file_num, file_kind, base]);
+    defined_at.extend_from_slice(&[file_num, file_num, one]);
+
+    for (ix, decl) in summary.decls.iter().enumerate() {
+        let id = decl_nums[ix];
+        let kind = builder.str(decl.kind.as_str());
+        let name = builder.str(&decl.name);
+        let parent = scope_num(decl.parent, file_num, decl_nums);
+        let line = builder.u32(decl.line);
+        let span_lines = builder.u32(decl.lines);
+
+        symbols.extend_from_slice(&[id, kind, name]);
+        parents.extend_from_slice(&[id, parent]);
+        module_of.extend_from_slice(&[id, file_num]);
+        defined_at.extend_from_slice(&[id, file_num, line]);
+        lines.extend_from_slice(&[id, span_lines]);
+
+        emit_decl_details(builder, id, decl, &mut details);
+    }
+
+    builder.extend_rows("symbol", 3, symbols);
+    builder.extend_rows("parent", 2, parents);
+    builder.extend_rows("module_of", 2, module_of);
+    builder.extend_rows("defined_at", 3, defined_at);
+    builder.extend_rows(rels.of("lines"), 2, lines);
+    builder.extend_rows(rels.of("params"), 2, details.params_count);
+    builder.extend_rows(rels.of("param"), 4, details.param_rows);
+    builder.extend_rows(rels.of("returns"), 2, details.returns_rows);
+    builder.extend_rows(rels.of("modifier"), 2, details.modifier_rows);
+    if !details.namespace_rows.is_empty()
+        && let Some(ns_rel) = rels.optional("namespace")
+    {
+        builder.extend_rows(ns_rel, 2, details.namespace_rows);
+    }
+}
+
+fn emit_decl_details(
+    builder: &mut NumberedFactsBuilder,
+    id: u32,
+    decl: &Decl,
+    out: &mut DeclBuffers,
+) {
+    if is_callable(decl.kind) {
+        let count = builder.u32(u32::try_from(decl.params.len()).unwrap_or(u32::MAX));
+        out.params_count.extend_from_slice(&[id, count]);
+        for (index, param) in (0u32..).zip(&decl.params) {
+            let ix_num = builder.u32(index);
+            let p_name = builder.str(&param.name);
+            let p_ty = builder.str(&param.ty);
+            out.param_rows
+                .extend_from_slice(&[id, ix_num, p_name, p_ty]);
+        }
+    }
+    if let Some(returns) = &decl.returns {
+        let ret = builder.str(returns);
+        out.returns_rows.extend_from_slice(&[id, ret]);
+    }
+    for modifier in &decl.modifiers {
+        let m = builder.str(modifier);
+        out.modifier_rows.extend_from_slice(&[id, m]);
+    }
+    if let Some(namespace) = &decl.namespace {
+        let ns = builder.str(namespace);
+        out.namespace_rows.extend_from_slice(&[id, ns]);
+    }
+}
+
+fn emit_summary_facts(
+    builder: &mut NumberedFactsBuilder,
+    rels: &RelNames,
+    file_num: u32,
+    decl_nums: &[u32],
+    summary: &FileSummary,
+) {
+    let mut call_rows = Vec::with_capacity(summary.callees.len() * 5);
+    for call in &summary.callees {
+        let scope = scope_num(call.scope, file_num, decl_nums);
+        let callee = builder.str(&call.callee);
+        let args = builder.u32(call.arguments);
+        let line = builder.u32(call.line);
+        call_rows.extend_from_slice(&[scope, callee, args, file_num, line]);
+    }
+    builder.extend_rows(rels.of("call"), 5, call_rows);
+
+    let mut arg_rows = Vec::with_capacity(summary.arguments.len() * 5);
+    for arg in &summary.arguments {
+        let scope = scope_num(arg.scope, file_num, decl_nums);
+        let callee = builder.str(&arg.callee);
+        let label = builder.str(&arg.label);
+        let line = builder.u32(arg.line);
+        arg_rows.extend_from_slice(&[scope, callee, label, file_num, line]);
+    }
+    builder.extend_rows(rels.of("argument"), 5, arg_rows);
+
+    let mut import_rows = Vec::with_capacity(summary.imports.len() * 3);
+    for import in &summary.imports {
+        let dots = ".".repeat(import.level as usize);
+        let path = format!("{dots}{}", import.path.join("."));
+        let p = builder.str(&path);
+        let line = builder.u32(import.line);
+        import_rows.extend_from_slice(&[file_num, p, line]);
+    }
+    builder.extend_rows(rels.of("import"), 3, import_rows);
+
+    let mut inherits_rows = Vec::new();
+    for name in summary.refs.iter().filter(|r| r.kind == NameUse::Inherit) {
+        let scope = scope_num(name.scope, file_num, decl_nums);
+        let target = builder.str(&name.path.join("."));
+        let line = builder.u32(name.line);
+        inherits_rows.extend_from_slice(&[scope, target, line]);
+    }
+    builder.extend_rows(rels.of("inherits"), 3, inherits_rows);
+}
+
+fn emit_comments(
+    builder: &mut NumberedFactsBuilder,
+    rels: &RelNames,
+    path: &str,
+    file_num: u32,
+    summary: &FileSummary,
+) {
+    if summary.comments.is_empty() {
+        return;
+    }
+    let ids: Vec<u32> = (0..summary.comments.len())
+        .map(|n| builder.str(&format!("{path}~c{n}")))
+        .collect();
+    let before = builder.str("before");
+    let after = builder.str("after");
+
+    let mut comment_rows = Vec::with_capacity(summary.comments.len() * 5);
+    let mut word_rows = Vec::new();
+    let mut beside_rows = Vec::new();
+    let mut run_rows = Vec::new();
+    let mut code_word_rows = Vec::new();
+
+    for (n, (comment, &id)) in summary.comments.iter().zip(&ids).enumerate() {
+        let kind = builder.str(comment.kind.as_str());
+        let text = builder.str(&comment.text);
+        let line = builder.u32(comment.line);
+        comment_rows.extend_from_slice(&[id, kind, text, file_num, line]);
+
+        for word in anvil_graph::words(&comment.text) {
+            let w = builder.str(&word);
+            word_rows.extend_from_slice(&[id, w]);
+        }
+        let placement = &comment.placement;
+        if placement.text_before {
+            beside_rows.extend_from_slice(&[id, before]);
+        }
+        if placement.text_after {
+            beside_rows.extend_from_slice(&[id, after]);
+        }
+        if placement.runs_on
+            && let Some(&next) = ids.get(n + 1)
+        {
+            run_rows.extend_from_slice(&[id, next]);
+        }
+        if let Some(code) = placement.code.as_deref() {
+            for word in anvil_graph::code_words(code) {
+                let w = builder.str(&word);
+                code_word_rows.extend_from_slice(&[id, w]);
+            }
+        }
+    }
+
+    builder.extend_rows(rels.of("comment"), 5, comment_rows);
+    builder.extend_rows(rels.of("comment_word"), 2, word_rows);
+    builder.extend_rows(rels.of("comment_beside"), 2, beside_rows);
+    builder.extend_rows(rels.of("comment_run"), 2, run_rows);
+    builder.extend_rows(rels.of("comment_code_word"), 2, code_word_rows);
+}
+
+struct CstTables {
+    kind_nums: Vec<u32>,
+    is_keyword: Vec<bool>,
+    field_nums: Vec<u32>,
+}
+
+fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstTables {
+    let kind_count = language.node_kind_count();
+    let mut kind_nums = vec![0u32; kind_count];
+    let mut is_keyword = vec![false; kind_count];
+    for id in 0..kind_count {
+        if let Ok(raw) = u16::try_from(id)
+            && let Some(kind) = language.node_kind_for_id(raw)
+        {
+            kind_nums[id] = builder.str(kind);
+            is_keyword[id] = !language.node_kind_is_named(raw)
+                && kind.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+        }
+    }
+    let field_count = language.field_count();
+    let mut field_nums = Vec::with_capacity(field_count + 1);
+    field_nums.push(builder.str(""));
+    for id in 1..=field_count {
+        let name = u16::try_from(id)
+            .ok()
+            .and_then(|raw| language.field_name_for_id(raw))
+            .unwrap_or("");
+        field_nums.push(builder.str(name));
+    }
+    CstTables {
+        kind_nums,
+        is_keyword,
+        field_nums,
+    }
+}
+
+struct CstInput<'a> {
+    rels: &'a RelNames,
+    file_num: u32,
+    decl_nums: &'a [u32],
+    summary: &'a FileSummary,
+    tree: &'a Tree,
+    text: &'a str,
+    language: &'a Language,
+}
+
+fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
+    let tables = build_tables(builder, input.language);
+    let mut decl_by_span: FxHashMap<(u32, u32), Vec<u32>> = FxHashMap::default();
+    for (decl, &sym_num) in input.summary.decls.iter().zip(input.decl_nums) {
+        if decl.bytes != (0, 0) {
+            decl_by_span.entry(decl.bytes).or_default().push(sym_num);
+        }
+    }
+
+    let est_nodes = (input.text.len() / 12).max(16);
+    let mut nodes_buf: Vec<u32> = Vec::with_capacity(est_nodes * 5);
+    let mut parents_buf: Vec<u32> = Vec::with_capacity(est_nodes * 4);
+    let mut texts_buf: Vec<u32> = Vec::with_capacity(est_nodes * 2);
+    let mut decl_nodes_buf: Vec<u32> = Vec::with_capacity((input.summary.decls.len() + 1) * 2);
+    let mut stack: Vec<(u32, u32)> = Vec::with_capacity(64);
+    let mut next_id = 1u32;
+    let mut max_int = 1u32;
+    let mut cursor = input.tree.root_node().walk();
+
+    'walk: loop {
+        let node = cursor.node();
+        let kind_id = usize::from(node.kind_id());
+        let field_id = cursor.field_id().map_or(0usize, |f| usize::from(f.get()));
+        let emit = node.is_named()
+            || field_id != 0
+            || tables.is_keyword.get(kind_id).copied().unwrap_or(false);
+
+        if emit {
+            let id = next_id;
+            next_id += 1;
+            let kind_num = tables
+                .kind_nums
+                .get(kind_id)
+                .copied()
+                .unwrap_or(tables.field_nums[0]);
+            let line = u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX);
+            let end_line = u32::try_from(node.end_position().row + 1).unwrap_or(u32::MAX);
+            let children = u32::try_from(node.named_child_count()).unwrap_or(u32::MAX);
+            max_int = max_int.max(id).max(line).max(end_line).max(children);
+            nodes_buf.extend_from_slice(&[id, kind_num, line, end_line, children]);
+
+            if let Some(parent) = stack.last_mut() {
+                let child_ix = parent.1;
+                parent.1 += 1;
+                max_int = max_int.max(child_ix);
+                let field_num = tables
+                    .field_nums
+                    .get(field_id)
+                    .copied()
+                    .unwrap_or(tables.field_nums[0]);
+                parents_buf.extend_from_slice(&[id, parent.0, field_num, child_ix]);
+            } else {
+                decl_nodes_buf.extend_from_slice(&[input.file_num, id]);
+            }
+
+            let span = (
+                u32::try_from(node.start_byte()).unwrap_or(u32::MAX),
+                u32::try_from(node.end_byte()).unwrap_or(u32::MAX),
+            );
+            if let Some(syms) = decl_by_span.remove(&span) {
+                for sym_num in syms {
+                    decl_nodes_buf.extend_from_slice(&[sym_num, id]);
+                }
+            }
+            if children == 0
+                && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
+                && trimmed.len() <= MAX_TEXT
+                && !trimmed.contains('\n')
+            {
+                texts_buf.extend_from_slice(&[id, builder.str(trimmed)]);
+            }
+
+            stack.push((id, 0));
+            if cursor.goto_first_child() {
+                continue;
+            }
+            stack.pop();
+        }
+        loop {
+            if cursor.goto_next_sibling() {
+                continue 'walk;
+            }
+            if !cursor.goto_parent() {
+                break 'walk;
+            }
+            stack.pop();
+        }
+    }
+
+    builder.u32(max_int);
+    builder.extend_rows(input.rels.of("node"), 5, nodes_buf);
+    builder.extend_rows(input.rels.of("parent"), 4, parents_buf);
+    builder.extend_rows(input.rels.of("text"), 2, texts_buf);
+    builder.extend_rows(input.rels.of("decl_node"), 2, decl_nodes_buf);
+}
+
+/// Converts `numbered` into a [`anvil_graph::FactSet`] for frontend `F` (used for
+/// `anvil facts --file`).
+#[must_use]
+pub fn to_fact_set_for<F: Frontend>(numbered: NumberedFacts) -> anvil_graph::FactSet {
+    let storage = InMemoryStorage::from_numbered(numbered);
+    let mut out = anvil_graph::FactSet::new();
+    let mut lookup: FxHashMap<&str, &'static str> = FxHashMap::default();
+    for rel in anvil_graph::CORE_RELATIONS.iter().chain(F::SYNTAX.iter()) {
+        lookup.insert(rel.name, rel.name);
+    }
+    let names: Vec<String> = storage.predicates().map(str::to_owned).collect();
+    for name in &names {
+        let Some(&static_name) = lookup.get(name.as_str()) else {
+            continue;
+        };
+        decode_relation(&storage, name, static_name, &mut out);
+    }
+    out
+}
+
+fn decode_relation(
+    storage: &InMemoryStorage,
+    name: &str,
+    static_name: &'static str,
+    out: &mut anvil_graph::FactSet,
+) {
+    for arity in 1..=6 {
+        let pattern = vec![None; arity];
+        for row in storage.scan(name, &pattern) {
+            let values = row
+                .iter()
+                .map(|value| match value {
+                    Value::String(text) => anvil_graph::FactValue::Str(Arc::clone(text)),
+                    Value::Integer(n) => anvil_graph::FactValue::Int(*n),
+                })
+                .collect();
+            out.insert(static_name, values);
+        }
+    }
+}

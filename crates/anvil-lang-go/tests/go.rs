@@ -168,24 +168,15 @@ fn a_go_summary_has_its_imports_calls_embeddings_and_comments() {
 }
 
 #[test]
-fn a_go_summary_has_its_constructs_as_written_and_its_calls_arguments() {
-    let summary = summarize::<Go>(
-        "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"log\"\n\t\"os\"\n\t\"time\"\n)\n\nfunc run(v any, w interface{}) error {\n\tif err := do(); err != nil {\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\tfmt.Println(v)\n\tprintln(w)\n\ttime.Sleep(1)\n\t_ = context.TODO()\n\tpanic(\"no\")\n}\n\nfunc main() {\n\tif run(nil, nil) != nil {\n\t\tlog.Fatal(\"x\")\n\t}\n\tos.Exit(1)\n}\n",
-    );
-    let sites: Vec<String> = summary.sites.iter().map(written).collect();
-    assert_eq!(
-        sites,
-        [
-            "package@1 name=package_identifier:main/0",
-            "type_name@11 name=type_identifier:any/0",
-            "interface@11 body=interface_type:interface{}/0",
-            "type_name@11 name=type_identifier:error/0",
-            "if@12 condition=binary_expression:err != nil/2 body=block:/0",
-            "if@14 condition=binary_expression:err != nil/2 body=block:/1",
-            "if@25 condition=binary_expression:run(nil, nil) != nil/2 body=block:/1",
-        ]
-    );
-    assert_eq!(summary.sites[0].scope, None, "`package main` is the file's");
+fn a_go_summary_omits_syntax_sites_and_emits_full_ast_facts() {
+    let source = "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"log\"\n\t\"os\"\n\t\"time\"\n)\n\nfunc run(v any, w interface{}) error {\n\tif err := do(); err != nil {\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\tfmt.Println(v)\n\tprintln(w)\n\ttime.Sleep(1)\n\t_ = context.TODO()\n\tpanic(\"no\")\n}\n\nfunc main() {\n\tif run(nil, nil) != nil {\n\t\tlog.Fatal(\"x\")\n\t}\n\tos.Exit(1)\n}\n";
+    let summary = summarize::<Go>(source);
+    assert!(summary.sites.is_empty(), "full-AST replaces summary sites");
+    let facts = anvil_lang::file_facts::<anvil_lang_go::Frontend>("main.go", source);
+    assert_ne!(facts.get("go:node").len(), 0);
+    assert_ne!(facts.get("go:parent").len(), 0);
+    assert_ne!(facts.get("go:text").len(), 0);
+    assert_ne!(facts.get("go:decl_node").len(), 0);
     let calls: Vec<(&str, u32, u32)> = summary
         .callees
         .iter()
@@ -205,16 +196,6 @@ fn a_go_summary_has_its_constructs_as_written_and_its_calls_arguments() {
             ("os.Exit", 1, 28),
         ]
     );
-}
-
-/// A construct as `kind@line role=node:text/children ...`.
-fn written(site: &anvil_lang::summary::Site) -> String {
-    let parts: Vec<String> = site
-        .parts
-        .iter()
-        .map(|p| format!("{}={}:{}/{}", p.role, p.node, p.text, p.children))
-        .collect();
-    format!("{}@{} {}", site.kind, site.line, parts.join(" "))
 }
 
 #[test]

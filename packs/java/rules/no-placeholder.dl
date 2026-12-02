@@ -1,8 +1,21 @@
-% No placeholder bodies: `throw new UnsupportedOperationException("Not implemented")`.
-%
-% anti-slop: "stubs and placeholders presented as finished work". The method compiles
-% and fails when it's called.
+% Throwing an exception whose message says "not implemented", "todo" or "implement me"
+% leaves unfinished work in the codebase.
+
 unwritten("UnsupportedOperationException"). unwritten("RuntimeException"). unwritten("IllegalStateException").
-found(File, Line) :- java:syntax(T, _, throw, File, Line), java:syntax_part(T, type, _, Type, _), unwritten(Type),
-  java:syntax_part(T, message, _, Message, _), matchesRegex(Message, "(?i)(not (yet )?implemented|todo|implement me)").
+found(File, Line) :-
+  java:file(File),
+  java:node(T, "throw_statement", Line, _, _),
+  java:parent(New, T, _, _),
+  java:node(New, "object_creation_expression", _, _, _),
+  java:parent(TypeNode, New, "type", _),
+  java:text(TypeNode, Type),
+  unwritten(Type),
+  java:parent(Args, New, "arguments", _),
+  java:node(Args, "argument_list", _, _, _),
+  java:parent(Lit, Args, _, _),
+  java:node(Lit, "string_literal", _, _, _),
+  java:parent(Frag, Lit, _, _),
+  java:node(Frag, "string_fragment", _, _, _),
+  java:text(Frag, Message),
+  matchesRegex(Message, "(?i)(not (yet )?implemented|todo|implement me)").
 found(File, Line)

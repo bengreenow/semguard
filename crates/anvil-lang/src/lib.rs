@@ -20,6 +20,8 @@ use anvil_graph::{FactSet, Graph};
 use rayon::prelude::*;
 
 #[cfg(feature = "tree-sitter")]
+pub mod ast;
+#[cfg(feature = "tree-sitter")]
 pub mod constructs;
 pub mod extract;
 pub mod facts;
@@ -40,7 +42,7 @@ pub mod summary;
 mod unit;
 pub mod units;
 
-pub use frontend::{Frontend, Summarized};
+pub use frontend::{Frontend, NumberedFile, Summarized};
 pub use summary::FileSummary;
 pub use unit::{Place, Unit};
 
@@ -65,12 +67,15 @@ pub fn of_a_file<F: Frontend>(relation: &str) -> bool {
 
 /// A file, summarized.
 #[derive(Debug)]
-pub struct Source<F> {
+pub struct Source<F: Frontend> {
     /// Its path from the root, with `/`.
     pub name: Arc<str>,
     pub digest: Digest,
     /// Shared with the cache's memory, where a server keeps it between checks.
     pub summary: Arc<FileSummary>,
+    /// Parsed tree from this check (when the file was parsed now), avoiding a second parse
+    /// during Step 3 full-AST evaluation.
+    pub parsed: Option<Arc<F::Parsed>>,
     /// Its unit's index in [`Project::units`].
     pub unit: usize,
     frontend: PhantomData<fn() -> F>,
@@ -81,6 +86,21 @@ impl<F: Frontend> Source<F> {
     #[must_use]
     pub fn facts(&self) -> FactSet {
         facts::facts::<F>(&self.name, &self.summary)
+    }
+
+    /// Ephemeral full-AST [`datafox::NumberedFacts`] for this file, reusing `self.parsed`
+    /// when available or reading and parsing from `root` on demand.
+    #[must_use]
+    pub fn numbered_facts(&self, root: &Path, inputs: &Inputs) -> Option<NumberedFile> {
+        if !F::USES_AST {
+            return None;
+        }
+        if let Some(parsed) = &self.parsed {
+            return F::numbered_facts(&self.name, &self.summary, parsed);
+        }
+        let text = inputs.read_to_string(&root.join(&*self.name)).ok()?;
+        let parsed = F::parse_file(&text)?;
+        F::numbered_facts(&self.name, &self.summary, &parsed)
     }
 }
 
@@ -94,7 +114,7 @@ pub struct FileStats {
 
 /// A project's files of one language: what compiles each, and each one's summary.
 #[derive(Debug)]
-pub struct Project<F> {
+pub struct Project<F: Frontend> {
     pub units: Vec<Unit>,
     /// Sorted by name.
     pub sources: Vec<Source<F>>,
@@ -143,14 +163,21 @@ pub fn load<F: Frontend>(
         .into_par_iter()
         .filter_map(|file| {
             let name: Arc<str> = file.name.into();
+            let mut tree: Option<Arc<F::Parsed>> = None;
             let loaded = cache
                 .load(&name, &file.path, inputs, |bytes| {
                     let text = String::from_utf8_lossy(bytes);
                     match &parses {
                         Some(parses) if cache.last_saw(&name) => {
-                            parses.summarize::<F>(&name, &text)
+                            let (summary, p) = parses.summarize::<F>(&name, &text);
+                            tree = p;
+                            summary
                         }
-                        _ => F::summarize(&text),
+                        _ => {
+                            let Summarized { summary, parsed: p } = F::summarize_with_parsed(&text);
+                            tree = p.map(Arc::new);
+                            summary
+                        }
                     }
                 })
                 .ok()?;
@@ -158,6 +185,7 @@ pub fn load<F: Frontend>(
                 name,
                 digest: loaded.digest,
                 summary: loaded.value,
+                parsed: tree,
                 unit: file.unit,
                 frontend: PhantomData,
             };
@@ -186,5 +214,14 @@ pub fn load<F: Frontend>(
 /// The facts of `F`'s file at `path` (from the root) with `text`.
 #[must_use]
 pub fn file_facts<F: Frontend>(path: &str, text: &str) -> FactSet {
+    #[cfg(feature = "tree-sitter")]
+    if F::USES_AST {
+        let Summarized { summary, parsed } = F::summarize_with_parsed(text);
+        if let Some(parsed) = parsed
+            && let Some((numbered, _)) = F::numbered_facts(path, &summary, &parsed)
+        {
+            return ast::to_fact_set_for::<F>(numbered);
+        }
+    }
     facts::facts::<F>(path, &F::summarize(text))
 }

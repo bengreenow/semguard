@@ -2,6 +2,7 @@
 //! and what a file's comments say (`//`, `///`, `/* */`, `/** */`).
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use anvil_graph::comments::{self, Lines};
 use tree_sitter::{InputEdit, Language, Node, Parser, Point, Tree};
@@ -26,8 +27,27 @@ pub fn summarize(
     parse(text, language).map_or_else(FileSummary::unparsed, |tree| summary(&tree))
 }
 
+/// `text`, parsed with `language`, summarized from its tree by `summary`, returning both
+/// the summary and the parsed tree for Step 3.
+pub fn summarize_with_parsed(
+    text: &str,
+    language: &Language,
+    summary: impl FnOnce(&Tree) -> FileSummary,
+) -> Summarized<Parsed> {
+    let Some(tree) = parse(text, language) else {
+        return Summarized {
+            summary: FileSummary::unparsed(),
+            parsed: None,
+        };
+    };
+    Summarized {
+        summary: summary(&tree),
+        parsed: Some(Parsed::new(text, tree)),
+    }
+}
+
 /// `text`, parsed with `language` again from `before` ([`parse_again`]), summarized from
-/// its tree by `summary`; and it, to parse it again from.
+/// its tree by `summary`; and it, to parse it again from or emit full-AST facts.
 pub fn summarize_again(
     text: &str,
     language: &Language,
@@ -42,26 +62,56 @@ pub fn summarize_again(
     };
     Summarized {
         summary: summary(&tree),
-        parsed: Parsed::of(text, tree),
+        parsed: Some(Parsed::new(text, tree)),
     }
 }
 
-/// A file's text and its tree, as it was last parsed: what it's parsed again from. The tree
-/// has no error: tree-sitter recovers from one as what it reuses lets it.
-#[derive(Debug)]
+/// Parses `text` with `language` into a [`Parsed`] for full-AST emission.
+#[must_use]
+pub fn parse_file(text: &str, language: &Language) -> Option<Parsed> {
+    Some(Parsed::new(text, parse(text, language)?))
+}
+
+/// A file's text and its tree, as it was last parsed.
+#[derive(Debug, Clone)]
 pub struct Parsed {
-    text: String,
+    text: Arc<str>,
     tree: Tree,
+    has_error: bool,
 }
 
 impl Parsed {
+    /// `text` and `tree`, keeping whether the tree had a syntax error.
+    #[must_use]
+    pub fn new(text: &str, tree: Tree) -> Self {
+        let has_error = tree.root_node().has_error();
+        Self {
+            text: Arc::from(text),
+            tree,
+            has_error,
+        }
+    }
+
     /// `text` and `tree`, its tree, to parse it again from; none if the tree has an error.
     #[must_use]
     pub fn of(text: &str, tree: Tree) -> Option<Self> {
-        (!tree.root_node().has_error()).then(|| Self {
-            text: text.to_owned(),
-            tree,
-        })
+        (!tree.root_node().has_error()).then(|| Self::new(text, tree))
+    }
+
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    #[must_use]
+    pub fn tree(&self) -> &Tree {
+        &self.tree
+    }
+
+    /// Whether this tree has no syntax errors and is safe for incremental reparse.
+    #[must_use]
+    pub fn is_reusable(&self) -> bool {
+        !self.has_error
     }
 }
 
@@ -75,6 +125,7 @@ pub fn parse_again(text: &str, language: &Language, before: Option<Parsed>) -> O
     if let Some(Parsed {
         text: was,
         mut tree,
+        has_error: false,
     }) = before
     {
         tree.edit(&edit(&was, text));

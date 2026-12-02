@@ -1,8 +1,14 @@
-% A method says what it throws, not `throws Exception` or `throws Throwable`.
-%
-% Effective Java, Item 74: "Always declare checked exceptions individually". PMD's
-% SignatureDeclareThrowsException; Sonar's S112. An `@Override` says what its supertype
-% does, as PMD leaves it.
-found(S, File, Line) :- java:syntax(T, S, throws, File, Line), java:syntax_part(T, type, _, Type, _),
-  matchesRegex(Type, "^(Exception|Throwable)$"), !java_override(S), !java_test(S).
+% Declaring `throws Exception` or `throws Throwable` on a non-override method in
+% production code hides what can actually fail.
+
+found(S, File, Line) :-
+  java:file(File),
+  java:node(T, "throws", Line, _, _),
+  java:parent(TypeNode, T, _, _),
+  java:text(TypeNode, Type),
+  matchesRegex(Type, "^(Exception|Throwable)$"),
+  java:parent(T, D, _, _),
+  java:decl_node(S, D),
+  !java_override(S),
+  !java_test(S).
 found(S, File, Line)

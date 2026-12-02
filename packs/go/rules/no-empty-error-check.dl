@@ -1,8 +1,19 @@
-% No `if err != nil {}`: handle the error, or return it.
-%
-% Effective Go: errors are values to handle. An empty check reads as handled and drops
-% it.
-said(S) :- go:syntax_part(S, comment, _, _, _).
-found(File, Line) :- go:syntax(If, _, if, File, Line), go:syntax_part(If, condition, binary_expression, Condition, _),
-  matchesRegex(Condition, "^[A-Za-z_][A-Za-z_0-9]* [!=]= nil$"), go:syntax_part(If, body, _, _, 0), !said(If).
+% An `if err != nil {}` (or `== nil`) with an empty body and no comment explaining why.
+% Ignoring a nil check hides the failure that was checked for.
+
+nil_op("=="). nil_op("!=").
+found(File, Line) :-
+  go:file(File),
+  go:node(If, "if_statement", Line, _, _),
+  go:parent(Cond, If, "condition", _),
+  go:node(Cond, "binary_expression", _, _, _),
+  go:parent(Left, Cond, "left", _),
+  go:node(Left, "identifier", _, _, _),
+  go:parent(Op, Cond, "operator", _),
+  go:text(Op, Operator),
+  nil_op(Operator),
+  go:parent(Right, Cond, "right", _),
+  go:node(Right, "nil", _, _, _),
+  go:parent(Body, If, "consequence", _),
+  go:node(Body, "block", _, _, 0).
 found(File, Line)

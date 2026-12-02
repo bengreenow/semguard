@@ -8,11 +8,25 @@ java_test_file(File) :- defined_at(_, File, _), matchesRegex(File, "(^|/)src/tes
 java_test(S) :- defined_at(S, File, _), java_test_file(File).
 
 % A file with a `static void main`: a program, where printing and exiting are its job.
-java_main_file(File) :- java:syntax_part(M, name, _, "main", _), java:syntax(M, _, method, File, _),
-  java:syntax_part(M, modifier, _, "static", _).
+java_main_file(File) :-
+  java:file(File),
+  java:node(M, "method_declaration", _, _, _),
+  java:parent(Name, M, "name", _),
+  java:text(Name, "main"),
+  java:parent(Mods, M, _, _),
+  java:node(Mods, "modifiers", _, _, _),
+  java:parent(Static, Mods, _, _),
+  java:text(Static, "static").
 
 % A method that overrides one of its supertype's, whose signature that one says.
-java_override(S) :- java:syntax_part(A, name, _, "Override", _), java:syntax(A, S, annotation, _, _).
+java_override(S) :-
+  java:node(A, "marker_annotation", _, _, _),
+  java:parent(Name, A, "name", _),
+  java:text(Name, "Override"),
+  java:parent(A, Mods, _, _),
+  java:node(Mods, "modifiers", _, _, _),
+  java:parent(Mods, D, _, _),
+  java:decl_node(S, D).
 
 % `System.out.print*` and `System.err.print*`.
 java_print(Callee) :- java:call(_, Callee, _, _, _), matchesRegex(Callee, "^System[.](out|err)[.]print").
@@ -20,26 +34,28 @@ java_print(Callee) :- java:call(_, Callee, _, _, _), matchesRegex(Callee, "^Syst
 % `System.exit`, and `Runtime.getRuntime().halt` or `.exit`.
 java_exit(Callee) :- java:call(_, Callee, _, _, _), matchesRegex(Callee, "^(System[.]exit|Runtime[.]getRuntime[(][)][.](halt|exit))$").
 
-
 % How deep control flow nests in each declaration. A level is a statement that holds
 % others: an `if`, a loop, a `switch` or a `try`. An `else if` continues its `if`, so it
-% adds none. A construct's depth is how many levels are around it, itself among them, up
-% to the declaration it's written in; a declaration's nesting is its deepest construct's.
-% A type's isn't measured: the code in its initializers is its own.
-java_nests(if).
-java_nests(for).
-java_nests(enhanced_for).
-java_nests(while).
-java_nests(do).
-java_nests(switch).
-java_nests(try).
-java_nests(try_with_resources).
-java_else_if(X) :- java:syntax_part(X, else, _, _, _), java:syntax(X, _, if, _, _).
-java_level(X) :- java:syntax(X, _, Kind, _, _), java_nests(Kind), !java_else_if(X).
-java_around(X, X) :- java_level(X).
-java_around(X, A) :- java_around(X, M), java:syntax_in(M, A), java:syntax(M, S, _, _, _), java:syntax(A, S, _, _, _).
-java_depth(X, count(A)) :- java_around(X, A), java_level(A).
-java_nesting(S, max(D)) :- java_depth(X, D), java:syntax(X, S, _, _, _), !java_type(S).
+% adds none. A node's depth is how many levels are around it, itself among them, up to
+% the declaration it's written in; a declaration's nesting is its deepest node's. A
+% type's isn't measured: the code in its initializers is its own.
+java_nests("if_statement").
+java_nests("for_statement").
+java_nests("enhanced_for_statement").
+java_nests("while_statement").
+java_nests("do_statement").
+java_nests("switch_expression").
+java_nests("try_statement").
+java_nests("try_with_resources_statement").
+java_else_if(X) :-
+  java:node(X, "if_statement", _, _, _),
+  java:parent(X, P, "alternative", _),
+  java:node(P, "if_statement", _, _, _).
+java_level(X) :- java:node(X, Kind, _, _, _), java_nests(Kind), !java_else_if(X).
+java_anc(X, X) :- java_level(X).
+java_anc(X, P) :- java_anc(X, M), java:parent(M, P, _, _), !java:decl_node(_, M).
+java_depth(X, count(A)) :- java_anc(X, A), java_level(A).
+java_nesting(S, max(D)) :- java_depth(X, D), java_anc(X, DNode), java:decl_node(S, DNode), !java_type(S).
 java_type(S) :- symbol(S, Kind, _), java_type_kind(Kind).
 java_type_kind(class).
 java_type_kind(interface).

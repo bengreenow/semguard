@@ -1,7 +1,16 @@
-% No `@SuppressWarnings("all")`: name the warning it silences, and say why.
-%
-% Checkstyle's SuppressWarnings check: suppressing everything silences the warning about
-% the next mistake too.
-found(File, Line) :- java:syntax_part(A, name, _, "SuppressWarnings", _), java:syntax(A, _, annotation, File, Line),
-  java:syntax_part(A, arguments, _, "(\"all\")", _).
+% `@SuppressWarnings("all")` silences every compiler warning on the declaration. Name the
+% specific warning instead.
+
+found(File, Line) :-
+  java:file(File),
+  java:node(A, "annotation", Line, _, _),
+  java:parent(Name, A, "name", _),
+  java:text(Name, "SuppressWarnings"),
+  java:parent(Args, A, "arguments", _),
+  java:node(Args, "annotation_argument_list", _, _, 1),
+  java:parent(Lit, Args, _, _),
+  java:node(Lit, "string_literal", _, _, _),
+  java:parent(Frag, Lit, _, _),
+  java:node(Frag, "string_fragment", _, _, _),
+  java:text(Frag, "all").
 found(File, Line)

@@ -113,6 +113,7 @@ impl<'t> Extractor<'t> {
             namespace: self.namespace.clone().filter(|_| top),
             line: at.line,
             lines: at.lines,
+            bytes: at.bytes,
             modifiers: Vec::new(),
             params: Vec::new(),
             returns: None,

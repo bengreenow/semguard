@@ -3,14 +3,16 @@
 //! kept, never the syntax. A file's syntax means nothing outside it; what files share is
 //! the project's other facts, which rules of the project join.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use anvil_cache::Digest;
 use anvil_graph::FactSet;
 use anvil_lang_ts::{Extraction, Syntax};
-use datafox::{DatafoxEnvironment, PlanningCache};
+use datafox::{DatafoxEnvironment, NumberedFacts, PlanningCache};
 use rayon::prelude::*;
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{Binding, EvalError, Site, Status, Store, Violation};
@@ -112,8 +114,39 @@ impl<'a> FileChecks<'a> {
     /// # Errors
     /// If the library or a rule can't be evaluated.
     pub fn check(&self, facts: &FactSet) -> Result<Vec<Vec<Answer>>, EvalError> {
+        let store = Store::new(facts, &self.rules).with_environment(self.environment.clone());
+        self.check_store(store)
+    }
+
+    /// What each rule finds in pre-numbered `facts` of one file (e.g., full-AST small
+    /// facts), in the order of [`Self::keys`].
+    ///
+    /// # Errors
+    /// If the library or a rule can't be evaluated.
+    pub fn check_numbered(
+        &self,
+        facts: NumberedFacts,
+        file: &str,
+        definitions: Vec<(Arc<str>, u32)>,
+    ) -> Result<Vec<Vec<Answer>>, EvalError> {
+        let defs: FxHashMap<Arc<str>, Site> = definitions
+            .into_iter()
+            .map(|(symbol, line)| {
+                (
+                    symbol,
+                    Site {
+                        file: file.to_owned(),
+                        line,
+                    },
+                )
+            })
+            .collect();
+        let store = Store::from_numbered(facts, defs).with_environment(self.environment.clone());
+        self.check_store(store)
+    }
+
+    fn check_store(&self, mut store: Store) -> Result<Vec<Vec<Answer>>, EvalError> {
         let started = Instant::now();
-        let mut store = Store::new(facts, &self.rules).with_environment(self.environment.clone());
         store.evaluate_library(self.library, &self.rules)?;
         self.add(0, started);
         // A rule only reads the store, so a file's rules run at once, as files do: a

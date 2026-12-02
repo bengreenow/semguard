@@ -1,7 +1,20 @@
-% Catch what can go wrong, not `Exception`, `RuntimeException`, `Throwable` or `Error`.
-%
-% PMD's AvoidCatchingGenericException and AvoidCatchingThrowable: a broad catch hides
-% the bugs it wasn't written for, and catches `Error`s no program recovers from.
+% Catching `Exception`, `Throwable`, `RuntimeException`, `Error` or `NullPointerException`
+% in production code catches unrelated failures along with the one expected.
+
 broad("Exception"). broad("Throwable"). broad("RuntimeException"). broad("Error"). broad("NullPointerException").
-found(S, File, Line) :- java:syntax(C, S, catch, File, Line), java:syntax_part(C, type, _, Type, _), broad(Type), !java_test(S).
+up(C, C) :- java:node(C, "catch_clause", _, _, _).
+up(C, P) :- up(C, M), java:parent(M, P, _, _), !java:decl_node(_, M).
+found(S, File, Line) :-
+  java:file(File),
+  java:node(C, "catch_clause", Line, _, _),
+  java:parent(Param, C, _, _),
+  java:node(Param, "catch_formal_parameter", _, _, _),
+  java:parent(CatchType, Param, _, _),
+  java:node(CatchType, "catch_type", _, _, _),
+  java:parent(TypeNode, CatchType, _, _),
+  java:text(TypeNode, Type),
+  broad(Type),
+  up(C, D),
+  java:decl_node(S, D),
+  !java_test(S).
 found(S, File, Line)

@@ -369,7 +369,7 @@ impl<'s> Out<'s> {
 }
 
 /// Whether a declaration of `kind` takes parameters.
-const fn is_callable(kind: DeclKind) -> bool {
+pub(crate) const fn is_callable(kind: DeclKind) -> bool {
     matches!(
         kind,
         DeclKind::Function | DeclKind::Method | DeclKind::Constructor | DeclKind::Delegate

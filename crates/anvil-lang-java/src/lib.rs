@@ -12,7 +12,7 @@
 use anvil_graph::Relation;
 use anvil_lang::grammar::{C_COMMENTS, Comments, Grammar, Queries, Sitter, directory_unit};
 use anvil_lang::units::Units;
-use anvil_lang::{Place, grammar_queries, syntax_relations};
+use anvil_lang::{Place, ast_relations, grammar_queries};
 
 /// Java, as anvil reads it.
 #[derive(Debug, Clone, Copy, Default)]
@@ -22,24 +22,10 @@ pub struct Java;
 pub type Frontend = Sitter<Java>;
 
 /// Java's syntax relations: a rule that reads one is checked one file at a time.
-pub const SYNTAX: &[Relation] = syntax_relations!("java");
+pub const SYNTAX: &[Relation] = ast_relations!("java");
 
-/// The kinds of `java:syntax`: what `queries/sites.scm` captures.
-pub const SITES: &[&str] = &[
-    "method",
-    "catch",
-    "throws",
-    "annotation",
-    "throw",
-    "if",
-    "for",
-    "enhanced_for",
-    "while",
-    "do",
-    "switch",
-    "try",
-    "try_with_resources",
-];
+/// Unused for full-AST languages.
+pub const SITES: &[&str] = &[];
 
 /// A Java package: its classes see one another's without an import.
 impl Units for Java {
@@ -53,11 +39,10 @@ impl Grammar for Java {
     const SKIPPED: &'static [&'static str] = &["target", "build", "out", ".gradle", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
     const SITES: &'static [&'static str] = SITES;
-    const VERSION: u32 = 7;
+    const VERSION: u32 = 8;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
-    const SITES_QUERY: &'static str = include_str!("../queries/sites.scm");
     const SEPARATORS: &'static [&'static str] = &["."];
     const COMMENT_NODES: &'static [&'static str] = &["line_comment", "block_comment"];
     const COMMENTS: Comments = C_COMMENTS;

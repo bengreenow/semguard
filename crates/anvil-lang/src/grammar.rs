@@ -163,6 +163,7 @@ impl<G: Grammar> Frontend for Sitter<G> {
     const SYNTAX: &'static [Relation] = G::SYNTAX;
     const SITES: &'static [&'static str] = G::SITES;
     const VERSION: u32 = G::VERSION;
+    const USES_AST: bool = G::SITES_QUERY.is_empty();
 
     type Scopes = UnitScopes<G>;
     type Parsed = Parsed;
@@ -171,10 +172,39 @@ impl<G: Grammar> Frontend for Sitter<G> {
         summarize::<G>(text)
     }
 
+    fn summarize_with_parsed(text: &str) -> Summarized<Parsed> {
+        sitter::summarize_with_parsed(text, &G::language(), |tree| summary_of::<G>(text, tree))
+    }
+
     fn summarize_again(text: &str, before: Option<Parsed>) -> Summarized<Parsed> {
         sitter::summarize_again(text, &G::language(), before, |tree| {
             summary_of::<G>(text, tree)
         })
+    }
+
+    fn is_reusable(parsed: &Parsed) -> bool {
+        parsed.is_reusable()
+    }
+
+    fn parse_file(text: &str) -> Option<Parsed> {
+        sitter::parse_file(text, &G::language())
+    }
+
+    fn numbered_facts(
+        path: &str,
+        summary: &FileSummary,
+        parsed: &Parsed,
+    ) -> Option<crate::frontend::NumberedFile> {
+        if !Self::USES_AST {
+            return None;
+        }
+        Some(crate::ast::numbered::<Self>(
+            path,
+            summary,
+            parsed.tree(),
+            parsed.text(),
+            &G::language(),
+        ))
     }
 
     fn unit(path: &str, markers: &[String], root_name: &str) -> Place {
@@ -462,13 +492,14 @@ fn declare(defs: &[Def<'_>]) -> Declared {
     let mut decls: Vec<Decl> = Vec::with_capacity(defs.len());
     let mut decl_of: Vec<DeclIx> = Vec::with_capacity(defs.len());
     let mut open: Vec<usize> = Vec::new();
-    let new = |kind, name: &str, parent, span: Span| Decl {
+    let new = |kind, name: &str, parent, span: Span, bytes: (u32, u32)| Decl {
         kind,
         name: name.to_owned(),
         parent,
         namespace: None,
         line: span.line,
         lines: span.lines,
+        bytes,
         modifiers: Vec::new(),
         params: Vec::new(),
         returns: None,
@@ -482,7 +513,7 @@ fn declare(defs: &[Def<'_>]) -> Declared {
         }
         let mut parent = open.last().map(|&outer| decl_of[outer]);
         if let (Some(receiver), None) = (def.receiver, parent) {
-            decls.push(new(DeclKind::Extension, receiver, None, def.span));
+            decls.push(new(DeclKind::Extension, receiver, None, def.span, (0, 0)));
             parent = DeclIx::try_from(decls.len() - 1).ok();
         }
         let in_type = parent.is_some_and(|p| decls[p as usize].kind.is_type());
@@ -491,7 +522,7 @@ fn declare(defs: &[Def<'_>]) -> Declared {
             DeclKind::Variable if in_type => DeclKind::Field,
             kind => kind,
         };
-        decls.push(new(kind, def.name, parent, def.span));
+        decls.push(new(kind, def.name, parent, def.span, def.span.bytes));
         decl_of.push(DeclIx::try_from(decls.len() - 1).unwrap_or(DeclIx::MAX));
         open.push(ix);
     }

@@ -32,27 +32,36 @@ impl<P> Default for Parses<P> {
 #[derive(Debug)]
 struct Kept<P> {
     name: Arc<str>,
-    parsed: P,
+    parsed: Arc<P>,
     bytes: usize,
 }
 
 impl<P> Parses<P> {
     /// `F`'s summary of the file `name` with `text`: from what was kept of it, if
-    /// anything, keeping what `F` keeps of it now.
-    pub fn summarize<F: Frontend<Parsed = P>>(&self, name: &Arc<str>, text: &str) -> FileSummary {
-        let Summarized { summary, parsed } = F::summarize_again(text, self.take(name));
-        if let Some(parsed) = parsed {
+    /// anything, keeping what `F` keeps of it now (if reusable) and returning the parsed
+    /// tree for Step 3.
+    pub fn summarize<F: Frontend<Parsed = P>>(
+        &self,
+        name: &Arc<str>,
+        text: &str,
+    ) -> (FileSummary, Option<Arc<P>>) {
+        let before = self.take(name).and_then(Arc::into_inner);
+        let Summarized { summary, parsed } = F::summarize_again(text, before);
+        let shared = parsed.map(Arc::new);
+        if let Some(ref parsed) = shared
+            && F::is_reusable(parsed)
+        {
             self.keep(Kept {
                 name: Arc::clone(name),
-                parsed,
+                parsed: Arc::clone(parsed),
                 bytes: text.len(),
             });
         }
-        summary
+        (summary, shared)
     }
 
     /// What was kept of the file `name`, taken out: what it's summarized again from.
-    fn take(&self, name: &str) -> Option<P> {
+    fn take(&self, name: &str) -> Option<Arc<P>> {
         let mut kept = locked(&self.kept);
         let at = kept.iter().position(|kept| &*kept.name == name)?;
         Some(kept.remove(at).parsed)
@@ -97,7 +106,7 @@ mod tests {
     fn kept(store: &Parses<u32>, name: &str, tree: u32, bytes: usize) {
         store.keep(Kept {
             name: name.into(),
-            parsed: tree,
+            parsed: Arc::new(tree),
             bytes,
         });
     }
@@ -107,9 +116,9 @@ mod tests {
         let parses = Parses::default();
         kept(&parses, "a.go", 1, 10);
         kept(&parses, "b.go", 2, 10);
-        assert_eq!(parses.take("a.go"), Some(1));
+        assert_eq!(parses.take("a.go").as_deref(), Some(&1));
         assert_eq!(parses.take("a.go"), None);
-        assert_eq!(parses.take("b.go"), Some(2));
+        assert_eq!(parses.take("b.go").as_deref(), Some(&2));
         assert_eq!(parses.len(), 0);
     }
 
@@ -121,13 +130,13 @@ mod tests {
         }
         assert_eq!(parses.len(), FILES);
         assert_eq!(parses.take("23.go"), None, "among the oldest");
-        assert_eq!(parses.take("24.go"), Some(24));
+        assert_eq!(parses.take("24.go").as_deref(), Some(&24));
 
         let parses = Parses::default();
         kept(&parses, "old.go", 1, BYTES / 2 + 1);
         kept(&parses, "new.go", 2, BYTES / 2 + 1);
         assert_eq!(parses.len(), 1);
-        assert_eq!(parses.take("new.go"), Some(2));
+        assert_eq!(parses.take("new.go").as_deref(), Some(&2));
         kept(&parses, "huge.go", 3, BYTES + 1);
         assert_eq!(parses.take("huge.go"), None, "larger than the bound");
     }

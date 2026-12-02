@@ -145,9 +145,8 @@ fn a_java_summary_has_its_imports_calls_inheritance_and_comments() {
 }
 
 #[test]
-fn a_java_summary_has_its_constructs_as_written_and_its_calls_arguments() {
-    let summary = summarize::<Java>(
-        r#"package app;
+fn a_java_summary_omits_syntax_sites_and_emits_full_ast_facts() {
+    let source = r#"package app;
 
 @SuppressWarnings("all")
 class App {
@@ -174,26 +173,14 @@ class App {
         return this;
     }
 }
-"#,
-    );
-    let sites: Vec<String> = summary.sites.iter().map(written).collect();
-    assert_eq!(
-        sites,
-        [
-            r#"annotation@3 name=identifier:SuppressWarnings/0 arguments=annotation_argument_list:("all")/1"#,
-            "method@5 name=identifier:run/0",
-            "throws@5 type=type_identifier:Exception/0",
-            "try@6 ",
-            "catch@8 type=type_identifier:Exception/0 name=identifier:e/0 body=block:/0",
-            "catch@9 type=type_identifier:IllegalStateException/0 type=type_identifier:Throwable/0 name=identifier:t/0 body=block:/1",
-            "catch@11 type=type_identifier:NullPointerException/0 name=identifier:ignored/0 body=block:/0",
-            r#"throw@16 type=type_identifier:UnsupportedOperationException/0 message=string_literal:"Not implemented yet"/1"#,
-            "method@19 modifier=public:public/0 modifier=static:static/0 name=identifier:main/0",
-            "method@23 modifier=marker_annotation:@Override/1 modifier=public:public/0 name=identifier:clone/0",
-            "annotation@23 name=identifier:Override/0",
-            "throws@24 type=type_identifier:Exception/0",
-        ]
-    );
+"#;
+    let summary = summarize::<Java>(source);
+    assert!(summary.sites.is_empty(), "full-AST replaces summary sites");
+    let facts = anvil_lang::file_facts::<anvil_lang_java::Frontend>("App.java", source);
+    assert_ne!(facts.get("java:node").len(), 0);
+    assert_ne!(facts.get("java:parent").len(), 0);
+    assert_ne!(facts.get("java:text").len(), 0);
+    assert_ne!(facts.get("java:decl_node").len(), 0);
     let calls: Vec<(&str, u32, u32)> = summary
         .callees
         .iter()
@@ -211,16 +198,6 @@ class App {
             ("System.exit", 1, 20),
         ]
     );
-}
-
-/// A construct as `kind@line role=node:text/children ...`.
-fn written(site: &anvil_lang::summary::Site) -> String {
-    let parts: Vec<String> = site
-        .parts
-        .iter()
-        .map(|p| format!("{}={}:{}/{}", p.role, p.node, p.text, p.children))
-        .collect();
-    format!("{}@{} {}", site.kind, site.line, parts.join(" "))
 }
 
 #[test]

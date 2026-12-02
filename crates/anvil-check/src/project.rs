@@ -443,7 +443,7 @@ impl Project {
         let checks = FileChecks::new(&self.library, &wanted.files.rust, Language::Rust);
         let started = Instant::now();
         let sources = rust.file_sources();
-        let checked = syntax_files::check(&checks, &sources, files, "rust-checked")?;
+        let checked = syntax_files::check(&checks, &sources, tree, inputs, files, "rust-checked")?;
         stages.push("rust.files", started.elapsed());
         Ok(RustAnalysis {
             graph: rust.graph,
@@ -524,7 +524,14 @@ impl Project {
         let language = F::LANGUAGE;
         let checks = FileChecks::new(&self.library, wanted.files.of_language(language), language);
         let kept_as = format!("{}-checked", F::PREFIX);
-        let checked = syntax_files::check(&checks, &project.sources, &files, &kept_as)?;
+        let checked = syntax_files::check(
+            &checks,
+            &project.sources,
+            place.tree,
+            inputs,
+            &files,
+            &kept_as,
+        )?;
         stages.push(format!("{}.files", F::NAME), started.elapsed());
         stages.time("cache.save", || files.save());
         let files = FileStats {
@@ -720,8 +727,14 @@ impl Project {
         let project = anvil_lang::load::<F>(&self.root, &files, &excluded, inputs);
         let mut answers = Vec::new();
         for source in &project.sources {
-            for found in checks.check(&source.facts())? {
-                answers.extend(found.into_iter().map(|answer| answer.bindings));
+            let found = match source.numbered_facts(&self.root, inputs) {
+                Some((numbered, definitions)) => {
+                    checks.check_numbered(numbered, &source.name, definitions)?
+                }
+                None => checks.check(&source.facts())?,
+            };
+            for rows in found {
+                answers.extend(rows.into_iter().map(|answer| answer.bindings));
             }
         }
         Ok(answers)

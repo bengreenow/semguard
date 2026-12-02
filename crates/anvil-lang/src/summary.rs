@@ -44,6 +44,10 @@ pub struct Decl {
     pub line: u32,
     /// How many lines it spans.
     pub lines: u32,
+    /// Byte range `(start, end)` of the declaration's syntax node, or `(0, 0)` for synthetic
+    /// declarations (such as a Go method's synthetic receiver extension).
+    #[serde(default)]
+    pub bytes: (u32, u32),
     /// Its modifiers as written: `public`, `static`, `async`, `override`.
     pub modifiers: Vec<String>,
     pub params: Vec<Param>,

@@ -150,6 +150,7 @@ version = "0.1.0"
 dependencies = [
  "anvil-cache",
  "anvil-graph",
+ "datafox",
  "memchr",
  "rayon",
  "rustc-hash",

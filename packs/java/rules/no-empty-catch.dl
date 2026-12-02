@@ -1,8 +1,14 @@
-% No empty `catch`: handle the exception, or let it propagate.
-%
-% Effective Java, Item 77: "Don't ignore exceptions. An empty catch block defeats the
-% purpose of exceptions". PMD's EmptyCatchBlock.
-said(C) :- java:syntax_part(C, comment, _, _, _).
-found(File, Line) :- java:syntax(C, _, catch, File, Line), java:syntax_part(C, body, _, _, 0), !said(C),
-  java:syntax_part(C, name, _, Name, _), notMatchesRegex(Name, "^(ignored|expected)$").
+% An empty catch block with no comment explaining why, and whose variable isn't named
+% `ignored` or `expected`: swallows failures silently.
+
+found(File, Line) :-
+  java:file(File),
+  java:node(C, "catch_clause", Line, _, _),
+  java:parent(Body, C, "body", _),
+  java:node(Body, "block", _, _, 0),
+  java:parent(Param, C, _, _),
+  java:node(Param, "catch_formal_parameter", _, _, _),
+  java:parent(NameNode, Param, "name", _),
+  java:text(NameNode, Name),
+  notMatchesRegex(Name, "^(ignored|expected)$").
 found(File, Line)

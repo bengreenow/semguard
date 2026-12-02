@@ -13,6 +13,7 @@ tree-sitter = ["dep:tree-sitter", "dep:streaming-iterator", "dep:memchr"]
 [dependencies]
 anvil-cache.workspace = true
 anvil-graph.workspace = true
+datafox.workspace = true
 memchr = { workspace = true, optional = true }
 rayon.workspace = true
 rustc-hash.workspace = true
