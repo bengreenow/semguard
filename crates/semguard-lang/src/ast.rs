@@ -484,6 +484,32 @@ struct CstTables {
 }
 
 #[cfg(feature = "tree-sitter")]
+impl CstTables {
+    /// `node`'s kind, as `L:node` names it: what the parser couldn't read is an `ERROR`.
+    fn kind_of(&self, builder: &mut NumberedFactsBuilder, node: &tree_sitter::Node<'_>) -> FactId {
+        if node.is_error() {
+            return builder.str("ERROR");
+        }
+        self.kind_nums
+            .get(usize::from(node.kind_id()))
+            .copied()
+            .unwrap_or(self.field_nums[0])
+    }
+
+    /// Whether `node`'s text is kept: a leaf's, an `ERROR`'s (what the parser couldn't
+    /// read is only text), and that of a kind the grammar keeps whole.
+    fn keeps_text(&self, node: &tree_sitter::Node<'_>, children: u32) -> bool {
+        children == 0
+            || node.is_error()
+            || self
+                .is_whole
+                .get(usize::from(node.kind_id()))
+                .copied()
+                .unwrap_or(false)
+    }
+}
+
+#[cfg(feature = "tree-sitter")]
 fn build_tables(
     builder: &mut NumberedFactsBuilder,
     language: &Language,
@@ -570,15 +596,7 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
         if emit {
             let id = builder.u32(next_id);
             next_id += 1;
-            let kind_num = if node.is_error() {
-                builder.str("ERROR")
-            } else {
-                tables
-                    .kind_nums
-                    .get(kind_id)
-                    .copied()
-                    .unwrap_or(tables.field_nums[0])
-            };
+            let kind_num = tables.kind_of(builder, &node);
             let line =
                 builder.u32(u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX));
             let end_line =
@@ -610,10 +628,7 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                 }
             }
             let mut shape = mix(SHAPE_SEED, u64::from(node.kind_id()));
-            // A leaf's text, an `ERROR`'s (what the parser couldn't read is only text), and
-            // that of a kind the grammar keeps whole.
-            let whole = tables.is_whole.get(kind_id).copied().unwrap_or(false);
-            if (children_u32 == 0 || node.is_error() || whole)
+            if tables.keeps_text(&node, children_u32)
                 && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
             {
                 shape = mix(shape, text_hash(trimmed));
