@@ -1,0 +1,2507 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T10:40:59Z",
+  "semguardCommit": "7ab141f35622898d71bb8d90c7c01f462db7d5ef",
+  "semguardTree": "clean",
+  "protocol": "findings-by-file-and-line",
+  "machine": {
+    "host": "L6J3DJHF4F",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cpus": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      17.5068359375,
+      13.041015625,
+      14.0234375
+    ]
+  },
+  "results": [
+    {
+      "id": "ruff",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "astral-sh/ruff",
+      "rev": "efac287cf3eb685e5fd7d36e0dc3175fc6ea82f6",
+      "read": "its `.github` (a sparse checkout): workflows, actions, dependabot.yml",
+      "files": 41,
+      "loc": 8056,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          2022.1,
+          59.8,
+          58.9,
+          58.4,
+          61.7
+        ],
+        "medianMs": 59.8,
+        "cpuSamplesMs": [
+          257.8,
+          258.7,
+          282.3,
+          290.5,
+          292.6
+        ],
+        "cpuMedianMs": 282.3
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            209.6,
+            200.7,
+            203.2,
+            199.5,
+            204.6
+          ],
+          "medianMs": 203.2,
+          "cpuSamplesMs": [
+            199.3,
+            198.4,
+            200.9,
+            197.4,
+            201.5
+          ],
+          "cpuMedianMs": 199.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {}
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1753.0,
+            685.9,
+            812.0,
+            904.6,
+            874.0
+          ],
+          "medianMs": 874.0,
+          "cpuSamplesMs": [
+            4811.1,
+            4710.6,
+            5884.0,
+            6262.4,
+            6278.7
+          ],
+          "cpuMedianMs": 5884.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "shellcheck": 10
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            614.0,
+            596.3,
+            593.2
+          ],
+          "medianMs": 596.3,
+          "cpuSamplesMs": [
+            570.9,
+            567.3,
+            561.7
+          ],
+          "cpuMedianMs": 567.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 30,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "line-length": 955,
+              "comments": 361,
+              "document-start": 41
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "workers-sdk",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "cloudflare/workers-sdk",
+      "rev": "2e19c17f9f2a160ff19b698b4a06b79aea3a2b00",
+      "read": "its `.github` (a sparse checkout): workflows, actions, dependabot.yml",
+      "files": 40,
+      "loc": 30944,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          285.0,
+          280.8,
+          283.6,
+          287.8,
+          287.1
+        ],
+        "medianMs": 285.0,
+        "cpuSamplesMs": [
+          689.5,
+          687.4,
+          673.3,
+          690.9,
+          667.0
+        ],
+        "cpuMedianMs": 687.4
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            181.8,
+            179.9,
+            180.2,
+            181.9,
+            181.1
+          ],
+          "medianMs": 181.1,
+          "cpuSamplesMs": [
+            177.5,
+            176.8,
+            177.1,
+            177.3,
+            177.4
+          ],
+          "cpuMedianMs": 177.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 4,
+                "zizmor": 4,
+                "both": 4
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "self-repository": 24,
+              "github-env": 3,
+              "adhoc-packages": 3,
+              "dependabot-cooldown": 2,
+              "dangerous-triggers": 1,
+              "bot-conditions": 1
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            282.0,
+            324.9,
+            341.5,
+            370.7,
+            372.3
+          ],
+          "medianMs": 341.5,
+          "cpuSamplesMs": [
+            1920.7,
+            2144.3,
+            2155.8,
+            2216.4,
+            2189.1
+          ],
+          "cpuMedianMs": 2155.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-input-injection": 4
+            },
+            "incumbentOnly": {
+              "shellcheck": 6,
+              "action": 1,
+              "syntax-check": 1
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            2534.7,
+            2467.4,
+            2769.4
+          ],
+          "medianMs": 2534.7,
+          "cpuSamplesMs": [
+            2472.3,
+            2436.6,
+            2426.8
+          ],
+          "cpuMedianMs": 2436.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 29,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-input-injection": 4
+            },
+            "incumbentOnly": {
+              "line-length": 3095,
+              "comments": 89,
+              "document-start": 40,
+              "braces": 21,
+              "indentation": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "node",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "nodejs/node",
+      "rev": "987328738c47d665cdab0ece0a70b3157397a521",
+      "read": "its `.github` (a sparse checkout): workflows, actions, dependabot.yml",
+      "files": 60,
+      "loc": 5458,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          326.5,
+          318.8,
+          319.7,
+          323.9,
+          181.0
+        ],
+        "medianMs": 319.7,
+        "cpuSamplesMs": [
+          263.6,
+          302.0,
+          290.1,
+          280.2,
+          325.2
+        ],
+        "cpuMedianMs": 290.1
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            445.2,
+            444.8,
+            189.8,
+            190.3,
+            189.7
+          ],
+          "medianMs": 190.3,
+          "cpuSamplesMs": [
+            187.5,
+            188.8,
+            187.3,
+            188.1,
+            186.8
+          ],
+          "cpuMedianMs": 187.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 2,
+                "zizmor": 2,
+                "both": 2
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/no-boolean-yes-no": 2
+            },
+            "incumbentOnly": {
+              "dependabot-cooldown": 10,
+              "dangerous-triggers": 7,
+              "adhoc-packages": 5
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1472.2,
+            452.3,
+            456.1,
+            465.2,
+            493.2
+          ],
+          "medianMs": 465.2,
+          "cpuSamplesMs": [
+            3080.3,
+            3177.9,
+            3108.8,
+            3119.2,
+            3222.1
+          ],
+          "cpuMedianMs": 3119.2,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-input-injection": 2,
+              "yaml/no-boolean-yes-no": 2
+            },
+            "incumbentOnly": {
+              "shellcheck": 24,
+              "action": 10,
+              "workflow-call": 2
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            780.0,
+            462.6,
+            496.7
+          ],
+          "medianMs": 496.7,
+          "cpuSamplesMs": [
+            446.0,
+            442.0,
+            445.0
+          ],
+          "cpuMedianMs": 445.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 2,
+                "yamllint": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-input-injection": 2
+            },
+            "incumbentOnly": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "workerd",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "cloudflare/workerd",
+      "rev": "d37a9a309131fec5c6c3a6ea6db15fe42904cd6a",
+      "read": "its `.github` (a sparse checkout): workflows, actions, dependabot.yml",
+      "files": 30,
+      "loc": 7516,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          344.5,
+          343.5,
+          346.0,
+          331.7,
+          132.2
+        ],
+        "medianMs": 343.5,
+        "cpuSamplesMs": [
+          250.8,
+          267.0,
+          265.6,
+          278.6,
+          284.3
+        ],
+        "cpuMedianMs": 267.0
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            449.0,
+            447.2,
+            191.0,
+            196.6,
+            191.5
+          ],
+          "medianMs": 196.6,
+          "cpuSamplesMs": [
+            188.7,
+            187.1,
+            186.4,
+            190.4,
+            186.1
+          ],
+          "cpuMedianMs": 187.1,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 5,
+                "zizmor": 5,
+                "both": 5
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 9,
+                "zizmor": 9,
+                "both": 9
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "self-repository": 31,
+              "artipacked": 22,
+              "dangerous-triggers": 3,
+              "archived-uses": 2,
+              "adhoc-packages": 2,
+              "superfluous-actions": 1
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1408.8,
+            345.1,
+            361.3,
+            327.0,
+            363.4
+          ],
+          "medianMs": 361.3,
+          "cpuSamplesMs": [
+            2070.7,
+            2008.9,
+            1969.8,
+            2048.5,
+            2077.5
+          ],
+          "cpuMedianMs": 2048.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-pull-request-target-checkout": 1,
+              "yaml/gha-input-injection": 5,
+              "yaml/gha-unpinned-action": 9,
+              "yaml/no-latest-tag": 1
+            },
+            "incumbentOnly": {
+              "shellcheck": 10,
+              "runner-label": 7,
+              "action": 2,
+              "if-cond": 1
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            668.8,
+            661.6,
+            776.4
+          ],
+          "medianMs": 668.8,
+          "cpuSamplesMs": [
+            635.6,
+            632.6,
+            655.5
+          ],
+          "cpuMedianMs": 635.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 22,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-pull-request-target-checkout": 1,
+              "yaml/gha-input-injection": 5,
+              "yaml/gha-unpinned-action": 9,
+              "yaml/no-latest-tag": 1
+            },
+            "incumbentOnly": {
+              "line-length": 870,
+              "document-start": 30,
+              "braces": 8,
+              "comments": 6,
+              "indentation": 5,
+              "empty-lines": 4,
+              "trailing-spaces": 1,
+              "comments-indentation": 1,
+              "commas": 1,
+              "colons": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "kibana",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "elastic/kibana",
+      "rev": "5f8773b4e8e8207b4a99e9418905bbd836995599",
+      "read": "its `.github` (a sparse checkout): workflows, actions, dependabot.yml",
+      "files": 78,
+      "loc": 67463,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          1165.4,
+          936.0,
+          700.5,
+          596.0,
+          625.5
+        ],
+        "medianMs": 700.5,
+        "cpuSamplesMs": [
+          1268.3,
+          1314.8,
+          1279.7,
+          1313.2,
+          1268.3
+        ],
+        "cpuMedianMs": 1279.7
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            949.2,
+            662.2,
+            520.8,
+            480.8,
+            489.0
+          ],
+          "medianMs": 520.8,
+          "cpuSamplesMs": [
+            603.6,
+            536.4,
+            512.8,
+            474.0,
+            483.5
+          ],
+          "cpuMedianMs": 512.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 19,
+                "zizmor": 19,
+                "both": 19
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "dangerous-triggers": 31,
+              "self-repository": 11,
+              "adhoc-packages": 9,
+              "artipacked": 7,
+              "obfuscation": 3,
+              "bot-conditions": 2,
+              "github-env": 2,
+              "superfluous-actions": 2
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            3237.7,
+            2205.5,
+            2190.1,
+            2176.3,
+            2225.1
+          ],
+          "medianMs": 2205.5,
+          "cpuSamplesMs": [
+            11973.6,
+            12543.2,
+            12441.9,
+            12129.3,
+            12323.3
+          ],
+          "cpuMedianMs": 12323.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-unpinned-action": 19
+            },
+            "incumbentOnly": {
+              "syntax-check": 16,
+              "expression": 14,
+              "permissions": 14,
+              "shellcheck": 3
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            5461.5,
+            7062.0,
+            6830.5
+          ],
+          "medianMs": 6830.5,
+          "cpuSamplesMs": [
+            5147.3,
+            6033.3,
+            6290.7
+          ],
+          "cpuMedianMs": 6033.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 60,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-unpinned-action": 19
+            },
+            "incumbentOnly": {
+              "line-length": 8787,
+              "comments": 737,
+              "document-start": 69,
+              "indentation": 6,
+              "brackets": 5,
+              "new-line-at-end-of-file": 4,
+              "empty-lines": 3,
+              "braces": 1,
+              "comments-indentation": 1,
+              "trailing-spaces": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cloudflare-docs",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "cloudflare/cloudflare-docs",
+      "rev": "9fa52fe0954de472349dfb94645bfcbdad4b1926",
+      "read": "its `.github` (a sparse checkout): workflows, actions, dependabot.yml",
+      "files": 32,
+      "loc": 15585,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          460.2,
+          433.1,
+          425.1,
+          416.1,
+          180.7
+        ],
+        "medianMs": 425.1,
+        "cpuSamplesMs": [
+          458.9,
+          428.0,
+          410.8,
+          400.2,
+          426.2
+        ],
+        "cpuMedianMs": 426.2
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            487.2,
+            834.8,
+            505.6,
+            423.2,
+            293.5
+          ],
+          "medianMs": 487.2,
+          "cpuSamplesMs": [
+            162.2,
+            241.5,
+            202.2,
+            164.0,
+            159.5
+          ],
+          "cpuMedianMs": 164.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "artipacked": 17,
+              "github-app": 4,
+              "dangerous-triggers": 4,
+              "dependabot-cooldown": 2,
+              "self-repository": 2
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1466.1,
+            259.9,
+            243.2,
+            227.2,
+            239.7
+          ],
+          "medianMs": 243.2,
+          "cpuSamplesMs": [
+            1410.3,
+            1468.6,
+            1484.0,
+            1423.6,
+            1553.3
+          ],
+          "cpuMedianMs": 1468.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-latest-tag": 1
+            },
+            "incumbentOnly": {
+              "shellcheck": 6
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            1509.6,
+            1218.1,
+            1853.5
+          ],
+          "medianMs": 1509.6,
+          "cpuSamplesMs": [
+            1179.6,
+            1180.0,
+            1521.1
+          ],
+          "cpuMedianMs": 1180.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 20,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-latest-tag": 1
+            },
+            "incumbentOnly": {
+              "line-length": 1499,
+              "comments": 74,
+              "document-start": 32,
+              "trailing-spaces": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "kube-prometheus",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "prometheus-operator/kube-prometheus",
+      "rev": "40d2b5f2c6a308411dd014636640018e1a45288a",
+      "read": "every YAML file",
+      "files": 124,
+      "loc": 104317,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          899.8,
+          1052.3,
+          831.0,
+          685.6,
+          528.0
+        ],
+        "medianMs": 831.0,
+        "cpuSamplesMs": [
+          1597.1,
+          1594.4,
+          1642.6,
+          1628.5,
+          1559.2
+        ],
+        "cpuMedianMs": 1597.1
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            473.0,
+            459.8,
+            264.1,
+            222.4,
+            149.7
+          ],
+          "medianMs": 264.1,
+          "cpuSamplesMs": [
+            207.8,
+            196.2,
+            158.1,
+            202.3,
+            148.1
+          ],
+          "cpuMedianMs": 196.2,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/k8s-privileged": 4,
+              "yaml/no-deep-nesting": 14759
+            },
+            "incumbentOnly": {
+              "dependabot-cooldown": 3,
+              "artipacked": 2
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1170.4,
+            147.1,
+            149.6,
+            159.5,
+            169.7
+          ],
+          "medianMs": 159.5,
+          "cpuSamplesMs": [
+            742.3,
+            757.2,
+            742.4,
+            821.5,
+            908.6
+          ],
+          "cpuMedianMs": 757.2,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/k8s-privileged": 4,
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-deep-nesting": 14759,
+              "yaml/no-latest-tag": 3
+            },
+            "incumbentOnly": {}
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            7050.6,
+            7421.2,
+            7785.7
+          ],
+          "medianMs": 7421.2,
+          "cpuSamplesMs": [
+            6701.7,
+            7079.8,
+            7134.8
+          ],
+          "cpuMedianMs": 7079.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 4,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/k8s-privileged": 4,
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-deep-nesting": 14759,
+              "yaml/no-latest-tag": 3
+            },
+            "incumbentOnly": {
+              "line-length": 21849,
+              "indentation": 2742,
+              "document-start": 123,
+              "comments": 25,
+              "trailing-spaces": 8,
+              "new-line-at-end-of-file": 3,
+              "syntax": 1
+            }
+          }
+        },
+        {
+          "tool": "kube-linter",
+          "version": "0.8.3",
+          "command": "kube-linter lint --format json $(git ls-files '*.yaml' '*.yml')",
+          "samplesMs": [
+            678.7,
+            545.6,
+            264.0,
+            280.3,
+            273.1
+          ],
+          "medianMs": 280.3,
+          "cpuSamplesMs": [
+            326.4,
+            332.6,
+            325.4,
+            336.9,
+            336.8
+          ],
+          "cpuMedianMs": 332.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/k8s-privileged",
+                "codes": [
+                  "privileged-container",
+                  "privilege-escalation-container",
+                  "host-network",
+                  "host-pid",
+                  "host-ipc"
+                ],
+                "semguard": 4,
+                "kube-linter": 4,
+                "both": 4
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "latest-tag"
+                ],
+                "semguard": 3,
+                "kube-linter": 4,
+                "both": 3
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-deep-nesting": 14759
+            },
+            "incumbentOnly": {
+              "dangling-service": 5,
+              "no-read-only-root-fs": 3,
+              "run-as-non-root": 3,
+              "unset-memory-requirements": 3,
+              "pdb-unhealthy-pod-eviction-policy": 3,
+              "no-anti-affinity": 2,
+              "unset-cpu-requirements": 2,
+              "sensitive-host-mounts": 1,
+              "liveness-port": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "examples",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "kubernetes/examples",
+      "rev": "22934a040acbb0c0aa103023ccbd871507bf17f6",
+      "read": "every YAML file",
+      "files": 250,
+      "loc": 7174,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          386.0,
+          375.0,
+          372.5,
+          365.0,
+          111.6
+        ],
+        "medianMs": 372.5,
+        "cpuSamplesMs": [
+          562.9,
+          534.9,
+          558.9,
+          587.7,
+          605.0
+        ],
+        "cpuMedianMs": 562.9
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            331.8,
+            288.6,
+            287.4,
+            127.2,
+            51.1
+          ],
+          "medianMs": 287.4,
+          "cpuSamplesMs": [
+            23.3,
+            28.9,
+            28.3,
+            32.6,
+            30.1
+          ],
+          "cpuMedianMs": 28.9,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/k8s-privileged": 18,
+              "yaml/universal-duplicate-map-key": 5,
+              "yaml/no-deep-nesting": 80,
+              "yaml/no-http-url": 1
+            },
+            "incumbentOnly": {}
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            240.3,
+            75.0,
+            41.9,
+            27.6,
+            23.0
+          ],
+          "medianMs": 41.9,
+          "cpuSamplesMs": [
+            15.6,
+            15.8,
+            13.4,
+            13.5,
+            13.0
+          ],
+          "cpuMedianMs": 13.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/k8s-privileged": 18,
+              "yaml/universal-duplicate-map-key": 5,
+              "yaml/no-deep-nesting": 80,
+              "yaml/no-http-url": 1,
+              "yaml/no-latest-tag": 64
+            },
+            "incumbentOnly": {}
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            1462.7,
+            1275.2,
+            1691.6
+          ],
+          "medianMs": 1462.7,
+          "cpuSamplesMs": [
+            982.0,
+            906.2,
+            996.6
+          ],
+          "cpuMedianMs": 982.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 5,
+                "yamllint": 5,
+                "both": 5
+              }
+            ],
+            "semguardOnly": {
+              "yaml/k8s-privileged": 18,
+              "yaml/no-deep-nesting": 80,
+              "yaml/no-http-url": 1,
+              "yaml/no-latest-tag": 64
+            },
+            "incumbentOnly": {
+              "indentation": 443,
+              "document-start": 244,
+              "line-length": 175,
+              "comments": 38,
+              "new-line-at-end-of-file": 22,
+              "empty-lines": 16,
+              "comments-indentation": 8,
+              "brackets": 7,
+              "colons": 5,
+              "trailing-spaces": 4,
+              "new-lines": 3,
+              "commas": 1
+            }
+          }
+        },
+        {
+          "tool": "kube-linter",
+          "version": "0.8.3",
+          "command": "kube-linter lint --format json $(git ls-files '*.yaml' '*.yml')",
+          "samplesMs": [
+            420.1,
+            366.3,
+            320.6,
+            134.7,
+            346.4
+          ],
+          "medianMs": 346.4,
+          "cpuSamplesMs": [
+            144.4,
+            119.3,
+            121.7,
+            141.8,
+            152.2
+          ],
+          "cpuMedianMs": 141.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/k8s-privileged",
+                "codes": [
+                  "privileged-container",
+                  "privilege-escalation-container",
+                  "host-network",
+                  "host-pid",
+                  "host-ipc"
+                ],
+                "semguard": 18,
+                "kube-linter": 13,
+                "both": 13
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "latest-tag"
+                ],
+                "semguard": 64,
+                "kube-linter": 63,
+                "both": 62
+              }
+            ],
+            "semguardOnly": {
+              "yaml/universal-duplicate-map-key": 5,
+              "yaml/no-deep-nesting": 80,
+              "yaml/no-http-url": 1
+            },
+            "incumbentOnly": {
+              "no-read-only-root-fs": 123,
+              "run-as-non-root": 123,
+              "unset-memory-requirements": 107,
+              "unset-cpu-requirements": 96,
+              "no-anti-affinity": 26,
+              "drop-net-raw-capability": 7,
+              "dangling-service": 4,
+              "deprecated-service-account-field": 4,
+              "docker-sock": 3,
+              "sensitive-host-mounts": 3,
+              "no-extensions-v1beta": 2,
+              "env-var-secret": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "microservices-demo",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "GoogleCloudPlatform/microservices-demo",
+      "rev": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "read": "every YAML file",
+      "files": 103,
+      "loc": 9249,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          513.8,
+          537.3,
+          454.4,
+          405.1,
+          514.5
+        ],
+        "medianMs": 513.8,
+        "cpuSamplesMs": [
+          469.5,
+          437.3,
+          459.9,
+          440.7,
+          467.2
+        ],
+        "cpuMedianMs": 459.9
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            464.4,
+            227.1,
+            210.7,
+            173.4,
+            185.6
+          ],
+          "medianMs": 210.7,
+          "cpuSamplesMs": [
+            250.9,
+            209.7,
+            199.0,
+            166.9,
+            175.6
+          ],
+          "cpuMedianMs": 199.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 2,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 2,
+                "zizmor": 2,
+                "both": 2
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 16,
+                "zizmor": 16,
+                "both": 16
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/no-deep-nesting": 191
+            },
+            "incumbentOnly": {
+              "artipacked": 9,
+              "github-env": 3,
+              "cache-poisoning": 2,
+              "dangerous-triggers": 1
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1499.4,
+            349.2,
+            443.8,
+            386.5,
+            320.0
+          ],
+          "medianMs": 386.5,
+          "cpuSamplesMs": [
+            864.0,
+            913.8,
+            902.7,
+            911.4,
+            911.2
+          ],
+          "cpuMedianMs": 911.2,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-pull-request-target-checkout": 1,
+              "yaml/gha-input-injection": 2,
+              "yaml/gha-unpinned-action": 16,
+              "yaml/no-deep-nesting": 191,
+              "yaml/no-latest-tag": 12
+            },
+            "incumbentOnly": {
+              "shellcheck": 9
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            2732.6,
+            1789.8,
+            2404.5
+          ],
+          "medianMs": 2404.5,
+          "cpuSamplesMs": [
+            973.7,
+            826.7,
+            898.6
+          ],
+          "cpuMedianMs": 898.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 9,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-pull-request-target-checkout": 1,
+              "yaml/gha-input-injection": 2,
+              "yaml/gha-unpinned-action": 16,
+              "yaml/no-deep-nesting": 191,
+              "yaml/no-latest-tag": 12
+            },
+            "incumbentOnly": {
+              "indentation": 311,
+              "line-length": 261,
+              "document-start": 99,
+              "braces": 25,
+              "new-line-at-end-of-file": 18,
+              "syntax": 13,
+              "comments": 8,
+              "trailing-spaces": 7,
+              "comments-indentation": 2,
+              "commas": 1,
+              "brackets": 1,
+              "empty-lines": 1
+            }
+          }
+        },
+        {
+          "tool": "kube-linter",
+          "version": "0.8.3",
+          "command": "kube-linter lint --format json $(git ls-files '*.yaml' '*.yml')",
+          "samplesMs": [
+            575.6,
+            463.1,
+            450.5,
+            204.2,
+            188.8
+          ],
+          "medianMs": 450.5,
+          "cpuSamplesMs": [
+            131.5,
+            126.4,
+            131.7,
+            129.7,
+            122.8
+          ],
+          "cpuMedianMs": 129.7,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/k8s-privileged",
+                "codes": [
+                  "privileged-container",
+                  "privilege-escalation-container",
+                  "host-network",
+                  "host-pid",
+                  "host-ipc"
+                ],
+                "semguard": 0,
+                "kube-linter": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "latest-tag"
+                ],
+                "semguard": 12,
+                "kube-linter": 12,
+                "both": 12
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-pull-request-target-checkout": 1,
+              "yaml/gha-input-injection": 2,
+              "yaml/gha-unpinned-action": 16,
+              "yaml/no-deep-nesting": 191
+            },
+            "incumbentOnly": {
+              "unset-cpu-requirements": 4,
+              "unset-memory-requirements": 4,
+              "dangling-service": 1,
+              "env-var-secret": 1,
+              "no-read-only-root-fs": 1,
+              "mismatching-selector": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ingress-nginx",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "kubernetes/ingress-nginx",
+      "rev": "dbb11b92ddb77bee9c35e462479129354c84f939",
+      "read": "every YAML file",
+      "files": 214,
+      "loc": 15790,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          1272.2,
+          1626.6,
+          651.6,
+          948.3,
+          928.3
+        ],
+        "medianMs": 948.3,
+        "cpuSamplesMs": [
+          1597.6,
+          1541.5,
+          1560.7,
+          1516.2,
+          1520.6
+        ],
+        "cpuMedianMs": 1541.5
+      },
+      "incumbents": [
+        {
+          "tool": "zizmor",
+          "version": "1.33.1",
+          "command": "zizmor --offline --format json .",
+          "samplesMs": [
+            1177.2,
+            595.7,
+            683.5,
+            414.1,
+            334.7
+          ],
+          "medianMs": 595.7,
+          "cpuSamplesMs": [
+            303.8,
+            274.0,
+            278.6,
+            274.4,
+            265.0
+          ],
+          "cpuMedianMs": 274.4,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-input-injection",
+                "codes": [
+                  "template-injection"
+                ],
+                "semguard": 3,
+                "zizmor": 3,
+                "both": 3
+              },
+              {
+                "rule": "yaml/gha-unpinned-action",
+                "codes": [
+                  "unpinned-uses"
+                ],
+                "semguard": 1,
+                "zizmor": 1,
+                "both": 1
+              },
+              {
+                "rule": "yaml/gha-permissions-write-all",
+                "codes": [
+                  "excessive-permissions"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-pull-request-target-checkout",
+                "codes": [
+                  "unsafe-checkout"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/gha-if-always-true",
+                "codes": [
+                  "unsound-condition"
+                ],
+                "semguard": 6,
+                "zizmor": 6,
+                "both": 6
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "unpinned-images"
+                ],
+                "semguard": 0,
+                "zizmor": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/no-deep-nesting": 319,
+              "yaml/no-http-url": 1
+            },
+            "incumbentOnly": {
+              "artipacked": 23,
+              "self-repository": 10,
+              "secrets-inherit": 7,
+              "cache-poisoning": 5,
+              "dependabot-cooldown": 3,
+              "dangerous-triggers": 1
+            }
+          }
+        },
+        {
+          "tool": "actionlint",
+          "version": "1.7.12",
+          "command": "actionlint -format '{{json .}}'",
+          "samplesMs": [
+            1647.5,
+            351.4,
+            315.4,
+            274.7,
+            346.3
+          ],
+          "medianMs": 346.3,
+          "cpuSamplesMs": [
+            1001.2,
+            1110.1,
+            1078.4,
+            1047.7,
+            1112.8
+          ],
+          "cpuMedianMs": 1078.4,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/gha-template-injection",
+                "codes": [
+                  "untrusted-input"
+                ],
+                "semguard": 0,
+                "actionlint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-if-always-true": 6,
+              "yaml/gha-input-injection": 3,
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-deep-nesting": 319,
+              "yaml/no-http-url": 1,
+              "yaml/no-latest-tag": 5
+            },
+            "incumbentOnly": {
+              "shellcheck": 14,
+              "if-cond": 6
+            }
+          }
+        },
+        {
+          "tool": "yamllint",
+          "version": "1.38.0",
+          "command": "yamllint -f parsable .",
+          "samplesMs": [
+            2177.7,
+            2524.7,
+            2236.0
+          ],
+          "medianMs": 2236.0,
+          "cpuSamplesMs": [
+            1785.9,
+            1816.0,
+            1727.7
+          ],
+          "cpuMedianMs": 1785.9,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/no-boolean-yes-no",
+                "codes": [
+                  "truthy"
+                ],
+                "semguard": 0,
+                "yamllint": 14,
+                "both": 0
+              },
+              {
+                "rule": "yaml/universal-duplicate-map-key",
+                "codes": [
+                  "key-duplicates"
+                ],
+                "semguard": 0,
+                "yamllint": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-if-always-true": 6,
+              "yaml/gha-input-injection": 3,
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-deep-nesting": 319,
+              "yaml/no-http-url": 1,
+              "yaml/no-latest-tag": 5
+            },
+            "incumbentOnly": {
+              "indentation": 1087,
+              "line-length": 750,
+              "document-start": 210,
+              "braces": 72,
+              "comments": 67,
+              "syntax": 43,
+              "colons": 9,
+              "trailing-spaces": 7,
+              "new-line-at-end-of-file": 2,
+              "empty-lines": 2,
+              "comments-indentation": 1
+            }
+          }
+        },
+        {
+          "tool": "kube-linter",
+          "version": "0.8.3",
+          "command": "kube-linter lint --format json $(git ls-files '*.yaml' '*.yml')",
+          "samplesMs": [
+            634.4,
+            490.6,
+            279.7,
+            146.6,
+            232.0
+          ],
+          "medianMs": 279.7,
+          "cpuSamplesMs": [
+            178.0,
+            190.1,
+            155.6,
+            154.4,
+            176.5
+          ],
+          "cpuMedianMs": 176.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "yaml/k8s-privileged",
+                "codes": [
+                  "privileged-container",
+                  "privilege-escalation-container",
+                  "host-network",
+                  "host-pid",
+                  "host-ipc"
+                ],
+                "semguard": 0,
+                "kube-linter": 0,
+                "both": 0
+              },
+              {
+                "rule": "yaml/no-latest-tag",
+                "codes": [
+                  "latest-tag"
+                ],
+                "semguard": 5,
+                "kube-linter": 4,
+                "both": 4
+              }
+            ],
+            "semguardOnly": {
+              "yaml/gha-if-always-true": 6,
+              "yaml/gha-input-injection": 3,
+              "yaml/gha-unpinned-action": 1,
+              "yaml/no-deep-nesting": 319,
+              "yaml/no-http-url": 1
+            },
+            "incumbentOnly": {
+              "unset-memory-requirements": 36,
+              "unset-cpu-requirements": 27,
+              "no-read-only-root-fs": 21,
+              "run-as-non-root": 12,
+              "liveness-port": 10,
+              "readiness-port": 10,
+              "dangling-service": 3,
+              "mismatching-selector": 2,
+              "env-var-secret": 1,
+              "no-anti-affinity": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "note": "Findings by file and line, of each yaml rule against the incumbent codes for the same check (bench/incumbents/yaml-zizmor.txt, yaml-actionlint.txt, yaml-yamllint.txt, yaml-kubelinter.txt, compared by bench/incumbents/compare.py). The six workflow projects are sparse checkouts of `.github`; the four Kubernetes projects are whole. zizmor runs --offline at the project's root, so its .github/zizmor.yml and `# zizmor: ignore[...]` comments apply, with the regular persona. kube-linter is given every YAML file: given a directory with a kustomization.yaml, it reads only what that lists. kube-linter reports an object, not a line: compare.py puts each finding on the object's line it is about (`hostNetwork: true`, the container's `image:`). Each corpus's semguard.toml turns no-deep-nesting and the off comment rules on. Times are wall clock and CPU (user and system, of the tool and its children) on a laptop shared with other work, whose load rose from 4 to 17 during the run: semguard checks on every core, so its wall clock moves with the load and its CPU time doesn't."
+}

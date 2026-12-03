@@ -113,8 +113,11 @@ findings on real projects: `incumbents/` has each incumbent's setup and the
 scripts that compare findings by file and line. Clippy's are in RFD0017;
 every other incumbent's go through `compare.py`, with a map from each rule to
 the incumbent's codes for the same check (`bash-shellcheck.txt`,
-`sql-squawk.txt`, `sql-sqlfluff.txt`), and results in
-`results/*-bash-shellcheck.json` and `results/*-sql-squawk-sqlfluff.json`.
+`sql-squawk.txt`, `sql-sqlfluff.txt`, `yaml-zizmor.txt`,
+`yaml-actionlint.txt`, `yaml-yamllint.txt`, `yaml-kubelinter.txt`), and
+results in `results/*-bash-shellcheck.json`,
+`results/*-sql-squawk-sqlfluff.json` and
+`results/*-yaml-zizmor-actionlint-yamllint-kubelinter.json`.
 
 ## Caveats
 

@@ -1,0 +1,8 @@
+# The yaml pack's rules and kube-linter's checks for the same thing (RFD0016), for
+# `compare.py <this> kube-linter`. kube-linter 0.8.3 runs its default checks on every YAML
+# file, `kube-linter lint --format json $(git ls-files '*.yaml' '*.yml')`: given a directory
+# with a kustomization.yaml, it reads only what that lists.
+#
+# latest-tag also reports an image named without a tag, which runs `:latest`.
+yaml/k8s-privileged privileged-container privilege-escalation-container host-network host-pid host-ipc
+yaml/no-latest-tag latest-tag

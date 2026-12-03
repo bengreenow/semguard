@@ -3,14 +3,20 @@
 #   python3 compare.py <map> <tool> <root> <incumbent.json> <semguard.json> [shown] [--json out.json]
 #
 # <map> is `<lang>-<tool>.txt`: each line a semguard rule, the incumbent's codes for the same
-# check, and optionally ` ~ ` and a regex a line must match for the incumbent's finding to
-# count (ShellCheck's SC2086 is every unquoted expansion; a rule that reports it in one place
-# is compared there). <tool> says how to read <incumbent.json>:
+# check, optionally ` ~ ` and a regex a line must match for the incumbent's finding to count
+# (ShellCheck's SC2086 is every unquoted expansion; a rule that reports it in one place is
+# compared there), and optionally ` @ ` and a regex a file's path must match for either's
+# finding to count (zizmor reads only workflows; the rule reads every file). <tool> says how
+# to read <incumbent.json>:
 #   shellcheck  `shellcheck -f json` (one array per batch xargs runs)
 #   squawk      `squawk --reporter json` (one array per run; lines from 0)
 #   sqlfluff    `sqlfluff lint --format json`
-#   actionlint  `actionlint -format '{{json .}}'`
+#   actionlint  `actionlint -format '{{json .}}'` (`untrusted-input` for its expression
+#               check's untrusted values)
 #   zizmor      `zizmor --format json`
+#   yamllint    `yamllint -f parsable`
+#   kube-linter `kube-linter lint --format json` (an object, not a line: each finding is put
+#               on the line of the object that has it, `hostNetwork: true`, `image: nginx`)
 # <semguard.json> is `semguard check --no-cache --format json` at <root>, with a semguard.toml
 # that turns the pack's off rules on, so each is measured.
 import collections, json, os, re, sys
@@ -24,7 +30,9 @@ shown = int(args[5]) if len(args) > 5 else 4
 
 
 def rel(path):
-    return os.path.normpath(os.path.relpath(os.path.join(root, path), root))
+    # Real paths: kube-linter names a file by its absolute path, and macOS's /tmp is
+    # /private/tmp.
+    return os.path.relpath(os.path.realpath(os.path.join(root, path)), os.path.realpath(root))
 
 
 def line(f, n):
@@ -34,13 +42,50 @@ def line(f, n):
         return ''
 
 
+# The line of a Kubernetes object's document that a kube-linter check is about.
+KUBE_KEYS = {
+    'host-network': r'hostNetwork:\s*true',
+    'host-pid': r'hostPID:\s*true',
+    'host-ipc': r'hostIPC:\s*true',
+    'privileged-container': r'privileged:\s*true',
+    'privilege-escalation-container': r'(privileged|allowPrivilegeEscalation):\s*true',
+}
+
+
+def kube_line(x, nth):
+    meta, obj = x['Object']['Metadata'], x['Object']['K8sObject']
+    lines = open(meta['FilePath'], errors='replace').read().split('\n')
+    starts = [0] + [i + 1 for i, l in enumerate(lines) if l.startswith('---')]
+    ends = starts[1:] + [len(lines)]
+    named = re.compile(rf'^\s*name:\s*["\']?{re.escape(obj["Name"])}["\']?\s*$')
+    kind = re.compile(rf'^kind:\s*{obj["GroupVersionKind"]["Kind"]}\s*$')
+    doc = next(((a, b) for a, b in zip(starts, ends)
+                if any(kind.match(l) for l in lines[a:b]) and any(named.match(l) for l in lines[a:b])),
+               (0, len(lines)))
+    message = x['Diagnostic']['Message']
+    image = re.search(r'container image, "([^"]*)"', message)
+    if image:
+        key = rf'image:\s*["\']?{re.escape(image.group(1))}["\']?\s*$'
+    else:
+        key = KUBE_KEYS.get(x['Check'], '^$')
+    container = re.search(r'container "([^"]*)"', message)
+    begin = doc[0]
+    if container and not image:
+        begin = next((i for i in range(*doc)
+                      if re.match(rf'^\s*-?\s*name:\s*["\']?{re.escape(container.group(1))}', lines[i])), begin)
+    # Two containers may run one image: the second report of it is on its second line.
+    hits = [i for i in range(begin, doc[1]) if re.search(key, lines[i])] or [doc[0]]
+    return hits[min(nth, len(hits) - 1)] + 1
+
+
 def arrays(text):
     for batch in re.findall(r'^\[.*\]$', text, re.M):
         yield from json.loads(batch)
 
 
 def findings():
-    text = open(incumbent).read()
+    # A tool with nothing to report may print nothing.
+    text = open(incumbent).read() or ('{"Reports": []}' if tool == 'kube-linter' else '[]')
     if tool == 'shellcheck':
         for x in arrays(text):
             yield f"SC{x['code']}", x['file'], x['line']
@@ -53,13 +98,29 @@ def findings():
                 yield v['code'], f['filepath'], v['start_line_no']
     elif tool == 'actionlint':
         for x in json.loads(text):
-            yield x['kind'], x['filepath'], x['line']
+            # Its expression check names an untrusted value in its message.
+            kind = 'untrusted-input' if 'potentially untrusted' in x['message'] else x['kind']
+            yield kind, x['filepath'], x['line']
+    elif tool == 'yamllint':
+        for l in text.splitlines():
+            m = re.match(r'^(.*?):(\d+):\d+: \[\w+\] .* \(([\w-]+)\)$', l)
+            if m:
+                yield m.group(3), m.group(1), int(m.group(2))
+    elif tool == 'kube-linter':
+        seen = collections.Counter()
+        for x in json.loads(text)['Reports'] or []:
+            obj = x['Object']['K8sObject']
+            image = re.search(r'container image, "([^"]*)"', x['Diagnostic']['Message'])
+            same = (x['Check'], x['Object']['Metadata']['FilePath'], obj['Name'], image and image.group(1))
+            yield x['Check'], x['Object']['Metadata']['FilePath'], kube_line(x, seen[same])
+            seen[same] += 1
     elif tool == 'zizmor':
         for x in json.loads(text):
             for loc in x['locations']:
                 if loc['symbolic'].get('kind') != 'Primary':
                     continue
-                path = loc['symbolic']['key']['Local']['given_path']
+                local = loc['symbolic']['key']['Local']
+                path = local.get('given_path') or local['verbatim_path']
                 yield x['ident'], path, loc['concrete']['location']['start_point']['row'] + 1
     else:
         sys.exit(f'unknown tool {tool}')
@@ -70,9 +131,10 @@ for l in open(mapping):
     l = l.rstrip('\n')
     if not l.strip() or l.startswith('#'):
         continue
+    l, _, paths = l.partition(' @ ')
     head, _, scope = l.partition(' ~ ')
     rule, *codes = head.split()
-    rules.append((rule, codes, scope or None))
+    rules.append((rule, codes, scope or None, paths or None))
 
 by_code = collections.defaultdict(set)
 for code, f, n in findings():
@@ -82,11 +144,14 @@ for v in json.load(open(semguard))['violations']:
     by_rule[v['rule']].add((rel(v['file']), v['line']))
 
 rows = []
-for rule, codes, scope in rules:
+for rule, codes, scope, paths in rules:
     a = by_rule.get(rule, set())
     b = set().union(*[by_code.get(c, set()) for c in codes])
     if scope:
         b = {x for x in b if re.search(scope, line(*x))}
+    if paths:
+        a = {x for x in a if re.search(paths, x[0])}
+        b = {x for x in b if re.search(paths, x[0])}
     rows.append({'rule': rule, 'codes': codes, 'semguard': len(a), tool: len(b), 'both': len(a & b)})
     if not a and not b:
         continue
@@ -95,12 +160,12 @@ for rule, codes, scope in rules:
         print('   semguard only', f'{x[0]}:{x[1]}', line(*x).strip()[:90])
     for x in sorted(b - a)[:shown]:
         print(f'   {tool} only', f'{x[0]}:{x[1]}', line(*x).strip()[:90])
-mapped = {r for r, _, _ in rules}
+mapped = {r for r, *_ in rules}
 others = {r: len(s) for r, s in by_rule.items() if r not in mapped and '/comment-' not in r}
 for rule, n in sorted(others.items(), key=lambda kv: -kv[1]):
     print(f'== {rule} (no {tool} code): semguard {n}')
 codes_seen = collections.Counter({c: len(s) for c, s in by_code.items()})
-mapped_codes = {c for _, cs, _ in rules for c in cs}
+mapped_codes = {c for _, cs, *_ in rules for c in cs}
 unmapped = {c: n for c, n in codes_seen.most_common() if c not in mapped_codes}
 print(f'== {tool} codes no rule maps: {unmapped}')
 if out:

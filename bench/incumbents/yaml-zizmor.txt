@@ -1,0 +1,16 @@
+# The yaml pack's rules and the zizmor audits for the same check (RFD0016), for
+# `compare.py <this> zizmor`. zizmor 1.33.1 runs `--offline` with the regular persona, the
+# project's `.github/zizmor.yml` and its `# zizmor: ignore[...]` comments.
+#
+# template-injection is one audit for every context; the rules split it: what a stranger
+# writes (`github.event.*`, `github.head_ref`) and what an input holds. unpinned-uses asks
+# GitHub's own actions for a hash too; gha-unpinned-action doesn't, so only the lines that
+# use someone else's count. zizmor reads workflows and actions; no-latest-tag reads every
+# file, so only its findings in those count.
+yaml/gha-template-injection template-injection ~ \$\{\{[^}]*github\.(head_ref|event\.(?!inputs\.))
+yaml/gha-input-injection template-injection ~ \$\{\{[^}]*\binputs\.
+yaml/gha-unpinned-action unpinned-uses ~ uses:\s*["']?(?![\s"']|(actions|github|dependabot)/)
+yaml/gha-permissions-write-all excessive-permissions ~ write-all
+yaml/gha-pull-request-target-checkout unsafe-checkout
+yaml/gha-if-always-true unsound-condition
+yaml/no-latest-tag unpinned-images @ (^|/)([.]github/workflows/[^/]+|action)[.]ya?ml$

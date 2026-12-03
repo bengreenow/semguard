@@ -229,6 +229,65 @@ cal.com and Mattermost); comment-restates-code leaves alone Prisma's labels
 node tree-sitter made up to recover from an error (`MISSING`): auth's
 templates made 4 `TRUNCATE`s where none is written.
 
+YAML, against zizmor 1.33.1 (GitHub Actions' security linter) and actionlint
+1.7.12 on the workflows of ruff (`efac287`), workers-sdk (`2e19c17`), node
+(`9873287`), workerd (`d37a9a3`), Kibana (`5f8773b`) and cloudflare-docs
+(`9fa52fe`); against kube-linter 0.8.3 on the manifests of kube-prometheus
+(`40d2b5f`), kubernetes/examples (`22934a0`), microservices-demo (`c7cb6d5`)
+and ingress-nginx (`dbb11b9`); and against yamllint 1.38.0 on all ten, by
+file and line (the results in
+`bench/results/2026-12-03-yaml-zizmor-actionlint-yamllint-kubelinter.json`).
+zizmor runs at each project's root with its regular persona, so a project's
+`.github/zizmor.yml` and `# zizmor: ignore[...]` apply, and the yaml rules
+read the same comments. kube-linter, given a directory with a
+`kustomization.yaml`, reads only what that lists, so it's given every file;
+it reports an object, which the comparison puts on the object's line it's
+about. The workflows of 41 local checkouts (286 workflows) are a second
+check on zizmor's:
+
+| rule | semguard | incumbent | what differs |
+| --- | --- | --- | --- |
+| gha-input-injection | 16 | zizmor template-injection on `inputs.*`: 16 | The same 16, after `L:text_line` kept a line past 200 bytes (workerd's release workflow pastes `${{ inputs.patch }}` at byte 200 of an `echo`), and the rule left alone an input that's only compared (`${{ inputs.upload-reports == 'true' && 'upload-results' \|\| '' }}` pastes one of two words). On the 41 checkouts, 20 and 21: zizmor's is Kibana's `github.event.inputs.setup_template`, a `choice` input, which zizmor leaves alone as `inputs.setup_template` and reads as any text through `github.event.inputs`. |
+| gha-template-injection | 0 | zizmor template-injection on `github.event.*` and `github.head_ref`: 2; actionlint's untrusted inputs: 0 | zizmor's 2 are microservices-demo's `${{ github.event.workflow_run.head_sha }}`, a commit's hash. zizmor marks every string of an event's payload as anyone's to write; the rule names what a stranger writes: titles, bodies, branch names, commit messages, labels. On the 41 checkouts zizmor's other is a login and a comment's URL (`github.event.comment.user.login`, `html_url`), which GitHub writes in letters, digits and hyphens. It also reports `github.actor` (1), a login, and `github.ref` (3), which a pull request can't name: it's `refs/pull/N/merge`. |
+| gha-unpinned-action | 47 | zizmor unpinned-uses, on actions that aren't GitHub's: 47 | The same 47, after the rule read `# zizmor: ignore[unpinned-uses]` (ruff's six `@main`) and left alone a job whose `if:` is `false` (workerd's CodSpeed job, "temporarily disabled"). On the 41 checkouts, 160 and 160. zizmor also asks GitHub's own actions (`actions/checkout@v7`) for a hash, 353 there; the rule lets them name a tag. |
+| gha-pull-request-target-checkout | 2 | zizmor unsafe-checkout: 2 | The same 2, `allow-unsafe-pr-checkout: true` in workerd's and microservices-demo's. Since July 2026 actions/checkout refuses a fork's code in a `pull_request_target` or `workflow_run` workflow unless a step sets that (v3.7, v4.4, v5.1, v6.1 and v7), so the rule leaves alone a checkout by those, a major tag or a commit whose comment names one, and still reports one by an older commit, which zizmor doesn't. A job that admits only pushes (`github.event.workflow_run.event == 'push'`, cloudflare-docs' snapshot upload) is left alone. On the 41 checkouts zizmor's 1 more admits one author (`github.event.pull_request.user.login == github.repository_owner`). `github.actor ==` is no guard: it's whoever acted last, which a fork's author can make Dependabot (zizmor's bot-conditions). |
+| gha-if-always-true | 6 | zizmor unsound-condition: 6 | The same 6, ingress-nginx's `if: \|` and `(needs.changes.outputs.lua == 'true') \|\| ${{ ... }}`: GitHub pastes the expression into the text, and any text is true, so every one of its lint and test jobs runs on every change. |
+| no-latest-tag | 84 | kube-linter latest-tag: 83; zizmor unpinned-images, in workflows: 2 | The same 81, after the rule read an image named without a tag (`image: nginx`) as `:latest`, where a container runs from it (a pod's containers, a Compose or Actions service, an Actions job's `container:`). kube-linter's 2: a kind patch that names no image, and `<YOUR-CONTAINER>`, a placeholder. semguard's 3 are in objects kube-linter can't decode and skips: an `extensions/v1beta1` DaemonSet, a pod with `lun: <ADD LUN ID Here>`, and ingress-nginx's vouch-proxy Deployment, whose env sets `value: true` (and runs `:latest`). microservices-demo's 12 are skaffold's names (`image: adservice`), which skaffold tags as it deploys; both report them. zizmor's 2 are the same 2 `container: image: semgrep/semgrep`. |
+| k8s-privileged | 22 | kube-linter privileged-container, privilege-escalation-container, host-network, host-pid, host-ipc: 17 | The same 17, after the rule read `hostPID` and the like only in a pod's spec (a PodSecurityPolicy's, 3 in kubernetes/examples, lets pods ask). semguard's 5 are in `extensions/v1beta1` DaemonSets, which kube-linter doesn't know. |
+| universal-duplicate-map-key | 5 | yamllint key-duplicates: 5 | The same. |
+| no-boolean-yes-no | 2 | yamllint truthy: 188 | yamllint's 188 are every workflow's `on:`, which GitHub reads as the key `on`, so the rule leaves it alone. semguard's 2 are node's `codecov.yml` (`project: off`), which node's `.yamllint.yaml` allows (`allowed-values: ['true', 'false', 'on', 'off']`): semguard reads a linter's directives in a file, not its configuration. |
+
+zizmor's other audits are the trigger itself (dangerous-triggers, 57 on the
+41 checkouts: the rules report what makes `pull_request_target` dangerous, a
+checkout of the pull request and text pasted into a script), a guess (artipacked,
+206, low confidence: every checkout that keeps its token, which leaks only if
+a later step uploads the checkout), advice (self-repository's `$/` for `./`,
+105; adhoc-packages, 29; superfluous-actions; dependabot-cooldown), or a
+repository's settings, which no file shows (excessive-permissions' default
+permissions, 98). A rule should make five: write permissions at the top of a
+workflow of several jobs (27 high), caching in a release workflow
+(cache-poisoning, 22), writes to `GITHUB_ENV` in a `pull_request_target`
+workflow (github-env, 9), `secrets: inherit` (7 in ingress-nginx), and `github.actor`
+compared with a bot's name (3, though workers-sdk's also compares
+`github.event.pull_request.user.login`, which can't be faked). actionlint
+checks that a workflow is valid: its syntax, its expressions' types, runner
+labels, actions' inputs, and its scripts with ShellCheck; its untrusted-input
+check found nothing on any of the ten. yamllint's other codes are layout;
+kube-linter's other default checks are hardening (resource requests, a
+read-only root filesystem, non-root users, anti-affinity). Rules neither has:
+gha-curl-pipe-shell found none; no-http-url leaves alone a host inside the
+cluster or the machine (11 of its 14 findings were `*.svc` and names without
+a dot), which leaves a public address, an example page and an RFC 3161
+timestamp server, which is plain HTTP by design; no-deep-nesting is off,
+since a Kubernetes container is six mappings down (14,759 findings in
+kube-prometheus). Pairing every two of a mapping's keys made
+universal-duplicate-map-key take 717 of Kibana's 992 ms; it pairs keys of
+the same shape now (62 ms). On a laptop shared with other work, semguard's
+median wall clock was 60 to 948 ms a project, zizmor's 181 to 596 (one core),
+actionlint's 42 to 2,206, yamllint's 497 to 7,421 and kube-linter's 280 to
+451; semguard checks on every core, and its CPU time, 267 to 1,597 ms, is
+more than zizmor's.
+
 ### Packs
 
 Each language gets a pack, `packs/<lang>`, with the comment rules every

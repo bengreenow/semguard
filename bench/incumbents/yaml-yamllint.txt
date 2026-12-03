@@ -1,0 +1,4 @@
+# The yaml pack's rules and yamllint's for the same check (RFD0016), for `compare.py <this>
+# yamllint`. yamllint 1.38.0 runs with its defaults, or the project's `.yamllint`.
+yaml/no-boolean-yes-no truthy
+yaml/universal-duplicate-map-key key-duplicates

@@ -1,0 +1,4 @@
+# The yaml pack's rules and actionlint's checks for the same thing (RFD0016), for
+# `compare.py <this> actionlint`. actionlint 1.7.12 runs with its defaults and the
+# project's `.github/actionlint.yaml`.
+yaml/gha-template-injection untrusted-input
