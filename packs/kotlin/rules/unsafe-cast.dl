@@ -1,0 +1,21 @@
+% Prefer safe casts (`as?`) over unchecked `as` casts.
+%
+% An unchecked `as` cast throws `ClassCastException` at runtime when the type differs.
+%
+% Source: detekt UnsafeCast
+
+kt_is_safe_as(Expr) :-
+  kotlin:parent(Op, Expr, _, _),
+  kotlin:text(Op, "as?").
+kt_is_safe_as(Expr) :-
+  kotlin:parent(Op, Expr, _, _),
+  kotlin:parent(Tok, Op, _, _),
+  kotlin:text(Tok, "as?").
+
+unsafe_cast(File, Line) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  kotlin:node(Expr, "as_expression", Line, _, _),
+  !kt_is_safe_as(Expr).
+
+unsafe_cast(File, Line)

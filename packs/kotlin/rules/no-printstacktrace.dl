@@ -1,0 +1,14 @@
+% Log exceptions through a logger instead of calling `printStackTrace()`.
+%
+% `printStackTrace()` bypasses structured logging and writes directly to stderr.
+%
+% Source: detekt PrintStackTrace
+
+print_st(File, Line, Callee) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  kotlin:call(S, Callee, 0, File, Line),
+  !kotlin_test(S),
+  matchesRegex(Callee, "[.]printStackTrace$").
+
+print_st(File, Line, Callee)

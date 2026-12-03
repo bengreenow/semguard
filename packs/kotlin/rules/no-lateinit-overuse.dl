@@ -1,0 +1,25 @@
+% Prefer constructor parameters or nullable properties over `lateinit var`.
+%
+% Uninitialized `lateinit` properties throw `UninitializedPropertyAccessException` at runtime.
+%
+% Source: Kotlin idiom guidelines
+
+kt_has_lateinit(Prop) :-
+  kotlin:parent(Mods, Prop, _, _),
+  kotlin:node(Mods, "modifiers", _, _, _),
+  kotlin:parent(Mod, Mods, _, _),
+  kotlin:text(Mod, "lateinit").
+kt_has_lateinit(Prop) :-
+  kotlin:parent(Mods, Prop, _, _),
+  kotlin:node(Mods, "modifiers", _, _, _),
+  kotlin:parent(Mod, Mods, _, _),
+  kotlin:parent(Tok, Mod, _, _),
+  kotlin:text(Tok, "lateinit").
+
+lateinit_prop(File, Line) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  kotlin:node(Prop, "property_declaration", Line, _, _),
+  kt_has_lateinit(Prop).
+
+lateinit_prop(File, Line)

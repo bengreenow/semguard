@@ -1,0 +1,47 @@
+% Don't swallow `Exception` or `Throwable` in a `suspend` function without rethrowing `CancellationException`.
+%
+% Catching `Exception` in a coroutine catches `CancellationException` and breaks structured cancellation.
+%
+% Source: detekt SuspendFunSwallowedCancellation
+
+kt_suspend(Fn) :-
+  kotlin:node(Fn, "function_declaration", _, _, _),
+  kotlin:parent(Mods, Fn, _, _),
+  kotlin:node(Mods, "modifiers", _, _, _),
+  kotlin:parent(M, Mods, _, _),
+  kotlin:text(M, "suspend").
+kt_suspend(Fn) :-
+  kotlin:node(Fn, "function_declaration", _, _, _),
+  kotlin:parent(Mods, Fn, _, _),
+  kotlin:node(Mods, "modifiers", _, _, _),
+  kotlin:parent(Mod, Mods, _, _),
+  kotlin:parent(Tok, Mod, _, _),
+  kotlin:text(Tok, "suspend").
+
+kt_in_fn(X, Fn) :- kotlin:parent(X, Fn, _, _), kotlin:node(Fn, "function_declaration", _, _, _).
+kt_in_fn(X, Fn) :- kotlin:parent(X, M, _, _), !kotlin:node(M, "function_declaration", _, _, _), kt_in_fn(M, Fn).
+
+kt_in_node(X, Anc) :- kotlin:parent(X, Anc, _, _).
+kt_in_node(X, Anc) :- kotlin:parent(X, M, _, _), kt_in_node(M, Anc).
+
+kt_catch_rethrows(Catch) :-
+  kt_in_node(N, Catch),
+  kotlin:text(N, "throw").
+
+kt_catch_broad(Catch) :-
+  kt_in_node(Ty, Catch),
+  kotlin:node(Ty, "user_type", _, _, _),
+  kt_in_node(Id, Ty),
+  kotlin:text(Id, Name),
+  matchesRegex(Name, "^(Exception|Throwable)$").
+
+swallowed_cancel(File, Line) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  kotlin:node(Catch, "catch_block", Line, _, _),
+  kt_in_fn(Catch, Fn),
+  kt_suspend(Fn),
+  kt_catch_broad(Catch),
+  !kt_catch_rethrows(Catch).
+
+swallowed_cancel(File, Line)

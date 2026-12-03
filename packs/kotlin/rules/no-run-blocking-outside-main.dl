@@ -1,0 +1,14 @@
+% Reserve `runBlocking` for `main()` entrypoints and tests.
+%
+% Calling `runBlocking` in library or UI code blocks the carrier thread and can deadlock.
+%
+% Source: Kotlin Coroutines best practices
+
+run_blocking_bad(File, Line) :-
+  kotlin:file(File),
+  !kotlin_main_file(File),
+  !kotlin_test_file(File),
+  kotlin:call(S, "runBlocking", _, File, Line),
+  !kotlin_test(S).
+
+run_blocking_bad(File, Line)

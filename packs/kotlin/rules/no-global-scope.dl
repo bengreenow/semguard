@@ -1,0 +1,14 @@
+% Don't launch coroutines on `GlobalScope`; use a structured `CoroutineScope`.
+%
+% `GlobalScope` coroutines outlive callers, leak resources, and ignore cancellation.
+%
+% Source: detekt GlobalCoroutineUsage; Android Coroutines best practices
+
+global_scope(File, Line, Callee) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  kotlin:call(S, Callee, _, File, Line),
+  !kotlin_test(S),
+  matchesRegex(Callee, "^GlobalScope[.](launch|async)$").
+
+global_scope(File, Line, Callee)

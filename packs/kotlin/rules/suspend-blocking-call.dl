@@ -1,0 +1,30 @@
+% Don't call blocking APIs (`Thread.sleep`, `runBlocking`) directly inside a `suspend` function.
+%
+% Blocking calls pin coroutine dispatcher threads; use `delay(...)` or `withContext(io)`.
+%
+% Source: detekt SleepInsteadOfDelay; Kotlin Coroutines best practices
+
+kt_suspend_fn(Fn) :-
+  kotlin:node(Fn, "function_declaration", _, _, _),
+  kotlin:parent(Mods, Fn, _, _),
+  kotlin:node(Mods, "modifiers", _, _, _),
+  kotlin:parent(M, Mods, _, _),
+  kotlin:text(M, "suspend").
+kt_suspend_fn(Fn) :-
+  kotlin:node(Fn, "function_declaration", _, _, _),
+  kotlin:parent(Mods, Fn, _, _),
+  kotlin:node(Mods, "modifiers", _, _, _),
+  kotlin:parent(Mod, Mods, _, _),
+  kotlin:parent(Tok, Mod, _, _),
+  kotlin:text(Tok, "suspend").
+
+blocking_in_suspend(File, Line, Callee) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  kotlin:call(S, Callee, _, File, Line),
+  !kotlin_test(S),
+  matchesRegex(Callee, "^(Thread[.]sleep|runBlocking)$"),
+  kotlin:decl_node(S, Fn),
+  kt_suspend_fn(Fn).
+
+blocking_in_suspend(File, Line, Callee)

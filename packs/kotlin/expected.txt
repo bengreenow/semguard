@@ -1,3 +1,4 @@
+kotlin/catch-cancellation src/main/kotlin/com/acme/shop/Defects.kt:46
 kotlin/comment-ai-vocabulary src/main/kotlin/com/acme/shop/Legacy.kt:13
 kotlin/comment-banner src/main/kotlin/com/acme/shop/Legacy.kt:3
 kotlin/comment-change-narration src/main/kotlin/com/acme/shop/Legacy.kt:5
@@ -14,11 +15,18 @@ kotlin/deep-nesting src/main/kotlin/com/acme/shop/OrderService.kt:24
 kotlin/function-size src/main/kotlin/com/acme/shop/Legacy.kt:22
 kotlin/no-catch-generic src/main/kotlin/com/acme/shop/OrderService.kt:17
 kotlin/no-empty-catch src/main/kotlin/com/acme/shop/OrderService.kt:12
+kotlin/no-global-scope src/main/kotlin/com/acme/shop/Defects.kt:16
+kotlin/no-hardcoded-dispatcher src/main/kotlin/com/acme/shop/Defects.kt:28
+kotlin/no-lateinit-overuse src/main/kotlin/com/acme/shop/Defects.kt:13
 kotlin/no-not-null-assertion src/main/kotlin/com/acme/shop/OrderService.kt:7
 kotlin/no-println src/main/kotlin/com/acme/shop/OrderService.kt:8
+kotlin/no-printstacktrace src/main/kotlin/com/acme/shop/Defects.kt:47
+kotlin/no-run-blocking-outside-main src/main/kotlin/com/acme/shop/Defects.kt:22
 kotlin/no-sleep-in-tests src/test/kotlin/com/acme/shop/OrderServiceTest.kt:5
 kotlin/no-suppress-all src/main/kotlin/com/acme/shop/OrderService.kt:3
+kotlin/suspend-blocking-call src/main/kotlin/com/acme/shop/Defects.kt:40
 kotlin/universal-hardcoded-secret src/main/kotlin/com/acme/shop/Universal.kt:4
 kotlin/universal-identical-operands src/main/kotlin/com/acme/shop/Universal.kt:9
 kotlin/universal-invisible-unicode src/main/kotlin/com/acme/shop/Universal.kt:1
 kotlin/universal-self-assignment src/main/kotlin/com/acme/shop/Universal.kt:11
+kotlin/unsafe-cast src/main/kotlin/com/acme/shop/Defects.kt:63

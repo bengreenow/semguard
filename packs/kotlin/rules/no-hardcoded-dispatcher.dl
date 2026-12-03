@@ -1,0 +1,22 @@
+% Inject `CoroutineDispatcher` instead of hardcoding `Dispatchers.IO` or `Dispatchers.Default`.
+%
+% Hardcoded dispatchers make coroutines hard to test deterministically with `TestDispatcher`.
+%
+% Source: detekt InjectDispatcher; Android Coroutines best practices
+
+kt_in_class(X) :- kotlin:parent(X, C, _, _), kotlin:node(C, "class_declaration", _, _, _).
+kt_in_class(X) :- kotlin:parent(X, M, _, _), kt_in_class(M).
+
+hardcoded_disp(File, Line, Disp) :-
+  kotlin:file(File),
+  !kotlin_test_file(File),
+  !kotlin_main_file(File),
+  kotlin:node(Nav, "navigation_expression", Line, _, _),
+  kt_in_class(Nav),
+  kotlin:parent(Base, Nav, _, 0),
+  kotlin:text(Base, "Dispatchers"),
+  kotlin:parent(Id, Nav, _, 1),
+  kotlin:text(Id, Disp),
+  matchesRegex(Disp, "^(IO|Default)$").
+
+hardcoded_disp(File, Line, Disp)

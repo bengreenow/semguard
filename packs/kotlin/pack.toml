@@ -1,13 +1,15 @@
-summary = "Kotlin: unsafe `!!` not-null assertions, empty catches, catching `Throwable`/`Error`, `println` in libraries, `@Suppress(\"ALL\")`, `Thread.sleep` in tests, deep nesting, oversized functions, and comment hygiene."
+summary = "Kotlin: coroutines safety, nullability, exceptions, unsafe casts, logging, deep nesting, oversized functions, and comment hygiene."
 languages = [
     "kotlin",
 ]
 sources = [
-    "https://detekt.dev/docs/rules/exceptions/ (SwallowedException, TooGenericExceptionCaught)",
-    "https://detekt.dev/docs/rules/potential-bugs/ (UnsafeCallOnNullableType)",
+    "https://detekt.dev/docs/rules/coroutines/ (GlobalCoroutineUsage, InjectDispatcher, SleepInsteadOfDelay, SuspendFunSwallowedCancellation)",
+    "https://detekt.dev/docs/rules/exceptions/ (SwallowedException, TooGenericExceptionCaught, PrintStackTrace)",
+    "https://detekt.dev/docs/rules/potential-bugs/ (UnsafeCallOnNullableType, UnsafeCast)",
     "https://detekt.dev/docs/rules/complexity/ (LongMethod, NestedBlockDepth)",
 ]
 warn = [
+    "catch-cancellation",
     "comment-banner",
     "comment-change-narration",
     "comment-commented-out-code",
@@ -21,12 +23,17 @@ warn = [
     "function-size",
     "no-catch-generic",
     "no-empty-catch",
+    "no-hardcoded-dispatcher",
     "no-not-null-assertion",
     "no-println",
+    "no-printstacktrace",
+    "no-run-blocking-outside-main",
     "no-sleep-in-tests",
     "no-suppress-all",
+    "unsafe-cast",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-lateinit-overuse",
 ]
