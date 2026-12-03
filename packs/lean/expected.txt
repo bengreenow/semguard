@@ -14,7 +14,13 @@ lean/function-size Legacy.lean:22
 lean/no-admit Order.lean:8
 lean/no-axiom Order.lean:2
 lean/no-dbg-trace Order.lean:14
+lean/no-decreasing-by-sorry Defects.lean:9
+lean/no-native-decide Defects.lean:4
+lean/no-native-decide Order.lean:11
+lean/no-set-option-maxheartbeats Defects.lean:1
+lean/no-sorry Defects.lean:9
 lean/no-sorry Order.lean:5
+lean/no-unsafe Defects.lean:4
 lean/no-unsafe Order.lean:11
 lean/universal-hardcoded-secret Universal.lean:2
 lean/universal-invisible-unicode Universal.lean:1

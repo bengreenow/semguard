@@ -1,0 +1,13 @@
+% Don't use `native_decide`; prefer `decide` or a kernel-checked proof.
+%
+% `native_decide` trusts the compiled code generator and extends the trusted computing base.
+%
+% Source: Lean 4 / Mathlib soundness guidelines
+
+found(File, Line) :-
+  lean:file(File),
+  !lean_test_file(File),
+  lean:node(N, _, Line, _, _),
+  lean:text(N, "native_decide").
+
+found(File, Line)

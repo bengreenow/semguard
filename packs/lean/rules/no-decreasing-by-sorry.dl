@@ -1,0 +1,20 @@
+% Prove termination instead of bypassing `decreasing_by` with `sorry`.
+%
+% `decreasing_by sorry` accepts potentially non-terminating definitions as sound.
+%
+% Source: Lean 4 termination guidelines
+
+lean_sub(X, Anc) :- lean:parent(X, Anc, _, _).
+lean_sub(X, Anc) :- lean:parent(X, M, _, _), lean_sub(M, Anc).
+
+found(File, Line) :-
+  lean:file(File),
+  !lean_test_file(File),
+  lean:node(Dec, _, Line, End, _),
+  lean:text(Dec, "decreasing_by"),
+  lean:node(S, _, SLine, _, _),
+  lean:text(S, "sorry"),
+  SLine >= Line,
+  SLine <= (End + 2).
+
+found(File, Line)

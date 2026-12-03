@@ -1,9 +1,9 @@
-summary = "Lean 4: unfinished `sorry`, unverified `axiom`, `admit` tactic, soundness escape hatches (`unsafe`, `native_decide`, `implemented_by`), leftover `dbg_trace`, deep nesting, oversized definitions, and comment hygiene."
+summary = "Lean 4: unfinished `sorry`, unverified `axiom`, `admit` tactic, `native_decide`, `decreasing_by sorry`, `maxHeartbeats` overrides, soundness escape hatches (`unsafe`, `implemented_by`), leftover `dbg_trace`, and comment hygiene."
 languages = [
     "lean",
 ]
 sources = [
-    "https://lean-lang.org/doc/reference/latest/ (sorry, axiom, unsafe, implemented_by)",
+    "https://lean-lang.org/doc/reference/latest/ (sorry, axiom, unsafe, native_decide, implemented_by)",
 ]
 warn = [
     "comment-banner",
@@ -20,6 +20,7 @@ warn = [
     "no-admit",
     "no-axiom",
     "no-dbg-trace",
+    "no-set-option-maxheartbeats",
     "no-sorry",
     "no-unsafe",
 ]

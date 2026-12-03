@@ -1,0 +1,15 @@
+% Avoid raising `set_option maxHeartbeats` to paper over slow proofs.
+%
+% Bumping `maxHeartbeats` masks brittle tactics and slows down builds for the whole project.
+%
+% Source: Mathlib style linter
+
+found(File, Line) :-
+  lean:file(File),
+  !lean_test_file(File),
+  lean:node(Opt, _, Line, _, _),
+  lean:text(Opt, "set_option"),
+  lean:node(Name, _, Line, _, _),
+  lean:text(Name, "maxHeartbeats").
+
+found(File, Line)
