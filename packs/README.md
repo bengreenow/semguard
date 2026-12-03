@@ -14,28 +14,28 @@ off = ["swift/one-type-per-file"]
 | pack | rules | what it checks |
 | --- | --- | --- |
 | [rust](rust) | 51 | What Microsoft's Rust guidelines, the Rust skills and agent rules ask that `rustc` and clippy's defaults don't check: `unwrap` and panics outside tests, string errors, `_` arms, glob imports, `unsafe` without `SAFETY`, `&String` parameters, unnamed tuples, free functions that want to be methods, swappable primitive arguments, string-typed kinds. |
-| [typescript](typescript) | 31 | What the TypeScript skills and de-slop tools ask that `tsc` doesn't check: `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
+| [typescript](typescript) | 43 | What the TypeScript skills and de-slop tools ask that `tsc` doesn't check: `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
 | [swift](swift) | 40 | What the Swift, SwiftUI and Swift Concurrency skills ask: `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`, deprecated modifiers. |
 | [csharp](csharp) | 45 | What the .NET skills and slopwatch ask: `async void`, `.Result`, `catch {}`, `throw ex;`, `#pragma warning disable`, `== null`, skipped tests, `DateTime.Now`, `new HttpClient()`. |
-| [python](python) | 31 | What Ruff's rules ask that matters most when an agent writes the code: bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `breakpoint()`, `print`, `requests` without `timeout`, blanket `type: ignore` and `noqa`. |
-| [go](go) | 26 | What Effective Go, Uber's Go style guide and golangci-lint ask that the compiler doesn't check: `panic` and exits in libraries, prints left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
-| [java](java) | 28 | What Effective Java, PMD, Checkstyle and Sonar ask that the compiler doesn't check: empty and broad `catch`es, `throws Exception`, `printStackTrace()`, `System.out` and `System.exit` in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings("all")`. |
-| [php](php) | 26 | Error suppression (`@`), `eval`, empty catches, `global`, `goto`, leftover debug dumps (`var_dump`, `dd`), `exit`/`die` in libraries, deep nesting, and oversized functions. |
-| [ruby](ruby) | 24 | Inline `rescue` modifiers, empty `rescue` blocks, `eval` family, custom `$global` variables, leftover debugger calls (`binding.pry`, `byebug`, `debugger`), `sleep` in tests, deep nesting, and oversized methods. |
+| [python](python) | 46 | What Ruff's rules ask that matters most when an agent writes the code: bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `breakpoint()`, `print`, `requests` without `timeout`, blanket `type: ignore` and `noqa`. |
+| [go](go) | 42 | What Effective Go, Uber's Go style guide and golangci-lint ask that the compiler doesn't check: `panic` and exits in libraries, prints left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
+| [java](java) | 40 | What Effective Java, PMD, Checkstyle and Sonar ask that the compiler doesn't check: empty and broad `catch`es, `throws Exception`, `printStackTrace()`, `System.out` and `System.exit` in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings("all")`. |
+| [php](php) | 35 | Error suppression (`@`), `eval`, empty catches, `global`, `goto`, leftover debug dumps (`var_dump`, `dd`), `exit`/`die` in libraries, deep nesting, and oversized functions. |
+| [ruby](ruby) | 33 | Inline `rescue` modifiers, empty `rescue` blocks, `eval` family, custom `$global` variables, leftover debugger calls (`binding.pry`, `byebug`, `debugger`), `sleep` in tests, deep nesting, and oversized methods. |
 | [bash](bash) | 22 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in test scripts, deep nesting, and oversized functions. |
-| [kotlin](kotlin) | 23 | Unsafe `!!` not-null assertions, empty catches, catching `Throwable`/`Error`, `println` in libraries, `@Suppress("ALL")`, `Thread.sleep` in tests, deep nesting, and oversized functions. |
-| [ocaml](ocaml) | 21 | `Obj.magic`, `failwith`/`invalid_arg` in libraries, `assert false`, `ignore`, leftover `print_endline`/`Printf.printf`, deep nesting, and oversized functions. |
-| [erlang](erlang) | 21 | `-compile(export_all)`, legacy `catch`, `list_to_atom`/`binary_to_atom` atom leaks, leftover `io:format`, `timer:sleep` in tests, deep nesting, and oversized functions. |
-| [elixir](elixir) | 21 | Leftover `IO.inspect`/`dbg`/`IEx.pry`, `String.to_atom`/`List.to_atom`, `Code.eval_string`, `Process.sleep` in tests, deep nesting, and oversized functions. |
-| [haskell](haskell) | 21 | `unsafePerformIO`/`unsafeCoerce`, `undefined`/`error` placeholders, partial list functions (`head`/`tail`/`fromJust`), `Debug.Trace`, `putStrLn` in libraries, `threadDelay` in tests, deep nesting, and oversized functions. |
-| [lean](lean) | 20 | Unfinished `sorry`, unverified `axiom`, `admit` tactic, soundness escape hatches (`unsafe`/`native_decide`/`implemented_by`), leftover `dbg_trace`, deep nesting, and oversized definitions. |
-| [zig](zig) | 21 | `std.debug.print`, `unreachable`, `@panic`, `@cImport`, empty or `unreachable` `catch`, deep nesting, and oversized functions. |
-| [lua](lua) | 21 | Leftover `print`, `load`/`loadstring`/`dofile`, `goto`, `debug.*`, implicit top-level globals, deep nesting, and oversized functions. |
-| [proto](proto) | 18 | Legacy `proto2`, `[deprecated = true]` fields, `google.protobuf.Any`, missing `package`, and oversized messages. |
-| [gleam](gleam) | 21 | `todo`, `panic`, `echo`, `io.debug`/`io.println`, `let assert` in libraries, deep nesting, and oversized functions. |
+| [kotlin](kotlin) | 31 | Unsafe `!!` not-null assertions, empty catches, catching `Throwable`/`Error`, `println` in libraries, `@Suppress("ALL")`, `Thread.sleep` in tests, deep nesting, and oversized functions. |
+| [ocaml](ocaml) | 25 | `Obj.magic`, `failwith`/`invalid_arg` in libraries, `assert false`, `ignore`, leftover `print_endline`/`Printf.printf`, deep nesting, and oversized functions. |
+| [erlang](erlang) | 25 | `-compile(export_all)`, legacy `catch`, `list_to_atom`/`binary_to_atom` atom leaks, leftover `io:format`, `timer:sleep` in tests, deep nesting, and oversized functions. |
+| [elixir](elixir) | 28 | Leftover `IO.inspect`/`dbg`/`IEx.pry`, `String.to_atom`/`List.to_atom`, `Code.eval_string`, `Process.sleep` in tests, deep nesting, and oversized functions. |
+| [haskell](haskell) | 26 | `unsafePerformIO`/`unsafeCoerce`, `undefined`/`error` placeholders, partial list functions (`head`/`tail`/`fromJust`), `Debug.Trace`, `putStrLn` in libraries, `threadDelay` in tests, deep nesting, and oversized functions. |
+| [lean](lean) | 23 | Unfinished `sorry`, unverified `axiom`, `admit` tactic, soundness escape hatches (`unsafe`/`native_decide`/`implemented_by`), leftover `dbg_trace`, deep nesting, and oversized definitions. |
+| [zig](zig) | 26 | `std.debug.print`, `unreachable`, `@panic`, `@cImport`, empty or `unreachable` `catch`, deep nesting, and oversized functions. |
+| [lua](lua) | 25 | Leftover `print`, `load`/`loadstring`/`dofile`, `goto`, `debug.*`, implicit top-level globals, deep nesting, and oversized functions. |
+| [proto](proto) | 22 | Legacy `proto2`, `[deprecated = true]` fields, `google.protobuf.Any`, missing `package`, and oversized messages. |
+| [gleam](gleam) | 22 | `todo`, `panic`, `echo`, `io.debug`/`io.println`, `let assert` in libraries, deep nesting, and oversized functions. |
 | [julia](julia) | 20 | `eval`, `println`/`@show`, `global` state, empty `catch`, `sleep` in tests, deep nesting, and oversized functions. |
-| [nix](nix) | 21 | `with` scope pollution, `rec { ... }`, impure `<nixpkgs>` channel paths, `builtins.trace`, `abort`/`throw`, and deep nesting. |
-| [odin](odin) | 21 | `fmt.println`, `panic`/`unimplemented`, `transmute`, `using` scope pollution, `time.sleep` in tests, deep nesting, and oversized procedures. |
+| [nix](nix) | 26 | `with` scope pollution, `rec { ... }`, impure `<nixpkgs>` channel paths, `builtins.trace`, `abort`/`throw`, and deep nesting. |
+| [odin](odin) | 23 | `fmt.println`, `panic`/`unimplemented`, `transmute`, `using` scope pollution, `time.sleep` in tests, deep nesting, and oversized procedures. |
 | [datalog](datalog) | 17 | Empty rule bodies, negation-only unsafe rules, self-negating unstratifiable rules, and wide rules. |
 | [prolog](prolog) | 19 | Cuts (`!`), dynamic `assert`/`retract`, `write`/`writeln` debug output, `halt`, `fail`, and oversized clauses. |
 | [rescript](rescript) | 21 | `Obj.magic`, `%raw`, `Js.log`/`Console.log`, `assert(false)`, `Js.Exn.raiseError`, deep nesting, and oversized bindings. |
