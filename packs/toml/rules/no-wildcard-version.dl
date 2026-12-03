@@ -1,8 +1,17 @@
-% Wildcard "*" version constraint allows breaking upgrades silently.
-wildcard_ver(File, Line, Text) :-
-  toml:file(File),
-  toml:node(S, "string", Line, _, _),
-  toml:text(S, Text),
-  matchesRegex(Text, "^[\"\'][*][\"\']$").
-
-wildcard_ver(File, Line, Text)
+% A dependency names the versions it works with, not `*`.
+%
+% Any version at all means the next `cargo update` or `poetry lock` can bring in a major
+% release that breaks the build; crates.io refuses to publish a crate that asks for one.
+% Name a range (`"1.4"`). Only Cargo's and Poetry's dependency tables are read, and a
+% dependency on a local `path` is left alone: what it builds is what's on disk (RFD0025).
+local(Dep) :- toml_dependency_field(Dep, "path", _).
+any(V) :- toml:node(V, "string", _, _, _), toml:text(V, Text), matchesRegex(Text, "^[\"'][*][\"']$").
+found(File, Line) :-
+  toml_dependency(File, Dep, _, Spec, Line),
+  any(Spec).
+found(File, Line) :-
+  toml_dependency(File, Dep, _, _, Line),
+  toml_dependency_field(Dep, "version", V),
+  any(V),
+  !local(Dep).
+found(File, Line)

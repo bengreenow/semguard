@@ -4,3 +4,40 @@ toml_table_key(Tbl, Key, Line) :-
   toml:node(Tbl, "table", Line, _, _),
   toml:parent(K, Tbl, _, 0),
   toml:text(K, Key).
+
+% The last part of a table's name: `dependencies` in `[dependencies]`,
+% `[workspace.dependencies]` and `[target.'cfg(unix)'.dependencies]`.
+toml_table_last(Tbl, Name) :-
+  toml:node(Tbl, "table", _, _, _),
+  toml:parent(K, Tbl, _, 0),
+  toml:node(K, "bare_key", _, _, _),
+  toml:text(K, Name).
+toml_table_last(Tbl, Name) :-
+  toml:node(Tbl, "table", _, _, _),
+  toml:parent(D, Tbl, _, 0),
+  toml:node(D, "dotted_key", _, _, _),
+  toml:parent(K, D, _, 1),
+  toml:text(K, Name).
+% A pair, by its key (a bare one), and its value.
+toml_pair(Pair, Key, Value) :-
+  toml:node(Pair, "pair", _, _, _),
+  toml:parent(K, Pair, _, 0),
+  toml:node(K, "bare_key", _, _, _),
+  toml:text(K, Key),
+  toml:parent(Value, Pair, _, 2).
+% A dependency a manifest lists: Cargo's `[dependencies]`, `[dev-dependencies]`,
+% `[build-dependencies]` (for every target and the workspace), and Poetry's.
+toml_manifest(File) :- toml:file(File), matchesRegex(File, "(^|/)(Cargo|pyproject)[.]toml$").
+toml_dependency(File, Dep, Name, Spec, Line) :-
+  toml_manifest(File),
+  toml_table_last(Tbl, Section),
+  matchesRegex(Section, "^((dev|build)-)?dependencies$"),
+  toml:parent(Dep, Tbl, _, _),
+  toml:node(Dep, "pair", Line, _, _),
+  toml_pair(Dep, Name, Spec).
+% A dependency's field, in its inline table: `{ version = "1", git = "..." }`.
+toml_dependency_field(Dep, Field, Value) :-
+  toml_dependency(_, Dep, _, Spec, _),
+  toml:node(Spec, "inline_table", _, _, _),
+  toml:parent(P, Spec, _, _),
+  toml_pair(P, Field, Value).

@@ -1,4 +1,7 @@
 % Nested inline table `{ a = { b = 1 } }` hurts readability; use a `[table]` section.
+%
+% Off by default: it's a matter of layout, and some tools' own documentation writes it
+% (cargo-dist's `github-custom-job-permissions`).
 nested_inline(File, Line, "nested inline table") :-
   toml:file(File),
   toml:node(Inner, "inline_table", Line, _, _),

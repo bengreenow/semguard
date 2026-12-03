@@ -1,0 +1,19 @@
+[package]
+name = "shop"
+version = "0.1.0"
+
+[dependencies]
+serde = "*"
+regex = "1.10"
+local = { path = "../local", version = "*" }
+tokio = { version = "*", features = ["full"] }
+fork = { git = "https://github.com/example/fork" }
+patched = { git = "https://github.com/example/patched", branch = "main" }
+pinned = { git = "https://github.com/example/pinned", rev = "9f2c1e7" }
+tagged = { git = "https://github.com/example/tagged", tag = "v1.2.0" }
+
+[target.'cfg(unix)'.dependencies]
+nix = "*"
+
+[workspace.metadata.deny]
+skip = [{ name = "x", version = "*" }]

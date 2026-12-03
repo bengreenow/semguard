@@ -1,9 +1,11 @@
-summary = "TOML: duplicate tables, wildcard `*` versions, insecure `http://` URLs, nested inline tables, and comment hygiene."
+summary = "TOML: duplicate tables, Cargo and Poetry dependencies on any version (`*`), git dependencies without a `rev` or `tag`, insecure `http://` URLs, and comment hygiene."
 languages = [
     "toml",
 ]
 sources = [
     "https://toml.io/en/v1.0.0",
+    "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
     "comment-banner",
@@ -15,12 +17,13 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
-    "no-deep-inline-table",
-    "no-duplicate-table",
+    "git-dependency-without-rev",
     "no-http-url",
     "no-wildcard-version",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-deep-inline-table",
+    "unpinned-build-backend",
 ]

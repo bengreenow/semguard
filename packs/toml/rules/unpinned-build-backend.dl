@@ -1,0 +1,16 @@
+% A `pyproject.toml`'s `[build-system]` names the versions of what builds it.
+%
+% `requires = ["setuptools"]` builds with whatever release is newest that day, so a
+% release that drops a feature breaks the build of a commit that built yesterday. Off by
+% default: most backends keep working across releases (RFD0025).
+found(File, Line) :-
+  toml:file(File),
+  matchesRegex(File, "(^|/)pyproject[.]toml$"),
+  toml_table_last(Tbl, "build-system"),
+  toml:parent(P, Tbl, _, _),
+  toml_pair(P, "requires", A),
+  toml:parent(S, A, _, _),
+  toml:node(S, "string", Line, _, _),
+  toml:text(S, Text),
+  matchesRegex(Text, "^[\"'][A-Za-z0-9_.-]+(\[[A-Za-z0-9,_ -]*\])?[\"']$").
+found(File, Line)

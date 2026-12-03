@@ -1,4 +1,6 @@
 % Duplicate `[table]` header in the same TOML file.
+%
+% TOML forbids it, and parsers refuse the file, or keep one of the two: an error (RFD0025).
 dup_table(File, Line2, Key) :-
   toml:file(File),
   toml_table_key(T1, Key, Line1),

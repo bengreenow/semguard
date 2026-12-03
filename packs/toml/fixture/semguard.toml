@@ -1,3 +1,3 @@
 [rules]
 packs = ["toml"]
-warn = ["toml/comment-ai-vocabulary", "toml/comment-em-dash"]
+warn = ["toml/comment-ai-vocabulary", "toml/comment-em-dash", "toml/no-deep-inline-table", "toml/unpinned-build-backend"]

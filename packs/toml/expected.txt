@@ -11,9 +11,14 @@ toml/comment-restates-code comments.toml:25
 toml/comment-tracker-reference comments.toml:9
 toml/comment-vague-todo comments.toml:5
 toml/comment-vague-todo config.toml:2
+toml/git-dependency-without-rev Cargo.toml:10
+toml/git-dependency-without-rev Cargo.toml:11
 toml/no-deep-inline-table config.toml:13
 toml/no-duplicate-table config.toml:15
 toml/no-http-url config.toml:11
-toml/no-wildcard-version config.toml:12
+toml/no-wildcard-version Cargo.toml:16
+toml/no-wildcard-version Cargo.toml:6
+toml/no-wildcard-version Cargo.toml:9
 toml/universal-hardcoded-secret universal.toml:2
 toml/universal-invisible-unicode universal.toml:1
+toml/unpinned-build-backend pyproject.toml:2

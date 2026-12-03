@@ -43,7 +43,7 @@ off = ["swift/one-type-per-file"]
 | [sql-postgres](sql-postgres) | 8 | PostgreSQL migrations that lock or break a live table (indexes without `CONCURRENTLY`, `NOT NULL` columns without a default, foreign keys without `NOT VALID`, type changes, renames), and `timestamp`, `char(n)`, `money`. |
 | [sql-tsql](sql-tsql) | 2 | SQL Server: `NOLOCK` and `READ UNCOMMITTED`, and the deprecated `text`, `ntext` and `image`. |
 | [spock](spock) | 17 | Placeholder `_` holes, empty `model` blocks, trivially true invariants, deep nesting, and oversized actions/functions. |
-| [toml](toml) | 17 | Duplicate `[table]` headers, wildcard `"*"` versions, insecure `http://` URLs, and nested inline tables. |
+| [toml](toml) | 19 | Duplicate tables, Cargo and Poetry dependencies on any version (`*`), git dependencies without a `rev` or `tag`, `http://` URLs. |
 | [yaml](yaml) | 23 | GitHub workflows that run what a stranger wrote (`${{ }}` in `run:`, `pull_request_target` checkouts, `curl \| sh`), unpinned actions, `write-all` tokens, privileged Kubernetes containers, `:latest` tags, `http://` URLs, YAML 1.1 `yes`/`no` booleans, deep nesting. |
 | [json](json) | 8 | Duplicate keys, `package.json` dependencies on any version (`*`, `latest`), install scripts in published packages, TypeScript's `strict` turned off, `http://` URLs. |
 | [zsh](zsh) | 20 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, and oversized functions. |

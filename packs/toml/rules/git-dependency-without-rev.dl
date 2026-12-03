@@ -1,0 +1,12 @@
+% A dependency from git names the commit it builds: `rev = "..."` or a `tag`.
+%
+% Without one it follows the repository's default branch (or a `branch`), so the next
+% `cargo update`, and every build of a library whose users don't have its lockfile, gets
+% whatever was pushed last, reviewed or not (RFD0025).
+pinned(Dep) :- toml_dependency_field(Dep, "rev", _).
+pinned(Dep) :- toml_dependency_field(Dep, "tag", _).
+found(File, Line) :-
+  toml_dependency(File, Dep, _, _, Line),
+  toml_dependency_field(Dep, "git", _),
+  !pinned(Dep).
+found(File, Line)
