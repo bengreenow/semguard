@@ -5,10 +5,12 @@ json_anc(X, X) :- json_obj(X).
 json_anc(X, P) :- json_anc(X, M), json:parent(M, P, _, _).
 json_depth(X, count(A)) :- json_anc(X, A), json_obj(A).
 
+% A pair's key, when it's a name written without escapes: `"scripts"`.
 json_pair_key(Obj, Pair, Key, Line) :-
   json:node(Pair, "pair", Line, _, _),
   json:parent(Pair, Obj, _, _),
   json:parent(Str, Pair, "key", _),
+  json:node(Str, "string", _, _, 1),
   json:parent(C, Str, _, _),
   json:node(C, "string_content", _, _, _),
   json:text(C, Key).

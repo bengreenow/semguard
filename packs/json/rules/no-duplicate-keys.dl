@@ -1,12 +1,15 @@
 % Duplicate key inside the same JSON object silently drops the earlier value.
 %
 % Every parser keeps one of the two, most of them the last, so the earlier value is
-% never read: an error (RFD0025).
-dup_key(File, Line2, Key) :-
-  json:file(File),
-  json_pair_key(Obj, P1, Key, Line1),
-  json_pair_key(Obj, P2, Key, Line2),
-  P1 != P2,
-  Line2 > Line1.
+% never read: an error (RFD0025). It's Biome's `noDuplicateObjectKeys`. Keys are compared as
+% written, escapes and all: `"foo\"bar"` and `"foo\\bar"` are two keys, and so are `"a"` and
+% `"\u0061"`, which a parser reads as one.
+key(Obj, Pair, Shape, Line) :-
+  json:node(Pair, "pair", Line, _, _),
+  json:parent(Pair, Obj, _, _),
+  json:parent(K, Pair, "key", _),
+  json:shape(K, Shape).
+twice(Line) :- key(Obj, P1, S, _), key(Obj, P2, S, Line), P1 < P2.
 
-dup_key(File, Line, Key)
+found(File, Line) :- json:file(File), twice(Line).
+found(File, Line)

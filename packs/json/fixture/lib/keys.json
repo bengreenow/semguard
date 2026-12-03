@@ -1,0 +1,13 @@
+{
+  "patternProperties": {
+    "^rfc\\d+$": { "type": "string" },
+    "^iso\\d+$": { "type": "string" }
+  },
+  "properties": {
+    "foo\"bar": 1,
+    "foo\\bar": 2,
+    "foo\tbar": 3
+  },
+  "inline": { "retries": 1, "timeout": 5, "retries": 2 },
+  "nested": { "inline": { "retries": 1 } }
+}
