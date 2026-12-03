@@ -1,0 +1,323 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T11:13:08.453851+00:00",
+  "semguardVersion": "semguard 0.1.0",
+  "semguardCommit": "637563dcefc372389b4c29caee494417681d890e",
+  "runs": 7,
+  "protocol": "warm-single-edit-interleaved",
+  "machine": {
+    "host": "Mac.localdomain",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472,
+    "loadAvg": [
+      10.34228515625,
+      8.984375,
+      8.1484375
+    ]
+  },
+  "results": [
+    {
+      "id": "rescript",
+      "language": "ReScript",
+      "pack": "rescript",
+      "repo": "rescript-lang/rescript-core",
+      "rev": "241012986a2e63dcdd4aa8d2013113fdf28af906",
+      "scope": "src",
+      "files": 80,
+      "loc": 15480,
+      "semguard": {
+        "coldMs": 38.18,
+        "warmSamplesMs": [
+          20.29,
+          6.4,
+          19.52,
+          6.67,
+          18.42,
+          6.79,
+          18.99
+        ],
+        "warmMedianMs": 18.42,
+        "warmP95Ms": 20.29,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "rescript",
+        "version": "11.1.4",
+        "command": "/Users/leostera/.cache/semguard-last8/repos/rescript-core/node_modules/.bin/rescript build",
+        "coldMs": 132.54,
+        "warmSamplesMs": [
+          123.74,
+          126.8,
+          125.85,
+          127.32,
+          123.63,
+          124.78,
+          124.15
+        ],
+        "warmMedianMs": 124.78,
+        "warmP95Ms": 127.32,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 6.77
+    },
+    {
+      "id": "pony",
+      "language": "Pony",
+      "pack": "pony",
+      "repo": "ponylang/ponyc",
+      "rev": "c9a031c201d2cf17eb1266cddfe2c3febfac1a49",
+      "scope": "packages/collections",
+      "files": 24,
+      "loc": 8434,
+      "semguard": {
+        "coldMs": 27.13,
+        "warmSamplesMs": [
+          13.35,
+          6.42,
+          12.94,
+          6.71,
+          13.32,
+          6.88,
+          12.48
+        ],
+        "warmMedianMs": 12.48,
+        "warmP95Ms": 13.35,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "ponyc",
+        "version": "0.78.2-c7a0a0462 [release]",
+        "command": "ponyc --pass=expr .",
+        "coldMs": 2935.38,
+        "warmSamplesMs": [
+          2916.97,
+          2925.56,
+          2939.83,
+          2931.38,
+          2928.42,
+          2929.32,
+          2928.4
+        ],
+        "warmMedianMs": 2928.42,
+        "warmP95Ms": 2939.83,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 234.65
+    },
+    {
+      "id": "lean",
+      "language": "Lean",
+      "pack": "lean",
+      "repo": "leanprover/lean4",
+      "rev": "v4.36.0",
+      "scope": ".",
+      "files": 33,
+      "loc": 8803,
+      "semguard": {
+        "coldMs": 64.76,
+        "warmSamplesMs": [
+          43.09,
+          6.38,
+          44.52,
+          6.19,
+          44.81,
+          6.45,
+          44.34
+        ],
+        "warmMedianMs": 43.09,
+        "warmP95Ms": 44.81,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "lean",
+        "version": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+        "command": "bash -c find . -maxdepth 1 -name \"*.lean\" -print0 | xargs -0 -n 1 -P 8 \"/Users/leostera/.cache/semguard-last8/lean4/bin/lean\"",
+        "coldMs": 1312.65,
+        "warmSamplesMs": [
+          1286.94,
+          1297.54,
+          1302.3,
+          1277.37,
+          1337.43,
+          1293.69,
+          1277.22
+        ],
+        "warmMedianMs": 1293.69,
+        "warmP95Ms": 1337.43,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 30.02
+    },
+    {
+      "id": "asm",
+      "language": "Assembly",
+      "pack": "asm",
+      "repo": "videolan/dav1d",
+      "rev": "55ebf6342c95b8a27cdcea89aec315a153e3688e",
+      "scope": "src/arm/64",
+      "files": 23,
+      "loc": 41448,
+      "semguard": {
+        "coldMs": 187.92,
+        "warmSamplesMs": [
+          20.45,
+          7.04,
+          19,
+          7.05,
+          19.06,
+          7.03,
+          19.1
+        ],
+        "warmMedianMs": 19,
+        "warmP95Ms": 20.45,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "clang -x asm",
+        "version": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+        "command": "bash -c find . -maxdepth 1 -name \"*.S\" -print0 | xargs -0 -n 1 -P 8 /usr/bin/clang -fsyntax-only -x assembler-with-cpp -I.. -I../.. -I../../..",
+        "coldMs": 142.61,
+        "warmSamplesMs": [
+          103.8,
+          106.67,
+          105.43,
+          111.15,
+          103.82,
+          108.65,
+          98.87
+        ],
+        "warmMedianMs": 105.43,
+        "warmP95Ms": 111.15,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 5.55
+    },
+    {
+      "id": "datalog",
+      "language": "Datalog",
+      "pack": "datalog",
+      "repo": "souffle-lang/souffle",
+      "rev": "2adf8c07210fe54f235e6e2d343c49b9d131463d",
+      "scope": "tests/example",
+      "files": 121,
+      "loc": 10244,
+      "semguard": {
+        "coldMs": 66.63,
+        "warmSamplesMs": [
+          15.9,
+          7.97,
+          16.32,
+          6.4,
+          15.37,
+          7.02,
+          15.84
+        ],
+        "warmMedianMs": 15.37,
+        "warmP95Ms": 16.32,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "souffle",
+        "version": "Version: 2.5",
+        "command": "bash -c find . -name \"*.dl\" -print0 | xargs -0 -n 1 -P 8 souffle --show=parse-errors",
+        "coldMs": 259.09,
+        "warmSamplesMs": [
+          231.16,
+          239.88,
+          232.6,
+          234.74,
+          235,
+          228.51,
+          232.03
+        ],
+        "warmMedianMs": 232.6,
+        "warmP95Ms": 239.88,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 15.13
+    }
+  ]
+}
