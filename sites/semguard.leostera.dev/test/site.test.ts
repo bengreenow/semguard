@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { handle } from '../src/worker.ts';
+import { parseGitProxyTarget } from '../src/git-proxy.ts';
+import { detectFileLang, parseRepoInput } from '../src/client/repo.ts';
 import { paint, SESSIONS } from '../src/sessions.ts';
 import { BENCHMARK } from '../src/benchmark.ts';
 import { readdirSync } from 'node:fs';
@@ -132,6 +134,9 @@ test('the /try playground route serves WASM-enabled CSP and covers all 50 langua
   expect(html).toContain('id="cm-host"');
   expect(html).toContain('<ui-segmented-control');
   expect(html).toContain('<ui-command');
+  expect(html).toContain('id="repo-dialog"');
+  expect(html).toContain('id="repo-form"');
+  expect(html).toContain('id="repo-banner"');
   expect(html).not.toContain('wasm ready');
   expect(html).not.toContain('100% client-side');
 
@@ -144,4 +149,70 @@ test('the /try playground route serves WASM-enabled CSP and covers all 50 langua
     const bundle = BUNDLE_FOR_LANG[lang.id as keyof typeof BUNDLE_FOR_LANG];
     expect(wasmFiles.has(`${bundle}.wasm.gz`)).toBe(true);
   }
+});
+
+test('the git smart-HTTP proxy strictly allows only read-only upload-pack on public hosts', () => {
+  const okRefs = parseGitProxyTarget(
+    new Request('https://semguard.leostera.dev/api/git/github.com/leostera/semguard.git/info/refs?service=git-upload-pack'),
+  );
+  expect(okRefs.ok).toBe(true);
+  if (okRefs.ok) {
+    expect(okRefs.target.upstreamUrl).toBe(
+      'https://github.com/leostera/semguard.git/info/refs?service=git-upload-pack',
+    );
+  }
+
+  const okPack = parseGitProxyTarget(
+    new Request('https://semguard.leostera.dev/api/git/gitlab.com/acme/app.git/git-upload-pack', { method: 'POST' }),
+  );
+  expect(okPack.ok).toBe(true);
+
+  // Blocks writes (git-receive-pack), SSRF hosts, traversal, and credential smuggling.
+  const pushRefs = parseGitProxyTarget(
+    new Request('https://semguard.leostera.dev/api/git/github.com/leostera/semguard.git/info/refs?service=git-receive-pack'),
+  );
+  expect(pushRefs.ok).toBe(false);
+
+  const pushPack = parseGitProxyTarget(
+    new Request('https://semguard.leostera.dev/api/git/github.com/leostera/semguard.git/git-receive-pack', {
+      method: 'POST',
+    }),
+  );
+  expect(pushPack.ok).toBe(false);
+
+  const ssrf = parseGitProxyTarget(
+    new Request('https://semguard.leostera.dev/api/git/169.254.169.254/latest/meta-data/info/refs?service=git-upload-pack'),
+  );
+  expect(ssrf.ok).toBe(false);
+
+  const cred = parseGitProxyTarget(
+    new Request('https://semguard.leostera.dev/api/git/github.com/tok@evil/repo.git/info/refs?service=git-upload-pack'),
+  );
+  expect(cred.ok).toBe(false);
+});
+
+test('repo URL parser and language detector handle shorthand, subpaths, and multi-host URLs', () => {
+  expect(parseRepoInput('leostera/semguard')).toMatchObject({
+    host: 'github.com',
+    repoPath: 'leostera/semguard',
+    ref: null,
+    subpath: '',
+  });
+  expect(parseRepoInput('https://github.com/leostera/semguard/tree/main/crates/semguard-check')).toMatchObject({
+    host: 'github.com',
+    repoPath: 'leostera/semguard',
+    ref: 'main',
+    subpath: 'crates/semguard-check',
+  });
+  expect(parseRepoInput('https://gitlab.com/acme/svc/-/tree/dev/src')).toMatchObject({
+    host: 'gitlab.com',
+    repoPath: 'acme/svc',
+    ref: 'dev',
+    subpath: 'src',
+  });
+  expect(parseRepoInput('https://evil.internal/foo/bar')).toBeNull();
+  expect(detectFileLang('Makefile')).toBe('make');
+  expect(detectFileLang('src/main.rs')).toBe('rust');
+  expect(detectFileLang('boot.S')).toBe('asm');
+  expect(detectFileLang('kernel.wat')).toBe('wasm');
 });

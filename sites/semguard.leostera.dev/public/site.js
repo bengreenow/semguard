@@ -88,14 +88,16 @@ if (lightbox) {
   });
 }
 
-// Testimonials marquee: gentle auto-drift that pauses immediately on drag/swipe/hover/wheel.
-const marquee = document.querySelector('.marquee');
-const firstGroup = marquee?.querySelector('.marquee-group');
-if (marquee && firstGroup) {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SPEED = 32; // px per second
+// Marquees (4-row language wall + testimonials): gentle auto-drift that pauses on hover/drag/swipe.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const marquee of document.querySelectorAll('[data-marquee]')) {
+  const firstGroup = marquee.querySelector('.marquee-group');
+  if (!firstGroup) continue;
+  const speed = Number(marquee.dataset.speed) || 28;
+  const dir = Number(marquee.dataset.dir) === -1 ? -1 : 1;
   let auto = !reducedMotion;
   let hovered = false;
+  let pointerDown = false;
   let dragging = false;
   let startX = 0;
   let startScroll = 0;
@@ -110,7 +112,15 @@ if (marquee && firstGroup) {
     const half = halfWidth();
     if (half <= 0) return;
     if (marquee.scrollLeft >= half) marquee.scrollLeft -= half;
-    else if (marquee.scrollLeft < 0) marquee.scrollLeft += half;
+    else if (marquee.scrollLeft <= 0) marquee.scrollLeft += half;
+  }
+
+  // Start reverse-direction marquees mid-track so scrolling left never hits 0 on frame 1.
+  if (dir < 0) {
+    requestAnimationFrame(() => {
+      const half = halfWidth();
+      if (half > 0) marquee.scrollLeft = Math.floor(half * 0.5);
+    });
   }
 
   function stopAuto() {
@@ -119,7 +129,6 @@ if (marquee && firstGroup) {
     if (half > 0 && marquee.scrollLeft <= 2) marquee.scrollLeft += half;
   }
 
-  // Touch swipe on mobile: immediately stop auto-drift and let native touch scroll follow the finger.
   marquee.addEventListener('touchstart', stopAuto, { passive: true });
   marquee.addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaX) > 2) stopAuto();
@@ -128,22 +137,29 @@ if (marquee && firstGroup) {
   marquee.addEventListener('mouseleave', () => { hovered = false; });
   marquee.addEventListener('focusin', stopAuto);
 
-  // Mouse click-and-drag on desktop.
   marquee.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') return;
-    stopAuto();
-    dragging = true;
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    pointerDown = true;
+    dragging = false;
     startX = e.clientX;
     startScroll = marquee.scrollLeft;
-    marquee.classList.add('dragging');
-    marquee.setPointerCapture(e.pointerId);
   });
   marquee.addEventListener('pointermove', (e) => {
+    if (!pointerDown) return;
+    const dx = e.clientX - startX;
+    if (!dragging && Math.abs(dx) > 5) {
+      stopAuto();
+      dragging = true;
+      marquee.classList.add('dragging');
+      marquee.setPointerCapture(e.pointerId);
+    }
     if (!dragging) return;
-    marquee.scrollLeft = startScroll - (e.clientX - startX);
+    marquee.scrollLeft = startScroll - dx;
     wrap();
   });
   function endDrag(e) {
+    if (!pointerDown) return;
+    pointerDown = false;
     if (!dragging) return;
     dragging = false;
     marquee.classList.remove('dragging');
@@ -158,11 +174,11 @@ if (marquee && firstGroup) {
   function tick(now) {
     if (last && auto && !hovered && !dragging) {
       const dt = Math.min(0.05, (now - last) / 1000);
-      carry += SPEED * dt;
+      carry += speed * dt;
       if (carry >= 1) {
         const px = Math.floor(carry);
         carry -= px;
-        marquee.scrollLeft += px;
+        marquee.scrollLeft += px * dir;
         wrap();
       }
     }

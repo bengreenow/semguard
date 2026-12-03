@@ -46,6 +46,39 @@ export function playground(): string {
         <select id="example-select" aria-label="Example"></select>
       </div>
 
+      <ui-dialog id="repo-dialog">
+        <ui-dialog-trigger>
+          <button id="repo-trigger" type="button" class="repo-trigger" aria-label="Check a Git repository">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.27c-2.1.46-2.54-1.01-2.54-1.01-.34-.87-.84-1.1-.84-1.1-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.68 1.16 1.78.83 2.21.63.07-.49.26-.83.48-1.02-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.09.78a7.2 7.2 0 0 1 3.8 0c1.45-.98 2.09-.78 2.09-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.46 3.72.27.24.52.7.52 1.42v2.1c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/>
+            </svg>
+            <span>Check repo…</span>
+          </button>
+        </ui-dialog-trigger>
+        <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+        <ui-dialog-content hidden class="repo-modal">
+          <ui-dialog-title class="repo-modal-title">Check a public Git repository</ui-dialog-title>
+          <p class="repo-modal-desc">Paste a GitHub, GitLab, or Codeberg URL (or <code>owner/repo</code>). Source files are fetched in your browser via Git smart-HTTP and checked locally with WASM.</p>
+          <form id="repo-form" class="repo-form">
+            <input id="repo-input" type="text" name="repo" placeholder="github.com/owner/repo or owner/repo" autocomplete="off" spellcheck="false" required />
+            <button id="repo-submit" type="submit" class="btn btn-accent">Check</button>
+          </form>
+          <div class="repo-samples">
+            <span class="repo-samples-label">Try:</span>
+            <button type="button" class="sample-chip" data-sample-repo="pallets/flask">pallets/flask</button>
+            <button type="button" class="sample-chip" data-sample-repo="gin-gonic/gin">gin-gonic/gin</button>
+            <button type="button" class="sample-chip" data-sample-repo="BurntSushi/ripgrep">BurntSushi/ripgrep</button>
+            <button type="button" class="sample-chip" data-sample-repo="https://github.com/leostera/semguard/tree/main/crates/semguard-check">leostera/semguard</button>
+          </div>
+          <p id="repo-form-err" class="repo-form-err" hidden></p>
+        </ui-dialog-content>
+      </ui-dialog>
+
+      <div id="repo-pill" class="repo-pill" hidden>
+        <a id="repo-pill-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+        <button id="repo-pill-close" type="button" title="Back to examples" aria-label="Close repository">×</button>
+      </div>
+
       <ui-dialog id="cmd-dialog">
         <ui-dialog-trigger shortcut="mod+k">
           <button type="button" class="cmd-trigger" aria-label="Jump to language, example, or action">
@@ -114,6 +147,7 @@ export function playground(): string {
           <ui-segmented-control-item value="rules">Rules</ui-segmented-control-item>
         </ui-segmented-control>
       </div>
+      <div id="repo-banner" class="repo-banner" hidden></div>
       <div id="results" class="results-list" aria-live="polite"></div>
     </ui-resizable-panel>
   </ui-resizable>

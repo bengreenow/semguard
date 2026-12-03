@@ -16,6 +16,14 @@ import {
 } from '../../public/playground-examples.js';
 import { CodeEditor } from './editor.ts';
 import { highlightSnippet } from './highlight.ts';
+import {
+  detectFileLang,
+  fetchRepoWithPly,
+  parseRepoInput,
+  synthesizeConfig,
+  type FetchedRepo,
+  type RepoProgress,
+} from './repo.ts';
 
 interface Violation {
   rule: string;
@@ -85,6 +93,14 @@ const resetBtn = byId<HTMLButtonElement>('reset-btn');
 const cmdDialog = byId<HTMLElement & { open: boolean }>('cmd-dialog');
 const cmdRoot = byId<HTMLElement>('cmd-root');
 const cmdList = byId<HTMLElement>('cmd-list');
+const repoDialog = byId<HTMLElement & { open: boolean }>('repo-dialog');
+const repoForm = byId<HTMLFormElement>('repo-form');
+const repoInput = byId<HTMLInputElement>('repo-input');
+const repoFormErr = byId<HTMLParagraphElement>('repo-form-err');
+const repoPill = byId<HTMLDivElement>('repo-pill');
+const repoPillLink = byId<HTMLAnchorElement>('repo-pill-link');
+const repoPillClose = byId<HTMLButtonElement>('repo-pill-close');
+const repoBanner = byId<HTMLDivElement>('repo-banner');
 const toastRegion = byId<HTMLElement & { toaster: unknown }>('toast-region');
 
 const toast = createToaster();
@@ -101,10 +117,13 @@ const state = {
   filter: 'all' as 'all' | 'error' | 'warning' | 'rules',
   lastResult: null as CheckResult | null,
   savedTreeWidth: 18,
+  repo: null as FetchedRepo | null,
+  repoOriginalFiles: null as Record<string, string> | null,
 };
 
 let checkTimer: ReturnType<typeof setTimeout> | null = null;
 let checkSeq = 0;
+let repoAbort: AbortController | null = null;
 
 const editor = new CodeEditor(
   cmHost,
@@ -127,8 +146,7 @@ function escapeText(s: string): string {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-async function getBundle(langId: string): Promise<SemguardInstance> {
-  const bundle = BUNDLE_FOR_LANG[langId] ?? 'core';
+async function getBundleByName(bundle: string): Promise<SemguardInstance> {
   if (!bundlePromises.has(bundle)) {
     loadBar.dataset.loading = 'true';
     const promise = (async () => {
@@ -150,6 +168,8 @@ async function getBundle(langId: string): Promise<SemguardInstance> {
     delete loadBar.dataset.loading;
   }
 }
+
+
 
 function populateSelectors() {
   const groups = new Map<string, PlaygroundLanguage[]>();
@@ -176,11 +196,12 @@ function populateCommandPalette() {
   const parts: string[] = [];
 
   parts.push(`<ui-command-group><ui-command-group-label>Actions</ui-command-group-label>
+    <ui-command-item value="action:open-repo"><span>Check a GitHub repository…</span></ui-command-item>
     <ui-command-item value="action:share"><span>Copy shareable link</span></ui-command-item>
     <ui-command-item value="action:toggle-tree"><span>Toggle file tree</span></ui-command-item>
     <ui-command-item value="action:new-rule"><span>New custom Datalog rule (.dl)</span></ui-command-item>
     <ui-command-item value="action:new-file"><span>New project file</span></ui-command-item>
-    <ui-command-item value="action:reset"><span>Reset current example</span></ui-command-item>
+    <ui-command-item value="action:reset"><span>Reset current workspace</span></ui-command-item>
   </ui-command-group>`);
 
   const groups = new Map<string, PlaygroundLanguage[]>();
@@ -217,7 +238,21 @@ function populateExamples(lang: PlaygroundLanguage) {
   }
 }
 
+function clearRepoMode() {
+  if (repoAbort) {
+    repoAbort.abort();
+    repoAbort = null;
+  }
+  state.repo = null;
+  state.repoOriginalFiles = null;
+  repoPill.hidden = true;
+  repoBanner.hidden = true;
+  repoBanner.innerHTML = '';
+  exampleSelect.parentElement!.hidden = false;
+}
+
 function loadExample(langId: string, exampleId: string | null) {
+  clearRepoMode();
   const lang = getLang(langId);
   const ex = getExample(lang, exampleId);
   state.langId = lang.id;
@@ -237,7 +272,8 @@ function loadExample(langId: string, exampleId: string | null) {
 }
 
 function openActiveFile() {
-  editor.openFile(state.activeFile, state.files[state.activeFile] ?? '', state.langId);
+  const fileLang = state.repo ? (detectFileLang(state.activeFile) ?? state.langId) : state.langId;
+  editor.openFile(state.activeFile, state.files[state.activeFile] ?? '', fileLang);
   if (state.lastResult) {
     editor.setViolations(state.lastResult.violations, state.activeFile);
   }
@@ -532,7 +568,11 @@ function renderResults() {
 
   const errors = res.violations.filter((v) => v.severity === 'error');
   const warnings = res.violations.filter((v) => v.severity === 'warning');
-  const packRulesCount = packCatalog.get(state.langId)?.rules.length ?? res.rules_count;
+  const activePacks = state.repo
+    ? [...new Set(['structure', ...state.repo.detectedLanguages])]
+    : [state.langId];
+  const packRulesCount =
+    activePacks.reduce((acc, p) => acc + (packCatalog.get(p)?.rules.length ?? 0), 0) || res.rules_count;
 
   updateSegmentCounts(res.violations.length, errors.length, warnings.length, packRulesCount);
 
@@ -650,19 +690,250 @@ function renderResults() {
 }
 
 function renderPackRules() {
-  const pack = packCatalog.get(state.langId);
-  if (!pack) return;
-  for (const r of pack.rules) {
-    const item = document.createElement('div');
-    item.className = 'pack-rule-item';
-    const header = `${pack.name}/${r.name}`;
-    const coll = makeCollapsibleSource(header, r.source, undefined, r.name);
-    const sev = document.createElement('span');
-    sev.className = `rsev rsev-${r.severity === 'error' ? 'error' : 'warning'}`;
-    sev.textContent = r.severity === 'error' ? 'err' : 'warn';
-    coll.querySelector('button')?.appendChild(sev);
-    item.appendChild(coll);
-    resultsEl.appendChild(item);
+  const packNames = state.repo
+    ? [...new Set(['structure', ...state.repo.detectedLanguages])]
+    : [state.langId];
+  for (const name of packNames) {
+    const pack = packCatalog.get(name);
+    if (!pack) continue;
+    for (const r of pack.rules) {
+      const item = document.createElement('div');
+      item.className = 'pack-rule-item';
+      const header = `${pack.name}/${r.name}`;
+      const coll = makeCollapsibleSource(header, r.source, undefined, r.name);
+      const sev = document.createElement('span');
+      sev.className = `rsev rsev-${r.severity === 'error' ? 'error' : 'warning'}`;
+      sev.textContent = r.severity === 'error' ? 'err' : 'warn';
+      coll.querySelector('button')?.appendChild(sev);
+      item.appendChild(coll);
+      resultsEl.appendChild(item);
+    }
+  }
+}
+
+function bundlesForCurrentWorkspace(): string[] {
+  if (!state.repo) {
+    return [BUNDLE_FOR_LANG[state.langId] ?? 'core'];
+  }
+  const seen: string[] = [];
+  for (const lang of state.repo.detectedLanguages) {
+    const b = BUNDLE_FOR_LANG[lang] ?? 'core';
+    if (!seen.includes(b)) seen.push(b);
+    if (seen.length >= 3) break;
+  }
+  return seen.length > 0 ? seen : ['core'];
+}
+
+function filesForBundle(bundle: string, includeStructure: boolean): Record<string, string> {
+  if (!state.repo) return state.files;
+  const bundleLangs = state.repo.detectedLanguages.filter(
+    (lang) => (BUNDLE_FOR_LANG[lang] ?? 'core') === bundle,
+  );
+  // If the repo supplied its own semguard.toml and only uses one bundle, keep it verbatim.
+  if (state.repo.hasOwnConfig && bundlesForCurrentWorkspace().length === 1) {
+    return state.files;
+  }
+  const packs = bundleLangs;
+  return {
+    ...state.files,
+    'semguard.toml': synthesizeConfig(packs, includeStructure),
+  };
+}
+
+function checkAcrossBundles(bundles: string[], instances: SemguardInstance[]): CheckResult {
+  const results = bundles.map((bundle, idx) =>
+    instances[idx]!.check(filesForBundle(bundle, idx === 0)),
+  );
+  return mergeCheckResults(results);
+}
+
+function mergeCheckResults(results: CheckResult[]): CheckResult {
+  if (results.length === 1) return results[0]!;
+  const failed = results.find((r) => !r.ok);
+  if (failed && results.every((r) => !r.ok)) return failed;
+  const okResults = results.filter((r) => r.ok);
+  const seen = new Set<string>();
+  const violations: Violation[] = [];
+  for (const r of okResults) {
+    for (const v of r.violations) {
+      const key = `${v.rule}\0${v.file}\0${v.line}\0${v.summary}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        violations.push(v);
+      }
+    }
+  }
+  return {
+    ok: true,
+    elapsed_ms: okResults.reduce((s, r) => s + r.elapsed_ms, 0),
+    rules_count: Math.max(...okResults.map((r) => r.rules_count), 0),
+    symbols: okResults.reduce((s, r) => s + r.symbols, 0),
+    facts: okResults.reduce((s, r) => s + r.facts, 0),
+    violations,
+  };
+}
+
+function renderRepoProgress(p: RepoProgress) {
+  verdictEl.innerHTML = `<span class="vbadge">loading</span>`;
+  statsEl.textContent = '';
+  resultsEl.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'repo-progress';
+  box.innerHTML = `<strong>${escapeText(p.message)}</strong>${p.detail ? `<p>${escapeText(p.detail)}</p>` : ''}`;
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'mini-btn';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.addEventListener('click', () => {
+    if (repoAbort) repoAbort.abort();
+  });
+  box.appendChild(cancelBtn);
+  resultsEl.appendChild(box);
+}
+
+function renderRepoBanner(repo: FetchedRepo) {
+  const shortSha = repo.commit.slice(0, 7);
+  repoPillLink.href = repo.spec.webUrl;
+  repoPillLink.textContent = `${repo.spec.displayName} @ ${shortSha}`;
+  repoPill.hidden = false;
+
+  const langChips = repo.detectedLanguages
+    .slice(0, 6)
+    .map(
+      (id) =>
+        `<span class="rlang"><img src="/langs/${escapeText(id)}.svg" width="12" height="12" alt="">${escapeText(id)}</span>`,
+    )
+    .join('');
+
+  const capNote =
+    repo.skippedByCap > 0
+      ? ` <span class="rnote">(${repo.fetchedFiles} of ${repo.totalSourceEntries} source files)</span>`
+      : ` <span class="rnote">(${repo.fetchedFiles} files · ${repo.fetchMs}ms fetch)</span>`;
+
+  repoBanner.innerHTML = `
+    <div class="rbanner-top">
+      <div class="rbanner-meta">
+        <a class="rbanner-name" href="${escapeText(repo.spec.webUrl)}" target="_blank" rel="noopener noreferrer">${escapeText(repo.spec.displayName)}</a>
+        <span class="rsha">${escapeText(shortSha)}</span>${capNote}
+      </div>
+      <button id="copy-local-cmd" type="button" class="mini-btn" title="Copy CLI command">npx semguard check</button>
+    </div>
+    ${langChips ? `<div class="rbanner-langs">${langChips}${repo.hasOwnConfig ? '<span class="rnote">using repo semguard.toml</span>' : ''}</div>` : ''}
+  `;
+  repoBanner.hidden = false;
+
+  const copyBtn = repoBanner.querySelector<HTMLButtonElement>('#copy-local-cmd');
+  copyBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('npx semguard check');
+      toast('Copied CLI command', { description: 'Run npx semguard check in your local checkout.' });
+    } catch {
+      toast('Run locally', { description: 'npx semguard check' });
+    }
+  });
+}
+
+async function loadRepository(rawInput: string, updateUrl = true) {
+  const spec = parseRepoInput(rawInput);
+  if (!spec) {
+    repoFormErr.textContent = 'Enter a GitHub, GitLab, or Codeberg URL, or owner/repo.';
+    repoFormErr.hidden = false;
+    return;
+  }
+  repoFormErr.hidden = true;
+  repoDialog.open = false;
+
+  if (repoAbort) repoAbort.abort();
+  const controller = new AbortController();
+  repoAbort = controller;
+  loadBar.dataset.loading = 'true';
+
+  try {
+    const repo = await fetchRepoWithPly(spec, location.origin, renderRepoProgress, controller.signal);
+    if (controller.signal.aborted) return;
+
+    state.repo = repo;
+    state.repoOriginalFiles = { ...repo.files };
+    state.files = { ...repo.files };
+    const primaryLang = repo.detectedLanguages[0] ?? 'rust';
+    state.langId = primaryLang;
+
+    const langObj = getLang(primaryLang);
+    langSelect.value = langObj.id;
+    langIcon.src = `/langs/${langObj.id}.svg`;
+    langIcon.alt = langObj.name;
+    populateExamples(langObj);
+    exampleSelect.parentElement!.hidden = true;
+
+    const fileKeys = Object.keys(state.files);
+    state.activeFile =
+      fileKeys.find((f) => f !== 'semguard.toml' && detectFileLang(f) === primaryLang) ??
+      fileKeys[0] ??
+      'semguard.toml';
+
+    if (updateUrl) {
+      history.replaceState(null, '', `/try?repo=${encodeURIComponent(spec.queryValue)}`);
+    }
+
+    renderRepoBanner(repo);
+    openActiveFile();
+    renderFileTree();
+
+    const bundles = bundlesForCurrentWorkspace();
+    renderRepoProgress({
+      stage: 'wasm',
+      message: `Loading semguard WASM (${bundles.join(', ')})…`,
+      detail: `Checking ${repo.fetchedFiles} files`,
+    });
+
+    const seq = ++checkSeq;
+    const instances = await Promise.all(bundles.map((b) => getBundleByName(b)));
+    if (controller.signal.aborted || seq !== checkSeq) return;
+
+    renderRepoProgress({
+      stage: 'check',
+      message: `Checking ${repo.fetchedFiles} files…`,
+      detail: repo.detectedLanguages.join(', ') || 'structure',
+    });
+
+    // Yield one frame so the progress state paints before synchronous WASM execution.
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    if (controller.signal.aborted || seq !== checkSeq) return;
+
+    const merged = checkAcrossBundles(bundles, instances);
+    state.lastResult = merged;
+
+    // Jump straight to the first file with a violation so the user sees live squiggles immediately.
+    const firstViolation = merged.violations.find((v) => v.file && v.file in state.files);
+    if (firstViolation && firstViolation.file !== state.activeFile) {
+      state.activeFile = firstViolation.file;
+      openActiveFile();
+      editor.jumpToLine(firstViolation.line || 1);
+    } else {
+      editor.setViolations(merged.violations, state.activeFile);
+      renderEditorHeader();
+    }
+    renderFileTree();
+    renderResults();
+  } catch (err) {
+    if (controller.signal.aborted) {
+      renderResults();
+      return;
+    }
+    state.lastResult = {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      elapsed_ms: 0,
+      rules_count: 0,
+      symbols: 0,
+      facts: 0,
+      violations: [],
+    };
+    renderResults();
+    toast('Repository load failed', { description: state.lastResult.error });
+  } finally {
+    if (repoAbort === controller) repoAbort = null;
+    delete loadBar.dataset.loading;
   }
 }
 
@@ -674,9 +945,10 @@ function scheduleCheck(delayMs = 45) {
 async function runCheck() {
   const seq = ++checkSeq;
   try {
-    const sg = await getBundle(state.langId);
+    const bundles = bundlesForCurrentWorkspace();
+    const instances = await Promise.all(bundles.map((b) => getBundleByName(b)));
     if (seq !== checkSeq) return;
-    const res = sg.check(state.files);
+    const res = checkAcrossBundles(bundles, instances);
     if (seq !== checkSeq) return;
     state.lastResult = res;
     editor.setViolations(res.violations, state.activeFile);
@@ -699,6 +971,17 @@ async function runCheck() {
 }
 
 async function copyShareLink() {
+  if (state.repo) {
+    const url = `${location.origin}/try?repo=${encodeURIComponent(state.repo.spec.queryValue)}`;
+    history.replaceState(null, '', url);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Repo link copied', { description: state.repo.spec.displayName });
+    } catch {
+      toast('Repo URL ready', { description: 'Copy from the address bar' });
+    }
+    return;
+  }
   const payload = JSON.stringify({
     lang: state.langId,
     example: state.exampleId,
@@ -776,11 +1059,32 @@ filterControl.addEventListener('valuechange', (ev) => {
   }
 });
 
+repoForm.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  void loadRepository(repoInput.value);
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-sample-repo]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sample = btn.dataset.sampleRepo ?? '';
+    repoInput.value = sample;
+    void loadRepository(sample);
+  });
+});
+
+repoPillClose.addEventListener('click', () => {
+  loadExample(state.langId, null);
+  history.replaceState(null, '', `/try?lang=${encodeURIComponent(state.langId)}`);
+});
+
 cmdRoot.addEventListener('action', (ev) => {
   const val = (ev as CustomEvent<{ value: string }>).detail?.value;
   cmdDialog.open = false;
   if (!val) return;
-  if (val === 'action:share') {
+  if (val === 'action:open-repo') {
+    repoDialog.open = true;
+    requestAnimationFrame(() => repoInput.focus());
+  } else if (val === 'action:share') {
     void copyShareLink();
   } else if (val === 'action:toggle-tree') {
     toggleFileTree();
@@ -789,7 +1093,14 @@ cmdRoot.addEventListener('action', (ev) => {
   } else if (val === 'action:new-file') {
     promptAddFile();
   } else if (val === 'action:reset') {
-    loadExample(state.langId, state.exampleId);
+    if (state.repo && state.repoOriginalFiles) {
+      state.files = { ...state.repoOriginalFiles };
+      openActiveFile();
+      renderFileTree();
+      scheduleCheck(0);
+    } else {
+      loadExample(state.langId, state.exampleId);
+    }
   } else if (val.startsWith('ex:')) {
     const [, lId, exId] = val.split(':');
     if (lId) {
@@ -800,8 +1111,16 @@ cmdRoot.addEventListener('action', (ev) => {
 });
 
 resetBtn.addEventListener('click', () => {
-  loadExample(state.langId, state.exampleId);
-  toast('Example reset');
+  if (state.repo && state.repoOriginalFiles) {
+    state.files = { ...state.repoOriginalFiles };
+    openActiveFile();
+    renderFileTree();
+    scheduleCheck(0);
+    toast('Repository reset');
+  } else {
+    loadExample(state.langId, state.exampleId);
+    toast('Example reset');
+  }
 });
 
 shareBtn.addEventListener('click', () => {
@@ -812,8 +1131,14 @@ shareBtn.addEventListener('click', () => {
 populateSelectors();
 populateCommandPalette();
 
+const params = new URLSearchParams(location.search);
+const repoParam = params.get('repo');
 const shared = decodeSharedHash(location.hash);
-if (shared) {
+
+if (repoParam) {
+  repoInput.value = repoParam;
+  void loadRepository(repoParam, false);
+} else if (shared) {
   const lang = getLang(shared.lang);
   state.langId = lang.id;
   state.exampleId = shared.example ?? lang.examples[0]!.id;
@@ -828,6 +1153,5 @@ if (shared) {
   renderFileTree();
   scheduleCheck(0);
 } else {
-  const params = new URLSearchParams(location.search);
   loadExample(params.get('lang') ?? 'rust', params.get('example'));
 }

@@ -173,6 +173,68 @@ export function speedupList(b: Benchmark, count: number): string {
   return `<ul class="speedups">${items}</ul>`;
 }
 
+/** Twig-style proportional bar card comparing warm turn latency per benchmarked project. */
+export function speedBars(b: Benchmark): string {
+  const ordered = [...b.speed].sort((a, bRow) => {
+    const ratio = (row: Benchmark['speed'][number]) => {
+      const sg = row.warm.semguard || 1;
+      const worst = Math.max(...Object.values(row.warm));
+      return worst / sg;
+    };
+    return ratio(bRow) - ratio(a);
+  });
+
+  const items = ordered
+    .map((row) => {
+      const sg = row.warm.semguard;
+      if (!sg) return '';
+      const others = Object.entries(row.warm)
+        .filter(([tool]) => tool !== 'semguard')
+        .sort((a, c) => c[1] - a[1]);
+      if (others.length === 0) return '';
+      const maxMs = Math.max(sg, ...others.map(([, ms]) => ms));
+      const slowest = others[0]![1];
+      const speedup = slowest / sg;
+      const headline =
+        speedup >= 1.5
+          ? `${times(speedup)} faster`
+          : speedup >= 0.95
+            ? 'on par'
+            : `${seconds(sg)} warm`;
+
+      const barRow = (label: string, ms: number, isUs: boolean) => {
+        const pct = Math.max(1.2, Math.min(100, (ms / maxMs) * 100));
+        return `<div class="sbar-row${isUs ? ' us' : ''}">
+          <span class="sbar-tool">${esc(label)}</span>
+          <span class="sbar-track"><span class="sbar-fill" style="width:${pct.toFixed(1)}%"></span></span>
+          <span class="sbar-val">${seconds(ms)}</span>
+        </div>`;
+      };
+
+      const rowsHtml = [
+        ...others.map(([tool, ms]) => barRow(b.tools[tool] ?? tool, ms, false)),
+        barRow('semguard', sg, true),
+      ].join('');
+
+      return `<div class="sbar-group">
+        <div class="sbar-head">
+          <span class="sbar-proj"><b>${esc(row.target)}</b><small>${esc(b.languages[row.language] ?? row.language)}${row.loc ? ` · ${row.loc.toLocaleString('en-US')} LOC` : ''}</small></span>
+          <span class="sbar-gain${speedup >= 1.5 ? ' fast' : ''}">${headline}</span>
+        </div>
+        ${rowsHtml}
+      </div>`;
+    })
+    .join('\n');
+
+  return `<div class="speed-card" aria-label="Warm check latency comparison">
+    <div class="speed-card-head">
+      <strong>Warm turn latency</strong>
+      <span>Slowest linter = 100%</span>
+    </div>
+    ${items}
+  </div>`;
+}
+
 /** Where the numbers come from, in a clean user-facing line. */
 export function provenance(b: Benchmark): string {
   const p = b.provenance;

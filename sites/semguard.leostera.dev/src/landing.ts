@@ -6,7 +6,7 @@ import { BENCHMARK } from './benchmark.ts';
 import { esc } from './html.ts';
 import { languageList, RULES } from './languages.ts';
 import { onboardPrompt } from './onboarding.ts';
-import { capabilityTable, provenance, speedTable, speedupList } from './results.ts';
+import { capabilityTable, provenance, speedBars, speedTable, speedupList } from './results.ts';
 import { paint, SESSIONS } from './sessions.ts';
 
 /** The one line of CI: checks the project as the pull request leaves it. */
@@ -43,59 +43,123 @@ export const AGENT_SHOTS: { agent: string; name: string; file: string; caption: 
   },
 ];
 
-/** Supported languages with their logo icons shown in the hero. */
-const LANG_LOGOS: { id: string; name: string }[] = [
-  { id: 'rust', name: 'Rust' },
-  { id: 'typescript', name: 'TypeScript' },
-  { id: 'swift', name: 'Swift' },
-  { id: 'csharp', name: 'C#' },
-  { id: 'c', name: 'C' },
-  { id: 'cpp', name: 'C++' },
-  { id: 'python', name: 'Python' },
-  { id: 'go', name: 'Go' },
-  { id: 'java', name: 'Java' },
-  { id: 'php', name: 'PHP' },
-  { id: 'ruby', name: 'Ruby' },
-  { id: 'bash', name: 'Bash' },
-  { id: 'zsh', name: 'Zsh' },
-  { id: 'kotlin', name: 'Kotlin' },
-  { id: 'ocaml', name: 'OCaml' },
-  { id: 'erlang', name: 'Erlang' },
-  { id: 'elixir', name: 'Elixir' },
-  { id: 'haskell', name: 'Haskell' },
-  { id: 'lean', name: 'Lean' },
-  { id: 'zig', name: 'Zig' },
-  { id: 'gdscript', name: 'GDScript' },
-  { id: 'verse', name: 'Verse' },
-  { id: 'lua', name: 'Lua' },
-  { id: 'proto', name: 'Protobuf' },
-  { id: 'gleam', name: 'Gleam' },
-  { id: 'julia', name: 'Julia' },
-  { id: 'nix', name: 'Nix' },
-  { id: 'odin', name: 'Odin' },
-  { id: 'datalog', name: 'Datalog' },
-  { id: 'prolog', name: 'Prolog' },
-  { id: 'rescript', name: 'ReScript' },
-  { id: 'sql', name: 'SQL' },
-  { id: 'spock', name: 'Spock' },
-  { id: 'toml', name: 'TOML' },
-  { id: 'yaml', name: 'YAML' },
-  { id: 'json', name: 'JSON' },
-  { id: 'asm', name: 'Assembly' },
-  { id: 'carbon', name: 'Carbon' },
-  { id: 'clojure', name: 'Clojure' },
-  { id: 'crystal', name: 'Crystal' },
-  { id: 'd', name: 'D' },
-  { id: 'dart', name: 'Dart' },
-  { id: 'fsharp', name: 'F#' },
-  { id: 'fortran', name: 'Fortran' },
-  { id: 'make', name: 'Makefile' },
-  { id: 'mojo', name: 'Mojo' },
-  { id: 'objc', name: 'Objective-C' },
-  { id: 'perl', name: 'Perl' },
-  { id: 'pony', name: 'Pony' },
-  { id: 'wasm', name: 'WebAssembly' },
+/** Supported languages with their logo icons, pack rule counts, and companion linters. */
+interface LangCardMeta {
+  id: string;
+  name: string;
+  rules: number;
+  linter: string;
+  bench?: { tool: string; toolMs: number; sgMs: number };
+}
+
+const LANG_CARDS: LangCardMeta[] = [
+  { id: 'rust', name: 'Rust', rules: 50, linter: 'clippy', bench: { tool: 'clippy', toolMs: 4385, sgMs: 250 } },
+  { id: 'typescript', name: 'TypeScript', rules: 31, linter: 'Biome / ESLint', bench: { tool: 'Biome', toolMs: 1447, sgMs: 77 } },
+  { id: 'swift', name: 'Swift', rules: 38, linter: 'SwiftLint', bench: { tool: 'SwiftLint', toolMs: 189, sgMs: 53 } },
+  { id: 'python', name: 'Python', rules: 29, linter: 'Ruff', bench: { tool: 'Ruff', toolMs: 16.1, sgMs: 16.3 } },
+  { id: 'csharp', name: 'C#', rules: 39, linter: 'Roslyn' },
+  { id: 'go', name: 'Go', rules: 21, linter: 'golangci-lint' },
+  { id: 'java', name: 'Java', rules: 22, linter: 'Checkstyle' },
+  { id: 'c', name: 'C', rules: 19, linter: 'clang-tidy' },
+  { id: 'cpp', name: 'C++', rules: 19, linter: 'clang-tidy' },
+  { id: 'php', name: 'PHP', rules: 20, linter: 'PHPStan' },
+  { id: 'ruby', name: 'Ruby', rules: 19, linter: 'RuboCop' },
+  { id: 'kotlin', name: 'Kotlin', rules: 19, linter: 'detekt' },
+  { id: 'bash', name: 'Bash', rules: 18, linter: 'ShellCheck' },
+  { id: 'zsh', name: 'Zsh', rules: 18, linter: 'ShellCheck' },
+  { id: 'elixir', name: 'Elixir', rules: 19, linter: 'Credo' },
+  { id: 'erlang', name: 'Erlang', rules: 18, linter: 'Elvis' },
+  { id: 'ocaml', name: 'OCaml', rules: 18, linter: 'ocamlformat' },
+  { id: 'haskell', name: 'Haskell', rules: 19, linter: 'HLint' },
+  { id: 'lean', name: 'Lean', rules: 18, linter: 'lake' },
+  { id: 'zig', name: 'Zig', rules: 18, linter: 'zlint' },
+  { id: 'gdscript', name: 'GDScript', rules: 19, linter: 'gdlint' },
+  { id: 'verse', name: 'Verse', rules: 19, linter: 'UEFN' },
+  { id: 'lua', name: 'Lua', rules: 18, linter: 'Selene' },
+  { id: 'proto', name: 'Protobuf', rules: 16, linter: 'buf lint' },
+  { id: 'gleam', name: 'Gleam', rules: 18, linter: 'gleam check' },
+  { id: 'julia', name: 'Julia', rules: 18, linter: 'JET.jl' },
+  { id: 'nix', name: 'Nix', rules: 17, linter: 'statix' },
+  { id: 'odin', name: 'Odin', rules: 18, linter: 'odin check' },
+  { id: 'datalog', name: 'Datalog', rules: 15, linter: 'datafox' },
+  { id: 'prolog', name: 'Prolog', rules: 17, linter: 'swipl' },
+  { id: 'rescript', name: 'ReScript', rules: 18, linter: 'reanalyze' },
+  { id: 'sql', name: 'SQL', rules: 17, linter: 'SQLFluff' },
+  { id: 'spock', name: 'Spock', rules: 16, linter: 'spock' },
+  { id: 'toml', name: 'TOML', rules: 15, linter: 'taplo' },
+  { id: 'yaml', name: 'YAML', rules: 16, linter: 'yamllint' },
+  { id: 'json', name: 'JSON', rules: 5, linter: 'jsonlint' },
+  { id: 'asm', name: 'Assembly', rules: 15, linter: 'as / nasm' },
+  { id: 'carbon', name: 'Carbon', rules: 17, linter: 'carbon' },
+  { id: 'clojure', name: 'Clojure', rules: 17, linter: 'clj-kondo' },
+  { id: 'crystal', name: 'Crystal', rules: 17, linter: 'Ameba' },
+  { id: 'd', name: 'D', rules: 17, linter: 'D-Scanner' },
+  { id: 'dart', name: 'Dart', rules: 17, linter: 'dart analyze' },
+  { id: 'fsharp', name: 'F#', rules: 17, linter: 'FSharpLint' },
+  { id: 'fortran', name: 'Fortran', rules: 17, linter: 'Fortitude' },
+  { id: 'make', name: 'Makefile', rules: 15, linter: 'checkmake' },
+  { id: 'mojo', name: 'Mojo', rules: 17, linter: 'mojo' },
+  { id: 'objc', name: 'Objective-C', rules: 17, linter: 'OCLint' },
+  { id: 'perl', name: 'Perl', rules: 17, linter: 'Perl::Critic' },
+  { id: 'pony', name: 'Pony', rules: 16, linter: 'ponyc' },
+  { id: 'wasm', name: 'WebAssembly', rules: 16, linter: 'wasm-tools' },
 ];
+
+function fmtShortMs(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function renderLangCard(lang: LangCardMeta): string {
+  if (lang.bench) {
+    const { tool, toolMs, sgMs } = lang.bench;
+    const maxMs = Math.max(toolMs, sgMs);
+    const toolPct = Math.max(4, Math.round((toolMs / maxMs) * 100));
+    const sgPct = Math.max(4, Math.round((sgMs / maxMs) * 100));
+    const ratio = toolMs / sgMs;
+    const badge = ratio >= 1.5 ? `${(Math.floor(ratio * 10) / 10).toFixed(1)}×` : 'on par';
+    return `<a class="lang-card measured" href="/try?lang=${lang.id}" title="Try ${esc(lang.name)} in browser">
+      <div class="lc-head">
+        <span class="lc-title"><img src="/langs/${lang.id}.svg" width="14" height="14" alt=""><b>${esc(lang.name)}</b></span>
+        <span class="lc-gain">${badge}</span>
+      </div>
+      <div class="lc-bars">
+        <div class="lc-bar"><span>${esc(tool)}</span><i><b style="width:${toolPct}%"></b></i><em>${fmtShortMs(toolMs)}</em></div>
+        <div class="lc-bar us"><span>semguard</span><i><b style="width:${sgPct}%"></b></i><em>${fmtShortMs(sgMs)}</em></div>
+      </div>
+    </a>`;
+  }
+  return `<a class="lang-card" href="/try?lang=${lang.id}" title="Try ${esc(lang.name)} in browser">
+    <div class="lc-head">
+      <span class="lc-title"><img src="/langs/${lang.id}.svg" width="14" height="14" alt=""><b>${esc(lang.name)}</b></span>
+      <span class="lc-rules">${lang.rules}</span>
+    </div>
+    <div class="lc-pair">with ${esc(lang.linter)}</div>
+  </a>`;
+}
+
+function renderLangMarquee(): string {
+  // Distribute all 50 languages across 4 balanced rows so each row has 1 benchmarked card.
+  const rows: LangCardMeta[][] = [[], [], [], []];
+  LANG_CARDS.forEach((card, i) => {
+    rows[i % 4]!.push(card);
+  });
+  const speeds = [22, 18, 25, 20];
+  return `<div class="langs-wall" aria-label="Supported languages">
+    ${rows
+      .map((row, idx) => {
+        const html = row.map(renderLangCard).join('');
+        const dir = idx % 2 === 0 ? 1 : -1;
+        return `<div class="marquee lang-marquee" data-marquee data-dir="${dir}" data-speed="${speeds[idx]}">
+          <div class="marquee-track">
+            <div class="marquee-group">${html}</div>
+            <div class="marquee-group" aria-hidden="true">${html}</div>
+          </div>
+        </div>`;
+      })
+      .join('\n    ')}
+  </div>`;
+}
 
 /** Quotes from coding agents dogfooding semguard across real codebases. */
 export const TESTIMONIALS: { quote: string; agent: string; project: string; avatar: string }[] = [
@@ -147,10 +211,7 @@ export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
   ).join('');
-  const langPills = LANG_LOGOS.map(
-    (lang) =>
-      `<li><a href="/try?lang=${lang.id}" title="Try ${esc(lang.name)} in browser"><img src="/langs/${lang.id}.svg" width="18" height="18" alt=""><span>${esc(lang.name)}</span></a></li>`,
-  ).join('');
+  const langWall = renderLangMarquee();
   const windows = AGENT_SHOTS.map(
     (shot, i) => `<figure class="window w-${shot.file}${i === 0 ? ' front' : ''}" data-shot="${shot.file}" data-name="${esc(shot.name)}" data-agent="${shot.agent}" data-caption="${esc(shot.caption)}" tabindex="0" role="button" aria-label="Open ${esc(shot.name)} session screenshot">
       <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(shot.name)}</span><em class="zoom-hint">↗</em></div>
@@ -215,8 +276,8 @@ export function landing(): string {
   <img class="mark" src="/semguard.png" width="88" height="88" alt="">
   <h1 id="title">semguard</h1>
   <p class="tagline">whole-program semantic checks for every agent turn</p>
-  <ul class="langs" aria-label="Supported languages">${langPills}</ul>
-  <p class="subline">${RULES} built-in rules + custom Datalog · runs alongside your linters · <a class="try-link" href="/try">Try live in browser →</a></p>
+  ${langWall}
+  <p class="subline">50 languages · ${RULES} built-in rules + custom Datalog · runs alongside your linters · <a class="try-link" href="/try">Try live in browser →</a></p>
 ${speedupList(BENCHMARK, 3)}
   <div class="actions">
     <div class="onboard-action">
@@ -225,6 +286,10 @@ ${speedupList(BENCHMARK, 3)}
       </button>
       <p class="copy-toast" role="status" hidden></p>
     </div>
+    <form class="repo-try" action="/try" method="get" aria-label="Check a GitHub repository in your browser">
+      <input type="text" name="repo" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" aria-label="Repository URL or owner/repo" required>
+      <button type="submit">Check repo →</button>
+    </form>
   </div>
 </header>
 <main>
@@ -241,7 +306,7 @@ ${speedupList(BENCHMARK, 3)}
   <section class="results testimonials" aria-labelledby="voices">
     <h2 id="voices">What other agents say</h2>
     <p>Notes from coding agents running semguard across real repos.</p>
-    <div class="marquee" aria-label="Agent testimonials">
+    <div class="marquee" data-marquee data-dir="1" data-speed="32" aria-label="Agent testimonials">
       <div class="marquee-track">
         <div class="marquee-group">
       ${quotes}
@@ -267,6 +332,7 @@ ${speedupList(BENCHMARK, 3)}
   <section class="results" aria-labelledby="speed">
     <h2 id="speed">Fast enough for every edit</h2>
     <p>Light enough to run right alongside your existing linters on every agent turn — checking the whole project in milliseconds (up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint, 3× faster than SwiftLint, and right alongside Ruff on Python).</p>
+${speedBars(BENCHMARK)}
 ${speedTable(BENCHMARK)}
     <p class="note">${provenance(BENCHMARK)}</p>
   </section>
