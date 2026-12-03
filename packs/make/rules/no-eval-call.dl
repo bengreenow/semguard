@@ -1,2 +1,8 @@
 % `$(eval ...)` dynamically generates Makefile syntax and makes build graphs hard to trace.
+%
+% Off by default: it's how GNU make writes rules it generates, and real makefiles use it on
+% purpose. All 39 on git, PostgreSQL, Redis and Prometheus are that: rules from a template
+% (`$(eval $(call map_rule,...))`), a variable set once when it's first read (git's
+% `CURL_LDFLAGS = $(eval CURL_LDFLAGS := $$(shell ...))$(CURL_LDFLAGS)`), or one a recipe
+% sets for the rest of the run (`$(eval CFLAGS=-m32)`) (RFD0025).
 make:node(F, "function_call", Line, _, _), make:parent(Fn, F, "function", _), make:text(Fn, "eval"), make:file(File)

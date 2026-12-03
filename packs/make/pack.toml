@@ -1,4 +1,4 @@
-summary = "Makefile: `cd` on a line of its own (it changes nothing), `rm -rf $(DIR)/*` with `DIR` unset, targets missing from `.PHONY`, `$(eval ...)`, `sudo` in recipes, `curl | sh`, and comment hygiene."
+summary = "Makefile: `cd` on a line of its own (it changes nothing), `rm -rf $(DIR)/*` with `DIR` unset, targets missing from `.PHONY`, `sudo` in recipes, `curl | sh`, and comment hygiene."
 languages = [
     "make",
 ]
@@ -20,11 +20,11 @@ warn = [
     "comment-vague-todo",
     "missing-phony",
     "no-curl-pipe-sh",
-    "no-eval-call",
     "no-sudo-in-recipe",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-eval-call",
     "no-shell-call",
 ]

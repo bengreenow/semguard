@@ -47,7 +47,7 @@ off = ["swift/one-type-per-file"]
 | [yaml](yaml) | 26 | GitHub workflows that run what a stranger wrote (`${{ }}` in `run:`, an action's inputs pasted into its scripts, `pull_request_target` checkouts, `curl \| sh`), `if:` conditions that are always true, unpinned actions, `write-all` tokens, privileged Kubernetes containers, images without a version (`:latest`, no tag), `http://` URLs, YAML 1.1 `yes`/`no` booleans. |
 | [json](json) | 8 | Duplicate keys, `package.json` dependencies on any version (`*`, `latest`), install scripts in published packages, TypeScript's `strict` turned off. |
 | [zsh](zsh) | 30 | `rm -rf "$dir/"*` when `dir` is empty, `[ -n $x ]` (always true), `for` over `ls`, `local x=$(cmd)` hiding a failure, `chmod 777`, fixed `/tmp` names, `curl \| sh`, `read` without `-r`, unchecked `cd`, `eval`, backticks, `sudo` in scripts. |
-| [make](make) | 20 | `cd` on a recipe line of its own (it changes nothing), `rm -rf $(DIR)/*` with `DIR` unset, targets missing from `.PHONY`, `$(eval ...)`, `sudo` in recipes, `curl \| sh`. |
+| [make](make) | 20 | `cd` on a recipe line of its own (it changes nothing), `rm -rf $(DIR)/*` with `DIR` unset, targets missing from `.PHONY`, `sudo` in recipes, `curl \| sh`. |
 | [structure](structure) | 12 | Any language: module cycles, wide modules, long files, large types; layers each project declares, test code used by shipped code, private modules reached into, helpers written three times, `utils` grab bags, `_old` copies and scratch files. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 
