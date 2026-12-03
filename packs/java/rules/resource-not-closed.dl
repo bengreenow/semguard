@@ -1,0 +1,27 @@
+% Open closeable I/O and JDBC resources inside a try-with-resources statement.
+%
+% Assigning a stream, reader, socket, or prepared statement to a plain local variable
+% risks leaking file descriptors or database connections on exceptions.
+%
+% Source: Error Prone MustBeClosed; SpotBugs OBL_UNSATISFIED_OBLIGATION; Sonar S2095
+
+java_resource_ctor(Node) :-
+  java:node(Node, "object_creation_expression", _, _, _),
+  java:parent(Ty, Node, "type", _),
+  java:text(Ty, Name),
+  matchesRegex(Name, "^(FileInputStream|FileOutputStream|FileReader|FileWriter|BufferedReader|BufferedWriter|Socket|ServerSocket|Scanner|JarFile|ZipFile)$").
+java_resource_ctor(Node) :-
+  java:node(Node, "method_invocation", _, _, _),
+  java:parent(Fn, Node, "name", _),
+  java:text(Fn, Name),
+  matchesRegex(Name, "^(newBufferedReader|newBufferedWriter|newInputStream|newOutputStream|prepareStatement|createStatement)$").
+
+unclosed_resource(File, Line) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Decl, "local_variable_declaration", Line, _, _),
+  java:parent(Frag, Decl, "declarator", _),
+  java:parent(Val, Frag, "value", _),
+  java_resource_ctor(Val).
+
+unclosed_resource(File, Line)

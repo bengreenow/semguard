@@ -1,0 +1,30 @@
+% Don't synchronize on string literals or boxed primitives.
+%
+% Interned strings and cached boxed values (`Boolean.TRUE`, `Integer.valueOf`) are
+% shared JVM-wide, causing unrelated subsystems to contend or deadlock.
+%
+% Source: SpotBugs DL_SYNCHRONIZATION_ON_SHARED_CONSTANT
+
+java_bad_lock(Expr) :- java:node(Expr, "string_literal", _, _, _).
+java_bad_lock(Expr) :-
+  java:node(Expr, "field_access", _, _, _),
+  java:parent(Obj, Expr, "object", _),
+  java:text(Obj, "Boolean").
+java_bad_lock(Expr) :-
+  java:node(Expr, "method_invocation", _, _, _),
+  java:parent(Obj, Expr, "object", _),
+  java:text(Obj, T),
+  matchesRegex(T, "^(Boolean|Byte|Short|Integer|Long|Character)$"),
+  java:parent(Fn, Expr, "name", _),
+  java:text(Fn, "valueOf").
+
+bad_sync(File, Line) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Sync, "synchronized_statement", Line, _, _),
+  java:parent(Par, Sync, _, _),
+  java:node(Par, "parenthesized_expression", _, _, _),
+  java:parent(Expr, Par, _, _),
+  java_bad_lock(Expr).
+
+bad_sync(File, Line)

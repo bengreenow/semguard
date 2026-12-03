@@ -1,0 +1,16 @@
+% Compare Java strings with `.equals(...)` instead of `==` or `!=`.
+%
+% `==` checks reference identity rather than string contents.
+%
+% Source: Error Prone StringEquality; SpotBugs ES_COMPARING_STRINGS_WITH_EQ
+
+str_eq(File, Line) :-
+  java:file(File),
+  java:node(Bin, "binary_expression", Line, _, _),
+  java:parent(Op, Bin, "operator", _),
+  java:text(Op, OpText),
+  matchesRegex(OpText, "^(==|!=)$"),
+  java:parent(Str, Bin, _, _),
+  java:node(Str, "string_literal", _, _, _).
+
+str_eq(File, Line)

@@ -1,0 +1,30 @@
+% Use bound query parameters instead of concatenating or formatting SQL strings.
+%
+% Passing `+`-concatenated or `String.format(...)` strings to JDBC/JPA query methods
+% opens the application to SQL injection.
+%
+% Source: SpotBugs SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE
+
+java_dynamic_str(Arg) :-
+  java:node(Arg, "binary_expression", _, _, _),
+  java:parent(Op, Arg, "operator", _),
+  java:text(Op, "+").
+java_dynamic_str(Arg) :-
+  java:node(Arg, "method_invocation", _, _, _),
+  java:parent(Obj, Arg, "object", _),
+  java:text(Obj, "String"),
+  java:parent(Fn, Arg, "name", _),
+  java:text(Fn, "format").
+
+bad_sql(File, Line, Fn) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Call, "method_invocation", Line, _, _),
+  java:parent(Name, Call, "name", _),
+  java:text(Name, Fn),
+  matchesRegex(Fn, "^(execute|executeQuery|executeUpdate|prepareStatement|createQuery|createNativeQuery)$"),
+  java:parent(Args, Call, "arguments", _),
+  java:parent(Arg, Args, _, _),
+  java_dynamic_str(Arg).
+
+bad_sql(File, Line, Fn)

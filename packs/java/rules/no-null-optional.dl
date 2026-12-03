@@ -1,0 +1,30 @@
+% Return `Optional.empty()` instead of `null` from methods returning `Optional`.
+%
+% Returning `null` for an `Optional` defeats its purpose and triggers unexpected NPEs.
+%
+% Source: Error Prone NullOptional; Sonar S2789
+
+java_returns_optional(M) :-
+  java:node(M, "method_declaration", _, _, _),
+  java:parent(Ty, M, "type", _),
+  java:node(Ty, "generic_type", _, _, _),
+  java:parent(Base, Ty, _, _),
+  java:text(Base, "Optional").
+java_returns_optional(M) :-
+  java:node(M, "method_declaration", _, _, _),
+  java:parent(Ty, M, "type", _),
+  java:text(Ty, "Optional").
+
+java_in_method(X, M) :- java:parent(X, M, _, _), java:node(M, "method_declaration", _, _, _).
+java_in_method(X, M) :- java:parent(X, P, _, _), !java:node(P, "method_declaration", _, _, _), !java:node(P, "lambda_expression", _, _, _), java_in_method(P, M).
+
+null_optional(File, Line) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Ret, "return_statement", Line, _, _),
+  java:parent(N, Ret, _, _),
+  java:node(N, "null_literal", _, _, _),
+  java_in_method(Ret, M),
+  java_returns_optional(M).
+
+null_optional(File, Line)

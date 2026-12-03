@@ -1,0 +1,19 @@
+% Guard `Optional.get()` with `isPresent()` or prefer `orElseThrow()` / `orElse()`.
+%
+% Calling `.get()` on an unchecked `Optional` throws `NoSuchElementException`.
+%
+% Source: Sonar S3655; IntelliJ OptionalGetWithoutIsPresent
+
+java_has_present_check(S) :-
+  java:call(S, Callee, 0, _, _),
+  matchesRegex(Callee, "[.](isPresent|isEmpty)$").
+
+unchecked_opt(File, Line, Callee) :-
+  java:file(File),
+  !java_test_file(File),
+  java:call(S, Callee, 0, File, Line),
+  !java_test(S),
+  matchesRegex(Callee, "(?i)(opt|optional|findFirst|findAny).*?[.]get$"),
+  !java_has_present_check(S).
+
+unchecked_opt(File, Line, Callee)

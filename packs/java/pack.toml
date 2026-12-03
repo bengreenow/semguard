@@ -1,12 +1,13 @@
-summary = "Java: what Effective Java, PMD, Checkstyle and Sonar ask that the compiler doesn't check: empty and broad catches, `throws Exception`, `printStackTrace`, prints and exits in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings(\"all\")`."
+summary = "Java: Effective Java, Error Prone, SpotBugs, PMD, Checkstyle, Sonar, and Spring checks for resource leaks, string equality, Optionals, equals/hashCode, SQL injection, concurrency, and comment hygiene."
 languages = [
     "java",
 ]
 sources = [
-    "Effective Java, 3rd edition (Items 74, 77)",
-    "https://pmd.github.io/pmd/pmd_rules_java.html (EmptyCatchBlock, AvoidCatchingGenericException, SignatureDeclareThrowsException, AvoidPrintStackTrace, SystemPrintln, DoNotTerminateVM, AvoidDeeplyNestedIfStmts)",
-    "https://checkstyle.org/checks.html (MethodLength, NestedIfDepth, SuppressWarnings)",
-    "https://rules.sonarsource.com/java (S112, S125)",
+    "Effective Java, 3rd edition (Items 11, 74, 77)",
+    "https://errorprone.info/bugpatterns (StringEquality, NullOptional, EqualsHashCode, MustBeClosed, InterruptedExceptionSwallowed)",
+    "https://spotbugs.readthedocs.io/en/stable/bugDescriptions.html",
+    "https://pmd.github.io/pmd/pmd_rules_java.html",
+    "https://rules.sonarsource.com/java",
 ]
 warn = [
     "comment-banner",
@@ -22,13 +23,18 @@ warn = [
     "exit-in-main",
     "function-size",
     "no-catch-generic",
+    "no-catch-interrupted-swallowed",
     "no-empty-catch",
+    "no-field-injection",
     "no-placeholder",
     "no-print",
     "no-print-stack-trace",
     "no-sleep-in-tests",
     "no-suppress-all",
+    "no-system-gc",
     "no-throws-generic",
+    "optional-get-without-check",
+    "resource-not-closed",
 ]
 off = [
     "comment-ai-vocabulary",

@@ -1,0 +1,31 @@
+% Restore the interrupt flag (`Thread.currentThread().interrupt()`) or rethrow when catching `InterruptedException`.
+%
+% Swallowing `InterruptedException` silently prevents thread cancellation and shutdown.
+%
+% Source: Sonar S2142; Error Prone InterruptedExceptionSwallowed
+
+java_in_catch(X, Body) :- java:parent(X, Body, _, _).
+java_in_catch(X, Body) :- java:parent(X, M, _, _), java_in_catch(M, Body).
+
+java_catch_handles_interrupt(Body) :-
+  java_in_catch(Node, Body),
+  java:node(Node, "throw_statement", _, _, _).
+java_catch_handles_interrupt(Body) :-
+  java_in_catch(Node, Body),
+  java:node(Node, "method_invocation", _, _, _),
+  java:parent(Fn, Node, "name", _),
+  java:text(Fn, "interrupt").
+
+swallowed_interrupt(File, Line) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Catch, "catch_clause", Line, _, _),
+  java:parent(Param, Catch, _, _),
+  java:node(Param, "catch_formal_parameter", _, _, _),
+  java:parent(TyList, Param, _, _),
+  java:parent(Ty, TyList, _, _),
+  java:text(Ty, "InterruptedException"),
+  java:parent(Body, Catch, "body", _),
+  !java_catch_handles_interrupt(Body).
+
+swallowed_interrupt(File, Line)

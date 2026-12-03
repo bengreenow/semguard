@@ -1,0 +1,19 @@
+% Call `Thread.start()`, not `Thread.run()`.
+%
+% Calling `.run()` on a `Thread` executes synchronously on the caller's thread
+% instead of spawning a new thread.
+%
+% Source: SpotBugs RU_INVOKE_RUN
+
+bad_thread_run(File, Line) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Call, "method_invocation", Line, _, _),
+  java:parent(Fn, Call, "name", _),
+  java:text(Fn, "run"),
+  java:parent(Obj, Call, "object", _),
+  java:node(Obj, "object_creation_expression", _, _, _),
+  java:parent(Ty, Obj, "type", _),
+  java:text(Ty, "Thread").
+
+bad_thread_run(File, Line)

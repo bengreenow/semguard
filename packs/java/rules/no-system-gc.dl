@@ -1,0 +1,14 @@
+% Don't call `System.gc()` or `Runtime.getRuntime().gc()` explicitly.
+%
+% Explicit GC requests trigger stop-the-world pauses and hide actual memory leaks.
+%
+% Source: PMD DoNotCallGarbageCollectionExplicitly
+
+explicit_gc(File, Line, Callee) :-
+  java:file(File),
+  !java_test_file(File),
+  java:call(S, Callee, 0, File, Line),
+  !java_test(S),
+  matchesRegex(Callee, "^(System[.]gc|Runtime[.]getRuntime[(][)][.]gc)$").
+
+explicit_gc(File, Line, Callee)

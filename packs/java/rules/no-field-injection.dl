@@ -1,0 +1,20 @@
+% Prefer constructor injection over `@Autowired` / `@Inject` on fields.
+%
+% Field injection hides dependencies, prevents `final` fields, and requires reflection in tests.
+%
+% Source: Spring Framework docs; IntelliJ SpringConstructorInjection
+
+field_inj(File, Line, AnnName) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Field, "field_declaration", Line, _, _),
+  java:parent(Mods, Field, _, _),
+  java:node(Mods, "modifiers", _, _, _),
+  java:parent(Ann, Mods, _, _),
+  java:node(Ann, Kind, _, _, _),
+  matchesRegex(Kind, "^(marker_annotation|annotation)$"),
+  java:parent(Id, Ann, "name", _),
+  java:text(Id, AnnName),
+  matchesRegex(AnnName, "^(Autowired|Inject)$").
+
+field_inj(File, Line, AnnName)

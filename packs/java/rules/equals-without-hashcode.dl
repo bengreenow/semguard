@@ -1,0 +1,24 @@
+% Always override `hashCode()` whenever a class overrides `equals(Object)`.
+%
+% Breaking the `equals`/`hashCode` contract silently corrupts `HashMap` and `HashSet`.
+%
+% Source: Effective Java Item 11; Error Prone EqualsHashCode; SpotBugs HE_EQUALS_USE_HASHCODE
+
+java_class_method(Cls, Name) :-
+  java:node(Cls, "class_declaration", _, _, _),
+  java:parent(Body, Cls, "body", _),
+  java:parent(M, Body, _, _),
+  java:node(M, "method_declaration", _, _, _),
+  java:parent(Id, M, "name", _),
+  java:text(Id, Name).
+
+missing_hashcode(File, Line, ClsName) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(Cls, "class_declaration", Line, _, _),
+  java:parent(N, Cls, "name", _),
+  java:text(N, ClsName),
+  java_class_method(Cls, "equals"),
+  !java_class_method(Cls, "hashCode").
+
+missing_hashcode(File, Line, ClsName)

@@ -1,0 +1,23 @@
+% Don't place `@Transactional` on `private` or `final` methods.
+%
+% Spring's proxy-based AOP cannot intercept `private` or `final` methods, so the
+% transaction annotation is silently ignored at runtime.
+%
+% Source: Spring Framework @Transactional documentation
+
+bad_tx(File, Line, Mod) :-
+  java:file(File),
+  !java_test_file(File),
+  java:node(M, "method_declaration", Line, _, _),
+  java:parent(Mods, M, _, _),
+  java:node(Mods, "modifiers", _, _, _),
+  java:parent(Ann, Mods, _, _),
+  java:node(Ann, Kind, _, _, _),
+  matchesRegex(Kind, "^(marker_annotation|annotation)$"),
+  java:parent(Id, Ann, "name", _),
+  java:text(Id, "Transactional"),
+  java:parent(MNode, Mods, _, _),
+  java:text(MNode, Mod),
+  matchesRegex(Mod, "^(private|final)$").
+
+bad_tx(File, Line, Mod)
