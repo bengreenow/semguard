@@ -1,0 +1,10 @@
+% A workflow's token can do only what its jobs need: no `permissions: write-all`.
+%
+% `write-all` lets every step, and every action it uses, push code, cut releases and edit
+% issues. Grant each permission a job needs (`contents: read`, `pull-requests: write`).
+% zizmor's excessive-permissions (RFD0025).
+found(File, Line) :-
+  yaml_workflow(File),
+  yaml_key(P, "permissions"),
+  yaml_value(P, Line, "write-all").
+found(File, Line)

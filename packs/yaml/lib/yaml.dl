@@ -4,3 +4,43 @@ yaml_map(X) :- yaml:node(X, "block_mapping", _, _, _).
 yaml_anc(X, X) :- yaml_map(X).
 yaml_anc(X, P) :- yaml_anc(X, M), yaml:parent(M, P, _, _).
 yaml_depth(X, count(A)) :- yaml_anc(X, A), yaml_map(A).
+
+% A mapping's key, as written.
+yaml_key(P, Key) :-
+  yaml:node(P, "block_mapping_pair", _, _, _),
+  yaml:parent(K, P, "key", _),
+  yaml:parent(S, K, _, _),
+  yaml:parent(T, S, _, _),
+  yaml:text(T, Key).
+% A mapping's value, line by line: a quoted scalar, a plain one, or each line of a block
+% scalar (`run: |`).
+yaml_value(P, Line, Text) :-
+  yaml:node(P, "block_mapping_pair", _, _, _),
+  yaml:parent(V, P, "value", _),
+  yaml:node(V, "flow_node", _, _, _),
+  yaml:parent(S, V, _, _),
+  yaml:node(S, _, Line, _, 0),
+  yaml:text(S, Text).
+yaml_value(P, Line, Text) :-
+  yaml:node(P, "block_mapping_pair", _, _, _),
+  yaml:parent(V, P, "value", _),
+  yaml:node(V, "flow_node", _, _, _),
+  yaml:parent(S, V, _, _),
+  yaml:parent(T, S, _, _),
+  yaml:node(T, _, Line, _, 0),
+  yaml:text(T, Text).
+yaml_value(P, Line, Text) :-
+  yaml:node(P, "block_mapping_pair", _, _, _),
+  yaml:parent(V, P, "value", _),
+  yaml:parent(B, V, _, _),
+  yaml:node(B, "block_scalar", _, _, _),
+  yaml:text_line(B, Line, Text).
+% A GitHub Actions workflow, or an action's own `action.yml`.
+yaml_workflow(File) :-
+  yaml:file(File),
+  matchesRegex(File, "(^|/)[.]github/workflows/[^/]+[.]ya?ml$|(^|/)action[.]ya?ml$").
+% What a workflow's step runs, line by line.
+yaml_run(File, Line, Text) :-
+  yaml_workflow(File),
+  yaml_key(P, "run"),
+  yaml_value(P, Line, Text).

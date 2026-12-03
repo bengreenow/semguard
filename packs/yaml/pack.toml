@@ -1,9 +1,13 @@
-summary = "YAML: `:latest` floating tags, insecure `http://` URLs, ambiguous YAML 1.1 `yes`/`no`/`on`/`off` booleans, empty `{}` mappings, deep nesting, and comment hygiene."
+summary = "YAML: GitHub workflows that run what a stranger wrote (template injection, `pull_request_target` checkouts, `curl | sh`), unpinned actions, `write-all` tokens, privileged containers; `:latest` floating tags, insecure `http://` URLs, ambiguous YAML 1.1 `yes`/`no`/`on`/`off` booleans, deep nesting, and comment hygiene."
 languages = [
     "yaml",
 ]
 sources = [
     "https://yamllint.readthedocs.io/en/stable/rules.html",
+    "https://github.com/rhysd/actionlint/blob/main/docs/checks.md",
+    "https://docs.zizmor.sh/audits/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
     "comment-banner",
@@ -15,9 +19,11 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
+    "gha-curl-pipe-shell",
+    "gha-permissions-write-all",
+    "gha-unpinned-action",
     "no-boolean-yes-no",
     "no-deep-nesting",
-    "no-empty-mapping",
     "no-http-url",
     "no-latest-tag",
 ]

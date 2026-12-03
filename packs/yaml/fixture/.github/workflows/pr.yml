@@ -1,0 +1,30 @@
+name: pr
+on:
+  pull_request_target:
+    types: [opened]
+permissions: write-all
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
+      - uses: ./.github/actions/local
+      - uses: tj-actions/changed-files@v45
+      - run: echo "${{ github.event.pull_request.title }}"
+      - run: echo "${{ github.event.pull_request.number }}"
+      - name: install
+        run: |
+          curl -fsSL https://get.example.com/install.sh | sh
+          echo "${{ github.head_ref }}"
+          make test
+      - run: "curl -sL https://x.example.com | bash"
+  preview:
+    if: github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}

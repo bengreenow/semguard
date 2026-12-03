@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      hostNetwork: true
+      containers:
+        - name: app
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: ConfigMap
+data:
+  privileged: "true"
+---
+roles:
+  admin:
+    privileged: true

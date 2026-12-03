@@ -1,6 +1,0 @@
-% Empty `{}` flow mapping left in YAML config.
-empty_map(File, Line, "{}") :-
-  yaml:file(File),
-  yaml:node(N, "flow_mapping", Line, _, 0).
-
-empty_map(File, Line, Msg)

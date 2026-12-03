@@ -1,0 +1,15 @@
+% A workflow uses an action at a commit, not at a tag or branch that can move.
+%
+% `uses: owner/action@v4` runs whatever `v4` points to today, so whoever can push that tag
+% can run code with the workflow's secrets, as happened with tj-actions/changed-files in
+% 2025. Pin the full commit SHA, with the version in a comment. As zizmor's unpinned-uses
+% does by default, GitHub's own actions (`actions/`, `github/`, `dependabot/`) may name a
+% tag, and local actions (`./`) and `docker://` images are left alone (RFD0025).
+found(File, Line) :-
+  yaml_workflow(File),
+  yaml_key(P, "uses"),
+  yaml_value(P, Line, Ref),
+  matchesRegex(Ref, "@"),
+  !matchesRegex(Ref, "@[0-9a-f]{40}$"),
+  !matchesRegex(Ref, "^[\"']?([.]/|docker://|(actions|github|dependabot)/)").
+found(File, Line)

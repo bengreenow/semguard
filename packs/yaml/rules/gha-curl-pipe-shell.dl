@@ -1,0 +1,9 @@
+% A workflow doesn't pipe a download into a shell: `curl ... | sh`.
+%
+% It runs whatever the server sends, with the workflow's secrets, and nothing records what
+% that was. Download a pinned release, check its checksum, then run it. A warning: many
+% tools' own install instructions are this (RFD0025).
+found(File, Line) :-
+  yaml_run(File, Line, Text),
+  matchesRegex(Text, "(curl|wget)[^|]*[|][ ]*(sudo[ ]+)?(ba|z|da)?sh\b").
+found(File, Line)

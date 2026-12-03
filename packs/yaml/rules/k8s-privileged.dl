@@ -1,0 +1,26 @@
+% A Kubernetes container doesn't run privileged, nor share the host's network or processes.
+%
+% `privileged: true` gives the container every capability of the host, so a process that
+% escapes it owns the node; `hostNetwork`, `hostPID` and `hostIPC` share what isolation
+% exists for; `allowPrivilegeEscalation` lets a process gain more than it started with.
+% Kubernetes' Pod Security Standards refuse all of these (RFD0025).
+host("hostNetwork"). host("hostPID"). host("hostIPC").
+contained("privileged"). contained("allowPrivilegeEscalation").
+% A pair written in a pod's or a container's `securityContext:`.
+secured(P) :-
+  yaml:parent(P, M, _, _),
+  yaml:parent(M, B, _, _),
+  yaml:parent(B, Q, "value", _),
+  yaml_key(Q, "securityContext").
+found(File, Line) :-
+  yaml:file(File),
+  yaml_key(P, Key),
+  host(Key),
+  yaml_value(P, Line, "true").
+found(File, Line) :-
+  yaml:file(File),
+  yaml_key(P, Key),
+  contained(Key),
+  secured(P),
+  yaml_value(P, Line, "true").
+found(File, Line)
