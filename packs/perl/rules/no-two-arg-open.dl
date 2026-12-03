@@ -1,0 +1,28 @@
+% Use the three-argument form `open(my $fh, "<", $path)` instead of two-argument `open($fh, $path)`.
+%
+% Two-argument `open` interprets leading `>`, `|`, or `<` characters in `$path` as modes or pipes.
+%
+% Source: Perl::Critic ProhibitTwoArgOpen
+
+perl_sub(X, Anc) :- perl:parent(X, Anc, _, _).
+perl_sub(X, Anc) :- perl:parent(X, M, _, _), perl_sub(M, Anc).
+
+perl_open_call(Call, Line) :-
+  perl:node(Call, K, Line, _, _),
+  matchesRegex(K, "^(ambiguous_function_call_expression|function_call_expression|func1op_call_expression)$"),
+  perl:parent(Fn, Call, "function", _),
+  perl:text(Fn, "open").
+
+perl_open_has_3_args(Call) :-
+  perl_open_call(Call, _),
+  perl_sub(List, Call),
+  perl:node(List, "list_expression", _, _, _),
+  perl:parent(_, List, _, 2).
+
+found(File, Line) :-
+  perl:file(File),
+  !perl_test_file(File),
+  perl_open_call(Call, Line),
+  !perl_open_has_3_args(Call).
+
+found(File, Line)

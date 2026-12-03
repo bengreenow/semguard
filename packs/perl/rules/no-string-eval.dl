@@ -1,0 +1,17 @@
+% Avoid string `eval "..."` / `eval $code`; use block `eval { ... }` or `Try::Tiny` for error handling.
+%
+% String eval compiles and executes arbitrary Perl at runtime, opening code injection risks.
+%
+% Source: Perl::Critic ProhibitStringyEval
+
+perl_eval_is_block(Eval) :-
+  perl:parent(Blk, Eval, _, _),
+  perl:node(Blk, "block", _, _, _).
+
+found(File, Line) :-
+  perl:file(File),
+  !perl_test_file(File),
+  perl:node(Eval, "eval_expression", Line, _, _),
+  !perl_eval_is_block(Eval).
+
+found(File, Line)

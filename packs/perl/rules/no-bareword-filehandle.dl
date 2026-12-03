@@ -1,0 +1,24 @@
+% Use lexical filehandles (`my $fh`) instead of global bareword filehandles (`open(FH, ...)`).
+%
+% Bareword filehandles live in the package symbol table and collide across recursive or concurrent calls.
+%
+% Source: Perl::Critic ProhibitBarewordFileHandles
+
+perl_sub(X, Anc) :- perl:parent(X, Anc, _, _).
+perl_sub(X, Anc) :- perl:parent(X, M, _, _), perl_sub(M, Anc).
+
+found(File, Line, Handle) :-
+  perl:file(File),
+  !perl_test_file(File),
+  perl:node(Call, K, Line, _, _),
+  matchesRegex(K, "^(ambiguous_function_call_expression|function_call_expression)$"),
+  perl:parent(Fn, Call, "function", _),
+  perl:text(Fn, "open"),
+  perl_sub(List, Call),
+  perl:node(List, "list_expression", _, _, _),
+  perl:parent(First, List, _, 0),
+  perl:node(First, "bareword", _, _, _),
+  perl:text(First, Handle),
+  !matchesRegex(Handle, "^(STDIN|STDOUT|STDERR)$").
+
+found(File, Line, Handle)

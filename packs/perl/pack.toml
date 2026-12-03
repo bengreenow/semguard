@@ -17,10 +17,12 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "no-bareword-filehandle",
     "no-eval",
     "no-goto",
     "no-print",
     "no-system",
+    "require-strict-warnings",
 ]
 off = [
     "comment-ai-vocabulary",

@@ -1,0 +1,23 @@
+% Enable `use strict;` and `use warnings;` (or `use v5.36;` / `Moo` / `Moose`) in every Perl file.
+%
+% Without strict and warnings, typos create silent global variables and undef coercions.
+%
+% Source: Perl::Critic RequireUseStrict / RequireUseWarnings
+
+perl_sub(X, Anc) :- perl:parent(X, Anc, _, _).
+perl_sub(X, Anc) :- perl:parent(X, M, _, _), perl_sub(M, Anc).
+
+perl_has_strict(File) :-
+  perl:file(File),
+  perl:node(Use, "use_statement", _, _, _),
+  perl_sub(Mod, Use),
+  perl:text(Mod, Name),
+  matchesRegex(Name, "^(strict|Modern::Perl|Moo|Moose|Mojolicious|v5[.](3[6-9]|[4-9][0-9]))$").
+
+found(File, 1) :-
+  perl:file(File),
+  !perl_test_file(File),
+  perl:node(_, "subroutine_declaration_statement", _, _, _),
+  !perl_has_strict(File).
+
+found(File, Line)
