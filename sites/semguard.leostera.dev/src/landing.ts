@@ -11,8 +11,6 @@ import { WAVE_BENCHMARKS, type WaveBenchRow } from './wave-benchmark.ts';
 const AGENTS = ['claude', 'codex', 'opencode', 'pi'] as const;
 
 const UNMEASURED_LANGS: { id: string; name: string; rules: number }[] = [
-  { id: 'spock', name: 'Spock', rules: 17 },
-  { id: 'mojo', name: 'Mojo', rules: 23 },
   { id: 'carbon', name: 'Carbon', rules: 19 },
   { id: 'verse', name: 'Verse', rules: 22 },
 ];

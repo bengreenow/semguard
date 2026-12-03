@@ -40,7 +40,7 @@ test('a session is escaped, and what semguard prints is set apart', () => {
 
 test('the page renders the Twig-style benchmark table alphabetically across 46 measured languages', async () => {
   const page = await handle(new Request('https://x/'))!.text();
-  for (const lang of ['asm', 'rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean', 'zsh']) {
+  for (const lang of ['asm', 'rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean', 'mojo', 'spock', 'zsh']) {
     expect(page).toContain(`src="/langs/${lang}.svg"`);
     expect(page).toContain(`href="/try?lang=${lang}"`);
   }
@@ -115,6 +115,16 @@ test('the page says as many rules as the packs have, and a pack for each languag
   for (const language of LANGUAGES) {
     expect(readdirSync(packs)).toContain(pack[language] ?? language.toLowerCase());
   }
+});
+
+test('the /startup route renders the startup landing page with 48 measured languages', async () => {
+  const res = handle(new Request('https://x/startup'))!;
+  expect(res.status).toBe(200);
+  const html = await res.text();
+  expect(html).toContain('Whole-program guardrails for every agent turn.');
+  expect(html).toContain('Show all 48 languages');
+  expect(html).toContain('env-chokepoint.dl');
+  expect(html).toContain('href="/try"');
 });
 
 test('the /try playground route serves WASM-enabled CSP and covers all 50 languages', async () => {
