@@ -73,7 +73,7 @@ SPECS = {
              'command': lambda c, root, files: f'RUST_LOG=warn xargs -0 taplo lint --no-schema {taplo_config(root)}--colors never < {files} 2>&1',
              'shown': 'taplo lint --no-schema [--no-auto-config, without a taplo.toml] <the files semguard reads>'},
             # As the project runs it, with its deny.toml; and with the check that's the rule's
-            # turned on: cargo-deny allows `*` unless it's told not to.
+            # denied, since a project's deny.toml may allow `*` (codex's does).
             {'tool': 'cargo-deny', 'version': 'cargo deny --version', 'map': 'toml-cargo-deny.txt', 'runs': 3,
              'only': lambda c: 'workspace' in c,
              # cargo-deny reads `cargo metadata`, which downloads every crate's manifest once.

@@ -1,5 +1,5 @@
 # cargo-deny 0.22.2, `check bans`: its `wildcard` diagnostic is a dependency on `*`, and, in
 # a crate that may be published, a path dependency without a version, which crates.io refuses;
-# the rule is the first, the lines that say `*`. The check is off unless a deny.toml says
-# `wildcards = "deny"` (or "warn").
+# the rule is the first, the lines that say `*`. It warns unless a deny.toml says
+# `wildcards = "allow"`, as codex's does.
 toml/no-wildcard-version wildcard ~ [*]
