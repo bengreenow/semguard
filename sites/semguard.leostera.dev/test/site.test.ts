@@ -10,12 +10,12 @@ import { join } from 'node:path';
 import { LANGUAGES, RULES } from '../src/languages.ts';
 import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
-test('the page names semguard, shows every session, and onboards from llms.txt', async () => {
+test('the page names semguard, links GitHub, and onboards from llms.txt', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('<h1 id="title">semguard</h1>');
-  for (const session of SESSIONS) expect(page).toContain(`role="tabpanel" id="shot-${session.id}"`);
+  expect(page).toContain('class="gh-corner"');
   expect(page).toContain('https://semguard.leostera.dev/llms.txt');
-  expect(page).toContain('error[env-chokepoint]');
+  expect(page).toContain('href="/try"');
 });
 
 test('llms.txt tells an agent how to install, set up, write rules and keep checking', async () => {
@@ -38,30 +38,24 @@ test('a session is escaped, and what semguard prints is set apart', () => {
   expect(paint('startsWith(To, "std")')).toBe('startsWith(To, <span class="s">&quot;std&quot;</span>)');
 });
 
-test('the page has both tables, from the benchmark, with clean user-facing provenance', async () => {
+test('the page renders the Twig-style benchmark table across 46 measured languages with clean provenance', async () => {
   const page = await handle(new Request('https://x/'))!.text();
-  for (const row of BENCHMARK.capabilities) expect(page).toContain(row.check);
-  for (const row of BENCHMARK.speed) expect(page).toContain(`<th scope="row">${row.target}<small>`);
-  for (const tool of Object.values(BENCHMARK.tools)) expect(page).toContain(`>${tool}<small>`);
+  expect(page).toContain('46 languages measured');
+  for (const lang of ['rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean']) {
+    expect(page).toContain(`src="/langs/${lang}.svg"`);
+    expect(page).toContain(`href="/try?lang=${lang}"`);
+  }
   expect(page).toContain('methodology &amp; raw runs');
   expect(page).not.toContain('at load ');
-  expect(page).toContain('- uses: leostera/semguard@v0');
 });
 
-test('the hero shows the shield mark, language logos, and real agent screenshots', async () => {
+test('the hero shows the shield mark, onboard marks, and agent testimonials', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('src="/semguard.png"');
   expect(page).not.toContain('install-tabs');
-  for (const lang of ['rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java']) {
-    expect(page).toContain(`src="/langs/${lang}.svg"`);
-  }
-  for (const agent of ['codex', 'claude', 'pi', 'opencode']) {
-    expect(page).toContain(`src="/shots/${agent}.webp"`);
-  }
   for (const name of ['Storm', 'Poneglyph', 'Axo', 'Clankmail', 'Datafox', 'Spock']) {
     expect(page).toContain(`<b>${name}</b>`);
   }
-  expect(page).toContain('<dialog class="lightbox"');
   expect(page).not.toContain('forge.js');
 });
 

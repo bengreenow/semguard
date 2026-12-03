@@ -1,4 +1,4 @@
-// Copy buttons (onboarding prompt and install commands).
+// Copy buttons (onboarding prompt).
 for (const button of document.querySelectorAll('[data-copy]')) {
   const toast = button.parentElement.querySelector('.copy-toast');
   let timer;
@@ -25,70 +25,24 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   });
 }
 
-// Real agent sessions composite: hover/legend brings a window forward; clicking a window opens the lightbox.
-const windows = [...document.querySelectorAll('.window')];
-const legendButtons = [...document.querySelectorAll('.legend [data-shot]')];
-const lightbox = document.querySelector('.lightbox');
-const lbImg = lightbox?.querySelector('.lightbox-img');
-const lbLogo = lightbox?.querySelector('.lightbox-logo');
-const lbTitle = lightbox?.querySelector('.lightbox-title span');
-const lbCaption = lightbox?.querySelector('.lightbox-caption');
-let lbIndex = 0;
-
-function bringFront(name) {
-  for (const w of windows) w.classList.toggle('front', w.dataset.shot === name);
-  for (const l of legendButtons) l.setAttribute('aria-pressed', String(l.dataset.shot === name));
-}
-
-function showLightbox(index) {
-  if (!lightbox || !windows.length) return;
-  lbIndex = (index + windows.length) % windows.length;
-  const w = windows[lbIndex];
-  const img = w.querySelector('img');
-  if (lbImg && img) {
-    lbImg.src = img.src;
-    lbImg.alt = img.alt;
-  }
-  if (lbLogo) lbLogo.src = `/logos/${w.dataset.agent}.svg`;
-  if (lbTitle) lbTitle.textContent = w.dataset.name || '';
-  if (lbCaption) lbCaption.textContent = w.dataset.caption || '';
-  bringFront(w.dataset.shot);
-  if (!lightbox.open) lightbox.showModal();
-}
-
-for (const [i, w] of windows.entries()) {
-  w.addEventListener('mouseenter', () => bringFront(w.dataset.shot));
-  w.addEventListener('click', () => showLightbox(i));
-  w.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      showLightbox(i);
+// Instant language / tool filter for the benchmark table.
+const filterInput = document.getElementById('lang-filter');
+const rows = [...document.querySelectorAll('#bench-rows .tc-row')];
+const emptyMsg = document.getElementById('bench-empty');
+if (filterInput && rows.length) {
+  filterInput.addEventListener('input', () => {
+    const q = filterInput.value.trim().toLowerCase();
+    let shown = 0;
+    for (const row of rows) {
+      const match = !q || (row.dataset.search || '').includes(q);
+      row.hidden = !match;
+      if (match) shown += 1;
     }
-  });
-}
-for (const l of legendButtons) {
-  l.addEventListener('mouseenter', () => bringFront(l.dataset.shot));
-  l.addEventListener('click', () => {
-    const idx = windows.findIndex((w) => w.dataset.shot === l.dataset.shot);
-    if (idx !== -1) showLightbox(idx);
+    if (emptyMsg) emptyMsg.hidden = shown > 0;
   });
 }
 
-if (lightbox) {
-  lightbox.querySelector('.lightbox-close')?.addEventListener('click', () => lightbox.close());
-  for (const btn of lightbox.querySelectorAll('[data-lb-nav]')) {
-    btn.addEventListener('click', () => showLightbox(lbIndex + Number(btn.dataset.lbNav)));
-  }
-  lightbox.addEventListener('click', (e) => {
-    if (e.target === lightbox) lightbox.close();
-  });
-  lightbox.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') showLightbox(lbIndex + 1);
-    else if (e.key === 'ArrowLeft') showLightbox(lbIndex - 1);
-  });
-}
-
-// Horizontal strips (language rows + testimonials): static by default, click-and-drag scrollable.
+// Horizontal strips (testimonials): static by default, click-and-drag scrollable.
 for (const strip of document.querySelectorAll('[data-drag-scroll]')) {
   let pointerDown = false;
   let dragging = false;
@@ -123,50 +77,4 @@ for (const strip of document.querySelectorAll('[data-drag-scroll]')) {
   }
   strip.addEventListener('pointerup', endDrag);
   strip.addEventListener('pointercancel', endDrag);
-}
-
-// Step 4 agent switcher inside "A rule, in an agent's turn".
-const agentPicks = [...document.querySelectorAll('.agent-pick')];
-const agentPreview = document.querySelector('.agent-preview');
-const agentPreviewImg = agentPreview?.querySelector('img');
-const agentPreviewCap = document.querySelector('.agent-preview-cap');
-for (const btn of agentPicks) {
-  btn.addEventListener('click', () => {
-    const file = btn.dataset.agentPick;
-    for (const b of agentPicks) b.setAttribute('aria-pressed', String(b === btn));
-    const win = windows.find((w) => w.dataset.shot === file);
-    if (agentPreviewImg && win) {
-      agentPreviewImg.src = `/shots/${file}.webp`;
-      agentPreviewImg.alt = win.dataset.caption || '';
-    }
-    if (agentPreview && file) agentPreview.dataset.openShot = file;
-    if (agentPreviewCap && win) agentPreviewCap.textContent = win.dataset.caption || '';
-  });
-}
-agentPreview?.addEventListener('click', () => {
-  const file = agentPreview.dataset.openShot;
-  const idx = windows.findIndex((w) => w.dataset.shot === file);
-  if (idx !== -1) showLightbox(idx);
-});
-
-// The steps beside the window: each shows its session. Arrow keys move between them.
-const tabs = [...document.querySelectorAll('.steps [role="tab"]')];
-function show(tab) {
-  for (const t of tabs) {
-    const on = t === tab;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-  }
-}
-for (const tab of tabs) {
-  tab.addEventListener('click', () => show(tab));
-  tab.addEventListener('keydown', (e) => {
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
-    show(next);
-    next.focus();
-  });
 }
