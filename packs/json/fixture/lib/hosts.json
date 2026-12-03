@@ -1,0 +1,6 @@
+{
+  "router": "http://192.168.1.1/setup",
+  "proxy": "http://localproxy:8080",
+  "cache": "http://cache.internal/v1",
+  "docs": "http://docs.example.org/guide"
+}

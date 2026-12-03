@@ -1,4 +1,4 @@
-summary = "JSON: duplicate object keys, `package.json` dependencies on any version, install scripts in published packages, TypeScript's `strict` turned off, and insecure `http://` URLs."
+summary = "JSON: duplicate object keys, `package.json` dependencies on any version, install scripts in published packages, and TypeScript's `strict` turned off."
 languages = [
     "json",
 ]
@@ -9,11 +9,11 @@ sources = [
     "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
-    "no-http-url",
     "no-wildcard-version",
     "package-json-install-scripts",
     "tsconfig-strict-off",
 ]
 off = [
     "no-deep-nesting",
+    "no-http-url",
 ]

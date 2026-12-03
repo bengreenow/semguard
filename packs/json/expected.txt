@@ -1,6 +1,7 @@
 json/no-deep-nesting package.json:7
 json/no-duplicate-keys lib/keys.json:11
 json/no-duplicate-keys package.json:5
+json/no-http-url lib/hosts.json:5
 json/no-http-url package.json:3
 json/no-wildcard-version lib/package.json:11
 json/no-wildcard-version lib/package.json:12

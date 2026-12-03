@@ -1,12 +1,20 @@
 % Insecure `http://` URL in JSON (outside localhost); prefer `https://`.
 %
-% JSON Schema's and the W3C's identifiers (`http://json-schema.org/draft-07/schema#`) name
-% a schema and aren't fetched, and text that only mentions `http://` isn't a URL.
+% Whoever is on the network between can read and rewrite what `http://` carries. A host
+% inside the machine or the network is left alone: one without a dot, a `.local` or
+% `.internal` name, a loopback or private address (`127.`, `10.`, `192.168.`, `172.16.` to
+% `172.31.`). So is a name that is never fetched, a JSON Schema's or the W3C's
+% (`http://json-schema.org/draft-07/schema#`), and text that only mentions `http://`.
+%
+% Off by default: JSON is mostly data, and so are its URLs. On VS Code, Rocket.Chat, Grafana
+% and JSON-Schema-Test-Suite, it finds 1,003 lines, and each is a link: components'
+% `documentationURL`s (451 of VS Code's 471), translations' help text (all 276 of
+% Rocket.Chat's), dashboards and test data. None is a URL a tool fetches (RFD0025).
 http_url(File, Line, Text) :-
   json:file(File),
   json:node(C, "string_content", Line, _, _),
   json:text(C, Text),
-  matchesRegex(Text, "http://[A-Za-z0-9]"),
-  !matchesRegex(Text, "http://(localhost|127[.]0[.]0[.]1|0[.]0[.]0[.]0|json-schema[.]org/|www[.]w3[.]org/)").
+  matchesRegex(Text, "http://[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+"),
+  !matchesRegex(Text, "http://(localhost|127[.]|0[.]0[.]0[.]0|10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|(www[.])?(json-schema|w3)[.]org/|[^/:?#]*[.](local|internal|localhost)([:/?#]|$))").
 
 http_url(File, Line, Text)
