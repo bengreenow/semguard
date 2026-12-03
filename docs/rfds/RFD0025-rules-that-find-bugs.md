@@ -64,8 +64,8 @@ was never read.
    `NOLOCK` for T-SQL. `semguard init` turns on the dialect pack when the
    project says which dialect it uses.
 5. **`structure/layer-order` reads each project's layers.** A project
-   writes `structure_layer("<module>", <rank>).` in its own
-   `.semguard/rules/*.dl`. The rule then finds each `ref` from a module to
+   writes `structure_layer("<module>", <rank>).` in its own library,
+   `.semguard/lib/*.dl`. The rule then finds each `ref` from a module to
    one in a higher layer. A project that declares no layers gets no
    findings. A pack names such a relation in its `pack.toml`
    (`expects = ["structure_layer/2"]`), so its rules can read it before the
