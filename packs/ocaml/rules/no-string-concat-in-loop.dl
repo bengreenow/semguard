@@ -1,0 +1,19 @@
+% Avoid repeated string concatenation (`^`) inside loops or recursive functions; use `Buffer`.
+%
+% Repeated `^` copies the accumulated string on every iteration, causing quadratic allocation.
+%
+% Source: Zanuda; OCaml performance guidelines
+
+ml_in_rec_or_loop(X) :- ocaml:parent(X, L, _, _), ocaml:node(L, K, _, _, _), matchesRegex(K, "^(for_expression|while_expression)$").
+ml_in_rec_or_loop(X) :- ocaml:parent(X, D, _, _), ocaml:node(D, "value_definition", _, _, _), ocaml:parent(R, D, _, _), ocaml:text(R, "rec").
+ml_in_rec_or_loop(X) :- ocaml:parent(X, M, _, _), ml_in_rec_or_loop(M).
+
+found(File, Line) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:node(Bin, "infix_expression", Line, _, _),
+  ocaml:parent(Op, Bin, "operator", _),
+  ocaml:text(Op, "^"),
+  ml_in_rec_or_loop(Bin).
+
+found(File, Line)

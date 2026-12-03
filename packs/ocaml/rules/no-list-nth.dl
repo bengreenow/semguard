@@ -1,0 +1,26 @@
+% Prefer `_opt` helpers (`List.nth_opt`, `Option.value`, `Hashtbl.find_opt`) over partial functions.
+%
+% `List.nth`, `List.hd`, `List.tl`, `Option.get`, and `Hashtbl.find` raise exceptions on empty inputs.
+%
+% Source: OCaml standard library best practices
+
+ml_partial("List", "nth").
+ml_partial("List", "hd").
+ml_partial("List", "tl").
+ml_partial("Option", "get").
+ml_partial("Hashtbl", "find").
+
+found(File, Line, Fn) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:node(Path, "value_path", Line, _, _),
+  ocaml:parent(ModPath, Path, _, _),
+  ocaml:node(ModPath, "module_path", _, _, _),
+  ocaml:parent(Mod, ModPath, _, _),
+  ocaml:text(Mod, ModName),
+  ocaml:parent(Val, Path, _, _),
+  ocaml:node(Val, "value_name", _, _, _),
+  ocaml:text(Val, Fn),
+  ml_partial(ModName, Fn).
+
+found(File, Line, Fn)

@@ -1,0 +1,21 @@
+% Use structural equality (`=` / `<>`) instead of physical pointer equality (`==` / `!=`) on literals.
+%
+% In OCaml, `==` checks heap address identity, so `s == "admin"` is usually false even for equal strings.
+%
+% Source: Zanuda; OCaml manual
+
+ml_val_lit(Node) :-
+  ocaml:node(Node, Kind, _, _, _),
+  matchesRegex(Kind, "^(string|list_expression|record_expression)$").
+
+found(File, Line, Op) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:node(Bin, "infix_expression", Line, _, _),
+  ocaml:parent(OpNode, Bin, "operator", _),
+  ocaml:text(OpNode, Op),
+  matchesRegex(Op, "^(==|!=)$"),
+  ocaml:parent(Side, Bin, _, _),
+  ml_val_lit(Side).
+
+found(File, Line, Op)

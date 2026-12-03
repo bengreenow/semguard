@@ -13,10 +13,15 @@ ocaml/comment-vague-todo lib/legacy.ml:5
 ocaml/deep-nesting lib/order.ml:10
 ocaml/function-size lib/legacy.ml:22
 ocaml/no-assert-false lib/order.ml:7
+ocaml/no-catch-all-exn lib/defects.ml:2
 ocaml/no-failwith lib/order.ml:6
 ocaml/no-ignore lib/order.ml:4
+ocaml/no-list-nth lib/defects.ml:5
+ocaml/no-list-nth lib/defects.ml:6
 ocaml/no-obj-magic lib/order.ml:3
+ocaml/no-physical-equality-on-values lib/defects.ml:9
 ocaml/no-print-in-library lib/order.ml:5
+ocaml/no-string-concat-in-loop lib/defects.ml:17
 ocaml/universal-hardcoded-secret lib/universal.ml:2
 ocaml/universal-identical-operands lib/universal.ml:5
 ocaml/universal-invisible-unicode lib/universal.ml:1

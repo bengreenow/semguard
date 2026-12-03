@@ -1,0 +1,19 @@
+% Match specific exceptions in `try ... with` instead of a wildcard `_ ->`.
+%
+% Catching `_` swallows `Out_of_memory`, `Stack_overflow`, and `Sys.Break`.
+%
+% Source: Zanuda; OCaml warning 52
+
+ml_sub(X, Anc) :- ocaml:parent(X, Anc, _, _).
+ml_sub(X, Anc) :- ocaml:parent(X, M, _, _), ml_sub(M, Anc).
+
+found(File, Line) :-
+  ocaml:file(File),
+  !ocaml_test_file(File),
+  ocaml:node(Try, "try_expression", _, _, _),
+  ocaml:parent(Case, Try, _, _),
+  ocaml:node(Case, "match_case", Line, _, _),
+  ocaml:parent(Pat, Case, "pattern", _),
+  ocaml:text(Pat, "_").
+
+found(File, Line)

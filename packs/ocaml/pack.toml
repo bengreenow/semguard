@@ -1,9 +1,10 @@
-summary = "OCaml: `Obj.magic`, `failwith`/`invalid_arg` in libraries, `assert false`, `ignore`, leftover `print_endline`/`Printf.printf`, deep nesting, oversized functions, and comment hygiene."
+summary = "OCaml: Zanuda and standard-library checks for catch-all exceptions, partial List/Option/Hashtbl calls, physical equality (`==`), `Obj.magic`, `failwith`, `assert false`, `ignore`, debug prints, and comment hygiene."
 languages = [
     "ocaml",
 ]
 sources = [
     "https://ocaml.org/docs/guidelines",
+    "https://github.com/Kakadu/zanuda",
     "https://github.com/janestreet/base (typed errors over exceptions)",
 ]
 warn = [
@@ -19,12 +20,16 @@ warn = [
     "deep-nesting",
     "function-size",
     "no-assert-false",
+    "no-catch-all-exn",
     "no-failwith",
     "no-ignore",
+    "no-list-nth",
     "no-obj-magic",
+    "no-physical-equality-on-values",
     "no-print-in-library",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-string-concat-in-loop",
 ]
