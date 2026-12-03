@@ -16,6 +16,8 @@ objc/no-c-style-cast Order.m:5
 objc/no-empty-catch Order.m:19
 objc/no-goto Order.m:13
 objc/no-nslog Order.m:6
+objc/no-performselector-leak Defects.m:8
+objc/strong-delegate Defects.m:2
 objc/universal-assignment-in-condition Universal.m:8
 objc/universal-constant-condition Branches.m:12
 objc/universal-constant-condition Branches.m:14

@@ -1,0 +1,23 @@
+% Avoid `performSelector:` with a dynamic selector under ARC; call the method directly or use a block/IMP.
+%
+% ARC cannot determine ownership semantics when the selector is not a compile-time `@selector(...)` literal.
+%
+% Source: Clang -Warc-performSelector-leaks
+
+objc_sub(X, Anc) :- objc:parent(X, Anc, _, _).
+objc_sub(X, Anc) :- objc:parent(X, M, _, _), objc_sub(M, Anc).
+
+objc_has_literal_sel(Msg) :-
+  objc_sub(Sel, Msg),
+  objc:node(Sel, "selector_expression", _, _, _).
+
+found(File, Line) :-
+  objc:file(File),
+  !objc_test_file(File),
+  objc:node(Msg, "message_expression", Line, _, _),
+  objc_sub(Kw, Msg),
+  objc:text(Kw, T),
+  matchesRegex(T, "^performSelector$"),
+  !objc_has_literal_sel(Msg).
+
+found(File, Line)

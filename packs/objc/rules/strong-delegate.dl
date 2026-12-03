@@ -1,0 +1,22 @@
+% Declare delegate `@property` references `weak` (or `assign`) instead of `strong`/`retain`.
+%
+% A `strong` delegate property typically creates a retain cycle between owner and delegate.
+%
+% Source: Cocoa Memory Management Guidelines
+
+objc_sub(X, Anc) :- objc:parent(X, Anc, _, _).
+objc_sub(X, Anc) :- objc:parent(X, M, _, _), objc_sub(M, Anc).
+
+found(File, Line) :-
+  objc:file(File),
+  !objc_test_file(File),
+  objc:node(Prop, "property_declaration", Line, _, _),
+  objc_sub(Attr, Prop),
+  objc:text(Attr, A),
+  matchesRegex(A, "^(strong|retain)$"),
+  objc_sub(Id, Prop),
+  objc:node(Id, "identifier", _, _, _),
+  objc:text(Id, Name),
+  matchesRegex(Name, "(^delegate$|Delegate$)").
+
+found(File, Line)

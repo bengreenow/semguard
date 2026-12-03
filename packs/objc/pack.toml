@@ -21,6 +21,8 @@ warn = [
     "no-empty-catch",
     "no-goto",
     "no-nslog",
+    "no-performselector-leak",
+    "strong-delegate",
     "universal-identical-branches",
 ]
 off = [
