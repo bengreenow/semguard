@@ -7,8 +7,11 @@
 % one beside a letter of a script that writes no space between its words (Thai, Lao,
 % Tibetan, Myanmar, Khmer, Tai, Balinese, Javanese): it's where a line of it may break.
 % Rocket.Chat's Khmer and Lao translations have 327 lines of them.
-code(File, Line, T) :- haskell:file(File), haskell:node(I, K, Line, _, 0), haskell:text(I, T), !matchesRegex(K, "comment").
-code(File, Line, T) :- haskell:file(File), haskell:text_line(I, Line, T), haskell:node(I, K, _, _, _), !matchesRegex(K, "comment").
+% A text, not a comment's, with one of these characters in it.
+code(File, Line, T) :-
+  haskell:file(File), haskell:node(I, K, Line, _, 0), haskell:text(I, T), matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{2060}\x{FEFF}]"), !matchesRegex(K, "comment").
+code(File, Line, T) :-
+  haskell:file(File), haskell:text_line(I, Line, T), matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{2060}\x{FEFF}]"), haskell:node(I, K, _, _, _), !matchesRegex(K, "comment").
 found(File, Line) :-
   code(File, Line, T),
   matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{2060}\x{FEFF}]").

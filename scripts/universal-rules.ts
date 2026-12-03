@@ -35,6 +35,10 @@ const unspaced = [
   "\\x{A980}-\\x{A9FF}",
   "\\x{AA60}-\\x{AA7F}",
 ].join("");
+// Every character the invisible-unicode rule looks for, and every prefix of a key the
+// hardcoded-secret rule does: a text without one is none of their findings.
+const invisible = "[\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}\\x{200B}\\x{2060}\\x{FEFF}]";
+const prefixes = "PRIVATE KEY-----|AKIA|ASIA|gh[pousr]_|github_pat_|sk-(proj|ant)-|xox[abprs]-|[sr]k_live_|AIza";
 // What a pack whose grammar names an operator's sides and an `if`'s parts gets.
 const code: Rule[] = [...text, "identical-operands", "self-assignment", "duplicate-condition"];
 
@@ -565,8 +569,11 @@ found(File, Line)
 % one beside a letter of a script that writes no space between its words (Thai, Lao,
 % Tibetan, Myanmar, Khmer, Tai, Balinese, Javanese): it's where a line of it may break.
 % Rocket.Chat's Khmer and Lao translations have 327 lines of them.
-code(File, Line, T) :- L:file(File), L:node(I, K, Line, _, 0), L:text(I, T), !matchesRegex(K, "comment").
-code(File, Line, T) :- L:file(File), L:text_line(I, Line, T), L:node(I, K, _, _, _), !matchesRegex(K, "comment").
+% A text, not a comment's, with one of these characters in it.
+code(File, Line, T) :-
+  L:file(File), L:node(I, K, Line, _, 0), L:text(I, T), matchesRegex(T, "${invisible}"), !matchesRegex(K, "comment").
+code(File, Line, T) :-
+  L:file(File), L:text_line(I, Line, T), matchesRegex(T, "${invisible}"), L:node(I, K, _, _, _), !matchesRegex(K, "comment").
 found(File, Line) :-
   code(File, Line, T),
   matchesRegex(T, "[\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}\\x{2060}\\x{FEFF}]").
@@ -585,16 +592,17 @@ found(File, Line)
 % GitHub's \`ghp_\`, a PEM private key's header), never a guess at what looks random, so
 % the rule doesn't cry wolf (RFD0025). Tests, and AWS's documented \`EXAMPLE\` keys, are
 % left alone.
-written(File, Line, T) :- L:file(File), L:node(I, _, Line, _, 0), L:text(I, T).
-written(File, Line, T) :- L:file(File), L:text_line(_, Line, T).
-written(File, Line, T) :- L:comment(_, _, T, File, Line).
-key(File, Line, T) :- written(File, Line, T), !matchesRegex(File, "${tests}").
+% The files that aren't tests, and their texts that have an issuer's prefix in them: the
+% patterns below are each one of these, and a file has few such texts.
+scanned(File) :- L:file(File), !matchesRegex(File, "${tests}").
+key(File, Line, T) :- scanned(File), L:node(I, _, Line, _, 0), L:text(I, T), matchesRegex(T, "${prefixes}").
+key(File, Line, T) :- scanned(File), L:text_line(_, Line, T), matchesRegex(T, "${prefixes}").
+key(File, Line, T) :- L:comment(_, _, T, File, Line), scanned(File), matchesRegex(T, "${prefixes}").
 % A PEM private key: its header, then its body, in one text (\`"-----BEGIN ...-----\\nMIIE..."\`),
 % in a later part of the same string, or on the next line. A header alone is code that
 % writes or reads one.
 found(File, Line) :-
-  L:file(File),
-  !matchesRegex(File, "${tests}"),
+  scanned(File),
   L:text(H, T),
   matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----"),
   L:parent(H, P, _, I),
@@ -607,8 +615,7 @@ found(File, Line) :-
   key(File, Line, T),
   matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----([\\\\][rn]|[\\s\\x22'*#/])*[A-Za-z0-9+/]{40}").
 found(File, Line) :-
-  L:file(File),
-  !matchesRegex(File, "${tests}"),
+  scanned(File),
   L:text_line(I, Line, T),
   matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----"),
   L:text_line(I, Next, B),
@@ -640,12 +647,12 @@ for (const [pack, { prefix, rules: wanted }] of Object.entries(packs)) {
     let source = rules[rule];
     if (source.includes("!generated(File)")) source = source.replace(/\nfound\(File, Line\)\n$/, `\n${generated}\nfound(File, Line)\n`);
     if (noLines.has(pack)) {
-      source = source.replace(/^(written|code)\(File, Line, T\) :- L:file\(File\), L:text_line.*\n/m, "");
-      source = source.replace(/^found\(File, Line\) :-\n  L:file\(File\),\n  !matchesRegex\(File, "[^"]*"\),\n  L:text_line[\s\S]*?\.\n/m, "");
+      source = source.replace(/^(key|code)\(File, Line, T\) :-\s+(L:file|scanned)\(File\), L:text_line.*\n/m, "");
+      source = source.replace(/^found\(File, Line\) :-\n  scanned\(File\),\n  L:text_line[\s\S]*?\.\n/m, "");
     } else {
       // A comment is a leaf of the tree, read with the code; \`L:comment\` would read a
       // block comment again, at its first line.
-      source = source.replace(/^written\(File, Line, T\) :- L:comment.*\n/m, "");
+      source = source.replace(/^key\(File, Line, T\) :- L:comment.*\n/m, "");
     }
     writeFileSync(join(dir, `universal-${rule}.dl`), source.replaceAll("L:", `${prefix}:`));
   }
