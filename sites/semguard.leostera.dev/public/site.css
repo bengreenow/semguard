@@ -202,7 +202,7 @@ h1 {
 .tc-rows { display: flex; flex-direction: column; }
 .tc-row {
   display: grid;
-  grid-template-columns: 180px 1fr;
+  grid-template-columns: 196px 1fr;
   align-items: center;
   gap: 14px;
   padding: 10px 8px;

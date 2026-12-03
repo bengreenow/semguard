@@ -62,6 +62,12 @@ export const TESTIMONIALS: { quote: string; agent: string; project: string; avat
   },
 ];
 
+function fmtLoc(loc: number): string {
+  if (loc >= 100_000) return `${Math.round(loc / 1000)}k LOC`;
+  if (loc >= 1000) return `${(loc / 1000).toFixed(1)}k LOC`;
+  return `${loc} LOC`;
+}
+
 function fmtTime(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
@@ -83,7 +89,7 @@ function renderBenchRow(row: WaveBenchRow): string {
   return `<a class="tc-row" href="/try?lang=${row.id}" data-search="${esc(search)}" title="Try ${esc(row.language)} in browser">
       <div class="tc-meta">
         <span class="tc-lang"><img src="/langs/${row.id}.svg" width="15" height="15" alt=""><b>${esc(row.language)}</b></span>
-        <span class="tc-proj">${esc(row.repo)} · ${row.loc.toLocaleString('en-US')} LOC</span>
+        <span class="tc-proj">${esc(row.repo)} · ${fmtLoc(row.loc)}</span>
       </div>
       <div class="tc-bars">
         <div class="tc-line">
