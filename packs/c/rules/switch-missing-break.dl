@@ -1,0 +1,42 @@
+% End non-empty `switch` cases with `break`, `return`, `goto`, or a `/* fallthrough */` comment.
+%
+% Accidental fallthrough between `case` clauses is a classic C bug.
+%
+% Source: gcc/clang -Wimplicit-fallthrough; SEI CERT MSC17-C
+
+c_case_in_case(X, Case) :- c:parent(X, Case, _, _), c:node(Case, "case_statement", _, _, _).
+c_case_in_case(X, Case) :- c:parent(X, M, _, _), !c:node(M, "case_statement", _, _, _), !c:node(M, "switch_statement", _, _, _), c_case_in_case(M, Case).
+
+c_case_has_stmt(Case) :-
+  c:node(Case, "case_statement", _, _, _),
+  c:parent(S, Case, _, _),
+  c:node(S, Kind, _, _, _),
+  matchesRegex(Kind, "^(expression_statement|compound_statement|if_statement|for_statement|while_statement|return_statement|break_statement|goto_statement|continue_statement|declaration)$").
+
+c_case_exits(Case) :-
+  c_case_in_case(Node, Case),
+  c:node(Node, Kind, _, _, _),
+  matchesRegex(Kind, "^(break_statement|return_statement|goto_statement|continue_statement)$").
+c_case_exits(Case) :-
+  c:node(Case, "case_statement", Start, End, _),
+  c:comment(_, _, Text, _, CLine),
+  CLine >= Start,
+  CLine <= (End + 1),
+  matchesRegex(Text, "(?i)fall[- ]?through").
+
+c_case_not_last(Case) :-
+  c:node(Case, "case_statement", _, _, _),
+  c:parent(Case, Body, _, Idx),
+  c:parent(Next, Body, _, NextIdx),
+  c:node(Next, "case_statement", _, _, _),
+  NextIdx > Idx.
+
+missing_break(File, Line) :-
+  c:file(File),
+  !c_test_file(File),
+  c:node(Case, "case_statement", Line, _, _),
+  c_case_not_last(Case),
+  c_case_has_stmt(Case),
+  !c_case_exits(Case).
+
+missing_break(File, Line)

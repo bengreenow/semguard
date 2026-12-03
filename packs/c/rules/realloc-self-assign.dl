@@ -1,0 +1,29 @@
+% Don't assign `realloc(p, n)` directly back to `p`.
+%
+% If `realloc` fails and returns `NULL`, overwriting `p` leaks the original buffer.
+% Store the result in a temporary pointer and check for `NULL` before replacing `p`.
+%
+% Source: SEI CERT MEM04-C; cppcheck memleakOnRealloc
+
+c_realloc_arg(Call, Var) :-
+  c_call_name(Call, "realloc", _),
+  c:parent(Args, Call, "arguments", _),
+  c:parent(First, Args, _, 0),
+  c:node(First, "identifier", _, _, _),
+  c:text(First, Var).
+c_realloc_arg(Cast, Var) :-
+  c:node(Cast, "cast_expression", _, _, _),
+  c:parent(Inner, Cast, "value", _),
+  c_realloc_arg(Inner, Var).
+
+bad_realloc(File, Line, Var) :-
+  c:file(File),
+  !c_test_file(File),
+  c:node(Assign, "assignment_expression", Line, _, _),
+  c:parent(Left, Assign, "left", _),
+  c:node(Left, "identifier", _, _, _),
+  c:text(Left, Var),
+  c:parent(Right, Assign, "right", _),
+  c_realloc_arg(Right, Var).
+
+bad_realloc(File, Line, Var)

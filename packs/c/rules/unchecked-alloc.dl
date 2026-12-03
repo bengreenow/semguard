@@ -1,0 +1,59 @@
+% Check allocation results for `NULL` before dereferencing.
+%
+% `malloc`, `calloc`, and `realloc` return `NULL` on allocation failure; dereferencing
+% the returned pointer in the next statement without a check causes undefined behavior.
+%
+% Source: SEI CERT MEM32-C; cppcheck nullPointerOutOfMemory
+
+c_alloc_call(Node) :-
+  c_call_name(Node, Name, _),
+  matchesRegex(Name, "^(malloc|calloc|realloc)$").
+c_alloc_call(Node) :-
+  c:node(Node, "cast_expression", _, _, _),
+  c:parent(Val, Node, "value", _),
+  c_alloc_call(Val).
+
+c_alloc_stmt(Block, Idx, Var) :-
+  c:parent(Decl, Block, _, Idx),
+  c:node(Decl, "declaration", _, _, _),
+  c:parent(Init, Decl, "declarator", _),
+  c:node(Init, "init_declarator", _, _, _),
+  c:parent(Ptr, Init, "declarator", _),
+  c:parent(Id, Ptr, "declarator", _),
+  c:text(Id, Var),
+  c:parent(Val, Init, "value", _),
+  c_alloc_call(Val).
+
+c_within_stmt(X, Stmt) :- c:parent(X, Stmt, _, _).
+c_within_stmt(X, Stmt) :- c:parent(X, M, _, _), c_within_stmt(M, Stmt), !c:node(M, "compound_statement", _, _, _).
+
+c_deref_var(Stmt, Var, Line) :-
+  c_within_stmt(Deref, Stmt),
+  c:node(Deref, "pointer_expression", Line, _, _),
+  c:parent(Arg, Deref, "argument", _),
+  c:node(Arg, "identifier", _, _, _),
+  c:text(Arg, Var).
+c_deref_var(Stmt, Var, Line) :-
+  c_within_stmt(Sub, Stmt),
+  c:node(Sub, "subscript_expression", Line, _, _),
+  c:parent(Arg, Sub, "argument", _),
+  c:node(Arg, "identifier", _, _, _),
+  c:text(Arg, Var).
+c_deref_var(Stmt, Var, Line) :-
+  c_within_stmt(Field, Stmt),
+  c:node(Field, "field_expression", Line, _, _),
+  c:parent(Arg, Field, "argument", _),
+  c:node(Arg, "identifier", _, _, _),
+  c:text(Arg, Var).
+
+unchecked(File, Line, Var) :-
+  c:file(File),
+  !c_test_file(File),
+  c:node(Block, "compound_statement", _, _, _),
+  c_alloc_stmt(Block, Idx, Var),
+  c:parent(NextStmt, Block, _, NextIdx),
+  NextIdx = (Idx + 1),
+  !c:node(NextStmt, "if_statement", _, _, _),
+  c_deref_var(NextStmt, Var, Line).
+
+unchecked(File, Line, Var)

@@ -1,0 +1,24 @@
+% Avoid variable-length arrays (VLAs) on the stack.
+%
+% VLAs allocate an unbounded amount of stack memory and can crash with a stack
+% overflow without any error path. Use a fixed constant size or heap allocation.
+%
+% Source: gcc/clang -Wvla; SEI CERT ARR32-C
+
+c_in_fn_body(X) :- c:parent(X, Fn, _, _), c:node(Fn, "function_definition", _, _, _).
+c_in_fn_body(X) :- c:parent(X, M, _, _), !c:node(M, "parameter_list", _, _, _), c_in_fn_body(M).
+
+c_const_size(Size) :- c:node(Size, "number_literal", _, _, _).
+c_const_size(Size) :- c:node(Size, "sizeof_expression", _, _, _).
+c_const_size(Size) :- c:node(Size, "char_literal", _, _, _).
+c_const_size(Size) :- c:node(Size, "identifier", _, _, _), c:text(Size, Name), matchesRegex(Name, "^[A-Z][A-Z0-9_]*$").
+
+vla(File, Line) :-
+  c:file(File),
+  !c_test_file(File),
+  c:node(Arr, "array_declarator", Line, _, _),
+  c_in_fn_body(Arr),
+  c:parent(Size, Arr, "size", _),
+  !c_const_size(Size).
+
+vla(File, Line)

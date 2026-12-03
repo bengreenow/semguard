@@ -1,0 +1,15 @@
+% Allocate space for the trailing NUL byte (`strlen(s) + 1`), not `strlen(s)`.
+%
+% `malloc(strlen(s))` leaves no room for `\0` and overflows on `strcpy`/`memcpy`.
+%
+% Source: SEI CERT MEM35-C; clang-tidy bugprone-sizeof-expression
+
+bad_malloc_size(File, Line) :-
+  c:file(File),
+  !c_test_file(File),
+  c_call_name(Call, "malloc", Line),
+  c:parent(Args, Call, "arguments", _),
+  c:parent(Arg, Args, _, _),
+  c_call_name(Arg, "strlen", _).
+
+bad_malloc_size(File, Line)

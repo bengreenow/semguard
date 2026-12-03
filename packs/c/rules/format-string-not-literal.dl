@@ -1,0 +1,37 @@
+% Pass a string literal as the format argument to `printf`-family functions.
+%
+% Passing a variable as a format string allows format-string injection and memory reads.
+%
+% Source: SEI CERT FIO30-C; gcc/clang -Wformat-security
+
+c_fmt_literal(Arg) :- c:node(Arg, "string_literal", _, _, _).
+c_fmt_literal(Arg) :- c:node(Arg, "concatenated_string", _, _, _).
+
+bad_fmt(File, Line, Name) :-
+  c:file(File),
+  !c_test_file(File),
+  c_call_name(Call, Name, Line),
+  matchesRegex(Name, "^(printf|vprintf)$"),
+  c:parent(Args, Call, "arguments", _),
+  c:parent(Fmt, Args, _, 0),
+  !c_fmt_literal(Fmt).
+
+bad_fmt(File, Line, Name) :-
+  c:file(File),
+  !c_test_file(File),
+  c_call_name(Call, Name, Line),
+  matchesRegex(Name, "^(fprintf|vfprintf|sprintf|vsprintf|syslog)$"),
+  c:parent(Args, Call, "arguments", _),
+  c:parent(Fmt, Args, _, 1),
+  !c_fmt_literal(Fmt).
+
+bad_fmt(File, Line, Name) :-
+  c:file(File),
+  !c_test_file(File),
+  c_call_name(Call, Name, Line),
+  matchesRegex(Name, "^(snprintf|vsnprintf)$"),
+  c:parent(Args, Call, "arguments", _),
+  c:parent(Fmt, Args, _, 2),
+  !c_fmt_literal(Fmt).
+
+bad_fmt(File, Line, Name)

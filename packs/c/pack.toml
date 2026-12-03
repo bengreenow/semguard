@@ -1,4 +1,4 @@
-summary = "C: unsafe string functions, `system()`, `atoi`, `alloca`, `printf` in libraries, `goto`, deep nesting, oversized functions, and comment hygiene."
+summary = "C: SEI CERT C and high-signal clang-tidy / cppcheck rules for memory safety, format strings, switch fallthrough, VLAs, unsafe string APIs, and comment hygiene."
 languages = [
     "c",
 ]
@@ -22,8 +22,11 @@ warn = [
     "no-atoi",
     "no-goto",
     "no-printf",
+    "no-signed-char-ctype",
     "no-system-call",
-    "no-unsafe-string-fn",
+    "no-vla",
+    "switch-missing-break",
+    "unchecked-alloc",
 ]
 off = [
     "comment-ai-vocabulary",
