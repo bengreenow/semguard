@@ -32,7 +32,7 @@ use crate::summary::{Decl, FileSummary, NameUse};
 
 /// What [`numbered`] emits, as a number: bump it whenever that changes, so the findings
 /// kept of a file's facts before are found again (folded into [`crate::extractor_key`]).
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// Maximum byte length of a node's single-line source text emitted into `L:text`.
 pub const MAX_TEXT: usize = 200;
@@ -593,9 +593,11 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
         let node = cursor.node();
         let kind_id = usize::from(node.kind_id());
         let field_id = cursor.field_id().map_or(0usize, |f| usize::from(f.get()));
-        let emit = node.is_named()
-            || field_id != 0
-            || tables.is_keyword.get(kind_id).copied().unwrap_or(false);
+        // A node the parser made up to recover from an error (`MISSING`) isn't written.
+        let emit = !node.is_missing()
+            && (node.is_named()
+                || field_id != 0
+                || tables.is_keyword.get(kind_id).copied().unwrap_or(false));
 
         if emit {
             let id = builder.u32(next_id);
@@ -605,7 +607,7 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                 builder.u32(u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX));
             let end_line =
                 builder.u32(u32::try_from(node.end_position().row + 1).unwrap_or(u32::MAX));
-            let children_u32 = u32::try_from(node.named_child_count()).unwrap_or(u32::MAX);
+            let children_u32 = written_children(&node);
             let children = builder.u32(children_u32);
             nodes_buf.extend_from_slice(&[id, kind_num, line, end_line, children]);
 
@@ -678,6 +680,21 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
     builder.extend_rows(input.rels.of("text_line"), 3, &lines_buf);
     builder.extend_rows(input.rels.of("shape"), 2, &shapes_buf);
     builder.extend_rows(input.rels.of("decl_node"), 2, &decl_nodes_buf);
+}
+
+/// How many of `node`'s named children are written: not those the parser made up to recover
+/// from an error (`MISSING`), which have no text and aren't emitted.
+#[cfg(feature = "tree-sitter")]
+fn written_children(node: &tree_sitter::Node<'_>) -> u32 {
+    let count = if node.has_error() {
+        let mut cursor = node.walk();
+        node.named_children(&mut cursor)
+            .filter(|child| !child.is_missing())
+            .count()
+    } else {
+        node.named_child_count()
+    };
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 /// A leaf's text, starting on line `first`: in `L:text` if it's on one line, or each of its
