@@ -33,12 +33,12 @@ off = ["swift/one-type-per-file"]
 | [lua](lua) | 27 | Leftover `print`, `load`/`loadstring`/`dofile`, `goto`, `debug.*`, implicit top-level globals, deep nesting, and oversized functions. |
 | [proto](proto) | 22 | Legacy `proto2`, `[deprecated = true]` fields, `google.protobuf.Any`, missing `package`, and oversized messages. |
 | [gleam](gleam) | 22 | `todo`, `panic`, `echo`, `io.debug`/`io.println`, `let assert` in libraries, deep nesting, and oversized functions. |
-| [julia](julia) | 20 | `eval`, `println`/`@show`, `global` state, empty `catch`, `sleep` in tests, deep nesting, and oversized functions. |
+| [julia](julia) | 22 | `eval`, `println`/`@show`, `global` state, empty `catch`, `sleep` in tests, deep nesting, and oversized functions. |
 | [nix](nix) | 27 | `with` scope pollution, `rec { ... }`, impure `<nixpkgs>` channel paths, `builtins.trace`, `abort`/`throw`, and deep nesting. |
 | [odin](odin) | 23 | `fmt.println`, `panic`/`unimplemented`, `transmute`, `using` scope pollution, `time.sleep` in tests, deep nesting, and oversized procedures. |
 | [datalog](datalog) | 17 | Empty rule bodies, negation-only unsafe rules, self-negating unstratifiable rules, and wide rules. |
 | [prolog](prolog) | 19 | Cuts (`!`), dynamic `assert`/`retract`, `write`/`writeln` debug output, `halt`, `fail`, and oversized clauses. |
-| [rescript](rescript) | 21 | `Obj.magic`, `%raw`, `Js.log`/`Console.log`, `assert(false)`, `Js.Exn.raiseError`, deep nesting, and oversized bindings. |
+| [rescript](rescript) | 22 | `Obj.magic`, `%raw`, `Js.log`/`Console.log`, `assert(false)`, `Js.Exn.raiseError`, deep nesting, and oversized bindings. |
 | [sql](sql) | 26 | Every dialect: `= NULL`, `NOT IN (SELECT ...)`, `SELECT *`, `DELETE`/`UPDATE` without `WHERE`, `DROP TABLE` and `DROP COLUMN`, `TRUNCATE`, `NATURAL JOIN`, `GRANT ALL`, tables without a primary key. |
 | [sql-postgres](sql-postgres) | 8 | PostgreSQL migrations that lock or break a live table (indexes without `CONCURRENTLY`, `NOT NULL` columns without a default, foreign keys without `NOT VALID`, type changes, renames), and `timestamp`, `char(n)`, `money`. |
 | [sql-tsql](sql-tsql) | 2 | SQL Server: `NOLOCK` and `READ UNCOMMITTED`, and the deprecated `text`, `ntext` and `image`. |
