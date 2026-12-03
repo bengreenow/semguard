@@ -1,0 +1,18 @@
+% Avoid `pickle.load(s)`, `marshal.load(s)`, `shelve.open`, and `yaml.load` without `SafeLoader`.
+%
+% Deserializing untrusted input with `pickle`, `marshal`, or default `yaml.load` allows RCE.
+%
+% Source: Ruff S301, S506
+
+found(File, Line, Callee) :-
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "^(c?[Pp]ickle[.]loads?|marshal[.]loads?|shelve[.]open)$").
+
+found(File, Line, Callee) :-
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "^yaml[.]load$"),
+  !py:argument(S, Callee, "Loader", File, Line).
+
+found(File, Line, Callee)

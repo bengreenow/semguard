@@ -1,9 +1,10 @@
-summary = "Python: what Ruff's rules and the anti-slop guides ask that matters most when an agent writes the code: no bare or silent `except`, no mutable defaults, no placeholder bodies, no `Any`, no debugger, no `print`."
+summary = "Python: Ruff opt-in security/correctness rules, lintbook, and anti-slop checks: shell injection, deserialization, TLS verification, exception chaining, naive datetimes, bare/broad except, mutable defaults, and comment hygiene."
 languages = [
     "python",
 ]
 sources = [
-    "https://docs.astral.sh/ruff/rules/",
+    "https://docs.astral.sh/ruff/rules/ (S301, S311, S324, S501, S506, S602, S604, B904, DTZ005, PT011, ASYNC210, SIM115, B012, PLE0101, RUF012)",
+    "https://github.com/leostera/lintbook (py002, py026, py028)",
     "https://github.com/dmmulroy/anti-slop",
     "The agent-rules corpus (RFD0006)",
 ]
@@ -19,6 +20,7 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "naive-datetime",
     "no-any",
     "no-assert-in-library",
     "no-blanket-noqa",
@@ -26,9 +28,19 @@ warn = [
     "no-broad-except",
     "no-global-statement",
     "no-print",
+    "no-sys-path-mutation",
     "no-utcnow",
+    "pytest-raises-broad",
+    "raise-without-from-in-except",
+    "skip-without-reason",
+    "weak-hash-for-security",
 ]
 off = [
+    "blocking-call-in-async",
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "mutable-class-default",
+    "open-without-context",
+    "return-in-finally",
+    "return-in-init",
 ]

@@ -1,3 +1,5 @@
+python/blocking-call-in-async src/shop/defects.py:46
+python/blocking-call-in-async src/shop/defects.py:47
 python/comment-ai-vocabulary src/shop/legacy.py:17
 python/comment-banner src/shop/legacy.py:4
 python/comment-change-narration src/shop/legacy.py:6
@@ -12,6 +14,8 @@ python/comment-vague-todo src/shop/legacy.py:5
 python/comment-vague-todo src/shop/orders.py:36
 python/deep-nesting src/shop/orders.py:79
 python/function-size src/shop/prices.py:4
+python/mutable-class-default src/shop/defects.py:106
+python/naive-datetime src/shop/defects.py:65
 python/no-any src/shop/orders.py:45
 python/no-assert-in-library src/shop/orders.py:51
 python/no-bare-except src/shop/orders.py:55
@@ -31,6 +35,21 @@ python/no-print src/shop/orders.py:52
 python/no-requests-without-timeout src/shop/orders.py:54
 python/no-star-imports src/shop/orders.py:10
 python/no-swallowed-exceptions src/shop/orders.py:59
+python/no-sys-path-mutation src/shop/defects.py:14
 python/no-utcnow src/shop/orders.py:65
+python/open-without-context src/shop/defects.py:73
+python/pytest-raises-broad tests/test_defects.py:15
+python/raise-without-from-in-except src/shop/defects.py:54
+python/random-for-secrets src/shop/defects.py:91
+python/return-in-finally src/shop/defects.py:102
+python/return-in-init src/shop/defects.py:109
+python/skip-without-reason tests/test_defects.py:4
+python/subprocess-shell-true src/shop/defects.py:18
+python/subprocess-shell-true src/shop/defects.py:19
+python/tls-verify-disabled src/shop/defects.py:37
+python/tls-verify-disabled src/shop/defects.py:38
 python/universal-hardcoded-secret src/shop/universal.py:2
 python/universal-invisible-unicode src/shop/universal.py:1
+python/unsafe-deserialization src/shop/defects.py:27
+python/unsafe-deserialization src/shop/defects.py:28
+python/weak-hash-for-security src/shop/defects.py:83

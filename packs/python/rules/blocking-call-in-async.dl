@@ -1,0 +1,13 @@
+% Don't call blocking I/O or `time.sleep` inside an `async def` function.
+%
+% Blocking calls stall the entire event loop; use `asyncio.sleep`, `httpx.AsyncClient`, or `asyncio.to_thread`.
+%
+% Source: Ruff ASYNC210, ASYNC220, ASYNC230, ASYNC251
+
+found(File, Line, Callee) :-
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  py:modifier(S, "async"),
+  matchesRegex(Callee, "^(time[.]sleep|requests[.].*|open|subprocess[.](run|call|check_call|check_output|Popen))$").
+
+found(File, Line, Callee)

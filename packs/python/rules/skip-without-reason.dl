@@ -1,0 +1,31 @@
+% Always supply a `reason=` when skipping tests with `@pytest.mark.skip` or `@unittest.skip`.
+%
+% Unexplained skipped tests rot indefinitely and hide regressions.
+%
+% Source: semguard test hygiene (mirrors rust/no-ignored-tests)
+
+py_is_skip_attr(Attr) :-
+  py:node(Attr, "Attribute", _, _, _),
+  py:text(Attr, "skip"),
+  py:parent(Base, Attr, "value", _),
+  py:text(Base, Name),
+  matchesRegex(Name, "^(mark|unittest)$").
+
+py_skip_has_arg(Call) :- py:parent(_, Call, "args", 0).
+py_skip_has_arg(Call) :- py:parent(_, Call, "keywords", 0).
+
+found(File, Line) :-
+  py:file(File),
+  py:parent(Dec, _, "decorator", _),
+  py:node(Dec, "Attribute", Line, _, _),
+  py_is_skip_attr(Dec).
+
+found(File, Line) :-
+  py:file(File),
+  py:parent(Call, _, "decorator", _),
+  py:node(Call, "Call", Line, _, _),
+  py:parent(Fn, Call, "func", _),
+  py_is_skip_attr(Fn),
+  !py_skip_has_arg(Call).
+
+found(File, Line)

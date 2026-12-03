@@ -1,0 +1,40 @@
+% Avoid mutable `[]`, `{}`, or `set()` literals as class-level attributes.
+%
+% Mutable class attributes are shared across every instance of the class.
+%
+% Source: Ruff RUF012
+
+py_mutable_val(V) :- py:node(V, "List", _, _, _).
+py_mutable_val(V) :- py:node(V, "Dict", _, _, _).
+py_mutable_val(V) :- py:node(V, "Set", _, _, _).
+py_mutable_val(V) :-
+  py:node(V, "Call", _, _, _),
+  py:parent(Fn, V, "func", _),
+  py:text(Fn, "set").
+
+py_exempt_class(Cls) :-
+  py:parent(Dec, Cls, "decorator", _),
+  py:text(Dec, "dataclass").
+py_exempt_class(Cls) :-
+  py:parent(Call, Cls, "decorator", _),
+  py:node(Call, "Call", _, _, _),
+  py:parent(Fn, Call, "func", _),
+  py:text(Fn, "dataclass").
+py_exempt_class(Cls) :-
+  py:parent(Base, Cls, "bases", _),
+  py:text(Base, Name),
+  matchesRegex(Name, "^(Enum|IntEnum|StrEnum|Flag|IntFlag|NamedTuple|TypedDict|BaseModel)$").
+
+found(File, Line) :-
+  py:file(File),
+  py:node(Cls, "ClassDef", _, _, _),
+  !py_exempt_class(Cls),
+  py:parent(Stmt, Cls, "body", _),
+  py:node(Stmt, Kind, Line, _, _),
+  matchesRegex(Kind, "^(Assign|AnnAssign)$"),
+  py:parent(Val, Stmt, "value", _),
+  py_mutable_val(Val),
+  py_owner(Cls, S),
+  !py_test(S).
+
+found(File, Line)

@@ -1,0 +1,29 @@
+% Open files with a `with open(...) as f:` context manager so handles are always closed.
+%
+% Calling `open(...)` outside a `with` statement risks leaking file descriptors on exceptions.
+%
+% Source: Ruff SIM115
+
+py_in_with_item(Node) :-
+  py:parent(Node, W, "items", _),
+  py:node(W, "With", _, _, _).
+py_in_with_item(Node) :-
+  py:parent(Node, P, _, _),
+  py_in_with_item(P).
+
+py_is_returned(Node) :-
+  py:parent(Node, Ret, "value", _),
+  py:node(Ret, "Return", _, _, _).
+
+found(File, Line) :-
+  py:file(File),
+  py:node(Call, "Call", Line, _, _),
+  py:parent(Fn, Call, "func", _),
+  py:node(Fn, "Name", _, _, _),
+  py:text(Fn, "open"),
+  !py_in_with_item(Call),
+  !py_is_returned(Call),
+  py_owner(Call, S),
+  !py_test(S).
+
+found(File, Line)

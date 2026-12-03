@@ -1,0 +1,26 @@
+% Never disable TLS verification with `verify=False` or `ssl._create_unverified_context`.
+%
+% Disabling certificate checks opens HTTP clients to man-in-the-middle attacks.
+%
+% Source: Ruff S501
+
+py_call_has_false_kw(Line) :-
+  py:node(Call, "Call", Line, _, _),
+  py:parent(Kw, Call, "keywords", _),
+  py:node(Kw, "BooleanLiteral", _, _, _),
+  py:text(Kw, "False").
+
+found(File, Line, Callee) :-
+  py:file(File),
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "^(requests|httpx)[.]"),
+  py:argument(S, Callee, "verify", File, Line),
+  py_call_has_false_kw(Line).
+
+found(File, Line, Callee) :-
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  Callee = "ssl._create_unverified_context".
+
+found(File, Line, Callee)

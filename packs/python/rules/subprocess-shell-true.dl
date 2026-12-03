@@ -1,0 +1,27 @@
+% Never invoke `subprocess` with `shell=True`, `os.system`, or `os.popen`.
+%
+% Executing commands through a shell invites command injection; pass an argv list instead.
+%
+% Source: Ruff S602, S604, S605
+
+py_call_has_true_kw(Call, Line) :-
+  py:node(Call, "Call", Line, _, _),
+  py:parent(Kw, Call, "keywords", _),
+  py:node(Kw, "BooleanLiteral", _, _, _),
+  py:text(Kw, "True").
+
+found(File, Line, Callee) :-
+  py:file(File),
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "^subprocess[.]"),
+  py:argument(S, Callee, "shell", File, Line),
+  py_call_has_true_kw(_, Line).
+
+found(File, Line, Callee) :-
+  py:file(File),
+  py:call(S, Callee, _, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "^os[.](system|popen)$").
+
+found(File, Line, Callee)

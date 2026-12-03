@@ -1,0 +1,18 @@
+% Pass a timezone (`tz=datetime.timezone.utc`) to `datetime.now()` and `datetime.fromtimestamp()`.
+%
+% Naive datetimes depend on the host's local timezone and fail when compared to aware datetimes.
+%
+% Source: Ruff DTZ005, DTZ006
+
+found(File, Line, Callee) :-
+  py:call(S, Callee, 0, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "(^|[.])datetime[.]now$").
+
+found(File, Line, Callee) :-
+  py:call(S, Callee, 1, File, Line),
+  !py_test(S),
+  matchesRegex(Callee, "(^|[.])datetime[.]fromtimestamp$"),
+  !py:argument(S, Callee, "tz", File, Line).
+
+found(File, Line, Callee)

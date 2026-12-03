@@ -1,0 +1,17 @@
+% Chain exceptions inside `except` blocks with `raise NewError(...) from err` (or `from None`).
+%
+% Raising a new exception without `from` obscures the original traceback.
+%
+% Source: Ruff B904
+
+py_in_except(X, E) :- py:parent(X, E, _, _), py:node(E, "ExceptHandler", _, _, _).
+py_in_except(X, E) :- py:parent(X, M, _, _), !py:node(M, "FunctionDef", _, _, _), py_in_except(M, E).
+
+found(File, Line) :-
+  py:file(File),
+  py:node(R, "Raise", Line, _, _),
+  py_in_except(R, _),
+  py:parent(_, R, "exc", _),
+  !py:parent(_, R, "cause", _).
+
+found(File, Line)

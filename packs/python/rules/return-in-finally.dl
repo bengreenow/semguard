@@ -1,0 +1,20 @@
+% Don't `return`, `break`, or `continue` inside a `finally` block.
+%
+% Jumping out of `finally` silently swallows any active exception from the `try` block.
+%
+% Source: Ruff B012; lintbook py028
+
+py_in_finally(X) :- py:parent(X, T, "finalbody", _), py:node(T, "Try", _, _, _).
+py_in_finally(X) :- py:parent(X, M, _, _), !py:node(M, "FunctionDef", _, _, _), py_in_finally(M).
+
+py_jump_kind("Return").
+py_jump_kind("Break").
+py_jump_kind("Continue").
+
+found(File, Line, Kind) :-
+  py:file(File),
+  py:node(J, Kind, Line, _, _),
+  py_jump_kind(Kind),
+  py_in_finally(J).
+
+found(File, Line, Kind)

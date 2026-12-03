@@ -1,3 +1,11 @@
 [rules]
 packs = ["python"]
-warn = ["python/comment-ai-vocabulary", "python/comment-em-dash"]
+warn = [
+    "python/blocking-call-in-async",
+    "python/comment-ai-vocabulary",
+    "python/comment-em-dash",
+    "python/mutable-class-default",
+    "python/open-without-context",
+    "python/return-in-finally",
+    "python/return-in-init",
+]

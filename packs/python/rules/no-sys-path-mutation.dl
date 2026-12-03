@@ -1,0 +1,27 @@
+% Don't mutate `sys.path` at runtime; fix package layout or editable installs instead.
+%
+% Modifying `sys.path` creates brittle import-order bugs across environments.
+%
+% Source: lintbook py002
+
+sys_path_exempt(File) :-
+  py:file(File),
+  matchesRegex(File, "(^|/)conftest[.]py$|(^|/)docs/conf[.]py$").
+
+found(File, Line) :-
+  py:file(File),
+  !sys_path_exempt(File),
+  py:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^sys[.]path[.](insert|append|extend)$").
+
+found(File, Line) :-
+  py:file(File),
+  !sys_path_exempt(File),
+  py:node(Assign, "Assign", Line, _, _),
+  py:parent(Attr, Assign, "targets", _),
+  py:node(Attr, "Attribute", _, _, _),
+  py:text(Attr, "path"),
+  py:parent(Sys, Attr, "value", _),
+  py:text(Sys, "sys").
+
+found(File, Line)

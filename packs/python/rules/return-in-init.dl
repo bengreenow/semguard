@@ -1,0 +1,15 @@
+% `__init__` must return `None`, never a value.
+%
+% Returning a non-`None` value from `__init__` raises `TypeError` at runtime.
+%
+% Source: Ruff PLE0101; lintbook py026
+
+found(File, Line) :-
+  py:file(File),
+  py:node(R, "Return", Line, _, _),
+  py:parent(Val, R, "value", _),
+  !py:node(Val, "NoneLiteral", _, _, _),
+  py_owner(R, S),
+  symbol(S, constructor, "__init__").
+
+found(File, Line)

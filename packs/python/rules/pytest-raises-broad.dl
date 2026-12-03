@@ -1,0 +1,22 @@
+% Match a specific exception type in `pytest.raises(...)` / `assertRaises(...)`, not `Exception`.
+%
+% Catching `Exception` or `BaseException` in tests lets unrelated bugs pass silently.
+%
+% Source: Ruff B017, PT011
+
+py_raises_fn(Fn) :-
+  py:node(Fn, "Attribute", _, _, _),
+  py:text(Fn, Name),
+  matchesRegex(Name, "^(raises|assertRaises)$").
+
+found(File, Line, Exc) :-
+  py:file(File),
+  py:node(Call, "Call", Line, _, _),
+  py:parent(Fn, Call, "func", _),
+  py_raises_fn(Fn),
+  py:parent(Arg, Call, "args", 0),
+  py:node(Arg, "Name", _, _, _),
+  py:text(Arg, Exc),
+  matchesRegex(Exc, "^(Exception|BaseException)$").
+
+found(File, Line, Exc)
