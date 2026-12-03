@@ -117,13 +117,13 @@ test('the page says as many rules as the packs have, and a pack for each languag
   }
 });
 
-test('the /startup route renders the startup landing page with 48 measured languages', async () => {
+test('the /startup route renders the kinetic devtool landing page with 48 measured languages', async () => {
   const res = handle(new Request('https://x/startup'))!;
   expect(res.status).toBe(200);
   const html = await res.text();
-  expect(html).toContain('Own your codebase architecture.');
-  expect(html).toContain('Show all 48 languages');
-  expect(html).toContain('env-chokepoint.dl');
+  expect(html).toContain('Whole-program checks');
+  expect(html).toContain('Show all 48');
+  expect(html).toContain('structure/no-module-cycles.dl');
   expect(html).toContain('href="/try"');
 });
 
