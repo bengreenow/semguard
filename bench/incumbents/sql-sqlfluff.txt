@@ -1,0 +1,5 @@
+# The sql pack's rules and the SQLFluff codes for the same check (RFD0016), for
+# `compare.py <this> sqlfluff`. SQLFluff 4.5.0 runs with its defaults and
+# `--dialect postgres`; its other codes are layout and style, which semguard leaves to it.
+sql/no-select-star AM04
+sql/no-equals-null CV05

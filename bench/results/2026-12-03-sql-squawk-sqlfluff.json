@@ -1,0 +1,843 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T09:23:18Z",
+  "semguardCommit": "c2e70a737b4f2adac3f7adbd3f732158dd10359e",
+  "semguardTree": "clean",
+  "protocol": "findings-by-file-and-line",
+  "machine": {
+    "host": "L6J3DJHF4F",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cpus": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      25.80712890625,
+      19.341796875,
+      16.2509765625
+    ]
+  },
+  "results": [
+    {
+      "id": "mattermost",
+      "language": "SQL",
+      "pack": "sql, sql-postgres",
+      "repo": "mattermost/mattermost",
+      "rev": "69931fdb8954ae9ab1a77e5ce86807ad16b08a56",
+      "files": 486,
+      "loc": 5237,
+      "runner": "morph: a transaction per migration, but for those headed `-- morph:nontransactional`",
+      "nontransactional": 85,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          3083.0,
+          307.2,
+          270.8,
+          327.5,
+          279.0
+        ],
+        "medianMs": 307.2
+      },
+      "incumbents": [
+        {
+          "tool": "squawk",
+          "version": "2.74.0",
+          "command": "squawk --reporter json --assume-in-transaction 'server/channels/db/migrations/postgres/*.sql', and without it on the files headed `-- morph:nontransactional`",
+          "samplesMs": [
+            140.8,
+            118.2,
+            123.7,
+            140.4,
+            157.3
+          ],
+          "medianMs": 140.4,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql-postgres/create-index-not-concurrently",
+                "codes": [
+                  "require-concurrent-index-creation"
+                ],
+                "semguard": 51,
+                "squawk": 46,
+                "both": 46
+              },
+              {
+                "rule": "sql-postgres/add-foreign-key-without-not-valid",
+                "codes": [
+                  "adding-foreign-key-constraint",
+                  "constraint-missing-not-valid"
+                ],
+                "semguard": 0,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/add-column-not-null-without-default",
+                "codes": [
+                  "adding-required-field"
+                ],
+                "semguard": 1,
+                "squawk": 1,
+                "both": 1
+              },
+              {
+                "rule": "sql-postgres/no-column-type-change",
+                "codes": [
+                  "changing-column-type"
+                ],
+                "semguard": 77,
+                "squawk": 43,
+                "both": 43
+              },
+              {
+                "rule": "sql-postgres/no-rename-in-migration",
+                "codes": [
+                  "renaming-column",
+                  "renaming-table",
+                  "renaming-object"
+                ],
+                "semguard": 3,
+                "squawk": 3,
+                "both": 3
+              },
+              {
+                "rule": "sql-postgres/prefer-timestamptz",
+                "codes": [
+                  "prefer-timestamptz",
+                  "prefer-timestamp-tz"
+                ],
+                "semguard": 0,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/no-char-n",
+                "codes": [
+                  "ban-char-field"
+                ],
+                "semguard": 2,
+                "squawk": 2,
+                "both": 2
+              },
+              {
+                "rule": "sql/no-drop-column",
+                "codes": [
+                  "ban-drop-column"
+                ],
+                "semguard": 122,
+                "squawk": 119,
+                "both": 119
+              },
+              {
+                "rule": "sql/no-drop-table",
+                "codes": [
+                  "ban-drop-table"
+                ],
+                "semguard": 93,
+                "squawk": 93,
+                "both": 93
+              }
+            ],
+            "semguardOnly": {
+              "sql/create-table-without-primary-key": 1
+            },
+            "incumbentOnly": {
+              "prefer-text-field": 466,
+              "require-lock-timeout": 393,
+              "require-statement-timeout": 393,
+              "require-concurrent-index-deletion": 123,
+              "prefer-bigint-over-int": 22,
+              "ban-drop-view": 20,
+              "require-enum-value-ordering": 11,
+              "ban-drop-type": 7,
+              "ban-drop-constraint": 4,
+              "prefer-bigint-over-smallint": 2,
+              "adding-serial-primary-key-field": 2,
+              "ban-drop-default": 1,
+              "ban-drop-function": 1,
+              "ban-drop-not-null": 1,
+              "adding-not-nullable-field": 1
+            }
+          }
+        },
+        {
+          "tool": "sqlfluff",
+          "version": "4.5.0",
+          "command": "sqlfluff lint --dialect postgres --format json --processes 0 --disable-progress-bar server/channels/db/migrations/postgres",
+          "samplesMs": [
+            5537.1,
+            5617.1,
+            5102.9
+          ],
+          "medianMs": 5537.1,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql/no-select-star",
+                "codes": [
+                  "AM04"
+                ],
+                "semguard": 0,
+                "sqlfluff": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-equals-null",
+                "codes": [
+                  "CV05"
+                ],
+                "semguard": 0,
+                "sqlfluff": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "sql-postgres/add-column-not-null-without-default": 1,
+              "sql-postgres/create-index-not-concurrently": 51,
+              "sql-postgres/no-char-n": 2,
+              "sql-postgres/no-column-type-change": 77,
+              "sql-postgres/no-rename-in-migration": 3,
+              "sql/create-table-without-primary-key": 1,
+              "sql/no-drop-column": 122,
+              "sql/no-drop-table": 93
+            },
+            "incumbentOnly": {
+              "CP02": 812,
+              "LT02": 486,
+              "LT05": 300,
+              "LT01": 230,
+              "CP05": 189,
+              "RF04": 90,
+              "LT12": 38,
+              "AL01": 35,
+              "CP01": 26,
+              "LT14": 26,
+              "AM09": 20,
+              "AM05": 17,
+              "CP03": 16,
+              "ST09": 14,
+              "LT09": 7,
+              "RF06": 4,
+              "ST06": 3,
+              "CP04": 3,
+              "RF02": 2,
+              "AL09": 2,
+              "RF03": 1,
+              "CV06": 1,
+              "LT13": 1,
+              "PRS": 1,
+              "LT08": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "auth",
+      "language": "SQL",
+      "pack": "sql, sql-postgres",
+      "repo": "supabase/auth",
+      "rev": "de07a71a7245e11076c5cc385afd6cd55b71ef76",
+      "files": 78,
+      "loc": 1411,
+      "runner": "gobuffalo/pop: a transaction per migration",
+      "nontransactional": 0,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          163.3,
+          146.3,
+          137.3,
+          133.1,
+          148.1
+        ],
+        "medianMs": 146.3
+      },
+      "incumbents": [
+        {
+          "tool": "squawk",
+          "version": "2.74.0",
+          "command": "squawk --reporter json --assume-in-transaction 'migrations/*.sql'",
+          "samplesMs": [
+            58.6,
+            37.4,
+            37.5,
+            38.1,
+            37.3
+          ],
+          "medianMs": 37.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql-postgres/create-index-not-concurrently",
+                "codes": [
+                  "require-concurrent-index-creation"
+                ],
+                "semguard": 64,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/add-foreign-key-without-not-valid",
+                "codes": [
+                  "adding-foreign-key-constraint",
+                  "constraint-missing-not-valid"
+                ],
+                "semguard": 3,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/add-column-not-null-without-default",
+                "codes": [
+                  "adding-required-field"
+                ],
+                "semguard": 2,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/no-column-type-change",
+                "codes": [
+                  "changing-column-type"
+                ],
+                "semguard": 2,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/no-rename-in-migration",
+                "codes": [
+                  "renaming-column",
+                  "renaming-table",
+                  "renaming-object"
+                ],
+                "semguard": 3,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/prefer-timestamptz",
+                "codes": [
+                  "prefer-timestamptz",
+                  "prefer-timestamp-tz"
+                ],
+                "semguard": 1,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/no-char-n",
+                "codes": [
+                  "ban-char-field"
+                ],
+                "semguard": 0,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-drop-column",
+                "codes": [
+                  "ban-drop-column"
+                ],
+                "semguard": 2,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-drop-table",
+                "codes": [
+                  "ban-drop-table"
+                ],
+                "semguard": 1,
+                "squawk": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "syntax-error": 647
+            }
+          }
+        },
+        {
+          "tool": "sqlfluff",
+          "version": "4.5.0",
+          "command": "sqlfluff lint --dialect postgres --format json --processes 0 --disable-progress-bar migrations",
+          "samplesMs": [
+            1581.8,
+            1562.4,
+            1497.5
+          ],
+          "medianMs": 1562.4,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql/no-select-star",
+                "codes": [
+                  "AM04"
+                ],
+                "semguard": 0,
+                "sqlfluff": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-equals-null",
+                "codes": [
+                  "CV05"
+                ],
+                "semguard": 0,
+                "sqlfluff": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "sql-postgres/add-column-not-null-without-default": 2,
+              "sql-postgres/add-foreign-key-without-not-valid": 3,
+              "sql-postgres/create-index-not-concurrently": 64,
+              "sql-postgres/no-column-type-change": 2,
+              "sql-postgres/no-rename-in-migration": 3,
+              "sql-postgres/prefer-timestamptz": 1,
+              "sql/no-drop-column": 2,
+              "sql/no-drop-table": 1
+            },
+            "incumbentOnly": {
+              "TMP": 78
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "auth-rendered",
+      "language": "SQL",
+      "pack": "sql, sql-postgres",
+      "repo": "supabase/auth",
+      "rev": "de07a71a7245e11076c5cc385afd6cd55b71ef76",
+      "files": 78,
+      "loc": 1411,
+      "runner": "gobuffalo/pop: a transaction per migration; its templates rendered as pop renders them, with Namespace=auth",
+      "nontransactional": 0,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          92.8,
+          107.8,
+          115.8,
+          122.2,
+          108.9
+        ],
+        "medianMs": 108.9
+      },
+      "incumbents": [
+        {
+          "tool": "squawk",
+          "version": "2.74.0",
+          "command": "squawk --reporter json --assume-in-transaction 'migrations/*.sql'",
+          "samplesMs": [
+            30.9,
+            23.1,
+            21.5,
+            21.8,
+            21.6
+          ],
+          "medianMs": 21.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql-postgres/create-index-not-concurrently",
+                "codes": [
+                  "require-concurrent-index-creation"
+                ],
+                "semguard": 28,
+                "squawk": 23,
+                "both": 23
+              },
+              {
+                "rule": "sql-postgres/add-foreign-key-without-not-valid",
+                "codes": [
+                  "adding-foreign-key-constraint",
+                  "constraint-missing-not-valid"
+                ],
+                "semguard": 6,
+                "squawk": 4,
+                "both": 4
+              },
+              {
+                "rule": "sql-postgres/add-column-not-null-without-default",
+                "codes": [
+                  "adding-required-field"
+                ],
+                "semguard": 2,
+                "squawk": 2,
+                "both": 2
+              },
+              {
+                "rule": "sql-postgres/no-column-type-change",
+                "codes": [
+                  "changing-column-type"
+                ],
+                "semguard": 2,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/no-rename-in-migration",
+                "codes": [
+                  "renaming-column",
+                  "renaming-table",
+                  "renaming-object"
+                ],
+                "semguard": 3,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql-postgres/prefer-timestamptz",
+                "codes": [
+                  "prefer-timestamptz",
+                  "prefer-timestamp-tz"
+                ],
+                "semguard": 3,
+                "squawk": 1,
+                "both": 1
+              },
+              {
+                "rule": "sql-postgres/no-char-n",
+                "codes": [
+                  "ban-char-field"
+                ],
+                "semguard": 0,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-drop-column",
+                "codes": [
+                  "ban-drop-column"
+                ],
+                "semguard": 2,
+                "squawk": 1,
+                "both": 1
+              },
+              {
+                "rule": "sql/no-drop-table",
+                "codes": [
+                  "ban-drop-table"
+                ],
+                "semguard": 1,
+                "squawk": 1,
+                "both": 1
+              }
+            ],
+            "semguardOnly": {
+              "sql/no-equals-null": 2
+            },
+            "incumbentOnly": {
+              "require-lock-timeout": 65,
+              "require-statement-timeout": 65,
+              "prefer-text-field": 18,
+              "require-concurrent-index-deletion": 8,
+              "ban-drop-constraint": 4,
+              "ban-drop-not-null": 4,
+              "disallowed-unique-constraint": 3,
+              "adding-field-with-default": 3,
+              "prefer-identity": 1,
+              "prefer-bigint-over-smallint": 1,
+              "adding-serial-primary-key-field": 1,
+              "adding-not-nullable-field": 1,
+              "prefer-bigint-over-int": 1
+            }
+          }
+        },
+        {
+          "tool": "sqlfluff",
+          "version": "4.5.0",
+          "command": "sqlfluff lint --dialect postgres --format json --processes 0 --disable-progress-bar migrations",
+          "samplesMs": [
+            2127.8,
+            2148.6,
+            2216.6
+          ],
+          "medianMs": 2148.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql/no-select-star",
+                "codes": [
+                  "AM04"
+                ],
+                "semguard": 0,
+                "sqlfluff": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-equals-null",
+                "codes": [
+                  "CV05"
+                ],
+                "semguard": 2,
+                "sqlfluff": 2,
+                "both": 2
+              }
+            ],
+            "semguardOnly": {
+              "sql-postgres/add-column-not-null-without-default": 2,
+              "sql-postgres/add-foreign-key-without-not-valid": 6,
+              "sql-postgres/create-index-not-concurrently": 28,
+              "sql-postgres/no-column-type-change": 2,
+              "sql-postgres/no-rename-in-migration": 3,
+              "sql-postgres/prefer-timestamptz": 3,
+              "sql/no-drop-column": 2,
+              "sql/no-drop-table": 1
+            },
+            "incumbentOnly": {
+              "LT02": 215,
+              "LT05": 128,
+              "LT01": 57,
+              "CP01": 15,
+              "RF04": 7,
+              "RF06": 6,
+              "LT12": 6,
+              "RF05": 6,
+              "CP05": 3,
+              "LT15": 2,
+              "LT03": 2,
+              "LT06": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cal.com",
+      "language": "SQL",
+      "pack": "sql, sql-postgres",
+      "repo": "calcom/cal.com",
+      "rev": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "files": 595,
+      "loc": 9686,
+      "runner": "Prisma 6.16.1: a migration is one simple query, which PostgreSQL runs as one transaction (Prisma 7.4 sends each statement alone)",
+      "nontransactional": 0,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          411.6,
+          371.9,
+          364.7,
+          319.9,
+          344.4
+        ],
+        "medianMs": 364.7
+      },
+      "incumbents": [
+        {
+          "tool": "squawk",
+          "version": "2.74.0",
+          "command": "squawk --reporter json --assume-in-transaction 'packages/prisma/migrations/**/*.sql'",
+          "samplesMs": [
+            119.1,
+            52.6,
+            51.8,
+            51.9,
+            52.4
+          ],
+          "medianMs": 52.4,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql-postgres/create-index-not-concurrently",
+                "codes": [
+                  "require-concurrent-index-creation"
+                ],
+                "semguard": 178,
+                "squawk": 178,
+                "both": 178
+              },
+              {
+                "rule": "sql-postgres/add-foreign-key-without-not-valid",
+                "codes": [
+                  "adding-foreign-key-constraint",
+                  "constraint-missing-not-valid"
+                ],
+                "semguard": 116,
+                "squawk": 116,
+                "both": 116
+              },
+              {
+                "rule": "sql-postgres/add-column-not-null-without-default",
+                "codes": [
+                  "adding-required-field"
+                ],
+                "semguard": 6,
+                "squawk": 6,
+                "both": 6
+              },
+              {
+                "rule": "sql-postgres/no-column-type-change",
+                "codes": [
+                  "changing-column-type"
+                ],
+                "semguard": 7,
+                "squawk": 7,
+                "both": 7
+              },
+              {
+                "rule": "sql-postgres/no-rename-in-migration",
+                "codes": [
+                  "renaming-column",
+                  "renaming-table",
+                  "renaming-object"
+                ],
+                "semguard": 15,
+                "squawk": 58,
+                "both": 15
+              },
+              {
+                "rule": "sql-postgres/prefer-timestamptz",
+                "codes": [
+                  "prefer-timestamptz",
+                  "prefer-timestamp-tz"
+                ],
+                "semguard": 214,
+                "squawk": 214,
+                "both": 214
+              },
+              {
+                "rule": "sql-postgres/no-char-n",
+                "codes": [
+                  "ban-char-field"
+                ],
+                "semguard": 0,
+                "squawk": 0,
+                "both": 0
+              },
+              {
+                "rule": "sql/no-drop-column",
+                "codes": [
+                  "ban-drop-column"
+                ],
+                "semguard": 41,
+                "squawk": 41,
+                "both": 41
+              },
+              {
+                "rule": "sql/no-drop-table",
+                "codes": [
+                  "ban-drop-table"
+                ],
+                "semguard": 25,
+                "squawk": 25,
+                "both": 25
+              }
+            ],
+            "semguardOnly": {
+              "sql/create-table-without-primary-key": 5,
+              "sql/no-not-in-subquery": 1,
+              "sql/no-select-star": 1
+            },
+            "incumbentOnly": {
+              "require-lock-timeout": 516,
+              "require-statement-timeout": 516,
+              "prefer-bigint-over-int": 350,
+              "ban-drop-constraint": 92,
+              "prefer-identity": 61,
+              "require-enum-value-ordering": 60,
+              "prefer-robust-stmts": 34,
+              "require-concurrent-index-deletion": 33,
+              "ban-drop-not-null": 21,
+              "ban-drop-function": 21,
+              "adding-not-nullable-field": 18,
+              "ban-drop-type": 16,
+              "transaction-nesting": 10,
+              "adding-serial-primary-key-field": 8,
+              "ban-drop-default": 7,
+              "identifier-too-long": 7,
+              "adding-field-with-default": 1,
+              "ban-drop-view": 1
+            }
+          }
+        },
+        {
+          "tool": "sqlfluff",
+          "version": "4.5.0",
+          "command": "sqlfluff lint --dialect postgres --format json --processes 0 --disable-progress-bar packages/prisma/migrations",
+          "samplesMs": [
+            6403.8,
+            6649.7,
+            6469.1
+          ],
+          "medianMs": 6469.1,
+          "findings": {
+            "rules": [
+              {
+                "rule": "sql/no-select-star",
+                "codes": [
+                  "AM04"
+                ],
+                "semguard": 1,
+                "sqlfluff": 1,
+                "both": 1
+              },
+              {
+                "rule": "sql/no-equals-null",
+                "codes": [
+                  "CV05"
+                ],
+                "semguard": 0,
+                "sqlfluff": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "sql-postgres/add-column-not-null-without-default": 6,
+              "sql-postgres/add-foreign-key-without-not-valid": 116,
+              "sql-postgres/create-index-not-concurrently": 178,
+              "sql-postgres/no-column-type-change": 7,
+              "sql-postgres/no-rename-in-migration": 15,
+              "sql-postgres/prefer-timestamptz": 214,
+              "sql/create-table-without-primary-key": 5,
+              "sql/no-drop-column": 41,
+              "sql/no-drop-table": 25,
+              "sql/no-not-in-subquery": 1
+            },
+            "incumbentOnly": {
+              "RF06": 1400,
+              "LT01": 1188,
+              "LT05": 1058,
+              "LT02": 697,
+              "CP01": 105,
+              "LT12": 55,
+              "RF05": 54,
+              "AL01": 50,
+              "RF02": 40,
+              "CP03": 38,
+              "LT09": 36,
+              "LT14": 32,
+              "AL03": 27,
+              "ST09": 11,
+              "CP04": 8,
+              "ST06": 8,
+              "AL09": 8,
+              "LT08": 6,
+              "LT13": 5,
+              "CP05": 4,
+              "AL04": 4,
+              "AM09": 4,
+              "ST11": 3,
+              "CV11": 2,
+              "CP02": 1,
+              "RF03": 1,
+              "RF01": 1,
+              "ST01": 1,
+              "RF04": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "note": "Findings by file and line, of each semguard rule against the incumbent codes for the same check (bench/incumbents/sql-squawk.txt, sql-sqlfluff.txt, compared by bench/incumbents/compare.py). Squawk runs with --assume-in-transaction where the project's runner wraps a migration in a transaction (morph, but for files headed `-- morph:nontransactional`; pop; Prisma 6.16, which sends a migration as one query), without it elsewhere. supabase/auth's migrations are Go templates: `auth` is the files as written (Squawk: 647 syntax-error, SQLFluff: TMP on all 78), `auth-rendered` the same files with `{{ index .Options \"Namespace\" }}` rendered as `auth`, as pop renders them. semguard's findings Squawk doesn't have are in plpgsql DO bodies, which Squawk doesn't read (54), and on 2 Mattermost tables whose names are spelled in two cases (3). Squawk's that semguard doesn't have are ALTER INDEX ... RENAME (43, cal.com), which no-rename-in-migration leaves alone. SQLFluff runs with --processes 0 (every core); it skips Mattermost's 000223 (24 KB, over its 20 KB limit). Timings are wall clock on a laptop shared with other work: loadAvg is when the run ended."
+}

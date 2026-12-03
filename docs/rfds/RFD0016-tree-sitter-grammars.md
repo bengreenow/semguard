@@ -160,7 +160,7 @@ Java, on Gson (270 files), against PMD 7.30, outside tests:
 Bash, against ShellCheck 0.11.0 with its defaults and each project's own
 directives, on git (`37b3475`, 1,305 scripts), acme.sh (`f68b606`, 307)
 and bash-it (`0191fca`, 338, which runs ShellCheck clean), by file and line
-(`bench/incumbents/shell-compare.py`, the results in
+(`bench/incumbents/compare.py`, the results in
 `bench/results/2026-12-03-bash-shellcheck.json`):
 
 | rule | semguard | incumbent | what differs |
@@ -184,6 +184,50 @@ tests alone (git's 3 make a scratch file writable to corrupt it), and
 `sleep` in a test leaves a loop alone, which is the polling the rule asks
 for. ShellCheck doesn't read zsh, so the zsh pack has no incumbent: its
 rules are bash's where zsh agrees, and changed with them.
+
+SQL, against Squawk 2.74.0 (the Postgres migration linter) and SQLFluff
+4.5.0 with their defaults, on the migrations of Mattermost (`69931fd`, 486
+files), supabase/auth (`de07a71`, 78) and cal.com (`ae027bb`, 595), by file
+and line (`bench/incumbents/compare.py`, the results in
+`bench/results/2026-12-03-sql-squawk-sqlfluff.json`). Each project's runner
+wraps a migration in a transaction (morph, but for the 85 files headed
+`-- morph:nontransactional`; pop; Prisma 6.16, which sends a migration as
+one query), so Squawk is told so (`--assume-in-transaction`) where it does.
+Squawk doesn't read a plpgsql `DO` block's body; semguard does, and a
+statement there does what the rule says when the block runs it. auth's
+migrations are Go templates (`{{ index .Options "Namespace" }}.users`): on
+them Squawk reports 647 syntax errors and nothing else, SQLFluff renders none
+of the 78, and semguard reads them, as tree-sitter reads around what it
+can't. The numbers are of the files pop renders, with the namespace `auth`:
+
+| rule | semguard | incumbent | what differs |
+| --- | --- | --- | --- |
+| create-index-not-concurrently | 257 | require-concurrent-index-creation: 247 | The same 247, after semguard took `CREATE TABLE IF NOT EXISTS` as creating the table, as Squawk does, and as all 90 of Mattermost's and 28 of auth's tables are created (it reported 130 more on Mattermost and 50 on auth). semguard's 7 more are in `DO` blocks: Mattermost's 000075 rebuilds `uploadsessions`' index in one. Its other 3 are on 2 tables Mattermost creates as `teammembers` and `scheduledposts` and indexes as `TeamMembers` and `ScheduledPosts`: PostgreSQL folds an unquoted name's case, and so does Squawk, but semguard's Datalog compares names as they're written. |
+| add-foreign-key-without-not-valid | 122 | adding-foreign-key-constraint, constraint-missing-not-valid: 120 | The same 120, after semguard read `ADD FOREIGN KEY` without a name (23 in cal.com), `ADD COLUMN ... REFERENCES`, and a `VALIDATE CONSTRAINT` in the migration that added it `NOT VALID` (auth's 20250904133000: in one transaction, the first statement's lock is held while the second reads every row), and left alone a table the same migration creates (172 on cal.com). semguard's 2 more are in `DO` blocks. |
+| add-column-not-null-without-default | 9 | adding-required-field: 9 | The same, after semguard took a `SERIAL` column's sequence as its default. |
+| no-column-type-change | 86 | changing-column-type: 50 | The same 50. semguard's 36 more are in `DO` blocks, among them Mattermost's 000217, which widens `posts.message` only on a new server, as its comment says why: on one with data, it "forces a rebuild of idx_posts_message_txt, which takes hours on large installations". |
+| no-rename-in-migration | 21 | renaming-column, renaming-table, renaming-object: 61 | The same 18, after semguard read `ALTER TYPE`, `ALTER VIEW` and `RENAME VALUE`. Squawk's 43 more are cal.com's `ALTER INDEX ... RENAME`, which semguard leaves alone: code doesn't name an index. semguard's 3 more are in `DO` blocks. |
+| prefer-timestamptz, no-char-n | 217, 2 | prefer-timestamptz, ban-char-field: 215, 2 | The same; semguard's 2 more are in a `DO` block. |
+| no-drop-column, no-drop-table | 165, 119 | ban-drop-column, ban-drop-table: 161, 119 | The same; semguard's 4 more are in `DO` blocks. |
+| no-select-star, no-equals-null | 1, 2 | SQLFluff AM04, CV05: 1, 2 | The same, after semguard left alone a `*` the query around it narrows (`count(*)`, a subquery, a `WITH` query) or a function's body reads into a record, as AM04 does (77 more on Mattermost, 7 on auth and 11 on cal.com). auth's 2 are `constraint "resource_id not empty" check (resource_id = null or char_length(resource_id) > 0)`, which lets an empty string through: `= null` is never true, and a check that's null passes. |
+
+Squawk's checks no rule makes are taste (prefer-text-field, 466 on
+Mattermost; prefer-bigint-over-int, 350 on cal.com; prefer-identity,
+prefer-robust-stmts), lose no data (ban-drop-constraint, ban-drop-view,
+ban-drop-type, ban-drop-function, ban-drop-default, ban-drop-not-null), or
+ask every migration for the same two lines (require-lock-timeout and
+require-statement-timeout: 393 of Mattermost's and 516 of cal.com's). Three
+are lock hazards a rule should make: `DROP INDEX` without `CONCURRENTLY`
+(123, 8 and 33), `SET NOT NULL` (1, 1 and 18) and a name longer than the 63
+bytes PostgreSQL keeps (7 on cal.com). SQLFluff's other codes are layout and
+style. Rules neither has: create-table-without-primary-key finds 6 (cal.com's
+5, of which Prisma's own upgrade to 6.7 later keyed 2, and a Mattermost
+table with only a unique column); `UPDATE` and `DELETE` without `WHERE`
+leave migrations alone (a backfill sets every row on purpose, 17 of 17 on
+cal.com and Mattermost); comment-restates-code leaves alone Prisma's labels
+(`-- CreateTable`, 1,236 of cal.com's 1,239). A frontend no longer emits a
+node tree-sitter made up to recover from an error (`MISSING`): auth's
+templates made 4 `TRUNCATE`s where none is written.
 
 ### Packs
 

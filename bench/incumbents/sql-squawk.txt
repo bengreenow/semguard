@@ -1,0 +1,18 @@
+# The sql and sql-postgres packs' rules and the Squawk codes for the same check (RFD0016),
+# for `compare.py <this> squawk`. Squawk 2.74.0 runs with its defaults, told what the
+# project's migration runner does: `--assume-in-transaction` on a migration the runner
+# wraps in a transaction (pop, Prisma 6, and morph but for the files headed
+# `-- morph:nontransactional`), without it on the others.
+#
+# Squawk reports `ALTER INDEX ... RENAME` as renaming-object; no-rename-in-migration leaves
+# an index's name alone (code doesn't name one), so only the lines that rename something
+# else count.
+sql-postgres/create-index-not-concurrently require-concurrent-index-creation
+sql-postgres/add-foreign-key-without-not-valid adding-foreign-key-constraint constraint-missing-not-valid
+sql-postgres/add-column-not-null-without-default adding-required-field
+sql-postgres/no-column-type-change changing-column-type
+sql-postgres/no-rename-in-migration renaming-column renaming-table renaming-object ~ (?i)rename\s+(to|value|column)|alter\s+table\s+\S+\s+rename\s+\S+\s+to
+sql-postgres/prefer-timestamptz prefer-timestamptz prefer-timestamp-tz
+sql-postgres/no-char-n ban-char-field
+sql/no-drop-column ban-drop-column
+sql/no-drop-table ban-drop-table

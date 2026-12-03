@@ -1,9 +1,13 @@
-unquoted-destructive-argument SC2086 SC2046
-unquoted-single-bracket-test SC2086 SC2046
-rm-rf-variable-root SC2115
-test-n-unquoted SC2070
-for-over-ls SC2045
-local-masks-exit-status SC2155
-read-without-r SC2162
-no-cd-without-check SC2164
-no-backticks SC2006
+# The bash pack's rules and the ShellCheck codes for the same check (RFD0016), for
+# `compare.py <this> shellcheck`. ShellCheck 0.11.0 runs with its defaults and each
+# project's own directives. SC2086 and SC2046 are every unquoted expansion: a rule that
+# reports one in one place is compared there, on the lines the regex after `~` matches.
+bash/unquoted-destructive-argument SC2086 SC2046 ~ (^|[;&|(]\s*|\s)(sudo\s+)?(rm|mv|cp|chmod|chown)\s
+bash/unquoted-single-bracket-test SC2086 SC2046 ~ ^(?!.*\[\[).*(^|\s)\[\s
+bash/rm-rf-variable-root SC2115
+bash/test-n-unquoted SC2070
+bash/for-over-ls SC2045
+bash/local-masks-exit-status SC2155
+bash/read-without-r SC2162
+bash/no-cd-without-check SC2164
+bash/no-backticks SC2006

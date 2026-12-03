@@ -110,9 +110,11 @@ commit, the Mac Studio's.
 
 RFD0016 also holds each rule a language's incumbent has to that tool's
 findings on real projects: `incumbents/` has each incumbent's setup and the
-scripts that compare findings by file and line (Clippy's in RFD0017;
-ShellCheck's, `bash-shellcheck.txt` and `shell-compare.py`, with results in
-`results/*-bash-shellcheck.json`).
+scripts that compare findings by file and line. Clippy's are in RFD0017;
+every other incumbent's go through `compare.py`, with a map from each rule to
+the incumbent's codes for the same check (`bash-shellcheck.txt`,
+`sql-squawk.txt`, `sql-sqlfluff.txt`), and results in
+`results/*-bash-shellcheck.json` and `results/*-sql-squawk-sqlfluff.json`.
 
 ## Caveats
 
