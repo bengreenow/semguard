@@ -2,7 +2,7 @@
  * The semguard website at semguard.leostera.dev: the page, /llms.txt for agents, and the mark,
  * logos and styles from static assets.
  */
-import { handleGitProxy } from './git-proxy.ts';
+import { handleGitProxy, handleTarballProxy } from './git-proxy.ts';
 import { landing } from './landing.ts';
 import { onboarding } from './onboarding.ts';
 import { playground } from './playground.ts';
@@ -50,6 +50,9 @@ export function handle(request: Request): Response | null {
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/api/tarball/')) {
+      return handleTarballProxy(request);
+    }
     if (pathname.startsWith('/api/git/')) {
       return handleGitProxy(request);
     }

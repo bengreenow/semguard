@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { handle } from '../src/worker.ts';
-import { parseGitProxyTarget } from '../src/git-proxy.ts';
+import { parseGitProxyTarget, parseTarballProxyTarget } from '../src/git-proxy.ts';
+import { stripTarRoot, untarStream } from '../src/client/tar.ts';
 import { detectFileLang, MAX_BLOB_BYTES, MAX_SOURCE_FILES, MAX_TOTAL_BYTES, parseRepoInput } from '../src/client/repo.ts';
 import { paint, SESSIONS } from '../src/sessions.ts';
 import { BENCHMARK } from '../src/benchmark.ts';
@@ -223,4 +224,74 @@ test('repo URL parser and language detector handle shorthand, subpaths, and mult
   const csp = tryRes.headers.get('content-security-policy') ?? '';
   expect(csp).toContain('https://api.github.com');
   expect(csp).toContain('https://raw.githubusercontent.com');
+});
+
+test('tarball proxy validates hosts and refs, and untarStream unpacks PAX + USTAR entries', async () => {
+  const okGh = parseTarballProxyTarget(
+    new Request('https://semguard.leostera.dev/api/tarball/github.com/openai/codex?ref=HEAD'),
+  );
+  expect(okGh.ok).toBe(true);
+  if (okGh.ok) {
+    expect(okGh.target.upstreamUrl).toBe('https://codeload.github.com/openai/codex/tar.gz/HEAD');
+  }
+  const okBranch = parseTarballProxyTarget(
+    new Request('https://semguard.leostera.dev/api/tarball/github.com/leostera/semguard?ref=feat/rules-wave1'),
+  );
+  expect(okBranch.ok).toBe(true);
+  if (okBranch.ok) {
+    expect(okBranch.target.upstreamUrl).toBe('https://codeload.github.com/leostera/semguard/tar.gz/feat/rules-wave1');
+  }
+  expect(
+    parseTarballProxyTarget(new Request('https://semguard.leostera.dev/api/tarball/169.254.169.254/a/b')).ok,
+  ).toBe(false);
+  expect(
+    parseTarballProxyTarget(new Request('https://semguard.leostera.dev/api/tarball/github.com/a/b?ref=../../etc/passwd')).ok,
+  ).toBe(false);
+  expect(
+    parseTarballProxyTarget(new Request('https://semguard.leostera.dev/api/tarball/github.com/a/b', { method: 'POST' })).ok,
+  ).toBe(false);
+
+  expect(stripTarRoot('codex-main/src/lib.rs')).toBe('src/lib.rs');
+  expect(stripTarRoot('./repo-1/a/b.ts')).toBe('a/b.ts');
+
+  // Build an in-memory tar with PAX global commit comment + 2 files (1 kept, 1 skipped).
+  const enc = new TextEncoder();
+  const mkBlock = (name: string, typeFlag: number, body: Uint8Array): Uint8Array => {
+    const hdr = new Uint8Array(512);
+    hdr.set(enc.encode(name), 0);
+    hdr.set(enc.encode(body.byteLength.toString(8).padStart(11, '0') + '\0'), 124);
+    hdr[156] = typeFlag;
+    hdr.set(enc.encode('ustar\0'), 257);
+    const pad = (512 - (body.byteLength % 512)) % 512;
+    const out = new Uint8Array(512 + body.byteLength + pad);
+    out.set(hdr, 0);
+    out.set(body, 512);
+    return out;
+  };
+  const sha = 'a'.repeat(40);
+  const paxBody = enc.encode(`52 comment=${sha}\n`);
+  const blocks = [
+    mkBlock('pax_global_header', 103, paxBody),
+    mkBlock('demo-HEAD/src/main.rs', 48, enc.encode('fn main() {}\n')),
+    mkBlock('demo-HEAD/assets/logo.png', 48, new Uint8Array([0, 1, 2, 3])),
+    new Uint8Array(1024),
+  ];
+  const totalLen = blocks.reduce((s, b) => s + b.byteLength, 0);
+  const tarBytes = new Uint8Array(totalLen);
+  let off = 0;
+  for (const b of blocks) {
+    tarBytes.set(b, off);
+    off += b.byteLength;
+  }
+  const gzStream = new Blob([tarBytes]).stream().pipeThrough(new CompressionStream('gzip'));
+  const unpacked: Record<string, string> = {};
+  let gotCommit = '';
+  const dec = new TextDecoder();
+  await untarStream(gzStream.pipeThrough(new DecompressionStream('gzip')), {
+    onCommit: (c) => { gotCommit = c; },
+    shouldRead: (p) => p.endsWith('.rs'),
+    onFile: (p, d) => { unpacked[p] = dec.decode(d); },
+  });
+  expect(gotCommit).toBe(sha);
+  expect(unpacked).toEqual({ 'src/main.rs': 'fn main() {}\n' });
 });

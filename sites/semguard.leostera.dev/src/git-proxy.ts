@@ -158,3 +158,121 @@ export async function handleGitProxy(request: Request): Promise<Response> {
     headers: outHeaders,
   });
 }
+
+export interface TarballProxyTarget {
+  upstreamUrl: string;
+  host: string;
+}
+
+export type ParseTarballResult =
+  | { ok: true; target: TarballProxyTarget }
+  | { ok: false; status: number; message: string };
+
+function encodeRefPath(ref: string): string {
+  return ref.split('/').map(encodeURIComponent).join('/');
+}
+
+function isValidRef(ref: string): boolean {
+  if (!ref || ref.length > 200) return false;
+  if (ref.includes('..') || ref.includes('@') || ref.startsWith('/') || ref.endsWith('/')) return false;
+  if (/[\x00-\x1f\x7f\s\\]/.test(ref)) return false;
+  return /^[a-zA-Z0-9._\/~+-]+$/.test(ref);
+}
+
+/**
+ * Validates and resolves `/api/tarball/<host>/<owner>/<repo>?ref=<ref>` to a read-only
+ * upstream `.tar.gz` archive URL (zero-copy streamed through the Worker so browser
+ * `DecompressionStream("gzip")` can unpack an entire repo in a single HTTP request).
+ */
+export function parseTarballProxyTarget(request: Request): ParseTarballResult {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return { ok: false, status: 405, message: 'Tarball endpoint only supports GET/HEAD' };
+  }
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith('/api/tarball/')) {
+    return { ok: false, status: 404, message: 'Not found' };
+  }
+  const rest = url.pathname.slice('/api/tarball/'.length);
+  const firstSlash = rest.indexOf('/');
+  if (firstSlash <= 0) {
+    return { ok: false, status: 400, message: 'Missing host or repository path' };
+  }
+  const host = rest.slice(0, firstSlash).toLowerCase();
+  const repoPath = rest.slice(firstSlash + 1).replace(/\.git$/, '');
+  if (!repoPath || repoPath.includes('..') || repoPath.includes('@') || !isValidRepoPath(repoPath)) {
+    return { ok: false, status: 400, message: 'Invalid repository path' };
+  }
+  const ref = url.searchParams.get('ref')?.trim() || 'HEAD';
+  if (!isValidRef(ref)) {
+    return { ok: false, status: 400, message: 'Invalid git ref' };
+  }
+
+  const segs = repoPath.split('/');
+  if (host === 'github.com') {
+    if (segs.length !== 2) return { ok: false, status: 400, message: 'Invalid GitHub repository path' };
+    return {
+      ok: true,
+      target: {
+        host,
+        upstreamUrl: `https://codeload.github.com/${repoPath}/tar.gz/${encodeRefPath(ref)}`,
+      },
+    };
+  }
+  if (host === 'codeberg.org') {
+    if (segs.length !== 2) return { ok: false, status: 400, message: 'Invalid Codeberg repository path' };
+    return {
+      ok: true,
+      target: {
+        host,
+        upstreamUrl: `https://codeberg.org/${repoPath}/archive/${encodeRefPath(ref)}.tar.gz`,
+      },
+    };
+  }
+  if (host === 'gitlab.com') {
+    const repoName = segs[segs.length - 1]!;
+    const safeRef = ref.replaceAll('/', '-');
+    return {
+      ok: true,
+      target: {
+        host,
+        upstreamUrl: `https://gitlab.com/${repoPath}/-/archive/${encodeRefPath(ref)}/${encodeURIComponent(`${repoName}-${safeRef}`)}.tar.gz`,
+      },
+    };
+  }
+  return { ok: false, status: 403, message: `Tarball streaming not supported for host: ${host}` };
+}
+
+/** Zero-copy streaming passthrough for a public repo `.tar.gz` archive (edge-cached 5m). */
+export async function handleTarballProxy(request: Request): Promise<Response> {
+  const parsed = parseTarballProxyTarget(request);
+  if (!parsed.ok) {
+    return new Response(parsed.message, {
+      status: parsed.status,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
+
+  const upstream = await fetch(parsed.target.upstreamUrl, {
+    method: request.method,
+    headers: { 'user-agent': 'semguard-playground/1.0' },
+    redirect: 'follow',
+    cf: { cacheTtl: 300, cacheEverything: true },
+  } as RequestInit);
+
+  const outHeaders = new Headers();
+  outHeaders.set('content-type', upstream.headers.get('content-type') ?? 'application/gzip');
+  const cl = upstream.headers.get('content-length');
+  if (cl) outHeaders.set('content-length', cl);
+  outHeaders.set('cache-control', upstream.ok ? 'public, max-age=300' : 'no-store');
+  outHeaders.set('x-content-type-options', 'nosniff');
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: outHeaders,
+  });
+}

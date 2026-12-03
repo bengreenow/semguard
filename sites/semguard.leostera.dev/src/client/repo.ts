@@ -6,6 +6,7 @@
 import { operation } from 'ply';
 import { checkoutTree, type CheckoutEntry } from 'ply/checkout';
 import { fetchPack } from 'ply/client';
+import { untarStream } from './tar.ts';
 
 export interface ParsedRepo {
   host: string;
@@ -27,7 +28,7 @@ export interface FetchedRepo {
   spec: ParsedRepo;
   ref: string;
   commit: string;
-  source: 'direct' | 'proxy';
+  source: 'tarball' | 'direct' | 'proxy';
   files: Record<string, string>;
   hasOwnConfig: boolean;
   detectedLanguages: string[];
@@ -386,7 +387,7 @@ function finalizeRepo(
   spec: ParsedRepo,
   ref: string,
   commit: string,
-  source: 'direct' | 'proxy',
+  source: 'tarball' | 'direct' | 'proxy',
   files: Record<string, string>,
   totalEntries: number,
   totalSourceEntries: number,
@@ -688,11 +689,152 @@ async function fetchGitHubDirect(
   );
 }
 
+const TARBALL_HOSTS = new Set(['github.com', 'codeberg.org', 'gitlab.com']);
+
+/**
+ * Downloads a single `.tar.gz` archive stream, decompresses it in the browser via native
+ * `DecompressionStream("gzip")`, and unpacks only supported source files on the fly —
+ * discarding binaries, vendored directories, and files outside `spec.subpath` without
+ * allocating them in memory.
+ */
+async function fetchTarball(
+  spec: ParsedRepo,
+  origin: string,
+  onProgress: (p: RepoProgress) => void,
+  signal?: AbortSignal,
+): Promise<FetchedRepo | null> {
+  const t0 = performance.now();
+  const ref = spec.ref ?? 'HEAD';
+  const tarballUrl = `${origin}/api/tarball/${spec.host}/${spec.repoPath}?ref=${encodeURIComponent(ref)}`;
+
+  onProgress({
+    stage: 'connect',
+    message: `Streaming ${spec.displayName}…`,
+    detail: `tar.gz archive (${ref})`,
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(tarballUrl, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return null;
+  }
+
+  if (res.status === 404) {
+    throw new Error(`Repository or ref not found: ${spec.displayName}`);
+  }
+  if (!res.ok || !res.body) {
+    return null;
+  }
+
+  const cleanSub = spec.subpath.replace(/^\/+|\/+$/g, '');
+  const subPrefix = cleanSub ? `${cleanSub}/` : '';
+
+  let compressedBytes = 0;
+  let totalEntries = 0;
+  let totalSourceEntries = 0;
+  let fetchedFiles = 0;
+  let totalBytes = 0;
+  let skippedByCap = 0;
+  let skippedBinaryOrLarge = 0;
+  let commitSha = ref;
+  let lastReport = 0;
+  const files: Record<string, string> = {};
+  const decoder = new TextDecoder('utf-8');
+
+  const report = (force = false) => {
+    const now = performance.now();
+    if (!force && now - lastReport < 80) return;
+    lastReport = now;
+    onProgress({
+      stage: 'blobs',
+      message: `Unpacking ${spec.displayName} (${fetchedFiles.toLocaleString()} files · ${formatMB(compressedBytes)} gz)…`,
+      detail: commitSha !== ref ? `${commitSha.slice(0, 7)} · streaming tar.gz` : `${ref} · streaming tar.gz`,
+    });
+  };
+
+  const counter = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(chunk, controller) {
+      compressedBytes += chunk.byteLength;
+      report();
+      controller.enqueue(chunk);
+    },
+  });
+
+  const tarByteStream = res.body.pipeThrough(counter).pipeThrough(new DecompressionStream('gzip'));
+
+  const stripSub = (path: string): string | null => {
+    if (!subPrefix) return path;
+    if (!path.startsWith(subPrefix)) return null;
+    return path.slice(subPrefix.length);
+  };
+
+  await untarStream(tarByteStream, {
+    onCommit(sha) {
+      commitSha = sha;
+    },
+    onAnyEntry(rawPath) {
+      if (stripSub(rawPath) !== null) totalEntries += 1;
+    },
+    shouldRead(rawPath, size) {
+      const rel = stripSub(rawPath);
+      if (!rel || shouldSkipPath(rel)) return false;
+      const isCfg = isManifestOrConfig(rel);
+      const lang = detectFileLang(rel);
+      if (!isCfg && (lang === null || OPT_IN_LANGS.has(lang))) return false;
+      totalSourceEntries += 1;
+      if (size > MAX_BLOB_BYTES) {
+        skippedBinaryOrLarge += 1;
+        return false;
+      }
+      if (fetchedFiles >= MAX_SOURCE_FILES || totalBytes + size > MAX_TOTAL_BYTES) {
+        skippedByCap += 1;
+        return false;
+      }
+      return true;
+    },
+    onFile(rawPath, data) {
+      const rel = stripSub(rawPath);
+      if (!rel) return true;
+      if (looksBinary(data)) {
+        skippedBinaryOrLarge += 1;
+        return true;
+      }
+      files[rel] = decoder.decode(data);
+      totalBytes += data.byteLength;
+      fetchedFiles += 1;
+      report();
+      return fetchedFiles < MAX_SOURCE_FILES && totalBytes < MAX_TOTAL_BYTES;
+    },
+  });
+
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  report(true);
+
+  if (fetchedFiles === 0) {
+    throw new Error(`No supported source files found in ${spec.displayName} (${totalEntries} entries checked).`);
+  }
+
+  return finalizeRepo(
+    spec,
+    ref,
+    commitSha,
+    'tarball',
+    files,
+    totalEntries,
+    totalSourceEntries,
+    fetchedFiles,
+    skippedByCap,
+    skippedBinaryOrLarge,
+    t0,
+  );
+}
+
 /**
  * Fetches a public Git repository into an in-memory file map.
- * For GitHub, fetches 100% browser-directly via `api.github.com` + `raw.githubusercontent.com`
- * (zero Worker requests), falling back to `ply` smart-HTTP v2 via `/api/git/` for non-GitHub
- * hosts or if GitHub's unauthenticated API rate limit is hit.
+ * Streams a single `.tar.gz` archive (unpacking in-browser via `DecompressionStream("gzip")`)
+ * for GitHub/GitLab/Codeberg, falling back to direct GitHub raw fetch or `ply` smart-HTTP v2.
  */
 export async function fetchRepoWithPly(
   spec: ParsedRepo,
@@ -700,6 +842,10 @@ export async function fetchRepoWithPly(
   onProgress: (p: RepoProgress) => void,
   signal?: AbortSignal,
 ): Promise<FetchedRepo> {
+  if (TARBALL_HOSTS.has(spec.host)) {
+    const fromTar = await fetchTarball(spec, origin, onProgress, signal);
+    if (fromTar) return fromTar;
+  }
   if (spec.host === 'github.com') {
     const direct = await fetchGitHubDirect(spec, onProgress, signal);
     if (direct) return direct;
