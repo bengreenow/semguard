@@ -1,0 +1,18 @@
+% A script doesn't pipe a download into a shell: `curl ... | sh`.
+%
+% It runs whatever the server sends, and nothing records what that was. Download a pinned
+% release, check its checksum, then run it. A warning: many tools' own install
+% instructions are this (RFD0025).
+fetch("curl"). fetch("wget").
+shell("sh"). shell("bash"). shell("zsh"). shell("dash").
+runs(To) :- zsh_command(To, Shell, _), shell(Shell).
+runs(To) :- zsh_command(To, "sudo", _), zsh:parent(A, To, "argument", _), zsh:text(A, Shell), shell(Shell).
+found(File, Line) :-
+  zsh:file(File),
+  zsh:node(P, "pipeline", Line, _, _),
+  zsh:parent(From, P, _, _),
+  zsh_command(From, Fetch, _),
+  fetch(Fetch),
+  zsh:parent(To, P, _, _),
+  runs(To).
+found(File, Line)

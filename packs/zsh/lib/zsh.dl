@@ -13,3 +13,46 @@ zsh_anc(X, X) :- zsh_level(X).
 zsh_anc(X, P) :- zsh_anc(X, M), zsh:parent(M, P, _, _), !zsh:decl_node(_, M).
 zsh_depth(X, count(A)) :- zsh_anc(X, A), zsh_level(A).
 zsh_nesting(S, max(D)) :- zsh_depth(X, D), zsh_anc(X, DNode), zsh:decl_node(S, DNode).
+
+% A command, by the name it's written with.
+zsh_command(Cmd, Name, Line) :-
+  zsh:node(Cmd, "command", Line, _, _),
+  zsh:parent(N, Cmd, "name", _),
+  zsh:parent(W, N, _, _),
+  zsh:text(W, Name).
+% A command's flag, as written (`-rf`, `--recursive`).
+zsh_flag(Cmd, Flag) :-
+  zsh:parent(A, Cmd, "argument", _),
+  zsh:node(A, "word", _, _, _),
+  zsh:text(A, Flag),
+  matchesRegex(Flag, "^-").
+% An expansion written unquoted: `$x`, `${x}`, `$(cmd)`. Zsh doesn't split `$x` at spaces,
+% but drops it when it's empty, and splits `$(cmd)`. `$#`, `$?`, `$$`, `$!` and `$-` are
+% never empty.
+zsh_unquoted(A) :- zsh:node(A, "variable_ref", _, _, _), !zsh_plain_special(A).
+zsh_unquoted(A) :- zsh:node(A, "expansion", _, _, _).
+zsh_unquoted(A) :- zsh:node(A, "command_substitution", _, _, _).
+zsh_unquoted(A) :- zsh:node(A, "concatenation", _, _, _), zsh:parent(E, A, _, _), zsh_unquoted(E).
+zsh_plain_special(A) :-
+  zsh:parent(S, A, _, _),
+  zsh:node(S, "special_variable_name", _, _, _),
+  zsh:text(S, T),
+  matchesRegex(T, "^[#?$!-]$").
+% A script that stops at the first failing command: `set -e`, `setopt errexit` (or
+% `ERR_EXIT`), or `-e` on its `#!` line.
+zsh_errexit(File) :-
+  zsh:file(File),
+  zsh_command(Set, "set", _),
+  zsh_flag(Set, Flag),
+  matchesRegex(Flag, "^-[a-zA-Z]*e").
+zsh_errexit(File) :-
+  zsh:file(File),
+  zsh_command(Set, "setopt", _),
+  zsh:parent(A, Set, "argument", _),
+  zsh:text(A, Option),
+  matchesRegex(Option, "(?i)^err_?exit$").
+zsh_errexit(File) :-
+  zsh:file(File),
+  zsh:node(C, "comment", 1, _, _),
+  zsh:text(C, Shebang),
+  matchesRegex(Shebang, "^#!.*[ ]-[a-zA-Z]*e").

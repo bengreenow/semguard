@@ -1,7 +1,13 @@
 % `cd` without `|| exit` / `|| return` keeps running in the wrong directory if it fails.
+%
+% A script that stops at the first failure (`setopt errexit`, `set -e`) is left alone, as
+% are a `cd` in an `if` and `cd dir >/dev/null && pwd` (RFD0025).
 checked_cd(Cmd) :-
   zsh:parent(Cmd, List, _, _),
   zsh:node(List, "list", _, _, _).
+checked_cd(Cmd) :- zsh:parent(Cmd, P, "condition", _), zsh:node(P, "if_statement", _, _, _).
+checked_cd(Cmd) :- zsh:parent(Cmd, P, _, _), zsh:node(P, "negated_command", _, _, _).
+checked_cd(Cmd) :- zsh:parent(Cmd, R, "body", _), zsh:node(R, "redirected_statement", _, _, _), checked_cd(R).
 
 unchecked_cd(File, Line, "cd") :-
   zsh:file(File),
@@ -9,6 +15,7 @@ unchecked_cd(File, Line, "cd") :-
   zsh:parent(Name, Cmd, "name", _),
   zsh:parent(W, Name, _, _),
   zsh:text(W, "cd"),
-  !checked_cd(Cmd).
+  !checked_cd(Cmd),
+  !zsh_errexit(File).
 
 unchecked_cd(File, Line, Msg)

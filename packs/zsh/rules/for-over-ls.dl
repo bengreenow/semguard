@@ -1,0 +1,13 @@
+% Loop over a glob, not over `ls`: `for f in *.txt`, not `for f in $(ls *.txt)`.
+%
+% Zsh splits `ls`'s output at spaces and newlines, so a file named `My Notes.txt` is two
+% iterations, neither of them the file. A glob gives each name
+% whole. ShellCheck's SC2045, for bash (RFD0025).
+found(File, Line) :-
+  zsh:file(File),
+  zsh:node(F, "for_statement", Line, _, _),
+  zsh:parent(V, F, "value", _),
+  zsh:node(V, "command_substitution", _, _, _),
+  zsh:parent(C, V, _, _),
+  zsh_command(C, "ls", _).
+found(File, Line)

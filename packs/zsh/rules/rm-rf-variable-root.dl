@@ -1,0 +1,49 @@
+% `rm -r "$dir/"*` says what happens when `dir` is empty: `"${dir:?}/"*`.
+%
+% An empty or unset `dir` turns `rm -rf "$dir/"*` into `rm -rf /*`, which is how Steam's
+% Linux client deleted its users' files in 2015; `"$dir/usr"` becomes `/usr`. `${dir:?}`
+% stops the script instead, and a default (`${dir:-build}`) works too. Only what's left
+% after the variable being the root or a top-level system directory is an error: there
+% an empty variable destroys the machine. ShellCheck's SC2115, for bash (RFD0025).
+recursive(Cmd) :- zsh_flag(Cmd, Flag), matchesRegex(Flag, "^-[a-zA-Z]*[rR]|^--recursive$").
+guarded(E) :- zsh:parent(D, E, _, _), zsh:node(D, "expansion_default", _, _, _).
+lead(E) :- zsh_unquoted(E), !guarded(E).
+arg(Arg) :- zsh:parent(Arg, Cmd, "argument", _), zsh_command(Cmd, "rm", _).
+% What follows the variable, and nothing after it: `"$dir/"`, `$dir/*`, `"$dir"/*`.
+tail(Arg, Text) :-
+  arg(Arg),
+  zsh:node(Arg, _, _, _, 2),
+  zsh:parent(E, Arg, _, 0),
+  lead(E),
+  zsh:parent(Rest, Arg, _, 1),
+  zsh:text(Rest, Text).
+tail(Arg, Text) :-
+  arg(Arg),
+  zsh:node(Arg, "concatenation", _, _, 2),
+  zsh:parent(S, Arg, _, 0),
+  zsh:node(S, "string", _, _, 1),
+  zsh:parent(E, S, _, 0),
+  lead(E),
+  zsh:parent(Rest, Arg, _, 1),
+  zsh:text(Rest, Text).
+% `"${dir}/"*`: the quoted `/`, then the glob.
+tail(Arg, Text) :-
+  arg(Arg),
+  zsh:node(Arg, "concatenation", _, _, 2),
+  zsh:parent(S, Arg, _, 0),
+  zsh:node(S, "string", _, _, 2),
+  zsh:parent(E, S, _, 0),
+  lead(E),
+  zsh:parent(Rest, S, _, 1),
+  zsh:text(Rest, Text),
+  zsh:parent(Glob, Arg, _, 1),
+  zsh:text(Glob, "*").
+system(Arg) :- tail(Arg, Text), matchesRegex(Text, "^/[.]?[*]?$").
+system(Arg) :- tail(Arg, Text), matchesRegex(Text, "^/(bin|boot|dev|etc|home|lib|lib64|opt|root|sbin|srv|usr|var|Users|System|Library|Applications)/?[*]?$").
+found(File, Line) :-
+  zsh:file(File),
+  zsh_command(Cmd, "rm", Line),
+  recursive(Cmd),
+  zsh:parent(Arg, Cmd, "argument", _),
+  system(Arg).
+found(File, Line)

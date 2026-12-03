@@ -1,10 +1,12 @@
-summary = "Zsh: `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, oversized functions, and comment hygiene."
+summary = "Zsh: `rm -rf \"$dir/\"*` with `dir` empty, `[ -n $x ]` (always true), `for` over `ls`, `local x=$(cmd)` hiding failures, `chmod 777`, fixed `/tmp` names, `curl | sh`, `read` without `-r`; `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, oversized functions, and comment hygiene."
 languages = [
     "zsh",
 ]
 sources = [
     "https://zsh.sourceforge.io/Doc/Release/zsh_toc.html",
     "https://www.shellcheck.net/wiki/SC2006",
+    "https://zsh.sourceforge.io/Doc/Release/Expansion.html#Parameter-Expansion",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
     "comment-banner",
@@ -16,13 +18,18 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
+    "curl-pipe-shell",
     "deep-nesting",
+    "for-over-ls",
     "function-size",
+    "local-masks-exit-status",
     "no-backticks",
     "no-cd-without-check",
     "no-eval",
     "no-sleep-in-tests",
     "no-sudo-in-script",
+    "predictable-tmp-file",
+    "read-without-r",
 ]
 off = [
     "comment-ai-vocabulary",

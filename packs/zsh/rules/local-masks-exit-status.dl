@@ -1,0 +1,15 @@
+% Declare, then assign: `local out; out=$(cmd)`, not `local out=$(cmd)`.
+%
+% The status of `local out=$(cmd)` is `local`'s, which succeeds, so a failing `cmd` goes
+% unnoticed, under `set -e` and `if` alike. The same holds for `export`, `declare`,
+% `readonly` and `typeset`. ShellCheck's SC2155, for bash (RFD0025).
+substituted(V) :- zsh:node(V, "command_substitution", _, _, _).
+substituted(V) :- zsh:parent(S, V, _, _), zsh:node(S, "command_substitution", _, _, _).
+found(File, Line) :-
+  zsh:file(File),
+  zsh:node(D, "declaration_command", Line, _, _),
+  zsh:parent(A, D, _, _),
+  zsh:node(A, "variable_assignment", _, _, _),
+  zsh:parent(V, A, "value", _),
+  substituted(V).
+found(File, Line)
