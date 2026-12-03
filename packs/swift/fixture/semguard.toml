@@ -1,3 +1,7 @@
 [rules]
 packs = ["swift"]
-warn = ["swift/comment-ai-vocabulary", "swift/comment-em-dash"]
+warn = [
+    "swift/comment-ai-vocabulary",
+    "swift/comment-em-dash",
+    "swift/universal-constant-condition",
+]

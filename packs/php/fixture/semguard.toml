@@ -1,3 +1,8 @@
 [rules]
 packs = ["php"]
-warn = ["php/comment-ai-vocabulary", "php/comment-em-dash"]
+warn = [
+    "php/comment-ai-vocabulary",
+    "php/comment-em-dash",
+    "php/universal-assignment-in-condition",
+    "php/universal-constant-condition",
+]

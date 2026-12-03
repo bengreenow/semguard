@@ -35,8 +35,10 @@ warn = [
     "no-throws-generic",
     "optional-get-without-check",
     "resource-not-closed",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
 ]

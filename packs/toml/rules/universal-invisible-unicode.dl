@@ -2,11 +2,14 @@
 %
 % The code then reads differently from how it runs: Trojan Source, CVE-2021-42574. lintbook's
 % invisible-characters; rustc's text_direction_codepoint, Ruff PLE2502 (RFD0025). The
-% joiners (U+200C, U+200D) are left alone: scripts and emoji are written with them.
-written(File, Line, T) :- toml:file(File), toml:node(I, _, Line, _, 0), toml:text(I, T).
-written(File, Line, T) :- toml:file(File), toml:text_line(_, Line, T).
-written(File, Line, T) :- toml:comment(_, _, T, File, Line).
+% joiners (U+200C, U+200D) are left alone: scripts and emoji are written with them. So is a
+% zero-width space in a comment, which is how a comment writes `**/` without ending.
+code(File, Line, T) :- toml:file(File), toml:node(I, K, Line, _, 0), toml:text(I, T), !matchesRegex(K, "comment").
+code(File, Line, T) :- toml:file(File), toml:text_line(I, Line, T), toml:node(I, K, _, _, _), !matchesRegex(K, "comment").
 found(File, Line) :-
-  written(File, Line, T),
+  code(File, Line, T),
   matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{2060}\x{FEFF}]").
+found(File, Line) :-
+  toml:comment(_, _, T, File, Line),
+  matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}]").
 found(File, Line)

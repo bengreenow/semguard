@@ -3,7 +3,7 @@ namespace Shop;
 
 public class Universal
 {
-    const string Key = "-----BEGIN RSA PRIVATE KEY-----";
+    const string Key = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun";
     const string Doc = "AKIAIOSFODNN7EXAMPLE";
 
     public int Check(Order o, int x, int y, double d, bool done)

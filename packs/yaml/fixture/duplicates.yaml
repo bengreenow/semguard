@@ -1,0 +1,8 @@
+service:
+  name: shop
+  port: 8080
+  name: store
+replicas: 2
+env: { a: 1, b: 2, a: 3 }
+other:
+  name: shop

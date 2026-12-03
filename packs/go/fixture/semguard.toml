@@ -6,4 +6,5 @@ warn = [
     "go/no-empty-interface",
     "go/no-goroutine-in-loop-without-wait",
     "go/no-mutable-globals",
+    "go/universal-constant-condition",
 ]

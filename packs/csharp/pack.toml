@@ -39,9 +39,11 @@ warn = [
     "no-warning-pragmas",
     "null-checks-use-is",
     "test-names-describe",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
     "single-implementation-interface",
+    "universal-constant-condition",
 ]

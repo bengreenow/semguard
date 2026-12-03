@@ -30,10 +30,12 @@ warn = [
     "no-run-blocking-outside-main",
     "no-sleep-in-tests",
     "no-suppress-all",
+    "universal-identical-branches",
     "unsafe-cast",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
     "no-lateinit-overuse",
+    "universal-constant-condition",
 ]

@@ -1,3 +1,8 @@
 [rules]
 packs = ["kotlin"]
-warn = ["kotlin/comment-ai-vocabulary", "kotlin/comment-em-dash", "kotlin/no-lateinit-overuse"]
+warn = [
+    "kotlin/comment-ai-vocabulary",
+    "kotlin/comment-em-dash",
+    "kotlin/no-lateinit-overuse",
+    "kotlin/universal-constant-condition",
+]

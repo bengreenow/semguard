@@ -31,4 +31,5 @@ warn = [
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
 ]

@@ -3,4 +3,4 @@ languages = ["c"]
 
 [rules]
 packs = ["c"]
-warn = ["c/comment-ai-vocabulary", "c/comment-em-dash"]
+warn = ["c/comment-ai-vocabulary", "c/comment-em-dash", "c/universal-constant-condition"]

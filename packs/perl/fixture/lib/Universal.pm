@@ -1,6 +1,6 @@
 # access level‮ check
 package Universal;
-my $key = "-----BEGIN RSA PRIVATE KEY-----";
+my $key = "-----BEGIN RSA PRIVATE KEY----- MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun";
 my $doc = "AKIAIOSFODNN7EXAMPLE";
 
 sub check {

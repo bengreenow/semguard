@@ -16,5 +16,10 @@ d/no-asm order.d:7
 d/no-delete order.d:6
 d/no-empty-catch order.d:12
 d/no-goto order.d:10
+d/universal-constant-condition branches.d:7
+d/universal-constant-condition branches.d:9
 d/universal-hardcoded-secret universal.d:2
+d/universal-identical-branches branches.d:4
 d/universal-invisible-unicode universal.d:1
+d/universal-stray-semicolon branches.d:6
+d/universal-unreachable-code branches.d:11

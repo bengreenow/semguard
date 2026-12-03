@@ -35,8 +35,13 @@ java/sql-string-building src/main/java/com/acme/shop/Defects.java:66
 java/string-identity-compare src/main/java/com/acme/shop/Defects.java:36
 java/synchronized-on-boxed-or-string src/main/java/com/acme/shop/Defects.java:77
 java/universal-assignment-in-condition src/main/java/com/acme/shop/Universal.java:17
+java/universal-constant-condition src/main/java/com/acme/shop/Branches.java:12
+java/universal-constant-condition src/main/java/com/acme/shop/Branches.java:14
 java/universal-duplicate-condition src/main/java/com/acme/shop/Universal.java:22
 java/universal-hardcoded-secret src/main/java/com/acme/shop/Universal.java:5
+java/universal-identical-branches src/main/java/com/acme/shop/Branches.java:10
+java/universal-identical-branches src/main/java/com/acme/shop/Branches.java:7
 java/universal-identical-operands src/main/java/com/acme/shop/Universal.java:9
 java/universal-invisible-unicode src/main/java/com/acme/shop/Universal.java:1
 java/universal-self-assignment src/main/java/com/acme/shop/Universal.java:15
+java/universal-stray-semicolon src/main/java/com/acme/shop/Branches.java:11

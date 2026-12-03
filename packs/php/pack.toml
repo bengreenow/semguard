@@ -8,7 +8,6 @@ sources = [
     "https://phpmd.org/rules/index.html",
 ]
 warn = [
-    "universal-assignment-in-condition",
     "comment-banner",
     "comment-change-narration",
     "comment-commented-out-code",
@@ -31,8 +30,11 @@ warn = [
     "no-exit-in-library",
     "no-global",
     "no-goto",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-assignment-in-condition",
+    "universal-constant-condition",
 ]

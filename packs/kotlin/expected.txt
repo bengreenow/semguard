@@ -25,8 +25,12 @@ kotlin/no-run-blocking-outside-main src/main/kotlin/com/acme/shop/Defects.kt:22
 kotlin/no-sleep-in-tests src/test/kotlin/com/acme/shop/OrderServiceTest.kt:5
 kotlin/no-suppress-all src/main/kotlin/com/acme/shop/OrderService.kt:3
 kotlin/suspend-blocking-call src/main/kotlin/com/acme/shop/Defects.kt:40
+kotlin/universal-constant-condition src/main/kotlin/com/acme/shop/Branches.kt:10
+kotlin/universal-constant-condition src/main/kotlin/com/acme/shop/Branches.kt:9
 kotlin/universal-hardcoded-secret src/main/kotlin/com/acme/shop/Universal.kt:4
-kotlin/universal-identical-operands src/main/kotlin/com/acme/shop/Universal.kt:9
+kotlin/universal-identical-branches src/main/kotlin/com/acme/shop/Branches.kt:6
+kotlin/universal-identical-operands src/main/kotlin/com/acme/shop/Universal.kt:11
 kotlin/universal-invisible-unicode src/main/kotlin/com/acme/shop/Universal.kt:1
-kotlin/universal-self-assignment src/main/kotlin/com/acme/shop/Universal.kt:11
+kotlin/universal-self-assignment src/main/kotlin/com/acme/shop/Universal.kt:13
+kotlin/universal-unreachable-code src/main/kotlin/com/acme/shop/Branches.kt:13
 kotlin/unsafe-cast src/main/kotlin/com/acme/shop/Defects.kt:63

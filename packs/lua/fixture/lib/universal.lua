@@ -1,5 +1,5 @@
 -- access level‮ check
-local key = "-----BEGIN RSA PRIVATE KEY-----"
+local key = "-----BEGIN RSA PRIVATE KEY----- MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun"
 local doc = "AKIAIOSFODNN7EXAMPLE"
 
 local function check(o, x)

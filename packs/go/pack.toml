@@ -40,6 +40,7 @@ warn = [
     "no-sleep-in-tests",
     "no-utility-package",
     "time-after-in-loop",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
@@ -47,4 +48,5 @@ off = [
     "no-empty-interface",
     "no-goroutine-in-loop-without-wait",
     "no-mutable-globals",
+    "universal-constant-condition",
 ]

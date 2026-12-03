@@ -26,9 +26,11 @@ warn = [
     "no-print",
     "shadowed-local",
     "table-length-with-holes",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
     "unused-local-assignment",
 ]

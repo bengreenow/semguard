@@ -24,6 +24,7 @@ warn = [
     "no-channel-path",
     "no-rec-attrset",
     "no-with",
+    "universal-identical-branches",
     "unused-let-binding",
 ]
 off = [

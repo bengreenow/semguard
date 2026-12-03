@@ -2,7 +2,7 @@
 package com.acme.shop;
 
 class Universal {
-    static final String KEY = "-----BEGIN RSA PRIVATE KEY-----";
+    static final String KEY = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun";
     static final String DOC = "AKIAIOSFODNN7EXAMPLE";
 
     int check(Order o, int x, int y, double d, boolean done) {

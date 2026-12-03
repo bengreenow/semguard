@@ -41,8 +41,12 @@ go/no-utility-package internal/utils/helpers.go:1
 go/sql-string-building internal/shop/defects.go:137
 go/sql-string-building internal/shop/defects.go:138
 go/time-after-in-loop internal/shop/defects.go:182
+go/universal-constant-condition internal/shop/branches.go:16
 go/universal-duplicate-condition internal/shop/universal.go:18
+go/universal-duplicate-map-key internal/shop/branches.go:23
 go/universal-hardcoded-secret internal/shop/universal.go:4
+go/universal-identical-branches internal/shop/branches.go:6
 go/universal-identical-operands internal/shop/universal.go:8
 go/universal-invisible-unicode internal/shop/universal.go:1
 go/universal-self-assignment internal/shop/universal.go:14
+go/universal-unreachable-code internal/shop/branches.go:26

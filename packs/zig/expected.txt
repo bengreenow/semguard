@@ -29,6 +29,9 @@ zig/no-std-debug-print src/order.zig:14
 zig/no-undefined-init src/defects.zig:39
 zig/no-unreachable src/defects.zig:30
 zig/no-unreachable src/order.zig:28
+zig/universal-constant-condition src/branches.zig:12
+zig/universal-constant-condition src/branches.zig:6
 zig/universal-hardcoded-secret src/universal.zig:2
 zig/universal-identical-operands src/universal.zig:6
 zig/universal-invisible-unicode src/universal.zig:1
+zig/universal-unreachable-code src/branches.zig:16

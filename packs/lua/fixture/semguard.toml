@@ -1,3 +1,8 @@
 [rules]
 packs = ["lua"]
-warn = ["lua/comment-ai-vocabulary", "lua/comment-em-dash", "lua/unused-local-assignment"]
+warn = [
+    "lua/comment-ai-vocabulary",
+    "lua/comment-em-dash",
+    "lua/universal-constant-condition",
+    "lua/unused-local-assignment",
+]

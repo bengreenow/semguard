@@ -3,6 +3,6 @@ syntax = "proto3";
 package shop;
 
 message Universal {
-  string key = 1 [json_name = "-----BEGIN RSA PRIVATE KEY-----"];
+  string key = 1 [json_name = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun"];
   string doc = 2 [json_name = "AKIAIOSFODNN7EXAMPLE"];
 }

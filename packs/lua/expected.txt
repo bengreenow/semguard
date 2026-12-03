@@ -21,7 +21,11 @@ lua/no-loadstring lib/order.lua:14
 lua/no-print lib/order.lua:13
 lua/shadowed-local lib/defects.lua:4
 lua/table-length-with-holes lib/defects.lua:18
+lua/universal-constant-condition lib/branches.lua:5
+lua/universal-constant-condition lib/branches.lua:6
 lua/universal-hardcoded-secret lib/universal.lua:2
+lua/universal-identical-branches lib/branches.lua:2
+lua/universal-identical-branches lib/branches.lua:4
 lua/universal-identical-operands lib/universal.lua:6
 lua/universal-invisible-unicode lib/universal.lua:1
 lua/unused-local-assignment lib/defects.lua:11

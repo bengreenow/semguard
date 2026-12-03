@@ -14,25 +14,36 @@ type Rule =
   | "duplicate-condition"
   | "assignment-in-condition"
   | "invisible-unicode"
-  | "hardcoded-secret";
+  | "hardcoded-secret"
+  | "identical-branches"
+  | "stray-semicolon"
+  | "constant-condition"
+  | "unreachable-code"
+  | "duplicate-map-key";
 
 // What every pack whose syntax has text and comments gets.
 const text: Rule[] = ["invisible-unicode", "hardcoded-secret"];
 // What a pack whose grammar names an operator's sides and an `if`'s parts gets.
 const code: Rule[] = [...text, "identical-operands", "self-assignment", "duplicate-condition"];
 
+// What a pack whose grammar names an `if`'s branches (`consequence`, `alternative`) or
+// writes them as two blocks either side of its `else` gets.
+const branches: Rule[] = ["identical-branches", "constant-condition"];
+// What a C-like grammar, where `;` is a statement, gets.
+const semicolons: Rule[] = ["stray-semicolon"];
+
 // Each pack: its relations' prefix, and its rules.
 const packs: Record<string, { prefix: string; rules: Rule[] }> = {
   asm: { prefix: "asm", rules: text },
   bash: { prefix: "bash", rules: [...text, "identical-operands", "duplicate-condition"] },
-  c: { prefix: "c", rules: [...code, "assignment-in-condition"] },
+  c: { prefix: "c", rules: [...code, "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
   carbon: { prefix: "carbon", rules: text },
   clojure: { prefix: "clojure", rules: text },
-  cpp: { prefix: "cpp", rules: [...code, "assignment-in-condition"] },
+  cpp: { prefix: "cpp", rules: [...code, "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
   crystal: { prefix: "crystal", rules: text },
-  csharp: { prefix: "cs", rules: [...code, "assignment-in-condition"] },
-  d: { prefix: "d", rules: text },
-  dart: { prefix: "dart", rules: text },
+  csharp: { prefix: "cs", rules: [...code, "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
+  d: { prefix: "d", rules: [...text, ...branches, ...semicolons, "unreachable-code"] },
+  dart: { prefix: "dart", rules: [...text, "identical-branches", "unreachable-code", "duplicate-map-key"] },
   datalog: { prefix: "datalog", rules: text },
   elixir: { prefix: "elixir", rules: text },
   erlang: { prefix: "erlang", rules: [...text, "identical-operands"] },
@@ -40,45 +51,78 @@ const packs: Record<string, { prefix: string; rules: Rule[] }> = {
   fsharp: { prefix: "fsharp", rules: text },
   gdscript: { prefix: "gdscript", rules: text },
   gleam: { prefix: "gleam", rules: [...text, "identical-operands"] },
-  go: { prefix: "go", rules: code },
+  go: { prefix: "go", rules: [...code, ...branches, "unreachable-code", "duplicate-map-key"] },
   haskell: { prefix: "haskell", rules: text },
-  java: { prefix: "java", rules: [...code, "assignment-in-condition"] },
+  java: { prefix: "java", rules: [...code, "assignment-in-condition", ...branches, ...semicolons] },
   json: { prefix: "json", rules: text },
   julia: { prefix: "julia", rules: text },
-  kotlin: { prefix: "kotlin", rules: [...text, "identical-operands", "self-assignment"] },
+  kotlin: { prefix: "kotlin", rules: [...text, "identical-operands", "self-assignment", ...branches, "unreachable-code"] },
   lean: { prefix: "lean", rules: text },
-  lua: { prefix: "lua", rules: [...text, "identical-operands"] },
+  lua: { prefix: "lua", rules: [...text, "identical-operands", ...branches] },
   make: { prefix: "make", rules: text },
   mojo: { prefix: "mojo", rules: text },
-  nix: { prefix: "nix", rules: [...text, "identical-operands", "duplicate-condition"] },
-  objc: { prefix: "objc", rules: [...text, "self-assignment", "assignment-in-condition"] },
+  nix: { prefix: "nix", rules: [...text, "identical-operands", "duplicate-condition", "identical-branches"] },
+  objc: { prefix: "objc", rules: [...text, "self-assignment", "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
   ocaml: { prefix: "ocaml", rules: [...text, "identical-operands"] },
   odin: { prefix: "odin", rules: [...text, "identical-operands"] },
   perl: { prefix: "perl", rules: [...text, "identical-operands", "self-assignment"] },
-  php: { prefix: "php", rules: [...code, "assignment-in-condition"] },
+  php: { prefix: "php", rules: [...code, "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
   prolog: { prefix: "prolog", rules: text },
   proto: { prefix: "proto", rules: text },
   python: { prefix: "py", rules: text },
   rescript: { prefix: "rescript", rules: [...text, "identical-operands"] },
-  ruby: { prefix: "ruby", rules: code },
+  ruby: { prefix: "ruby", rules: [...code, ...branches, "unreachable-code", "duplicate-map-key"] },
   rust: { prefix: "rust", rules: ["invisible-unicode"] },
   spock: { prefix: "spock", rules: ["invisible-unicode"] },
   sql: { prefix: "sql", rules: [...text, "identical-operands"] },
-  swift: { prefix: "swift", rules: text },
+  swift: { prefix: "swift", rules: [...text, ...branches, "unreachable-code", "duplicate-map-key"] },
   toml: { prefix: "toml", rules: text },
   verse: { prefix: "verse", rules: text },
   wasm: { prefix: "wasm", rules: ["invisible-unicode"] },
-  yaml: { prefix: "yaml", rules: text },
-  zig: { prefix: "zig", rules: [...text, "identical-operands"] },
+  yaml: { prefix: "yaml", rules: [...text, "duplicate-map-key"] },
+  zig: { prefix: "zig", rules: [...text, "identical-operands", "constant-condition", "unreachable-code"] },
   zsh: { prefix: "zsh", rules: text },
 };
 
 // A file of tests, or of their data: a rule about what ships leaves it alone.
-const tests = `(^|/)(tests?|spec|specs|__tests__|testdata|fixtures?)/|_test[.]|[.]test[.]|_spec[.]|[.]spec[.]|Tests?[.][a-z]+$`;
+const tests = `(^|/)(tests?|spec|specs|__tests__|testdata|fixtures?)/|[_.-]test[.]|[_.-]spec[.]|Tests?[.][a-z]+$`;
 
-const sides = `% The two sides of a binary node, as its grammar names them.
-sides(B, X, Y) :- L:parent(X, B, "left", _), L:parent(Y, B, "right", _).
-sides(B, X, Y) :- L:parent(X, B, "lhs", _), L:parent(Y, B, "rhs", _).`;
+const generated = `% A file a tool wrote, as its header says (\`Code generated ... DO NOT EDIT\`, JavaCC's
+% \`Generated By\`, \`<auto-generated>\`): how it's written is the tool's, not a slip.
+generated(File) :-
+  L:comment(_, _, T, File, Line),
+  Line <= 10,
+  matchesRegex(T, "(?i)do not edit|@generated|auto-generated|generated (by|from|with|using)|code generated").`;
+
+const broken = `% Code the parser couldn't read all of: an \`ERROR\`, and every node it's written in. Its
+% statements may be in the wrong place (a C macro it didn't expand), so they aren't read.
+broken(E) :- L:node(E, "ERROR", _, _, _).
+broken(A) :- broken(X), L:parent(X, A, _, _).`;
+
+const sides = `% The two sides of a binary node, as its grammar names them: what's written there, not the
+% parentheses a grammar may name a side too (C++'s \`requires (A) && (B)\`).
+sides(B, X, Y) :- L:parent(X, B, "left", _), L:parent(Y, B, "right", _), written(X), written(Y).
+sides(B, X, Y) :- L:parent(X, B, "lhs", _), L:parent(Y, B, "rhs", _), written(X), written(Y).
+written(X) :- L:node(X, K, _, _, _), matchesRegex(K, "[a-zA-Z]").
+% Code in a macro's arguments (\`JSG_TS_OVERRIDE(type T = T)\`), which needn't be read as written,
+% and in a template's arguments, where an assignment isn't C++ (TypeScript's \`<T = T>\`, in
+% such a macro, reads so).
+up(N, N) :- sides(N, _, _).
+up(N, P) :- up(N, C), L:parent(C, P, _, _).
+in_macro(N) :- up(N, C), L:node(C, "template_argument_list", _, _, _).
+in_macro(N) :-
+  up(N, C),
+  L:node(C, "call_expression", _, _, _),
+  L:parent(F, C, "function", _),
+  L:text(F, Name),
+  matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
+% At a class's or file's top, a macro's call reads as a function's declaration.
+in_macro(N) :-
+  up(N, C),
+  L:node(C, "function_declarator", _, _, _),
+  L:parent(F, C, "declarator", _),
+  L:text(F, Name),
+  matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").`;
 
 const rules: Record<Rule, string> = {
   "identical-operands": `% The same code on both sides of a comparison, or of a logical or arithmetic operator.
@@ -122,12 +166,16 @@ calls(X) :-
   matchesRegex(ArgKind, "argument|arguments|args").
 found(File, Line) :-
   L:file(File),
+  !generated(File),
   !matchesRegex(File, "${tests}"),
   same(B, X, Op),
   !calls(X),
+  !broken(B),
+  !in_macro(B),
   L:node(B, _, Line, _, _),
   !nan_bare(X, Op).
 nan_bare(X, Op) :- bare(X), nan_check(Op).
+${broken}
 found(File, Line)
 `,
   "self-assignment": `% A name or field assigned to itself: \`x = x\`, \`self.total = self.total\`.
@@ -144,11 +192,15 @@ assignment(A) :-
   !compound(A).
 found(File, Line) :-
   L:file(File),
+  !generated(File),
   assignment(A),
   sides(A, X, Y),
   L:shape(X, Shape),
   L:shape(Y, Shape),
+  !broken(A),
+  !in_macro(A),
   L:node(A, _, Line, _, _).
+${broken}
 found(File, Line)
 `,
   "duplicate-condition": `% An \`if\`, \`else if\` chain that tests the same condition twice.
@@ -156,12 +208,23 @@ found(File, Line)
 % The second branch can never run: the first one took every case it would. lintbook's
 % ifs-same-cond; Clippy ifs_same_cond, clang-tidy bugprone-branch-clone (RFD0025). An \`if\`
 % with an initializer (Go's \`if x := f(); x > 0\`) is left alone: its condition reads
-% something new each time.
-condition(I, C) :- L:parent(C, I, "condition", _), !L:parent(_, I, "initializer", _).
-% The branch after \`I\` in its chain: its \`alternative\`, the \`if\` an \`else\` holds, or an
-% \`elif\` it holds.
+% something new each time. So is a condition that calls something, as Clippy's does, and one
+% after such a condition, which may change what it reads.
+condition(I, C) :-
+  L:parent(C, I, "condition", _),
+  !L:parent(_, I, "initializer", _),
+  L:node(I, K, _, _, _),
+  !matchesRegex(K, "^preproc").
+% The branch after \`I\` in its chain: its \`alternative\`, the \`if\` an \`else\` holds (C's
+% \`else_clause\`; an \`if\` in an \`else\`'s block is a chain of its own), or an \`elif\` it holds.
 next(I, J) :- condition(I, _), L:parent(J, I, "alternative", _), condition(J, _).
-next(I, J) :- condition(I, _), L:parent(A, I, "alternative", _), L:parent(J, A, _, _), condition(J, _).
+next(I, J) :-
+  condition(I, _),
+  L:parent(A, I, "alternative", _),
+  L:node(A, AK, _, _, _),
+  matchesRegex(AK, "^else"),
+  L:parent(J, A, _, _),
+  condition(J, _).
 % An \`elif\` whose grammar doesn't name its condition (Bash's) has it after the keyword.
 condition(J, C) :-
   L:node(J, Kind, _, _, _),
@@ -177,12 +240,23 @@ next(I, J) :-
 member(I, I) :- condition(I, _).
 member(R, J) :- member(R, I), next(I, J).
 tested(R, J, Shape) :- member(R, J), condition(J, C), L:shape(C, Shape).
+% A condition that calls something may answer differently the second time, and change what
+% the next one reads (C's \`errno\`).
+calls(J) :- condition(J, C), inside(C, X), L:node(X, K, _, _, _), matchesRegex(K, "call|invocation").
+inside(C, C) :- condition(_, C).
+inside(C, X) :- inside(C, P), L:parent(X, P, _, _).
+changed(R, I, J) :- tested(R, I, _), tested(R, J, _), member(R, K), calls(K), I < K, K < J.
 found(File, Line) :-
   L:file(File),
+  !generated(File),
   tested(R, I, Shape),
   tested(R, J, Shape),
   I < J,
+  !calls(J),
+  !changed(R, I, J),
+  !broken(R),
   L:node(J, _, Line, _, _).
+${broken}
 found(File, Line)
 `,
   "assignment-in-condition": `% An assignment written as an \`if\`'s condition: \`if (x = y)\`.
@@ -190,14 +264,20 @@ found(File, Line)
 % It's \`==\` with one \`=\` missing: the branch is taken whenever \`y\` is true, and \`x\` is
 % overwritten. An assignment wrapped in a second pair of parentheses, \`if ((x = next()))\`,
 % says it's on purpose, as clang's -Wparentheses and RuboCop's
-% Lint/AssignmentInCondition read it (RFD0025).
+% Lint/AssignmentInCondition read it, and so is Objective-C's \`if (self = [super init])\`
+% (RFD0025).
 plain(A) :-
   L:node(A, Kind, _, _, _),
   matchesRegex(Kind, "^assignment"),
-  !compound(A).
+  !compound(A),
+  !initializer(A).
+% Objective-C's \`if (self = [super init])\`, how an initializer is written (clang leaves it to
+% -Widiomatic-parentheses, which is off).
+initializer(A) :- L:parent(S, A, "left", _), L:text(S, "self").
 compound(A) :- L:parent(O, A, "operator", _), L:text(O, Op), Op != "=".
 found(File, Line) :-
   L:file(File),
+  !generated(File),
   L:node(I, Kind, Line, _, _),
   matchesRegex(Kind, "^if"),
   L:parent(C, I, "condition", _),
@@ -205,23 +285,254 @@ found(File, Line) :-
   plain(A).
 found(File, Line) :-
   L:file(File),
+  !generated(File),
   L:node(I, Kind, Line, _, _),
   matchesRegex(Kind, "^if"),
   L:parent(A, I, "condition", _),
   plain(A).
 found(File, Line)
 `,
+  "identical-branches": `% Both branches of an \`if\`, or both values of a \`?:\`, are the same code.
+%
+% The condition then decides nothing, so one branch is a copy that was meant to change.
+% Clippy if_same_then_else, clang-tidy bugprone-branch-clone, SonarQube S3923 (RFD0025).
+% An \`else if\` isn't the same branch, and empty branches (\`{}\`) are left alone.
+% The two branches of an \`if\`, or of a \`?:\`, as the grammar names them, each written as
+% one node: Dart names each part of a \`?:\`'s branch \`consequence\` (\`s.take(1)\` is three),
+% and PHP each \`elseif\` and \`else\` of an \`if\` its \`alternative\`.
+fields(I, F, count(X)) :- L:parent(X, I, F, _), matchesRegex(F, "^(consequence|body|alternative)$").
+whole(I, X, F) :- L:parent(X, I, F, _), fields(I, F, 1).
+whole(I, X, "alternative") :- L:parent(X, I, "alternative", _), L:node(X, K, _, _, _), matchesRegex(K, "^else").
+arms(I, X, Y) :- whole(I, X, "consequence"), whole(I, Y, "alternative").
+arms(I, X, Y) :- whole(I, X, "body"), whole(I, Y, "alternative").
+% Kotlin's and Swift's, unnamed: the two blocks either side of an \`if\`'s \`else\`.
+arms(I, X, Y) :-
+  L:node(I, IK, _, _, _),
+  matchesRegex(IK, "^if"),
+  L:parent(E, I, _, B),
+  L:node(E, "else", _, _, _),
+  L:parent(X, I, _, A),
+  L:parent(Y, I, _, C),
+  A < B,
+  B < C,
+  L:node(X, K, _, _, _),
+  L:node(Y, K, _, _, _),
+  matchesRegex(K, "^(block|statements|control_structure_body)$").
+hollow(X) :- L:node(X, K, _, _, 0), matchesRegex(K, "block|compound|body|then|else|statement|suite").
+% The same code: the branches themselves, the one a wrapper holds (C's \`else_clause\`), or
+% the one statement each holds (Ruby's \`then\` and \`else\`).
+same(I) :- arms(I, X, Y), L:node(X, K, _, _, _), L:node(Y, K, _, _, _), L:shape(X, S), L:shape(Y, S), !hollow(X).
+same(I) :-
+  arms(I, X, Y),
+  L:node(Y, YK, _, _, _),
+  matchesRegex(YK, "^else"),
+  L:node(X, K, _, _, _),
+  L:parent(Z, Y, _, _),
+  L:node(Z, K, _, _, _),
+  L:shape(X, S),
+  L:shape(Z, S),
+  !hollow(X).
+same(I) :-
+  arms(I, X, Y),
+  L:node(X, "then", _, _, 1),
+  L:node(Y, "else", _, _, 1),
+  L:parent(X1, X, _, _),
+  L:node(X1, K, _, _, _),
+  L:parent(Y1, Y, _, _),
+  L:node(Y1, K, _, _, _),
+  L:shape(X1, S),
+  L:shape(Y1, S),
+  !keyword(X1).
+keyword(N) :- L:node(N, K, _, _, 0), L:text(N, K).
+${broken}
+found(File, Line) :-
+  L:file(File),
+  !generated(File),
+  same(I),
+  !broken(I),
+  L:node(I, _, Line, _, _).
+found(File, Line)
+`,
+  "stray-semicolon": `% A \`;\` right after \`if (...)\`, \`for (...)\` or \`while (...)\`, then a block.
+%
+% The \`;\` is the whole body, so the block after it isn't: it runs once, whatever the
+% condition says. clang's -Wempty-body, Error Prone EmptyIf, PMD EmptyControlStatement
+% (RFD0025). A \`for (...);\` with no block after it, which does its work in its header,
+% is left alone.
+semicolon(B) :- L:node(B, _, _, _, 0), L:text(B, ";").
+hollow(S) :- L:parent(B, S, "body", _), semicolon(B).
+hollow(S) :- L:parent(B, S, "consequence", _), semicolon(B).
+found(File, Line) :-
+  L:file(File),
+  !generated(File),
+  L:node(S, K, Line, _, _),
+  matchesRegex(K, "^(if|while|for|foreach|enhanced_for|for_range)"),
+  hollow(S),
+  L:parent(S, P, _, I),
+  L:parent(Next, P, _, J),
+  J = (I + 1),
+  L:node(Next, NK, _, _, _),
+  matchesRegex(NK, "^(compound_statement|block|block_statement)$"),
+  !broken(P).
+${broken}
+found(File, Line)
+`,
+  "constant-condition": `% An \`if\` whose condition is \`true\`, \`false\`, \`0\` or \`1\`, or a \`while\` whose is false.
+%
+% The branch always runs, or never does: a test left from debugging, or code switched off
+% that should go. ESLint no-constant-condition, Clippy if-let-true, SonarQube S2583
+% (RFD0025). \`while (true)\`, \`for (;;)\` and C's \`do { ... } while (0)\` are left alone:
+% they loop for ever, or run once, on purpose. Off by default: most \`if (false)\` is
+% written so (D checks that code compiles with it, and JavaCC writes \`if (true) return\`).
+literal(V) :- L:node(V, _, _, _, 0), L:text(V, T), matchesRegex(T, "^(true|false|True|False|TRUE|FALSE|YES|NO|0|1)$").
+falsy(V) :- literal(V), L:text(V, T), matchesRegex(T, "^(false|False|FALSE|NO|0)$").
+% The condition, named so or written as one (D's \`if_condition\`), or what its parentheses
+% hold: \`if (0)\`.
+cond(I, C) :- L:parent(C, I, "condition", _).
+cond(I, C) :- L:parent(C, I, _, _), L:node(C, K, _, _, _), matchesRegex(K, "^(if_)?condition$").
+tested(C, C) :- cond(_, C).
+tested(C, V) :- cond(_, C), L:node(C, K, _, _, 1), matchesRegex(K, "paren|condition"), L:parent(V, C, _, _).
+found(File, Line) :-
+  L:file(File),
+  !generated(File),
+  L:node(I, K, Line, _, _),
+  matchesRegex(K, "^(if|elif|elsif|else_if|elseif|unless|conditional|ternary)"),
+  cond(I, C),
+  tested(C, V),
+  literal(V),
+  !misread(I),
+  !typed(I).
+found(File, Line) :-
+  L:file(File),
+  !generated(File),
+  L:node(I, K, Line, _, _),
+  matchesRegex(K, "^while"),
+  cond(I, C),
+  tested(C, V),
+  falsy(V),
+  !misread(I).
+${broken}
+misread(I) :- L:parent(I, P, _, _), broken(P).
+% A \`?:\` in a \`typeof\` or \`decltype\`, which computes its branches' common type (D's and
+% C++'s \`typeof(true ? a : b)\`) and never runs.
+up(I, I) :- cond(I, C), tested(C, V), literal(V).
+up(I, P) :- up(I, C), L:parent(C, P, _, _).
+typed(I) :- up(I, P), L:node(P, K, _, _, _), matchesRegex(K, "typeof|decltype").
+found(File, Line)
+`,
+  "unreachable-code": `% A statement right after a \`return\`, \`break\`, \`continue\` or \`throw\`.
+%
+% Nothing can reach it: the statement before it always leaves the block. It's code that
+% was meant to run before the exit, or left behind by an edit. go vet's unreachable,
+% ESLint no-unreachable, C#'s CS0162 (RFD0025). A label after it, a \`case\`, and a \`break\`
+% after a \`return\` in a \`switch\` are left alone, and so is what follows a \`goto\`: it may
+% jump into the very next statement (\`goto inside; for (;;) { inside: ... }\`).
+exits(S) :-
+  L:node(S, K, _, _, _),
+  matchesRegex(K, "^(return|break|continue|throw|next|redo|retry)(_statement|_expression)?$|^control_transfer_statement$|^jump_expression$").
+% The statement, not its keyword (C's \`return_statement\` holds a \`return\`), written in a
+% block, and not right after a macro's call, whose body it may be (\`KJ_IF_SOME(x, m) return
+% x;\`).
+leaves(S) :- exits(S), L:parent(S, P, _, _), !exits(P), block(P), !after_macro(S).
+after_macro(S) :- exits(S), L:parent(S, P, _, I), L:parent(M, P, _, H), H = (I - 1), macro(M).
+macro(M) :- L:parent(C, M, _, 0), L:node(C, "call_expression", _, _, _), L:parent(F, C, "function", _), L:text(F, Name), matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
+macro(C) :- L:node(C, "call_expression", _, _, _), L:parent(F, C, "function", _), L:text(F, Name), matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
+block(P) :-
+  L:node(P, K, _, _, _),
+  matchesRegex(K, "^(block|compound_statement|statement_list|statements|body_statement|then|else|do_block|case_statement|switch_section|block_statement|function_body)$").
+leaves(S) :-
+  L:node(S, "expression_statement", _, _, _),
+  L:parent(R, S, _, 0),
+  L:node(R, K, _, _, _),
+  matchesRegex(K, "^(return|throw|break|continue)_expression$"),
+  L:parent(S, P, _, _),
+  block(P).
+keyword(N) :- L:node(N, K, _, _, 0), L:text(N, K).
+% What isn't a statement of its own: a comment, a label, a \`case\`, a keyword that ends the
+% block, a conditional compilation's \`#else\` (and what it holds), and what the parser
+% couldn't read.
+reachable(N) :- L:node(N, K, _, _, _), matchesRegex(K, "comment|label|case|default|^else|^elsif|^when|^rescue|^ensure|^end$|preproc|directive|break_statement|^;$|^ERROR$").
+% A statement that holds a \`case\` or a label can be jumped into: D's \`static if\` and
+% \`foreach\` around a \`case\`, Duff's device.
+held(N, N) :- follows(_, N).
+held(N, C) :- held(N, P), L:parent(C, P, _, _).
+reachable(N) :- held(N, C), L:node(C, K, _, _, _), matchesRegex(K, "label|case").
+% Swift reads an expression on the line after a bare \`return\` as what it returns.
+reachable(N) :- follows(S, N), L:node(S, "control_transfer_statement", _, _, 0), L:text(S, "return").
+% A lone \`;\`, a bare block (C++'s \`return KJ_MAP(x, xs) { ... };\` reads so), and a macro's
+% call (\`KJ_CASE_ONEOF(...)\`), which may expand to a label.
+reachable(N) :- L:text(N, ";").
+reachable(N) :- L:node(N, "compound_statement", _, _, _).
+reachable(N) :- macro(N).
+% The statement after \`S\`, past a comment.
+follows(S, N) :- leaves(S), L:parent(S, P, _, I), L:parent(N, P, _, J), J = (I + 1).
+follows(S, N) :-
+  leaves(S),
+  L:parent(S, P, _, I),
+  L:parent(C, P, _, J),
+  J = (I + 1),
+  L:node(C, "comment", _, _, _),
+  L:parent(N, P, _, K),
+  K = (I + 2).
+${broken}
+found(File, Line) :-
+  L:file(File),
+  !generated(File),
+  follows(S, N),
+  !reachable(N),
+  !keyword(N),
+  L:parent(S, P, _, _),
+  !broken(P),
+  L:node(N, _, Line, _, _).
+found(File, Line)
+`,
+  "duplicate-map-key": `% A key written twice in one map, hash, dictionary or mapping literal.
+%
+% The second value replaces the first, which is never read, or, in Swift, the literal
+% crashes when it's built. Ruff F601, ESLint no-dupe-keys, yamllint key-duplicates,
+% \`ruby -w\` (RFD0025). A key that calls something (\`[f()]\`) is left alone: it may differ
+% each time.
+keys(P, count(K)) :- L:parent(K, P, "key", _).
+% A literal's keys: its pairs' (\`key: value\`), or, in Swift's dictionary, its own. A list of
+% one-key dictionaries (\`[["a": 1], ["a": 2]]\`) isn't a literal of pairs.
+key_of(M, K) :-
+  L:parent(P, M, _, _),
+  keys(P, 1),
+  L:node(P, PK, _, _, _),
+  !matchesRegex(PK, "literal"),
+  L:parent(K, P, "key", _).
+key_of(M, K) :- keys(M, N), N > 1, L:parent(K, M, "key", _).
+inside(K, K) :- key_of(_, K).
+inside(K, C) :- inside(K, P), L:parent(C, P, _, _).
+computed(K) :- inside(K, C), L:node(C, Kind, _, _, _), matchesRegex(Kind, "call|invocation|application").
+found(File, Line) :-
+  L:file(File),
+  !generated(File),
+  key_of(M, A),
+  key_of(M, B),
+  A < B,
+  L:shape(A, S),
+  L:shape(B, S),
+  !computed(A),
+  !broken(M),
+  L:node(B, _, Line, _, _).
+${broken}
+found(File, Line)
+`,
   "invisible-unicode": `% A bidirectional control or zero-width character in code, a string or a comment.
 %
 % The code then reads differently from how it runs: Trojan Source, CVE-2021-42574. lintbook's
 % invisible-characters; rustc's text_direction_codepoint, Ruff PLE2502 (RFD0025). The
-% joiners (U+200C, U+200D) are left alone: scripts and emoji are written with them.
-written(File, Line, T) :- L:file(File), L:node(I, _, Line, _, 0), L:text(I, T).
-written(File, Line, T) :- L:file(File), L:text_line(_, Line, T).
-written(File, Line, T) :- L:comment(_, _, T, File, Line).
+% joiners (U+200C, U+200D) are left alone: scripts and emoji are written with them. So is a
+% zero-width space in a comment, which is how a comment writes \`**/\` without ending.
+code(File, Line, T) :- L:file(File), L:node(I, K, Line, _, 0), L:text(I, T), !matchesRegex(K, "comment").
+code(File, Line, T) :- L:file(File), L:text_line(I, Line, T), L:node(I, K, _, _, _), !matchesRegex(K, "comment").
 found(File, Line) :-
-  written(File, Line, T),
+  code(File, Line, T),
   matchesRegex(T, "[\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}\\x{200B}\\x{2060}\\x{FEFF}]").
+found(File, Line) :-
+  L:comment(_, _, T, File, Line),
+  matchesRegex(T, "[\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]").
 found(File, Line)
 `,
   "hardcoded-secret": `% A credential written into the code: a key in a format its issuer gives it.
@@ -235,7 +546,32 @@ written(File, Line, T) :- L:file(File), L:node(I, _, Line, _, 0), L:text(I, T).
 written(File, Line, T) :- L:file(File), L:text_line(_, Line, T).
 written(File, Line, T) :- L:comment(_, _, T, File, Line).
 key(File, Line, T) :- written(File, Line, T), !matchesRegex(File, "${tests}").
-found(File, Line) :- key(File, Line, T), matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----").
+% A PEM private key: its header, then its body, in one text (\`"-----BEGIN ...-----\\nMIIE..."\`),
+% in a later part of the same string, or on the next line. A header alone is code that
+% writes or reads one.
+found(File, Line) :-
+  L:file(File),
+  !matchesRegex(File, "${tests}"),
+  L:text(H, T),
+  matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----"),
+  L:parent(H, P, _, I),
+  L:parent(B, P, _, J),
+  I < J,
+  L:text(B, Body),
+  matchesRegex(Body, "^[A-Za-z0-9+/]{40}"),
+  L:node(H, _, Line, _, _).
+found(File, Line) :-
+  key(File, Line, T),
+  matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----([\\\\][rn]|[\\s\\x22'*#/])*[A-Za-z0-9+/]{40}").
+found(File, Line) :-
+  L:file(File),
+  !matchesRegex(File, "${tests}"),
+  L:text_line(I, Line, T),
+  matchesRegex(T, "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----"),
+  L:text_line(I, Next, B),
+  Next = (Line + 1),
+  matchesRegex(B, "^[\\s*#/\\x22']*[A-Za-z0-9+/]{40,}"),
+  !matchesRegex(B, "-----").
 found(File, Line) :-
   key(File, Line, T),
   matchesRegex(T, "(^|[^A-Z0-9])(AKIA|ASIA)[0-9A-Z]{16}([^A-Z0-9]|$)"),
@@ -248,7 +584,7 @@ found(File, Line)
 };
 
 const names = process.argv.slice(2);
-// Packs whose frontend doesn't emit \`L:text_line\` (it isn't tree-sitter's): their
+// Packs whose frontend doesn't emit `L:text_line` (it isn't tree-sitter's): their
 // rules read text and comments only.
 const noLines = new Set(["rust", "python", "datalog", "spock"]);
 
@@ -259,7 +595,15 @@ for (const [pack, { prefix, rules: wanted }] of Object.entries(packs)) {
   for (const old of readdirSync(dir).filter((f) => f.startsWith("universal-"))) rmSync(join(dir, old));
   for (const rule of wanted) {
     let source = rules[rule];
-    if (noLines.has(pack)) source = source.replace(/^written\(File, Line, T\) :- L:file\(File\), L:text_line.*\n/m, "");
+    if (source.includes("!generated(File)")) source = source.replace(/\nfound\(File, Line\)\n$/, `\n${generated}\nfound(File, Line)\n`);
+    if (noLines.has(pack)) {
+      source = source.replace(/^(written|code)\(File, Line, T\) :- L:file\(File\), L:text_line.*\n/m, "");
+      source = source.replace(/^found\(File, Line\) :-\n  L:file\(File\),\n  !matchesRegex\(File, "[^"]*"\),\n  L:text_line[\s\S]*?\.\n/m, "");
+    } else {
+      // A comment is a leaf of the tree, read with the code; \`L:comment\` would read a
+      // block comment again, at its first line.
+      source = source.replace(/^written\(File, Line, T\) :- L:comment.*\n/m, "");
+    }
     writeFileSync(join(dir, `universal-${rule}.dl`), source.replaceAll("L:", `${prefix}:`));
   }
   console.log(`${pack}: ${wanted.join(", ")}`);

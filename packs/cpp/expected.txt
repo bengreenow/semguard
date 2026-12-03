@@ -37,10 +37,16 @@ cpp/no-using-namespace-std src/bad_header.hpp:2
 cpp/no-using-namespace-std src/order.cpp:3
 cpp/shared-ptr-from-new src/defects.cpp:68
 cpp/universal-assignment-in-condition src/universal.cpp:10
+cpp/universal-constant-condition src/branches.cpp:12
+cpp/universal-constant-condition src/branches.cpp:14
 cpp/universal-duplicate-condition src/universal.cpp:14
 cpp/universal-hardcoded-secret src/universal.cpp:2
+cpp/universal-identical-branches src/branches.cpp:4
+cpp/universal-identical-branches src/branches.cpp:8
 cpp/universal-identical-operands src/universal.cpp:6
 cpp/universal-invisible-unicode src/universal.cpp:1
 cpp/universal-self-assignment src/universal.cpp:8
+cpp/universal-stray-semicolon src/branches.cpp:10
+cpp/universal-unreachable-code src/branches.cpp:25
 cpp/use-after-move src/defects.cpp:23
 cpp/virtual-dtor-missing src/defects.cpp:39

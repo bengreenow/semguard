@@ -27,10 +27,15 @@ ruby/redundant-begin-rescue-nil lib/defects.rb:11
 ruby/redundant-begin-rescue-nil lib/order_service.rb:8
 ruby/rescue-exception lib/defects.rb:6
 ruby/sql-interpolation lib/defects.rb:15
+ruby/universal-constant-condition lib/branches.rb:17
+ruby/universal-constant-condition lib/branches.rb:20
 ruby/universal-duplicate-condition lib/universal.rb:12
+ruby/universal-duplicate-map-key lib/branches.rb:23
 ruby/universal-hardcoded-secret lib/universal.rb:2
+ruby/universal-identical-branches lib/branches.rb:2
 ruby/universal-identical-operands lib/universal.rb:6
 ruby/universal-invisible-unicode lib/universal.rb:1
 ruby/universal-self-assignment lib/universal.rb:8
+ruby/universal-unreachable-code lib/branches.rb:26
 ruby/update-column-skips-validations lib/defects.rb:47
 ruby/yaml-load lib/defects.rb:35

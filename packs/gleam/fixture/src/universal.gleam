@@ -1,5 +1,5 @@
 // access level‮ check
-pub const key = "-----BEGIN RSA PRIVATE KEY-----"
+pub const key = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun"
 
 pub const doc = "AKIAIOSFODNN7EXAMPLE"
 

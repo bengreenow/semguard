@@ -40,8 +40,10 @@ warn = [
     "one-type-per-file",
     "small-view-bodies",
     "state-is-private",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
 ]

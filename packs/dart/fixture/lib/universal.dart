@@ -1,5 +1,5 @@
 // access level‮ check
-const key = '-----BEGIN RSA PRIVATE KEY-----';
+const key = '-----BEGIN RSA PRIVATE KEY----- MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun';
 const doc = 'AKIAIOSFODNN7EXAMPLE';
 
 int check(Order o, int x, int y, double d) {

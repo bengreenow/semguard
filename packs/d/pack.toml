@@ -21,8 +21,10 @@ warn = [
     "no-delete",
     "no-empty-catch",
     "no-goto",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
 ]

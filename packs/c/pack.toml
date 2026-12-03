@@ -27,8 +27,10 @@ warn = [
     "no-vla",
     "switch-missing-break",
     "unchecked-alloc",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
 ]

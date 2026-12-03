@@ -26,10 +26,12 @@ warn = [
     "no-raw-new-delete",
     "no-using-namespace-std",
     "shared-ptr-from-new",
+    "universal-identical-branches",
     "virtual-dtor-missing",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
     "no-endl-in-loop",
+    "universal-constant-condition",
 ]

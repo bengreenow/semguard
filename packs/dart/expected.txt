@@ -24,6 +24,9 @@ dart/no-print lib/order.dart:3
 dart/no-sleep lib/order.dart:4
 dart/no-unawaited-future lib/defects.dart:8
 dart/setstate-after-dispose lib/defects.dart:18
+dart/universal-duplicate-map-key lib/branches.dart:6
 dart/universal-hardcoded-secret lib/universal.dart:2
+dart/universal-identical-branches lib/branches.dart:4
 dart/universal-invisible-unicode lib/universal.dart:1
+dart/universal-unreachable-code lib/branches.dart:9
 dart/use-build-context-across-async lib/defects.dart:17

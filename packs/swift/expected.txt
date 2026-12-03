@@ -49,5 +49,10 @@ swift/small-view-bodies Sources/Shop/OrderView.swift:30
 swift/state-is-private Sources/Shop/OrderView.swift:4
 swift/task-not-in-on-appear Sources/Shop/OrderView.swift:15
 swift/task-sleep-duration Sources/Shop/Store.swift:12
+swift/universal-constant-condition Sources/Shop/Branches.swift:7
+swift/universal-constant-condition Sources/Shop/Branches.swift:8
+swift/universal-duplicate-map-key Sources/Shop/Branches.swift:9
 swift/universal-hardcoded-secret Sources/Shop/Universal.swift:2
+swift/universal-identical-branches Sources/Shop/Branches.swift:4
 swift/universal-invisible-unicode Sources/Shop/Universal.swift:1
+swift/universal-unreachable-code Sources/Shop/Branches.swift:12

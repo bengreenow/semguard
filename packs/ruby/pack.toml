@@ -27,10 +27,12 @@ warn = [
     "no-eval",
     "no-global-var",
     "no-sleep-in-tests",
+    "universal-identical-branches",
     "update-column-skips-validations",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
     "n-plus-one-in-view",
+    "universal-constant-condition",
 ]

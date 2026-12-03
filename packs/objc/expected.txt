@@ -17,6 +17,12 @@ objc/no-empty-catch Order.m:19
 objc/no-goto Order.m:13
 objc/no-nslog Order.m:6
 objc/universal-assignment-in-condition Universal.m:8
+objc/universal-constant-condition Branches.m:12
+objc/universal-constant-condition Branches.m:14
 objc/universal-hardcoded-secret Universal.m:2
+objc/universal-identical-branches Branches.m:4
+objc/universal-identical-branches Branches.m:8
 objc/universal-invisible-unicode Universal.m:1
 objc/universal-self-assignment Universal.m:6
+objc/universal-stray-semicolon Branches.m:10
+objc/universal-unreachable-code Branches.m:25

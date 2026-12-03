@@ -1,7 +1,7 @@
 // access level‮ check
 package shop
 
-const key = "-----BEGIN RSA PRIVATE KEY-----"
+const key = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun"
 const doc = "AKIAIOSFODNN7EXAMPLE"
 
 func check(o Order, x, y int, d float64) int {
@@ -27,3 +27,6 @@ func check(o Order, x, y int, d float64) int {
 }
 
 func next() int { return 1 }
+
+// Glob reads every file under a directory, as **​/*.go writes it in a comment.
+func Glob() string { return "**/*.go" }

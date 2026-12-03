@@ -25,6 +25,7 @@ warn = [
     "no-sleep",
     "no-unawaited-future",
     "setstate-after-dispose",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
