@@ -17,5 +17,7 @@ warn = [
     "version-suffixed-files",
     "wide-modules",
 ]
-off = []
+off = [
+    "deep-relative-import",
+]
 expects = ["structure_layer/2"]

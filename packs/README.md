@@ -48,7 +48,7 @@ off = ["swift/one-type-per-file"]
 | [json](json) | 8 | Duplicate keys, `package.json` dependencies on any version (`*`, `latest`), install scripts in published packages, TypeScript's `strict` turned off, `http://` URLs. |
 | [zsh](zsh) | 28 | `rm -rf "$dir/"*` when `dir` is empty, `[ -n $x ]` (always true), `for` over `ls`, `local x=$(cmd)` hiding a failure, `chmod 777`, fixed `/tmp` names, `curl \| sh`, `read` without `-r`, unchecked `cd`, `eval`, backticks, `sudo` in scripts. |
 | [make](make) | 20 | `cd` on a recipe line of its own (it changes nothing), `rm -rf $(DIR)/*` with `DIR` unset, targets missing from `.PHONY`, `$(eval ...)`, `sudo` in recipes, `curl \| sh`. |
-| [structure](structure) | 11 | Any language: module cycles, wide modules, long files, large types; layers each project declares, test code used by shipped code, private modules reached into, helpers written three times, `utils` grab bags, `_old` copies and scratch files. |
+| [structure](structure) | 12 | Any language: module cycles, wide modules, long files, large types; layers each project declares, test code used by shipped code, private modules reached into, helpers written three times, `utils` grab bags, `_old` copies and scratch files. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 
 Each language pack also has 11 rules about comments (stamped into a new language's pack by `scripts/comment-rules.ts`): change narration, vague TODOs,

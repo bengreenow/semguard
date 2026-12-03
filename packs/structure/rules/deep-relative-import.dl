@@ -1,0 +1,13 @@
+% An import reaches at most two directories up: not `../../../lib/x`.
+%
+% A path that climbs three directories crosses the boundary of whatever module it's in
+% to reach into another, and breaks when either moves. Give what it imports a name the
+% project resolves: a path alias, a workspace package. TypeScript's and JavaScript's
+% imports are read. Off by default: tests that import what they test, and command trees
+% that import shared modules, climb this far in well-kept projects (miniflare has 107 such
+% imports, wrangler 222). ESLint's import/no-relative-parent-imports, stricter (RFD0025).
+found(File, Line) :-
+  ts:import_kind(File, Written, Target, _),
+  matchesRegex(Written, "^([.][.]/){3,}"),
+  ts:import(File, _, Target, _, Line).
+found(File, Line)

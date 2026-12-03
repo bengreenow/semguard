@@ -1,3 +1,5 @@
+structure/deep-relative-import src/deep/a/b/far.ts:1
+structure/deep-relative-import src/deep/a/b/far.ts:2
 structure/duplicate-helpers src/dup/one.ts:1
 structure/duplicate-helpers src/dup/three.ts:1
 structure/duplicate-helpers src/dup/two.ts:1

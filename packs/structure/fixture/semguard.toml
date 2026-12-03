@@ -1,2 +1,3 @@
 [rules]
 packs = ["structure"]
+warn = ["structure/deep-relative-import"]
