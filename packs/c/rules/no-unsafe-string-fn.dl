@@ -1,0 +1,7 @@
+% Unbounded C string functions (`gets`, `strcpy`, `strcat`, `sprintf`, `vsprintf`) risk buffer overflows; prefer `fgets` and `snprintf`.
+unsafe_fn("gets").
+unsafe_fn("strcpy").
+unsafe_fn("strcat").
+unsafe_fn("sprintf").
+unsafe_fn("vsprintf").
+c_call_name(_, Name, Line), unsafe_fn(Name), c:file(File)

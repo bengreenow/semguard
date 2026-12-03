@@ -1,0 +1,2 @@
+% C-style cast bypasses C++ type-checked casts; use `static_cast`, `const_cast`, or `reinterpret_cast`.
+cpp:node(_, "cast_expression", Line, _, _), cpp:file(File)

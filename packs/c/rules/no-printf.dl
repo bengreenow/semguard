@@ -1,0 +1,2 @@
+% `printf` left in library code; log through a structured sink or restrict stdout output to `main.c`.
+c_call_name(_, "printf", Line), c:file(File), !c_bin_file(File), !c_test_file(File)

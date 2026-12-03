@@ -1,0 +1,6 @@
+[project]
+languages = ["cpp"]
+
+[rules]
+packs = ["cpp"]
+warn = ["cpp/comment-ai-vocabulary", "cpp/comment-em-dash"]

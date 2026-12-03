@@ -1,0 +1,12 @@
+% Calling `load()` inside `_process` or `_physics_process` stalls frame times; `preload()` at script scope instead.
+frame_fn("_process").
+frame_fn("_physics_process").
+gdscript:node(Fn, "function_definition", _, _, _),
+  gdscript:parent(FnName, Fn, "name", _),
+  gdscript:text(FnName, Name),
+  frame_fn(Name),
+  gdscript:node(Call, "call", Line, _, _),
+  gd_in_node(Call, Fn),
+  gdscript:parent(Callee, Call, _, 0),
+  gdscript:text(Callee, "load"),
+  gdscript:file(File)

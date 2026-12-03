@@ -1,0 +1,2 @@
+% `goto` jumps complicate control flow; prefer structured early returns or helper functions.
+c:node(_, "goto_statement", Line, _, _), c:file(File)

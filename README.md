@@ -10,11 +10,11 @@ semantic rules at any scope, from single-file anti-slop checks to
 whole-program module layers, import cycles, and transitive call paths
 across languages.
 
-It ships 685 rules across 32 languages — Rust, TypeScript and JavaScript,
-Swift, C#, Python, Go, Java, PHP, Ruby, Bash, Zsh, Kotlin, OCaml, Erlang,
-Elixir, Haskell, Lean, Zig, Lua, Protobuf, Gleam, Julia, Nix, Odin,
-Datalog, Prolog, ReScript, SQL, Spock, TOML, YAML, and JSON — and your
-project's own take a few lines.
+It ships 761 rules across 36 languages — Rust, TypeScript and JavaScript,
+Swift, C#, C, C++, Python, Go, Java, PHP, Ruby, Bash, Zsh, Kotlin, OCaml,
+Erlang, Elixir, Haskell, Lean, Zig, GDScript, Verse, Lua, Protobuf, Gleam,
+Julia, Nix, Odin, Datalog, Prolog, ReScript, SQL, Spock, TOML, YAML, and
+JSON — and your project's own take a few lines.
 
 ```console
 $ semguard check

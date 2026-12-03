@@ -1,0 +1,6 @@
+% `atoi`/`atol`/`atoll`/`atof` have undefined behavior on overflow and do not report parse errors; use `strtol` or `strtod`.
+atoi_fn("atoi").
+atoi_fn("atol").
+atoi_fn("atoll").
+atoi_fn("atof").
+c_call_name(_, Name, Line), atoi_fn(Name), c:file(File)

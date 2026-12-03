@@ -1,0 +1,2 @@
+% `system()` invokes a shell and risks command injection; use `execve` or `posix_spawn`.
+c_call_name(_, "system", Line), c:file(File), !c_test_file(File)

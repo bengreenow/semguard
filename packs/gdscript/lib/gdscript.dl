@@ -1,0 +1,16 @@
+% Shared predicates for the GDScript pack.
+
+gd_test_file(File) :- gdscript:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]gd$").
+
+gd_nests("if_statement").
+gd_nests("for_statement").
+gd_nests("while_statement").
+gd_nests("match_statement").
+gd_level(X) :- gdscript:node(X, Kind, _, _, _), gd_nests(Kind).
+gd_anc(X, X) :- gd_level(X).
+gd_anc(X, P) :- gd_anc(X, M), gdscript:parent(M, P, _, _), !gdscript:decl_node(_, M).
+gd_depth(X, count(A)) :- gd_anc(X, A), gd_level(A).
+gd_nesting(S, max(D)) :- gd_depth(X, D), gd_anc(X, DNode), gdscript:decl_node(S, DNode).
+
+gd_in_node(N, N) :- gdscript:node(N, _, _, _, _).
+gd_in_node(N, Anc) :- gd_in_node(N, Mid), gdscript:parent(Mid, Anc, _, _).

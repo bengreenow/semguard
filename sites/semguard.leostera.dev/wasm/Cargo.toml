@@ -38,6 +38,10 @@ lang-toml = ["semguard-check/lang-toml"]
 lang-yaml = ["semguard-check/lang-yaml"]
 lang-json = ["semguard-check/lang-json"]
 lang-zsh = ["semguard-check/lang-zsh"]
+lang-c = ["semguard-check/lang-c"]
+lang-cpp = ["semguard-check/lang-cpp"]
+lang-gdscript = ["semguard-check/lang-gdscript"]
+lang-verse = ["semguard-check/lang-verse"]
 
 [dependencies]
 rayon = "1"

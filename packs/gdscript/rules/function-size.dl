@@ -1,0 +1,2 @@
+% A GDScript function longer than 80 lines.
+gdscript:lines(F, N), N > 80, defined_at(F, File, Line)

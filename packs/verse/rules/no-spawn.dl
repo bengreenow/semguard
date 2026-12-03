@@ -1,0 +1,2 @@
+% Detached `spawn` creates unstructured background tasks that outlive their parent scope; prefer `sync`, `race`, or `branch`.
+verse:node(_, "spawn_expression", Line, _, _), verse:file(File)

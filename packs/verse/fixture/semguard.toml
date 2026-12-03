@@ -1,0 +1,6 @@
+[project]
+languages = ["verse"]
+
+[rules]
+packs = ["verse"]
+warn = ["verse/comment-ai-vocabulary", "verse/comment-em-dash"]

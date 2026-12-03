@@ -58,7 +58,7 @@ impl LangFrontend for Datalog {
         summary: &FileSummary,
         parsed: &Self::Parsed,
     ) -> Option<NumberedFile> {
-        parsed.emit_numbered(path, summary)
+        Some(parsed.emit_numbered(path, summary))
     }
 
     fn unit(path: &str, _markers: &[String], root_name: &str) -> Place {

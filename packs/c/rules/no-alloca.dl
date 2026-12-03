@@ -1,0 +1,2 @@
+% `alloca()` allocates unbounded stack space with no failure reporting; use fixed buffers or heap allocation.
+c_call_name(_, "alloca", Line), c:file(File)

@@ -1,0 +1,10 @@
+% Debug `print` left in a Godot script; remove before shipping or route through a logger.
+print_fn("print").
+print_fn("print_debug").
+print_fn("prints").
+print_fn("printt").
+gdscript:node(Call, "call", Line, _, _),
+  gdscript:parent(Id, Call, _, 0),
+  gdscript:text(Id, Name),
+  print_fn(Name),
+  gdscript:file(File), !gd_test_file(File)

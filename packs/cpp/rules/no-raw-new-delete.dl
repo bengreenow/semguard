@@ -1,0 +1,4 @@
+% Raw `new`/`delete` risks leaks and double-frees; prefer `std::make_unique`, `std::make_shared`, or stack values.
+raw_alloc("new_expression").
+raw_alloc("delete_expression").
+cpp:node(_, Kind, Line, _, _), raw_alloc(Kind), cpp:file(File), !cpp_test_file(File)

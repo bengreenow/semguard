@@ -243,6 +243,9 @@ fn comment_body_at(line: &str, start: usize) -> Option<&str> {
     if let Some(body) = rest.strip_prefix("/-") {
         return Some(body.split("-/").next().unwrap_or(body));
     }
+    if let Some(body) = rest.strip_prefix("<#") {
+        return Some(body.split("#>").next().unwrap_or(body));
+    }
     if let Some(body) = rest.strip_prefix('#') {
         return Some(body);
     }

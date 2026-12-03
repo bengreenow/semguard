@@ -84,8 +84,8 @@ impl ParsedDatalog {
     }
 
     #[must_use]
-    pub fn emit_numbered(&self, path: &str, summary: &FileSummary) -> Option<NumberedFile> {
-        Some(numbered(path, summary, self))
+    pub fn emit_numbered(&self, path: &str, summary: &FileSummary) -> NumberedFile {
+        numbered(path, summary, self)
     }
 }
 

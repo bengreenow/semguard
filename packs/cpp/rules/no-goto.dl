@@ -1,0 +1,2 @@
+% `goto` obscures control flow and RAII lifetimes; prefer structured loops or early returns.
+cpp:node(_, "goto_statement", Line, _, _), cpp:file(File)

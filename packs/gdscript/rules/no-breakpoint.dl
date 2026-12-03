@@ -1,0 +1,2 @@
+% Leftover `breakpoint` statement pauses execution in the Godot debugger.
+gdscript:node(_, "breakpoint_statement", Line, _, _), gdscript:file(File)

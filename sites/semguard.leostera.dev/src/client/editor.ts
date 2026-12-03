@@ -106,6 +106,24 @@ const nixMode = StreamLanguage.define({
   },
 });
 
+const verseMode = StreamLanguage.define({
+  token(stream) {
+    if (stream.eatSpace()) return null;
+    if (stream.match(/^<#.*?#>/)) return 'comment';
+    if (stream.peek() === '#') {
+      stream.skipToEnd();
+      return 'comment';
+    }
+    if (stream.match(/^"(?:\\.|[^"\\])*"/)) return 'string';
+    if (stream.match(/^<(?:public|private|internal|protected|decides|transacts|suspends|computes|reads|writes|allocates|converges|varies|override|final|concrete|unique|persistable|editable)>/)) return 'meta';
+    if (stream.match(/^\b(?:using|module|class|struct|interface|enum|var|set|if|then|else|for|loop|case|block|sync|race|rush|branch|spawn|defer|return|break|not|and|or|true|false|option|logic|int|float|string|char|void|any|tuple)\b/)) return 'keyword';
+    if (stream.match(/^\d+(?:\.\d+)?/)) return 'number';
+    if (stream.match(/^[A-Za-z_][A-Za-z0-9_]*(?=[(\[])/)) return 'function';
+    stream.next();
+    return null;
+  },
+});
+
 function languageFor(filename: string, langId: string): Extension {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.dl') || lower.endsWith('.pro') || lower.endsWith('.pl')) return datalogMode;
@@ -117,7 +135,9 @@ function languageFor(filename: string, langId: string): Extension {
   if (lower.endsWith('.rs')) return rust();
   if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return javascript({ typescript: true, jsx: true });
   if (lower.endsWith('.js') || lower.endsWith('.jsx') || lower.endsWith('.mjs')) return javascript({ jsx: true });
-  if (lower.endsWith('.py')) return python();
+  if (lower.endsWith('.py') || lower.endsWith('.gd')) return python();
+  if (lower.endsWith('.verse')) return verseMode;
+  if (lower.endsWith('.c') || lower.endsWith('.h') || lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx') || lower.endsWith('.hpp')) return cpp();
   if (lower.endsWith('.go')) return go();
   if (lower.endsWith('.java')) return java();
   if (lower.endsWith('.php')) return php();
@@ -140,6 +160,8 @@ function languageFor(filename: string, langId: string): Extension {
   if (langId === 'typescript') return javascript({ typescript: true });
   if (langId === 'python') return python();
   if (langId === 'datalog' || langId === 'prolog') return datalogMode;
+  if (langId === 'verse') return verseMode;
+  if (langId === 'gdscript') return python();
   return cpp();
 }
 

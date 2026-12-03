@@ -1,0 +1,7 @@
+% Function body is only a `pass` placeholder; implement it or remove the stub.
+gdscript:node(Fn, "function_definition", Line, _, _),
+  gdscript:parent(Body, Fn, "body", _),
+  gdscript:node(Body, "body", _, _, 1),
+  gdscript:parent(Pass, Body, _, _),
+  gdscript:node(Pass, "pass_statement", _, _, _),
+  gdscript:file(File), !gd_test_file(File)

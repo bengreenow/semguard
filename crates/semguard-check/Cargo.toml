@@ -43,6 +43,10 @@ default = [
     "lang-yaml",
     "lang-json",
     "lang-zsh",
+    "lang-c",
+    "lang-cpp",
+    "lang-gdscript",
+    "lang-verse",
 ]
 # Each language read with its tree-sitter or native frontend (RFD0016).
 lang-go = ["dep:semguard-lang-go"]
@@ -72,16 +76,23 @@ lang-toml = ["dep:semguard-lang-toml"]
 lang-yaml = ["dep:semguard-lang-yaml"]
 lang-json = ["dep:semguard-lang-json"]
 lang-zsh = ["dep:semguard-lang-zsh"]
+lang-c = ["dep:semguard-lang-c"]
+lang-cpp = ["dep:semguard-lang-cpp"]
+lang-gdscript = ["dep:semguard-lang-gdscript"]
+lang-verse = ["dep:semguard-lang-verse"]
 
 [dependencies]
 semguard-cache.workspace = true
 semguard-graph.workspace = true
 semguard-lang.workspace = true
 semguard-lang-bash = { workspace = true, optional = true }
+semguard-lang-c = { workspace = true, optional = true }
+semguard-lang-cpp = { workspace = true, optional = true }
 semguard-lang-csharp.workspace = true
 semguard-lang-datalog = { workspace = true, optional = true }
 semguard-lang-elixir = { workspace = true, optional = true }
 semguard-lang-erlang = { workspace = true, optional = true }
+semguard-lang-gdscript = { workspace = true, optional = true }
 semguard-lang-gleam = { workspace = true, optional = true }
 semguard-lang-go = { workspace = true, optional = true }
 semguard-lang-haskell = { workspace = true, optional = true }
@@ -106,6 +117,7 @@ semguard-lang-sql = { workspace = true, optional = true }
 semguard-lang-swift.workspace = true
 semguard-lang-toml = { workspace = true, optional = true }
 semguard-lang-ts.workspace = true
+semguard-lang-verse = { workspace = true, optional = true }
 semguard-lang-yaml = { workspace = true, optional = true }
 semguard-lang-zig = { workspace = true, optional = true }
 semguard-lang-zsh = { workspace = true, optional = true }

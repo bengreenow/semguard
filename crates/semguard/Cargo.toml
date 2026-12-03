@@ -36,6 +36,10 @@ default = [
     "lang-yaml",
     "lang-json",
     "lang-zsh",
+    "lang-c",
+    "lang-cpp",
+    "lang-gdscript",
+    "lang-verse",
 ]
 # Each language read with its tree-sitter or native frontend (RFD0016): `cargo install
 # --no-default-features --features lang-go` builds a semguard with only the ones named.
@@ -66,6 +70,10 @@ lang-toml = ["semguard-check/lang-toml"]
 lang-yaml = ["semguard-check/lang-yaml"]
 lang-json = ["semguard-check/lang-json"]
 lang-zsh = ["semguard-check/lang-zsh"]
+lang-c = ["semguard-check/lang-c"]
+lang-cpp = ["semguard-check/lang-cpp"]
+lang-gdscript = ["semguard-check/lang-gdscript"]
+lang-verse = ["semguard-check/lang-verse"]
 
 [dependencies]
 semguard-cache.workspace = true

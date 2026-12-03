@@ -1,0 +1,8 @@
+% Mutable `var` at module scope introduces global mutable state; keep mutable state inside a class or device instance.
+module_scope("program").
+module_scope("module_definition").
+verse:node(V, "var_definition", Line, _, _),
+  verse:parent(V, Parent, _, _),
+  verse:node(Parent, Kind, _, _, _),
+  module_scope(Kind),
+  verse:file(File)

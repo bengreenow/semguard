@@ -1602,10 +1602,13 @@ dependencies = [
  "semguard-graph",
  "semguard-lang",
  "semguard-lang-bash",
+ "semguard-lang-c",
+ "semguard-lang-cpp",
  "semguard-lang-csharp",
  "semguard-lang-datalog",
  "semguard-lang-elixir",
  "semguard-lang-erlang",
+ "semguard-lang-gdscript",
  "semguard-lang-gleam",
  "semguard-lang-go",
  "semguard-lang-haskell",
@@ -1630,6 +1633,7 @@ dependencies = [
  "semguard-lang-swift",
  "semguard-lang-toml",
  "semguard-lang-ts",
+ "semguard-lang-verse",
  "semguard-lang-yaml",
  "semguard-lang-zig",
  "semguard-lang-zsh",
@@ -1674,6 +1678,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "semguard-lang-c"
+version = "0.1.0"
+dependencies = [
+ "semguard-graph",
+ "semguard-lang",
+ "tree-sitter",
+ "tree-sitter-c",
+]
+
+[[package]]
+name = "semguard-lang-cpp"
+version = "0.1.0"
+dependencies = [
+ "semguard-graph",
+ "semguard-lang",
+ "tree-sitter",
+ "tree-sitter-cpp",
+]
+
+[[package]]
 name = "semguard-lang-csharp"
 version = "0.1.0"
 dependencies = [
@@ -1712,6 +1736,16 @@ dependencies = [
  "semguard-lang",
  "tree-sitter",
  "tree-sitter-erlang",
+]
+
+[[package]]
+name = "semguard-lang-gdscript"
+version = "0.1.0"
+dependencies = [
+ "semguard-graph",
+ "semguard-lang",
+ "tree-sitter",
+ "tree-sitter-gdscript",
 ]
 
 [[package]]
@@ -1975,6 +2009,16 @@ dependencies = [
  "semguard-cache",
  "semguard-graph",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "semguard-lang-verse"
+version = "0.1.0"
+dependencies = [
+ "datafox",
+ "rustc-hash",
+ "semguard-graph",
+ "semguard-lang",
 ]
 
 [[package]]
@@ -2415,10 +2459,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree-sitter-c"
+version = "0.24.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9b2eb57a55fed6b00812912e730b7a275cf4fe98bfd6a5d76263d4438371728"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "tree-sitter-c-sharp"
 version = "0.23.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1aac67f1ad71de1d6d39708d34811081c26dfa495658de6c14c34200849357c"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-cpp"
+version = "0.23.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df2196ea9d47b4ab4a31b9297eaa5a5d19a0b121dceb9f118f6790ad0ab94743"
 dependencies = [
  "cc",
  "tree-sitter-language",
@@ -2439,6 +2503,16 @@ name = "tree-sitter-erlang"
 version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eaed63bab6eb0495c89f3befa2c9ef02510aee73c01ca0ce544d3afea3bb9900"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-gdscript"
+version = "6.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7a37fe8c0a10c0c39ecd5b2f7db53933f691488f5572409a4d3c0dfeb3f6108"
 dependencies = [
  "cc",
  "tree-sitter-language",

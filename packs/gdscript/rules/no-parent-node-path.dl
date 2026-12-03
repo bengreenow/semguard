@@ -1,0 +1,5 @@
+% Hardcoded `../` parent node path couples the script to the scene tree; use signals or `@export` references.
+gdscript:node(N, "get_node", Line, _, _),
+  gdscript:text(N, Text),
+  contains(Text, ".."),
+  gdscript:file(File)

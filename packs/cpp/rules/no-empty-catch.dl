@@ -1,0 +1,5 @@
+% Empty `catch` block silently swallows exceptions; log, handle, or rethrow.
+cpp:node(Catch, "catch_clause", Line, _, _),
+  cpp:parent(Body, Catch, "body", _),
+  cpp:node(Body, "compound_statement", _, _, 0),
+  cpp:file(File)

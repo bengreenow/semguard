@@ -1,0 +1,17 @@
+% Shared predicates for the C++ pack.
+
+cpp_test_file(File) :- cpp:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.](cpp|cc|cxx)$").
+cpp_bin_file(File) :- cpp:file(File), matchesRegex(File, "(^|/)main[.](cpp|cc|cxx)$").
+
+cpp_nests("if_statement").
+cpp_nests("for_statement").
+cpp_nests("for_range_loop").
+cpp_nests("while_statement").
+cpp_nests("do_statement").
+cpp_nests("switch_statement").
+cpp_nests("try_statement").
+cpp_level(X) :- cpp:node(X, Kind, _, _, _), cpp_nests(Kind).
+cpp_anc(X, X) :- cpp_level(X).
+cpp_anc(X, P) :- cpp_anc(X, M), cpp:parent(M, P, _, _), !cpp:decl_node(_, M).
+cpp_depth(X, count(A)) :- cpp_anc(X, A), cpp_level(A).
+cpp_nesting(S, max(D)) :- cpp_depth(X, D), cpp_anc(X, DNode), cpp:decl_node(S, DNode).

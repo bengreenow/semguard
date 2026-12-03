@@ -1,0 +1,5 @@
+% `using namespace std;` pollutes the enclosing namespace and risks silent overload ambiguities.
+cpp:node(U, "using_declaration", Line, _, _),
+  cpp:parent(Ns, U, _, _),
+  cpp:text(Ns, "std"),
+  cpp:file(File)

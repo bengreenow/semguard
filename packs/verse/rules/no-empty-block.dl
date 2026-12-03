@@ -1,0 +1,2 @@
+% Empty `{}` block left as a placeholder; implement the body or remove it.
+verse:node(_, "empty_block", Line, _, _), verse:file(File), !verse_test_file(File)

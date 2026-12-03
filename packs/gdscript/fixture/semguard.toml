@@ -1,0 +1,6 @@
+[project]
+languages = ["gdscript"]
+
+[rules]
+packs = ["gdscript"]
+warn = ["gdscript/comment-ai-vocabulary", "gdscript/comment-em-dash"]

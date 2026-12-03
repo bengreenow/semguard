@@ -1,5 +1,5 @@
 /**
- * Curated interactive examples for all 32 languages supported by semguard.
+ * Curated interactive examples for all 36 languages supported by semguard.
  * Every language maps to its lazy-loaded WASM bundle under `/wasm/<bundle>.wasm.gz`.
  */
 
@@ -11,7 +11,10 @@ export const BUNDLE_FOR_LANG = {
   csharp: 'core',
   spock: 'core',
   datalog: 'core',
+  verse: 'core',
 
+  c: 'systems',
+  cpp: 'systems',
   go: 'systems',
   java: 'systems',
   kotlin: 'systems',
@@ -22,6 +25,7 @@ export const BUNDLE_FOR_LANG = {
   yaml: 'systems',
   json: 'systems',
 
+  gdscript: 'scripting',
   php: 'scripting',
   ruby: 'scripting',
   bash: 'scripting',
@@ -983,6 +987,114 @@ export const PLAYGROUND_LANGUAGES = [
         files: {
           'semguard.toml': `[rules]\npacks = ["json"]\n`,
           'package.json': `{\n  "name": "shop",\n  "url": "https://api.example.com",\n  "version": "1.0.0"\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'c',
+    name: 'C',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Unsafe strcpy, atoi, system & alloca',
+        blurb: 'Catches unbounded C string calls, atoi overflow hazards, system() shell calls, alloca, printf in libraries, and goto.',
+        entry: 'src/order.c',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["c"]\n`,
+          'src/order.c': `#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nvoid format_order(char *dst, const char *raw_id) {\n    // TODO: fix later\n    int id = atoi(raw_id);\n    strcpy(dst, raw_id);\n    printf("order %d\\n", id);\n    system("echo done");\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean C (0 violations)',
+        blurb: 'Bounded snprintf and checked strtol with zero warnings.',
+        entry: 'src/order.c',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["c"]\n`,
+          'src/order.c': `#include <stdio.h>\n#include <stdlib.h>\n\nint format_order(char *dst, size_t cap, const char *raw_id) {\n    char *end = NULL;\n    long id = strtol(raw_id, &end, 10);\n    if (end == raw_id) {\n        return -1;\n    }\n    return snprintf(dst, cap, "order-%ld", id);\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'cpp',
+    name: 'C++',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'C-style casts, raw new/delete & empty catch',
+        blurb: 'Catches using namespace std, C-style casts, raw new/delete, std::cout in libraries, and empty catch blocks.',
+        entry: 'src/order.cpp',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["cpp"]\n`,
+          'src/order.cpp': `#include <iostream>\n\nusing namespace std;\n\nint charge(double amount) {\n    // TODO: fix later\n    int cents = (int)amount;\n    int *buf = new int(cents);\n    std::cout << *buf << "\\n";\n    try {\n        return *buf;\n    } catch (...) {\n    }\n    delete buf;\n    return 0;\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean C++ (0 violations)',
+        blurb: 'RAII unique_ptr and static_cast with zero warnings.',
+        entry: 'src/order.cpp',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["cpp"]\n`,
+          'src/order.cpp': `#include <memory>\n\nint charge(double amount) {\n    auto cents = std::make_unique<int>(static_cast<int>(amount));\n    return *cents;\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'gdscript',
+    name: 'GDScript',
+    group: 'Game & Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'load() in _physics_process, ../ paths & OS.delay_msec',
+        blurb: 'Catches frame-stalling load() calls in _physics_process, fragile ../ node paths, OS.delay_msec, breakpoint, print, and pass stubs.',
+        entry: 'player.gd',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["gdscript"]\n`,
+          'player.gd': `extends CharacterBody2D\n\nfunc stub_handler() -> void:\n\tpass\n\nfunc _physics_process(delta: float) -> void:\n\t# TODO: fix later\n\tvar tex = load("res://icon.svg")\n\tvar hud = $"../HUD"\n\tprint(tex, hud, delta)\n\tOS.delay_msec(10)\n\tbreakpoint\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean GDScript (0 violations)',
+        blurb: 'Preloaded resources and @export node references with zero warnings.',
+        entry: 'player.gd',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["gdscript"]\n`,
+          'player.gd': `extends CharacterBody2D\n\nconst ICON = preload("res://icon.svg")\n\n@export var hud: Node\n\nfunc _physics_process(delta: float) -> void:\n\tposition.x += delta * 120.0\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'verse',
+    name: 'Verse',
+    group: 'Game & Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'Err(), detached spawn, Sleep(0.0) & module var',
+        blurb: 'Catches Verse runtime aborts (Err), detached spawn tasks, Sleep(0.0) busy-polling, global module var, Print, and empty blocks.',
+        entry: 'score_manager.verse',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["verse"]\n`,
+          'score_manager.verse': `using { /Fortnite.com/Devices }\nusing { /Verse.org/Simulation }\n\nvar GlobalScore:int = 0\n\nscore_manager<public> := class(creative_device):\n    Placeholder():void = {}\n\n    OnBegin<override>()<suspends>:void =\n        # TODO: fix later\n        Print("starting")\n        spawn { TickLoop() }\n\n    TickLoop()<suspends>:void =\n        loop:\n            Sleep(0.0)\n            Err("unexpected state")\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Verse (0 violations)',
+        blurb: 'Structured concurrency with sync and fallible <decides> checks.',
+        entry: 'score_manager.verse',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["verse"]\n`,
+          'score_manager.verse': `using { /Fortnite.com/Devices }\nusing { /Verse.org/Simulation }\n\nscore_manager<public> := class(creative_device):\n    var TotalScore:int = 0\n\n    AddPoints<public>(Points:int)<decides><transacts>:int =\n        Points > 0\n        set TotalScore = TotalScore + Points\n        TotalScore\n\n    OnBegin<override>()<suspends>:void =\n        sync:\n            Sleep(1.0)\n            if (AddPoints[10]):\n                Sleep(0.5)\n`,
         },
       },
     ],

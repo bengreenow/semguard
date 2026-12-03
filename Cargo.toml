@@ -16,10 +16,13 @@ semguard-fsevents = { version = "0.1.0", path = "crates/semguard-fsevents" }
 semguard-graph = { version = "0.1.0", path = "crates/semguard-graph" }
 semguard-lang = { version = "0.1.0", path = "crates/semguard-lang" }
 semguard-lang-bash = { version = "0.1.0", path = "crates/semguard-lang-bash" }
+semguard-lang-c = { version = "0.1.0", path = "crates/semguard-lang-c" }
+semguard-lang-cpp = { version = "0.1.0", path = "crates/semguard-lang-cpp" }
 semguard-lang-csharp = { version = "0.1.0", path = "crates/semguard-lang-csharp" }
 semguard-lang-datalog = { version = "0.1.0", path = "crates/semguard-lang-datalog" }
 semguard-lang-elixir = { version = "0.1.0", path = "crates/semguard-lang-elixir" }
 semguard-lang-erlang = { version = "0.1.0", path = "crates/semguard-lang-erlang" }
+semguard-lang-gdscript = { version = "0.1.0", path = "crates/semguard-lang-gdscript" }
 semguard-lang-gleam = { version = "0.1.0", path = "crates/semguard-lang-gleam" }
 semguard-lang-go = { version = "0.1.0", path = "crates/semguard-lang-go" }
 semguard-lang-haskell = { version = "0.1.0", path = "crates/semguard-lang-haskell" }
@@ -44,6 +47,7 @@ semguard-lang-sql = { version = "0.1.0", path = "crates/semguard-lang-sql" }
 semguard-lang-swift = { version = "0.1.0", path = "crates/semguard-lang-swift" }
 semguard-lang-toml = { version = "0.1.0", path = "crates/semguard-lang-toml" }
 semguard-lang-ts = { version = "0.1.0", path = "crates/semguard-lang-ts" }
+semguard-lang-verse = { version = "0.1.0", path = "crates/semguard-lang-verse" }
 semguard-lang-yaml = { version = "0.1.0", path = "crates/semguard-lang-yaml" }
 semguard-lang-zig = { version = "0.1.0", path = "crates/semguard-lang-zig" }
 semguard-lang-zsh = { version = "0.1.0", path = "crates/semguard-lang-zsh" }

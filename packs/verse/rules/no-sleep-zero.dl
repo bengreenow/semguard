@@ -1,0 +1,2 @@
+% `Sleep(0.0)` busy-polls every simulation tick; await an event or use an explicit interval.
+verse_call(_, "Sleep", Args, Line), matchesRegex(Args, "^0([.]0+)?$"), verse:file(File)

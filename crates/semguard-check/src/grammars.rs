@@ -38,6 +38,10 @@ macro_rules! each_grammar {
             Yaml: semguard_lang_yaml::Frontend, "yaml", "YAML", "lang-yaml", [];
             Json: semguard_lang_json::Frontend, "json", "JSON", "lang-json", [];
             Zsh: semguard_lang_zsh::Frontend, "zsh", "Zsh", "lang-zsh", [".zshrc", "*.zsh"];
+            C: semguard_lang_c::Frontend, "c", "C", "lang-c", ["*.c", "*.h"];
+            Cpp: semguard_lang_cpp::Frontend, "cpp", "C++", "lang-cpp", ["*.cpp", "*.cc", "*.cxx", "*.hpp"];
+            Gdscript: semguard_lang_gdscript::Frontend, "gdscript", "GDScript", "lang-gdscript", ["project.godot", "*.gd"];
+            Verse: semguard_lang_verse::Frontend, "verse", "Verse", "lang-verse", ["*.verse", "*.uefnproject"];
         }
     };
 }

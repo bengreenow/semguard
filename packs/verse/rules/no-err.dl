@@ -1,0 +1,2 @@
+% `Err()` aborts the Verse runtime; model recoverable failure with the `<decides>` effect instead.
+verse_call(_, "Err", _, Line), verse:file(File), !verse_test_file(File)

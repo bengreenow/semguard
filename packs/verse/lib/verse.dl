@@ -1,0 +1,24 @@
+% Shared predicates for the Verse pack.
+
+verse_test_file(File) :- verse:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]verse$").
+
+verse_nests("if_expression").
+verse_nests("for_expression").
+verse_nests("loop_expression").
+verse_nests("case_expression").
+verse_nests("sync_expression").
+verse_nests("race_expression").
+verse_nests("rush_expression").
+verse_nests("branch_expression").
+verse_level(X) :- verse:node(X, Kind, _, _, _), verse_nests(Kind).
+verse_anc(X, X) :- verse_level(X).
+verse_anc(X, P) :- verse_anc(X, M), verse:parent(M, P, _, _), !verse:decl_node(_, M).
+verse_depth(X, count(A)) :- verse_anc(X, A), verse_level(A).
+verse_nesting(S, max(D)) :- verse_depth(X, D), verse_anc(X, DNode), verse:decl_node(S, DNode).
+
+verse_call(Call, Name, Args, Line) :-
+  verse:node(Call, "call_expression", Line, _, _),
+  verse:parent(Fn, Call, "function", _),
+  verse:text(Fn, Name),
+  verse:parent(ArgNode, Call, "arguments", _),
+  verse:text(ArgNode, Args).

@@ -104,6 +104,7 @@ test('the page says as many rules as the packs have, and a pack for each languag
     TypeScript: 'typescript',
     Swift: 'swift',
     'C#': 'csharp',
+    'C++': 'cpp',
     Python: 'python',
     Protobuf: 'proto',
   } as Record<string, string>;
@@ -112,7 +113,7 @@ test('the page says as many rules as the packs have, and a pack for each languag
   }
 });
 
-test('the /try playground route serves WASM-enabled CSP and covers all 32 languages', async () => {
+test('the /try playground route serves WASM-enabled CSP and covers all 36 languages', async () => {
   const res = handle(new Request('https://x/try'))!;
   expect(res.status).toBe(200);
   const csp = res.headers.get('content-security-policy') || '';

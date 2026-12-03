@@ -7,6 +7,8 @@ export const LANGUAGES = [
   'TypeScript',
   'Swift',
   'C#',
+  'C',
+  'C++',
   'Python',
   'Go',
   'Java',
@@ -21,6 +23,8 @@ export const LANGUAGES = [
   'Haskell',
   'Lean',
   'Zig',
+  'GDScript',
+  'Verse',
   'Lua',
   'Protobuf',
   'Gleam',
@@ -38,7 +42,7 @@ export const LANGUAGES = [
 ];
 
 /** Every rule of every pack semguard ships. */
-export const RULES = 685;
+export const RULES = 761;
 
 /** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */
 export function languageList(last: 'and' | 'or' = 'and'): string {

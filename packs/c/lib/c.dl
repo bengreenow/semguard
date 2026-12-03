@@ -1,0 +1,20 @@
+% Shared predicates for the C pack.
+
+c_test_file(File) :- c:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]c$").
+c_bin_file(File) :- c:file(File), matchesRegex(File, "(^|/)main[.]c$").
+
+c_nests("if_statement").
+c_nests("for_statement").
+c_nests("while_statement").
+c_nests("do_statement").
+c_nests("switch_statement").
+c_level(X) :- c:node(X, Kind, _, _, _), c_nests(Kind).
+c_anc(X, X) :- c_level(X).
+c_anc(X, P) :- c_anc(X, M), c:parent(M, P, _, _), !c:decl_node(_, M).
+c_depth(X, count(A)) :- c_anc(X, A), c_level(A).
+c_nesting(S, max(D)) :- c_depth(X, D), c_anc(X, DNode), c:decl_node(S, DNode).
+
+c_call_name(Call, Name, Line) :-
+  c:node(Call, "call_expression", Line, _, _),
+  c:parent(Fn, Call, "function", _),
+  c:text(Fn, Name).

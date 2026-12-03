@@ -1,0 +1,8 @@
+% `OS.delay_msec`/`OS.delay_usec` freezes the Godot main thread; await a `SceneTreeTimer` instead.
+delay_fn("delay_msec").
+delay_fn("delay_usec").
+gdscript:node(Call, "attribute_call", Line, _, _),
+  gdscript:parent(Id, Call, _, 0),
+  gdscript:text(Id, Name),
+  delay_fn(Name),
+  gdscript:file(File)

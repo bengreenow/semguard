@@ -1,0 +1,7 @@
+% `std::cout` debug output left in library code; use a logger or keep stdout in `main.cpp`.
+cpp:node(Q, "qualified_identifier", Line, _, _),
+  cpp:parent(Scope, Q, "scope", _),
+  cpp:text(Scope, "std"),
+  cpp:parent(Name, Q, "name", _),
+  cpp:text(Name, "cout"),
+  cpp:file(File), !cpp_bin_file(File), !cpp_test_file(File)
