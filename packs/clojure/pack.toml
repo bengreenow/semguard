@@ -20,9 +20,11 @@ warn = [
     "no-def-inside-fn",
     "no-eval",
     "no-println",
+    "no-reflection-warning-off",
     "no-thread-sleep",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "redundant-do-let",
 ]

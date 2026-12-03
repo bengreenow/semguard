@@ -1,0 +1,21 @@
+% Drop redundant `(do ...)` inside forms that already have an implicit `do` (`let`, `defn`, `fn`, `when`, `do`).
+%
+% Extra `(do ...)` wrappers add nesting without changing evaluation.
+%
+% Source: clj-kondo redundant-do
+
+clj_implicit_do("let").
+clj_implicit_do("defn").
+clj_implicit_do("defn-").
+clj_implicit_do("fn").
+clj_implicit_do("when").
+clj_implicit_do("do").
+
+found(File, Line, OuterHead) :-
+  clojure:file(File),
+  clj_head(Outer, OuterHead, _),
+  clj_implicit_do(OuterHead),
+  clojure:parent(Inner, Outer, _, _),
+  clj_head(Inner, "do", Line).
+
+found(File, Line, OuterHead)

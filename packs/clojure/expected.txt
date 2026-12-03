@@ -15,6 +15,9 @@ clojure/function-size legacy.clj:19
 clojure/no-def-inside-fn core.clj:7
 clojure/no-eval core.clj:6
 clojure/no-println core.clj:5
+clojure/no-read-string defects.clj:7
+clojure/no-reflection-warning-off defects.clj:4
 clojure/no-thread-sleep core.clj:8
+clojure/redundant-do-let defects.clj:14
 clojure/universal-hardcoded-secret universal.clj:2
 clojure/universal-invisible-unicode universal.clj:1

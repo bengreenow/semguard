@@ -1,0 +1,16 @@
+% Don't disable `*warn-on-reflection*`; fix the type hints instead.
+%
+% Turning reflection warnings off hides slow reflective Java interop calls.
+%
+% Source: Clojure performance guide
+
+found(File, Line) :-
+  clojure:file(File),
+  !clj_test_file(File),
+  clj_head(List, "set!", Line),
+  clj_in_node(Sym, List),
+  clojure:text(Sym, "*warn-on-reflection*"),
+  clj_in_node(Val, List),
+  clojure:text(Val, "false").
+
+found(File, Line)

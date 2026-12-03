@@ -1,0 +1,23 @@
+% Use `clojure.edn/read-string` instead of `clojure.core/read-string` or `read` on untrusted data.
+%
+% `clojure.core/read-string` evaluates `#=` reader forms, enabling arbitrary code execution.
+%
+% Source: Clojure EDN security guidance
+
+clj_safe_edn_ns(Sym) :-
+  clojure:parent(Ns, Sym, "namespace", _),
+  clojure:text(Ns, NsName),
+  matchesRegex(NsName, "^(edn|clojure[.]edn)$").
+
+found(File, Line, Name) :-
+  clojure:file(File),
+  !clj_test_file(File),
+  clojure:node(List, "list_lit", Line, _, _),
+  clojure:parent(Sym, List, "value", 1),
+  clojure:node(Sym, "sym_lit", _, _, _),
+  clojure:parent(NameNode, Sym, "name", _),
+  clojure:text(NameNode, Name),
+  matchesRegex(Name, "^(read-string|read)$"),
+  !clj_safe_edn_ns(Sym).
+
+found(File, Line, Name)
