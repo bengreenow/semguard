@@ -1,0 +1,938 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T04:06:39.128529+00:00",
+  "semguardVersion": "semguard 0.1.0",
+  "semguardCommit": "5002daf13f9bf107443ac033c21823b2140f763e",
+  "runs": 7,
+  "protocol": "warm-single-edit-interleaved",
+  "machine": {
+    "host": "starbase1.local",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472,
+    "loadAvg": [
+      10.10986328125,
+      10.15576171875,
+      9.5966796875
+    ]
+  },
+  "results": [
+    {
+      "id": "go",
+      "language": "Go",
+      "pack": "go",
+      "repo": "gin-gonic/gin",
+      "rev": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
+      "scope": ".",
+      "files": 99,
+      "loc": 24556,
+      "editedFile": "auth.go",
+      "semguard": {
+        "coldMs": 172.77,
+        "warmSamplesMs": [
+          22.06,
+          7.48,
+          21.45,
+          7.46,
+          20.43,
+          7.55,
+          20.21
+        ],
+        "warmMedianMs": 20.21,
+        "warmP95Ms": 22.06,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "golangci-lint",
+        "version": "golangci-lint has version 2.15.0 built with go1.27.0 from 25c5369a on 2026-10-16T11:03:09Z",
+        "command": "/Users/leostera/.cache/semguard-wave-bench/bin/golangci-lint run ./...",
+        "coldMs": 896.96,
+        "warmSamplesMs": [
+          4087.85,
+          3981.14,
+          3958.33,
+          3990.06,
+          3913.79,
+          3956.14,
+          3981.21
+        ],
+        "warmMedianMs": 3981.14,
+        "warmP95Ms": 4087.85,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 196.99
+    },
+    {
+      "id": "c",
+      "language": "C",
+      "pack": "c",
+      "repo": "jqlang/jq",
+      "rev": "3d3ee5a68494dfa13844510c0e1d7992a2058a34",
+      "scope": "src",
+      "files": 44,
+      "loc": 27298,
+      "editedFile": "src/builtin.c",
+      "semguard": {
+        "coldMs": 162.04,
+        "warmSamplesMs": [
+          53.76,
+          8.06,
+          50.19,
+          8.27,
+          49.84,
+          7.61,
+          46.64
+        ],
+        "warmMedianMs": 46.64,
+        "warmP95Ms": 53.76,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Cppcheck",
+        "version": "Cppcheck 2.22.0",
+        "command": "cppcheck --quiet -j 20 --enable=warning,performance,portability .",
+        "coldMs": 10090.78,
+        "warmSamplesMs": [
+          10129.16,
+          10133.01,
+          10118.1,
+          10076.81,
+          10109.19,
+          10119.62,
+          10145.89
+        ],
+        "warmMedianMs": 10119.62,
+        "warmP95Ms": 10145.89,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 216.97
+    },
+    {
+      "id": "cpp",
+      "language": "C++",
+      "pack": "cpp",
+      "repo": "google/leveldb",
+      "rev": "29465588d3dfdc80fba5e198037582b8fdb5dd60",
+      "scope": "db",
+      "files": 43,
+      "loc": 13542,
+      "editedFile": "db/builder.cc",
+      "semguard": {
+        "coldMs": 162.22,
+        "warmSamplesMs": [
+          18.24,
+          7.89,
+          17.4,
+          7.99,
+          17.29,
+          8.65,
+          17.84
+        ],
+        "warmMedianMs": 17.29,
+        "warmP95Ms": 18.24,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Cppcheck",
+        "version": "Cppcheck 2.22.0",
+        "command": "cppcheck --quiet -j 20 --language=c++ --enable=warning,performance,portability .",
+        "coldMs": 212.99,
+        "warmSamplesMs": [
+          210.32,
+          208.24,
+          207.54,
+          208.46,
+          206.5,
+          203.94,
+          206.14
+        ],
+        "warmMedianMs": 207.54,
+        "warmP95Ms": 210.32,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 12
+    },
+    {
+      "id": "java",
+      "language": "Java",
+      "pack": "java",
+      "repo": "google/gson",
+      "rev": "ed271aa1fd9948f24e0b68f0db2cf9ed7fa52400",
+      "scope": "gson/src/main/java",
+      "files": 87,
+      "loc": 20161,
+      "editedFile": "gson/src/main/java/module-info.java",
+      "semguard": {
+        "coldMs": 111.92,
+        "warmSamplesMs": [
+          17.16,
+          7.01,
+          16.51,
+          7.05,
+          16.17,
+          7.59,
+          16.89
+        ],
+        "warmMedianMs": 16.17,
+        "warmP95Ms": 17.16,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Checkstyle",
+        "version": "Checkstyle version: 14.5.0",
+        "command": "java -jar /Users/leostera/.cache/semguard-wave-bench/bin/checkstyle.jar -c /Users/leostera/.cache/semguard-wave-bench/google_checks.xml .",
+        "coldMs": 2326.07,
+        "warmSamplesMs": [
+          2268.07,
+          2301.19,
+          2226.46,
+          2336.93,
+          2288.65,
+          2262.4,
+          2282.28
+        ],
+        "warmMedianMs": 2282.28,
+        "warmP95Ms": 2336.93,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 141.14
+    },
+    {
+      "id": "kotlin",
+      "language": "Kotlin",
+      "pack": "kotlin",
+      "repo": "square/okhttp",
+      "rev": "d4cc43bbb1f2182cf350cc11dba27b23c5e17168",
+      "scope": "okhttp/src",
+      "files": 343,
+      "loc": 106109,
+      "editedFile": "okhttp/src/androidHostTest/kotlin/okhttp3/android/ShadowDnsResolver.kt",
+      "semguard": {
+        "coldMs": 437.06,
+        "warmSamplesMs": [
+          46.3,
+          9.52,
+          45.99,
+          9.77,
+          45.48,
+          9.48,
+          45.76
+        ],
+        "warmMedianMs": 45.48,
+        "warmP95Ms": 46.3,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "detekt",
+        "version": "1.23.8",
+        "command": "java -jar /Users/leostera/.cache/semguard-wave-bench/bin/detekt.jar --input .",
+        "coldMs": 8044.86,
+        "warmSamplesMs": [
+          7973.26,
+          8057.07,
+          7972.27,
+          8044.07,
+          7981.75,
+          8000.2,
+          8072.98
+        ],
+        "warmMedianMs": 8000.2,
+        "warmP95Ms": 8072.98,
+        "exitCodes": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "speedup": 175.91
+    },
+    {
+      "id": "php",
+      "language": "PHP",
+      "pack": "php",
+      "repo": "guzzle/guzzle",
+      "rev": "d55f64afcb060d98a911f6c078e87059092f2aea",
+      "scope": "src",
+      "files": 76,
+      "loc": 22337,
+      "editedFile": "src/AuthMiddleware.php",
+      "semguard": {
+        "coldMs": 207.86,
+        "warmSamplesMs": [
+          26.19,
+          8.11,
+          22.21,
+          7.24,
+          22.62,
+          7.62,
+          22.43
+        ],
+        "warmMedianMs": 22.21,
+        "warmP95Ms": 26.19,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "PHPStan",
+        "version": "PHPStan - PHP Static Analysis Tool 2.3.7",
+        "command": "php /Users/leostera/.cache/semguard-wave-bench/bin/phpstan.phar analyse -c /Users/leostera/.cache/semguard-wave-bench/phpstan-empty.neon --memory-limit=1G --no-progress --level=5 .",
+        "coldMs": 5833.06,
+        "warmSamplesMs": [
+          2013.13,
+          2021.32,
+          2013.31,
+          1911.97,
+          2004.87,
+          2034.17,
+          2013.14
+        ],
+        "warmMedianMs": 2013.14,
+        "warmP95Ms": 2034.17,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 90.64
+    },
+    {
+      "id": "ruby",
+      "language": "Ruby",
+      "pack": "ruby",
+      "repo": "sidekiq/sidekiq",
+      "rev": "1b9e2c30c168a1733c748872fce813f0c7938d6d",
+      "scope": "lib",
+      "files": 69,
+      "loc": 10881,
+      "editedFile": "lib/sidekiq.rb",
+      "semguard": {
+        "coldMs": 109.12,
+        "warmSamplesMs": [
+          16.3,
+          7.22,
+          15.24,
+          7.01,
+          15.48,
+          7.59,
+          15.21
+        ],
+        "warmMedianMs": 15.21,
+        "warmP95Ms": 16.3,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "RuboCop",
+        "version": "1.93.0",
+        "command": "rubocop --format simple .",
+        "coldMs": 1267.19,
+        "warmSamplesMs": [
+          916.97,
+          918.75,
+          941.24,
+          941.29,
+          943.4,
+          942.99,
+          949.12
+        ],
+        "warmMedianMs": 941.29,
+        "warmP95Ms": 949.12,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 61.89
+    },
+    {
+      "id": "elixir",
+      "language": "Elixir",
+      "pack": "elixir",
+      "repo": "rrrene/credo",
+      "rev": "f21fa0ecb86197047c0ad2f4d62e1c172fc97878",
+      "scope": "lib",
+      "files": 278,
+      "loc": 30714,
+      "editedFile": "lib/credo.ex",
+      "semguard": {
+        "coldMs": 181.91,
+        "warmSamplesMs": [
+          21.35,
+          7.95,
+          20.59,
+          7.61,
+          20.53,
+          7.83,
+          19.82
+        ],
+        "warmMedianMs": 19.82,
+        "warmP95Ms": 21.35,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "Credo",
+        "version": "1.8.0-dev",
+        "command": "mix credo --format oneline lib",
+        "coldMs": 691.86,
+        "warmSamplesMs": [
+          1230.28,
+          1180.32,
+          1204.25,
+          1212.11,
+          1209.11,
+          1192.24,
+          1201.15
+        ],
+        "warmMedianMs": 1204.25,
+        "warmP95Ms": 1230.28,
+        "exitCodes": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "speedup": 60.76
+    },
+    {
+      "id": "haskell",
+      "language": "Haskell",
+      "pack": "haskell",
+      "repo": "haskell/aeson",
+      "rev": "aafea1f4c2d4dfb5a0f068fab50bf8254256f25f",
+      "scope": "src",
+      "files": 32,
+      "loc": 14496,
+      "editedFile": "src/Data/Aeson.hs",
+      "semguard": {
+        "coldMs": 121.89,
+        "warmSamplesMs": [
+          20.03,
+          7.31,
+          18.09,
+          7.26,
+          17.59,
+          7.2,
+          17.63
+        ],
+        "warmMedianMs": 17.59,
+        "warmP95Ms": 20.03,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "HLint",
+        "version": "HLint v3.10, (C) Neil Mitchell 2006-2025",
+        "command": "/Users/leostera/.cache/semguard-wave-bench/bin/hlint -j .",
+        "coldMs": 3957.35,
+        "warmSamplesMs": [
+          3819.53,
+          3839.26,
+          3848.92,
+          3801.82,
+          3778.36,
+          3856.61,
+          3800.86
+        ],
+        "warmMedianMs": 3819.53,
+        "warmP95Ms": 3856.61,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 217.14
+    },
+    {
+      "id": "zig",
+      "language": "Zig",
+      "pack": "zig",
+      "repo": "ghostty-org/ghostty",
+      "rev": "5207048aea7d069085138ae3c756ea221d2f99cf",
+      "scope": "src",
+      "files": 632,
+      "loc": 392762,
+      "editedFile": "src/App.zig",
+      "semguard": {
+        "coldMs": 1497.43,
+        "warmSamplesMs": [
+          86.01,
+          76.98,
+          86.15,
+          79.69,
+          83.71,
+          69.68,
+          84.91
+        ],
+        "warmMedianMs": 83.71,
+        "warmP95Ms": 86.15,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "zlint",
+        "version": "v0.10.0",
+        "command": "/Users/leostera/.cache/semguard-wave-bench/bin/zlint .",
+        "coldMs": 75.02,
+        "warmSamplesMs": [
+          74.14,
+          67.04,
+          82.58,
+          69.9,
+          71.56,
+          81.71,
+          64.12
+        ],
+        "warmMedianMs": 71.56,
+        "warmP95Ms": 82.58,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 0.85
+    },
+    {
+      "id": "lua",
+      "language": "Lua",
+      "pack": "lua",
+      "repo": "Kong/kong",
+      "rev": "e329db8a35cce33dd88c74ca08dcd9bc8b8ed137",
+      "scope": "kong",
+      "files": 606,
+      "loc": 114075,
+      "editedFile": "kong/concurrency.lua",
+      "semguard": {
+        "coldMs": 276.89,
+        "warmSamplesMs": [
+          36.74,
+          11.47,
+          34.28,
+          12.02,
+          34.13,
+          11.16,
+          34.45
+        ],
+        "warmMedianMs": 34.13,
+        "warmP95Ms": 36.74,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Selene",
+        "version": "selene 0.33.0",
+        "command": "/Users/leostera/.cache/semguard-wave-bench/bin/selene --no-summary .",
+        "coldMs": 109.1,
+        "warmSamplesMs": [
+          103.58,
+          104.9,
+          96.95,
+          100.54,
+          103.65,
+          97.49,
+          100.38
+        ],
+        "warmMedianMs": 100.54,
+        "warmP95Ms": 104.9,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 2.95
+    },
+    {
+      "id": "proto",
+      "language": "Protobuf",
+      "pack": "proto",
+      "repo": "envoyproxy/data-plane-api",
+      "rev": "590776601733474445c91b1aad2b90a09409f300",
+      "scope": "envoy",
+      "files": 677,
+      "loc": 73694,
+      "editedFile": "envoy/admin/v2alpha/certs.proto",
+      "semguard": {
+        "coldMs": 354.5,
+        "warmSamplesMs": [
+          46.67,
+          13.77,
+          41.9,
+          13.11,
+          43.16,
+          13.43,
+          45.57
+        ],
+        "warmMedianMs": 41.9,
+        "warmP95Ms": 46.67,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "buf lint",
+        "version": "1.75.0",
+        "command": "/Users/leostera/.cache/semguard-wave-bench/bin/buf lint --path envoy",
+        "coldMs": 535.95,
+        "warmSamplesMs": [
+          503.41,
+          512.61,
+          500.23,
+          508.36,
+          502.32,
+          503.16,
+          493.39
+        ],
+        "warmMedianMs": 503.16,
+        "warmP95Ms": 512.61,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 12.01
+    },
+    {
+      "id": "nix",
+      "language": "Nix",
+      "pack": "nix",
+      "repo": "nix-community/home-manager",
+      "rev": "143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440",
+      "scope": "modules",
+      "files": 1414,
+      "loc": 128853,
+      "editedFile": "modules/dbus.nix",
+      "semguard": {
+        "coldMs": 465.16,
+        "warmSamplesMs": [
+          71.94,
+          76.69,
+          70.65,
+          68.49,
+          73.53,
+          65.05,
+          70.2
+        ],
+        "warmMedianMs": 70.65,
+        "warmP95Ms": 76.69,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "statix",
+        "version": "statix 0.5.8",
+        "command": "statix check .",
+        "coldMs": 68.96,
+        "warmSamplesMs": [
+          67.7,
+          67.37,
+          67.27,
+          61.49,
+          66.88,
+          66.98,
+          63.05
+        ],
+        "warmMedianMs": 66.98,
+        "warmP95Ms": 67.7,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 0.95
+    },
+    {
+      "id": "python",
+      "language": "Python",
+      "pack": "python",
+      "repo": "encode/httpx",
+      "rev": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "scope": "httpx",
+      "files": 23,
+      "loc": 8827,
+      "editedFile": "httpx/__init__.py",
+      "semguard": {
+        "coldMs": 27.43,
+        "warmSamplesMs": [
+          10.23,
+          9.73,
+          9.92,
+          10.01,
+          9.82,
+          9.67,
+          9.58
+        ],
+        "warmMedianMs": 9.82,
+        "warmP95Ms": 10.23,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "Ruff",
+        "version": "ruff 0.17.6",
+        "command": "ruff check .",
+        "coldMs": 54.73,
+        "warmSamplesMs": [
+          14.83,
+          14.12,
+          14.83,
+          14.68,
+          14.75,
+          14.95,
+          14.9
+        ],
+        "warmMedianMs": 14.83,
+        "warmP95Ms": 14.95,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 1.51
+    },
+    {
+      "id": "typescript",
+      "language": "TypeScript",
+      "pack": "typescript",
+      "repo": "colinhacks/zod",
+      "rev": "d40c329910436e528d3c26cb1b9179e05abebf05",
+      "scope": "packages/zod/src",
+      "files": 333,
+      "loc": 90382,
+      "editedFile": "packages/zod/src/compile.ts",
+      "semguard": {
+        "coldMs": 26.78,
+        "warmSamplesMs": [
+          9.71,
+          9.52,
+          9.04,
+          9.49,
+          9,
+          9.58,
+          8.61
+        ],
+        "warmMedianMs": 9.49,
+        "warmP95Ms": 9.71,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "Biome",
+        "version": "Version: 2.6.9",
+        "command": "/Users/leostera/Developer/github.com/leostera/anvil/main/bench/defects/node_modules/.bin/biome lint .",
+        "coldMs": 215.22,
+        "warmSamplesMs": [
+          154.15,
+          151.08,
+          156.23,
+          155.98,
+          148.3,
+          151.06,
+          158.48
+        ],
+        "warmMedianMs": 154.15,
+        "warmP95Ms": 158.48,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 16.24
+    }
+  ]
+}
