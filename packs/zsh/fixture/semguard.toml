@@ -1,3 +1,8 @@
 [rules]
 packs = ["zsh"]
-warn = ["zsh/comment-ai-vocabulary", "zsh/comment-em-dash"]
+warn = [
+    "zsh/comment-ai-vocabulary",
+    "zsh/comment-em-dash",
+    "zsh/no-eval",
+    "zsh/no-sudo-in-script",
+]

@@ -3,14 +3,32 @@
 % The shell splits an unquoted `$file` at spaces and expands its globs, so `rm $file` with
 % `file="My Documents"` removes `My` and `Documents`, and one holding `*` removes everything
 % in the directory. Quote it; to pass a list, use an array (`rm "${files[@]}"`). ShellCheck
-% SC2086 (RFD0025).
+% SC2086 (RFD0025). A variable the script only sets to plain words (`dir=build`, `for f in a b`)
+% is left alone, as ShellCheck leaves it.
 destructive("rm"). destructive("rmdir"). destructive("mv"). destructive("cp"). destructive("ln").
 destructive("chmod"). destructive("chown"). destructive("chgrp"). destructive("shred").
 destructive("unlink"). destructive("truncate").
-found(File, Line) :-
+candidate(File, Line) :-
   bash:file(File),
   bash_command(Cmd, Name, Line),
   destructive(Name),
   bash:parent(A, Cmd, "argument", _),
-  bash_unquoted(A).
+  bash_splits(A).
+% Run by another command: `sudo rm $file`, `nohup cp $from $to`.
+runs("sudo"). runs("doas"). runs("env"). runs("nice"). runs("nohup"). runs("command"). runs("exec").
+candidate(File, Line) :-
+  bash:file(File),
+  bash_command(Cmd, Runner, Line),
+  runs(Runner),
+  bash:parent(W, Cmd, "argument", I),
+  bash:text(W, Name),
+  destructive(Name),
+  bash:parent(A, Cmd, "argument", J),
+  I < J,
+  bash_splits(A).
+% Not where the project told ShellCheck to leave SC2086 or SC2046 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2086", File, Line),
+  !bash_off("SC2046", File, Line).
 found(File, Line)

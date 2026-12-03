@@ -31,9 +31,7 @@ warn = [
     "local-masks-exit-status",
     "no-backticks",
     "no-cd-without-check",
-    "no-eval",
     "no-sleep-in-tests",
-    "no-sudo-in-script",
     "predictable-tmp-file",
     "read-without-r",
     "unquoted-destructive-argument",
@@ -42,5 +40,7 @@ off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
     "missing-errexit",
+    "no-eval",
+    "no-sudo-in-script",
     "unquoted-single-bracket-test",
 ]

@@ -11,7 +11,9 @@ fixed("=="). fixed("!="). fixed("==="). fixed("!=="). fixed("<"). fixed(">"). fi
 fixed(">="). fixed("&&"). fixed("||"). fixed("and"). fixed("or"). fixed("-"). fixed("/").
 fixed("%"). fixed("~="). fixed("/="). fixed("=:="). fixed("=/="). fixed("<>"). fixed("xor").
 fixed("andalso"). fixed("orelse"). fixed(".eq."). fixed(".ne."). fixed(".and."). fixed(".or.").
-fixed("-eq"). fixed("-ne"). fixed("-lt"). fixed("-gt"). fixed("=").
+fixed("-lt"). fixed("-gt"). fixed("=").
+% A shell's `-eq` and `-ne` aren't: `[ "$n" -eq "$n" ]` asks whether `n` is a number, as
+% `x != x` asks for a NaN (bash-it's `[ "$1" -eq "$1" ] > /dev/null 2>&1`).
 % Comparisons a NaN answers differently, of a value with itself.
 nan_check("=="). nan_check("!="). nan_check("==="). nan_check("!=="). nan_check("~=").
 nan_check("/="). nan_check("<>"). nan_check(".eq."). nan_check(".ne.").

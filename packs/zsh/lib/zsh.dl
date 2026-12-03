@@ -1,6 +1,6 @@
 % Shared predicates for the Zsh pack.
 
-zsh_test_file(File) :- zsh:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.]zsh$|(^|/)test_[^/]+[.]zsh$").
+zsh_test_file(File) :- zsh:file(File), matchesRegex(File, "(^|/)(tests?|t)/|(_test|[.]test)[.]zsh$|(^|/)test_[^/]+[.]zsh$").
 zsh_test(S) :- defined_at(S, File, _), zsh_test_file(File).
 
 zsh_nests("if_statement").

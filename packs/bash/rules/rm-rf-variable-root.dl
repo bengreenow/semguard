@@ -40,10 +40,14 @@ tail(Arg, Text) :-
   bash:text(Glob, "*").
 system(Arg) :- tail(Arg, Text), matchesRegex(Text, "^/[.]?[*]?$").
 system(Arg) :- tail(Arg, Text), matchesRegex(Text, "^/(bin|boot|dev|etc|home|lib|lib64|opt|root|sbin|srv|usr|var|Users|System|Library|Applications)/?[*]?$").
-found(File, Line) :-
+candidate(File, Line) :-
   bash:file(File),
   bash_command(Cmd, "rm", Line),
   recursive(Cmd),
   bash:parent(Arg, Cmd, "argument", _),
   system(Arg).
+% Not where the project told ShellCheck to leave SC2115 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2115", File, Line).
 found(File, Line)

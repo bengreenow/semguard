@@ -3,7 +3,7 @@
 % An empty `x` leaves `[ -n ]`, which tests whether the string `-n` is empty, and it
 % isn't, so the test is true whether `x` is empty or not. Quote it, or use `[[ -n $x ]]`.
 % ShellCheck SC2070 (RFD0025).
-found(File, Line) :-
+candidate(File, Line) :-
   bash:file(File),
   bash:node(T, "test_command", Line, _, _),
   bash:parent(U, T, _, _),
@@ -14,7 +14,7 @@ found(File, Line) :-
   bash_unquoted(E),
   !double(T).
 % `test -n $x`: the command, `-n` and `$x`, and nothing else.
-found(File, Line) :-
+candidate(File, Line) :-
   bash:file(File),
   bash_command(Cmd, "test", Line),
   bash:node(Cmd, _, _, _, 3),
@@ -23,4 +23,8 @@ found(File, Line) :-
   bash:parent(E, Cmd, "argument", _),
   bash_unquoted(E).
 double(T) :- bash:parent(K, T, _, _), bash:node(K, "[[", _, _, _).
+% Not where the project told ShellCheck to leave SC2070 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2070", File, Line).
 found(File, Line)

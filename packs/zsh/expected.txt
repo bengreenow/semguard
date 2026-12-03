@@ -20,6 +20,10 @@ zsh/local-masks-exit-status install.zsh:30
 zsh/no-backticks deploy.zsh:13
 zsh/no-cd-without-check deploy.zsh:14
 zsh/no-cd-without-check install.zsh:2
+zsh/no-cd-without-check install.zsh:37
+zsh/no-cd-without-check install.zsh:41
+zsh/no-cd-without-check install.zsh:42
+zsh/no-cd-without-check install.zsh:43
 zsh/no-eval deploy.zsh:12
 zsh/no-sleep-in-tests tests/deploy_test.zsh:3
 zsh/no-sudo-in-script deploy.zsh:15

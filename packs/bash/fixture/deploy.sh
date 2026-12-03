@@ -10,6 +10,7 @@ deploy() {
   cd /var || exit 1
   sudo rm -rf /tmp/staging
   echo "$out"
+  echo "deployed at $(date +%s) by $(whoami)"
 }
 
 deep() {

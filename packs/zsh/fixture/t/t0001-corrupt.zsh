@@ -1,0 +1,6 @@
+#!/bin/zsh
+# A test makes its scratch file writable before corrupting it.
+corrupt_file() {
+  chmod a+w "$1" &&
+    print bogus >>"$1"
+}

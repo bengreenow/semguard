@@ -1,9 +1,17 @@
 % `sleep` in a Zsh test makes tests slow and flaky.
-test_sleep(File, Line, "sleep") :-
-  zsh_test_file(File),
+%
+% A `sleep` in a loop is the polling (`while ! ready; do sleep 1; done`), and is left alone.
+sleep_cmd(Cmd, Line) :-
   zsh:node(Cmd, "command", Line, _, _),
   zsh:parent(Name, Cmd, "name", _),
   zsh:parent(W, Name, _, _),
   zsh:text(W, "sleep").
+up(Cmd, P) :- sleep_cmd(Cmd, _), zsh:parent(Cmd, P, _, _).
+up(Cmd, P) :- up(Cmd, M), zsh:parent(M, P, _, _).
+polls(Cmd) :- up(Cmd, L), zsh:node(L, Kind, _, _, _), matchesRegex(Kind, "^(while|for|c_style_for|repeat)_statement$").
+test_sleep(File, Line, "sleep") :-
+  zsh_test_file(File),
+  sleep_cmd(Cmd, Line),
+  !polls(Cmd).
 
 test_sleep(File, Line, Msg)

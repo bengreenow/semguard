@@ -1,9 +1,16 @@
 % Prefer `$(...)` over legacy backtick command substitution (ShellCheck SC2006).
+%
+% A substitution is modern when it opens with a `$(` token. Its kind says so, not its text:
+% in a string the token's text takes the spaces before it (`"a $(b)"` opens with ` $(`).
 modern_sub(Sub) :-
   bash:parent(Tok, Sub, _, _),
-  bash:text(Tok, "$(").
-found(File, Line) :-
+  bash:node(Tok, "$(", _, _, _).
+candidate(File, Line) :-
   bash:file(File),
   bash:node(Sub, "command_substitution", Line, _, _),
   !modern_sub(Sub).
+% Not where the project told ShellCheck to leave SC2006 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2006", File, Line).
 found(File, Line)

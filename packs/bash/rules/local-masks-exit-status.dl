@@ -3,13 +3,25 @@
 % The status of `local out=$(cmd)` is `local`'s, which succeeds, so a failing `cmd` goes
 % unnoticed, under `set -e` and `if` alike. The same holds for `export`, `declare`,
 % `readonly` and `typeset`. ShellCheck SC2155 (RFD0025).
+%
+% A read-only `local -r out=$(cmd)` takes its value as it's declared, and a default,
+% `local out=${1:-$(cmd)}`, is a fallback: both are left alone, as ShellCheck leaves them.
 substituted(V) :- bash:node(V, "command_substitution", _, _, _).
-substituted(V) :- bash:parent(S, V, _, _), bash:node(S, "command_substitution", _, _, _).
-found(File, Line) :-
+substituted(V) :-
+  bash:parent(S, V, _, _),
+  bash:node(S, "command_substitution", _, _, _),
+  !bash:node(V, "expansion", _, _, _).
+read_only(D) :- bash:parent(W, D, _, _), bash:node(W, "word", _, _, _), bash:text(W, F), matchesRegex(F, "^-[a-zA-Z]*r").
+candidate(File, Line) :-
   bash:file(File),
   bash:node(D, "declaration_command", Line, _, _),
   bash:parent(A, D, _, _),
   bash:node(A, "variable_assignment", _, _, _),
   bash:parent(V, A, "value", _),
-  substituted(V).
+  substituted(V),
+  !read_only(D).
+% Not where the project told ShellCheck to leave SC2155 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2155", File, Line).
 found(File, Line)

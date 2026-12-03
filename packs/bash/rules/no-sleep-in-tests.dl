@@ -1,9 +1,17 @@
 % `sleep` in test scripts makes test runs slow and flaky; poll for readiness instead.
-found(File, Line) :-
-  bash:file(File),
-  bash_test_file(File),
+%
+% A `sleep` in a loop is the polling (`while ! ready; do sleep 1; done`), and is left alone.
+sleep_cmd(Cmd, Line) :-
   bash:node(Cmd, "command", Line, _, _),
   bash:parent(Name, Cmd, "name", _),
   bash:parent(Word, Name, _, _),
   bash:text(Word, "sleep").
+up(Cmd, P) :- sleep_cmd(Cmd, _), bash:parent(Cmd, P, _, _).
+up(Cmd, P) :- up(Cmd, M), bash:parent(M, P, _, _).
+polls(Cmd) :- up(Cmd, L), bash:node(L, Kind, _, _, _), matchesRegex(Kind, "^(while|for|c_style_for)_statement$").
+found(File, Line) :-
+  bash:file(File),
+  bash_test_file(File),
+  sleep_cmd(Cmd, Line),
+  !polls(Cmd).
 found(File, Line)

@@ -2,19 +2,26 @@
 %
 % `[` is a command, so an empty `$name` leaves `[ = x ]`, which fails with "unary operator
 % expected", and one with a space in it is two arguments. `[[ ]]` doesn't split.
-% ShellCheck SC2086 (RFD0025).
-found(File, Line) :-
+% ShellCheck SC2086 (RFD0025). A length (`${#name}`) and a variable the script only sets to
+% plain words are left alone, as ShellCheck leaves them.
+% What a `[ ]` tests, through `!`, `-a` and the operators: `$x` in `[ $x = y ]`, `[ ! -f $x ]`.
+% A quoted string is one operand: `[ "$x" ]`.
+operand(T, X) :- bash:node(T, "test_command", _, _, _), bash:parent(X, T, _, _).
+operand(T, X) :-
+  operand(T, B),
+  bash:node(B, Kind, _, _, _),
+  matchesRegex(Kind, "^(unary|binary|parenthesized)_expression$"),
+  bash:parent(X, B, _, _).
+candidate(File, Line) :-
   bash:file(File),
   bash:node(T, "test_command", Line, _, _),
   !double(T),
-  bash:parent(B, T, _, _),
-  bash:parent(Side, B, _, _),
-  bash_unquoted(Side).
-found(File, Line) :-
-  bash:file(File),
-  bash:node(T, "test_command", Line, _, _),
-  !double(T),
-  bash:parent(E, T, _, _),
-  bash_unquoted(E).
+  operand(T, X),
+  bash_splits(X).
 double(T) :- bash:parent(K, T, _, _), bash:node(K, "[[", _, _, _).
+% Not where the project told ShellCheck to leave SC2086 or SC2046 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2086", File, Line),
+  !bash_off("SC2046", File, Line).
 found(File, Line)

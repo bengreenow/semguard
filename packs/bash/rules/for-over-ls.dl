@@ -3,11 +3,15 @@
 % The shell splits `ls`'s output at spaces and newlines and expands globs in it, so a file
 % named `My Notes.txt` is two iterations, neither of them the file. A glob gives each name
 % whole. ShellCheck SC2045 (RFD0025).
-found(File, Line) :-
+candidate(File, Line) :-
   bash:file(File),
   bash:node(F, "for_statement", Line, _, _),
   bash:parent(V, F, "value", _),
   bash:node(V, "command_substitution", _, _, _),
   bash:parent(C, V, _, _),
   bash_command(C, "ls", _).
+% Not where the project told ShellCheck to leave SC2045 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2045", File, Line).
 found(File, Line)

@@ -3,8 +3,12 @@
 % Without `-r`, `read` treats `\` as an escape: `C:\new` is read as `C:new`, and a line
 % ending in `\` is joined to the next. ShellCheck SC2162 (RFD0025).
 raw(Cmd) :- bash_flag(Cmd, Flag), matchesRegex(Flag, "^-[a-zA-Z]*r").
-found(File, Line) :-
+candidate(File, Line) :-
   bash:file(File),
   bash_command(Cmd, "read", Line),
   !raw(Cmd).
+% Not where the project told ShellCheck to leave SC2162 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2162", File, Line).
 found(File, Line)

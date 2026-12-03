@@ -2,8 +2,9 @@
 %
 % Any local user, and any process that gets a foothold, can then replace the file, a
 % script that runs as someone else among them. Grant the owner or a group what they need
-% (`chmod 755`, `chmod g+w`). A sticky directory (`1777`, as `/tmp` is) is left alone
-% (RFD0025).
+% (`chmod 755`, `chmod g+w`). A sticky directory (`1777`, as `/tmp` is) is left alone,
+% and so are tests, which make their own scratch files writable (`chmod a+w` before
+% corrupting one on purpose: git's suite does, 3 times in 1,236 scripts) (RFD0025).
 mode(Cmd, Line, Mode) :-
   zsh_command(Cmd, "chmod", Line),
   zsh:parent(M, Cmd, "argument", _),
@@ -13,5 +14,6 @@ world_writable(Cmd, Line) :- mode(Cmd, Line, Mode), matchesRegex(Mode, "^[0246][
 world_writable(Cmd, Line) :- mode(Cmd, Line, Mode), matchesRegex(Mode, "^[ug]*[ao][ugo]*[+=][rwxXst]*w").
 found(File, Line) :-
   zsh:file(File),
+  !zsh_test_file(File),
   world_writable(_, Line).
 found(File, Line)

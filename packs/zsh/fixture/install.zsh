@@ -33,3 +33,17 @@ version() {
   echo "$sha $short"
 }
 here="$(cd "${0:A:h}" >/dev/null 2>&1 && pwd)"
+cd ..
+mkdir -p out && cd out
+cd ../..
+cd "../.."
+mkdir -p dist && cd dist || exit 1
+(cd vendor; make) && echo built
+pushd src >/dev/null
+popd >/dev/null
+pushd -n lib
+pick() {
+  local -r first=$(head -n 1 list)
+  local name=${1:-$(whoami)}
+  print -r -- "$first $name"
+}

@@ -1,6 +1,6 @@
 % Shared predicates for the Bash pack.
 
-bash_test_file(File) :- bash:file(File), matchesRegex(File, "(^|/)tests?/|(_test|[.]test)[.](sh|bash)$|(^|/)test_[^/]+[.](sh|bash)$").
+bash_test_file(File) :- bash:file(File), matchesRegex(File, "(^|/)(tests?|t)/|(_test|[.]test)[.](sh|bash)$|(^|/)test_[^/]+[.](sh|bash)$").
 bash_test(S) :- defined_at(S, File, _), bash_test_file(File).
 
 % Control-flow nesting depth per shell function (`elif_clause` stays flat).
@@ -61,3 +61,174 @@ bash_script(File) :-
   bash:node(C, "comment", 1, _, _),
   bash:text(C, Shebang),
   matchesRegex(Shebang, "^#!").
+
+% An unquoted expansion whose value can split into words or glob: what `bash_unquoted` reads,
+% less a length (`${#name}`), bash's own numbers (`$UID`), `${name:+word}`, and a variable
+% the script only sets to plain words. ShellCheck reads SC2086 so too.
+bash_splits(A) :-
+  bash_unquoted(A),
+  !bash:node(A, "concatenation", _, _, _),
+  !bash_length(A),
+  !bash_alternative(A),
+  !bash_reads_number(A),
+  !bash_reads_plain(A).
+bash_splits(A) :- bash:node(A, "concatenation", _, _, _), bash:parent(E, A, _, _), bash_splits(E).
+bash_length(E) :- bash:node(E, "expansion", _, _, _), bash:parent(O, E, "operator", 1), bash:text(O, "#").
+% `${name+word}`, `${name:+word}`: the word, or nothing.
+bash_alternative(E) :-
+  bash:node(E, "expansion", _, _, _),
+  bash:parent(O, E, "operator", J),
+  bash:text(O, Op),
+  matchesRegex(Op, "^:?[+]$"),
+  bash:parent(W, E, _, I),
+  (J + 1) = I,
+  bash_word_value(W).
+% Bash's own numbers: `$UID`, `$RANDOM`, `$LINENO`.
+bash_number_var("UID"). bash_number_var("EUID"). bash_number_var("PPID").
+bash_number_var("BASHPID"). bash_number_var("RANDOM"). bash_number_var("SRANDOM").
+bash_number_var("LINENO"). bash_number_var("SECONDS"). bash_number_var("SHLVL").
+bash_number_var("OPTIND"). bash_number_var("EPOCHSECONDS").
+bash_reads_number(E) :- bash_reads(E, Name), bash_number_var(Name).
+
+% Where a script sets a variable, and to what: an assignment (`dir=build`, `local
+% dir=build`), or each word a `for` loop goes over.
+bash_assigns(Site, Name, V) :-
+  bash:node(Site, "variable_assignment", _, _, _),
+  bash:parent(N, Site, "name", _),
+  bash:text(N, Name),
+  bash:parent(V, Site, "value", _).
+bash_assigns(Site, Name, V) :-
+  bash:node(Site, "for_statement", _, _, _),
+  bash:parent(N, Site, "variable", _),
+  bash:text(N, Name),
+  bash:parent(V, Site, "value", _).
+% A variable filled from input: `read line`, `getopts spec opt`, `mapfile lines`.
+bash_fills(Site, Name) :-
+  bash_command(Site, Reader, _),
+  matchesRegex(Reader, "^(read|getopts|mapfile|readarray)$"),
+  bash:parent(W, Site, "argument", _),
+  bash:node(W, "word", _, _, _),
+  bash:text(W, Name).
+% An expansion of a variable by its name: `$dir`, `${dir}`.
+bash_reads(E, Name) :-
+  bash:node(E, "simple_expansion", _, _, _),
+  bash:parent(N, E, _, _),
+  bash:node(N, "variable_name", _, _, _),
+  bash:text(N, Name).
+bash_reads(E, Name) :-
+  bash:node(E, "expansion", _, _, 1),
+  bash:parent(N, E, _, _),
+  bash:node(N, "variable_name", _, _, _),
+  bash:text(N, Name).
+
+% The function each of those is written in, or the script's top (its `program`).
+bash_scope_kind(N) :- bash:node(N, "function_definition", _, _, _).
+bash_scope_kind(N) :- bash:node(N, "program", _, _, _).
+bash_scoped(N) :- bash_assigns(N, _, _).
+bash_scoped(N) :- bash_fills(N, _).
+bash_scoped(N) :- bash_reads(N, _).
+bash_up(N, P) :- bash_scoped(N), bash:parent(N, P, _, _).
+bash_up(N, P) :- bash_up(N, M), !bash_scope_kind(M), bash:parent(M, P, _, _).
+bash_scope(N, S) :- bash_up(N, S), bash_scope_kind(S).
+bash_sets(S, Name, V, Line) :- bash_assigns(Site, Name, V), bash_scope(Site, S), bash:node(Site, _, Line, _, _).
+bash_input(S, Name) :- bash_fills(Site, Name), bash_scope(Site, S).
+
+% A value that's one word however it's read: a word or quoted string without spaces or globs
+% (`build`, `".git/objects"`), or a number (`0`, `$((i + 1))`, `$?`).
+bash_word_value(V) :- bash:node(V, "word", _, _, 0), bash:text(V, T), !matchesRegex(T, "[*?\[\]{}~\s]").
+bash_word_value(V) :- bash:node(V, "raw_string", _, _, 0), bash:text(V, T), T != "''", !matchesRegex(T, "[*?\[\]{}~\s]").
+bash_word_value(V) :-
+  bash:node(V, "string", _, _, 1),
+  bash:parent(C, V, _, _),
+  bash:node(C, "string_content", _, _, _),
+  bash:text(C, T),
+  !matchesRegex(T, "[*?\[\]{}~\s]").
+bash_word_value(V) :- bash:node(V, "number", _, _, _).
+bash_word_value(V) :- bash:node(V, "arithmetic_expansion", _, _, _).
+bash_word_value(V) :- bash:node(V, "simple_expansion", _, _, _), bash_plain_special(V).
+% ... or nothing (`""`): one word, or none.
+bash_part_value(V) :- bash_word_value(V).
+bash_part_value(V) :- bash:node(V, "string", _, _, 0).
+bash_part_value(V) :- bash:node(V, "raw_string", _, _, 0), bash:text(V, "''").
+% A variable a function (or the script's top) only sets to such words.
+bash_word_varied(S, Name) :- bash_sets(S, Name, V, _), !bash_part_value(V).
+bash_word_varied(S, Name) :- bash_input(S, Name).
+bash_word_var(S, Name) :- bash_sets(S, Name, _, _), !bash_word_varied(S, Name).
+% A value built of words and such variables: `NNO_${attr}_${crlf}`, where the same function
+% sets `attr` and `crlf` to words.
+bash_mixed_part(S, V) :-
+  bash_sets(S, _, V, _),
+  bash:node(V, "concatenation", _, _, _),
+  bash:parent(P, V, _, _),
+  !bash_word_value(P),
+  !bash_reads_word_var(S, P).
+bash_reads_word_var(S, P) :- bash_reads(P, Name), bash_word_var(S, Name).
+bash_worded(V) :- bash:node(V, "concatenation", _, _, _), bash:parent(P, V, _, _), bash_word_value(P).
+bash_plain_value(S, V) :- bash_sets(S, _, V, _), bash_word_value(V).
+bash_plain_value(S, V) :-
+  bash_sets(S, _, V, _),
+  bash:node(V, "concatenation", _, _, _),
+  bash_worded(V),
+  !bash_mixed_part(S, V).
+% A `for` loop's word may be empty: `for attr in "" text`.
+bash_plain_value(S, V) :-
+  bash_sets(S, _, V, _),
+  bash:parent(V, F, "value", _),
+  bash:node(F, "for_statement", _, _, _),
+  bash_part_value(V).
+bash_varied(S, Name) :- bash_sets(S, Name, V, _), !bash_plain_value(S, V).
+bash_varied(S, Name) :- bash_input(S, Name).
+bash_varied_anywhere(Name) :- bash_varied(_, Name).
+% Read in the function that sets it, after it sets it there, a variable holds what that
+% function sets it to; read anywhere else, what the script sets it to anywhere.
+bash_set_before(E, Name) :-
+  bash_reads(E, Name),
+  bash_scope(E, S),
+  bash:node(S, "function_definition", _, _, _),
+  bash:node(E, _, Use, _, _),
+  bash_sets(S, Name, _, Line),
+  Line <= Use.
+bash_reads_plain(E) :- bash_set_before(E, Name), bash_scope(E, S), !bash_varied(S, Name).
+bash_reads_plain(E) :- bash_reads(E, Name), !bash_set_before(E, Name), bash_sets(_, Name, _, _), !bash_varied_anywhere(Name).
+
+% What a project told ShellCheck to leave alone, for the rules that make ShellCheck's checks:
+% `# shellcheck disable=SC2155` covers the command after it to its last line, and one before
+% the script's first command covers the script, as ShellCheck reads its directives. A
+% project that has triaged a finding for ShellCheck isn't asked about it again.
+bash_checks("SC2006"). bash_checks("SC2045"). bash_checks("SC2046"). bash_checks("SC2070").
+bash_checks("SC2086"). bash_checks("SC2115"). bash_checks("SC2155"). bash_checks("SC2162").
+bash_checks("SC2164").
+bash_directive(Code, File, Line) :-
+  bash:comment(_, _, Text, File, Line),
+  matchesRegex(Text, "^shellcheck\s+disable="),
+  bash_checks(Code),
+  contains(Text, Code).
+bash_directive(Code, File, Line) :-
+  bash:comment(_, _, Text, File, Line),
+  matchesRegex(Text, "^shellcheck\s+disable=([A-Za-z0-9]+,)*all\b"),
+  bash_checks(Code).
+bash_next(Code, File, Line, min(Start)) :-
+  bash_directive(Code, File, Line),
+  bash:node(_, Kind, Start, _, _),
+  Kind != "comment",
+  Start > Line.
+bash_silenced(Code, File, From, To) :-
+  bash_next(Code, File, _, From),
+  bash:node(_, Kind, From, To, _),
+  Kind != "comment".
+bash_first(File, min(Start)) :-
+  bash:file(File),
+  bash:node(Root, "program", _, _, _),
+  bash:parent(N, Root, _, _),
+  bash:node(N, Kind, Start, _, _),
+  Kind != "comment".
+bash_silenced(Code, File, 1, To) :-
+  bash_directive(Code, File, Line),
+  bash_first(File, First),
+  Line < First,
+  bash:node(_, "program", _, To, _).
+bash_off(Code, File, Line) :-
+  bash_silenced(Code, File, From, To),
+  bash:node(_, _, Line, _, _),
+  Line >= From,
+  Line <= To.

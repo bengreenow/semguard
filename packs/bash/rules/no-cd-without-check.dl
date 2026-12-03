@@ -1,17 +1,32 @@
-% Check `cd` (`cd dir || exit 1` or inside `if`) so a failed directory change does not run later commands in the wrong place (ShellCheck SC2164).
+% Check `cd`, `pushd` and `popd` (`cd dir || exit 1`, or in an `if`) so a failed directory change does not run later commands in the wrong place (ShellCheck SC2164).
 %
-% A script that stops at the first failure (`set -e`) is left alone, as ShellCheck does.
-checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "list", _, _, _).
-checked_cd(Cmd) :- bash:parent(Cmd, P, "condition", _), bash:node(P, "if_statement", _, _, _).
+% A script that stops at the first failure (`set -e`) is left alone, as ShellCheck leaves it,
+% and so are `cd ..` and `cd ../..`, which go back up the way a `cd` came, and `pushd -n`,
+% which changes no directory. A `cd` in a subshell whose status is checked, `(cd dir; make)
+% && next`, is still reported, where ShellCheck leaves it: if the `cd` fails, `make` runs in
+% the wrong directory (RFD0025).
+changes_dir("cd"). changes_dir("pushd"). changes_dir("popd").
+% `cd dir && make`, `cd dir || exit`: the operator after it reads its status.
+checked_cd(Cmd) :- bash:parent(Cmd, P, _, I), bash:node(P, "list", _, _, N), (I + 1) < N.
+% `mkdir dir && cd dir || exit`: the list it ends is checked.
+checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "list", _, _, _), checked_cd(P).
+checked_cd(Cmd) :- bash:parent(Cmd, _, "condition", _).
 checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "negated_command", _, _, _).
 % `cd dir >/dev/null 2>&1 && pwd`: the redirection is what's checked.
 checked_cd(Cmd) :- bash:parent(Cmd, R, "body", _), bash:node(R, "redirected_statement", _, _, _), checked_cd(R).
-found(File, Line) :-
+% `cd ..`, `cd ../..`, `cd "../.."`.
+up(A) :- bash:node(A, "word", _, _, _), bash:text(A, T), matchesRegex(T, "^\.\.(/\.\.)*/?$").
+up(A) :- bash:node(A, "string", _, _, 1), bash:parent(C, A, _, _), bash:text(C, T), matchesRegex(T, "^\.\.(/\.\.)*/?$").
+checked_cd(Cmd) :- bash:node(Cmd, "command", _, _, 2), bash:parent(A, Cmd, "argument", _), up(A).
+checked_cd(Cmd) :- bash_flag(Cmd, "-n").
+candidate(File, Line) :-
   bash:file(File),
-  bash:node(Cmd, "command", Line, _, _),
-  bash:parent(Name, Cmd, "name", _),
-  bash:parent(Word, Name, _, _),
-  bash:text(Word, "cd"),
+  bash_command(Cmd, Name, Line),
+  changes_dir(Name),
   !checked_cd(Cmd),
   !bash_errexit(File).
+% Not where the project told ShellCheck to leave SC2164 alone.
+found(File, Line) :-
+  candidate(File, Line),
+  !bash_off("SC2164", File, Line).
 found(File, Line)

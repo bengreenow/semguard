@@ -4,5 +4,7 @@ warn = [
     "bash/comment-ai-vocabulary",
     "bash/comment-em-dash",
     "bash/missing-errexit",
+    "bash/no-eval",
+    "bash/no-sudo-in-script",
     "bash/unquoted-single-bracket-test",
 ]

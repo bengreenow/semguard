@@ -1,20 +1,28 @@
-% `cd` without `|| exit` / `|| return` keeps running in the wrong directory if it fails.
+% `cd`, `pushd` or `popd` without `|| exit` / `|| return` keeps running in the wrong directory if it fails.
 %
-% A script that stops at the first failure (`setopt errexit`, `set -e`) is left alone, as
-% are a `cd` in an `if` and `cd dir >/dev/null && pwd` (RFD0025).
-checked_cd(Cmd) :-
-  zsh:parent(Cmd, List, _, _),
-  zsh:node(List, "list", _, _, _).
-checked_cd(Cmd) :- zsh:parent(Cmd, P, "condition", _), zsh:node(P, "if_statement", _, _, _).
+% A script that stops at the first failure (`setopt errexit`, `set -e`) is left alone, as are
+% a `cd` in an `if`, `cd dir >/dev/null && pwd`, `cd ..` and `cd ../..`, which go back up the
+% way a `cd` came, and `pushd -n`, which changes no directory. A `cd` in a subshell whose
+% status is checked, `(cd dir; make) && next`, is still reported: if the `cd` fails, `make`
+% runs in the wrong directory (RFD0025).
+changes_dir("cd"). changes_dir("pushd"). changes_dir("popd").
+% `cd dir && make`, `cd dir || exit`: the operator after it reads its status.
+checked_cd(Cmd) :- zsh:parent(Cmd, P, _, I), zsh:node(P, "list", _, _, N), (I + 1) < N.
+% `mkdir dir && cd dir || exit`: the list it ends is checked.
+checked_cd(Cmd) :- zsh:parent(Cmd, P, _, _), zsh:node(P, "list", _, _, _), checked_cd(P).
+checked_cd(Cmd) :- zsh:parent(Cmd, _, "condition", _).
 checked_cd(Cmd) :- zsh:parent(Cmd, P, _, _), zsh:node(P, "negated_command", _, _, _).
 checked_cd(Cmd) :- zsh:parent(Cmd, R, "body", _), zsh:node(R, "redirected_statement", _, _, _), checked_cd(R).
+% `cd ..`, `cd ../..`, `cd "../.."`.
+up(A) :- zsh:node(A, "word", _, _, _), zsh:text(A, T), matchesRegex(T, "^\.\.(/\.\.)*/?$").
+up(A) :- zsh:node(A, "string", _, _, 1), zsh:parent(C, A, _, _), zsh:text(C, T), matchesRegex(T, "^\.\.(/\.\.)*/?$").
+checked_cd(Cmd) :- zsh:node(Cmd, "command", _, _, 2), zsh:parent(A, Cmd, "argument", _), up(A).
+checked_cd(Cmd) :- zsh_flag(Cmd, "-n").
 
-unchecked_cd(File, Line, "cd") :-
+unchecked_cd(File, Line, Name) :-
   zsh:file(File),
-  zsh:node(Cmd, "command", Line, _, _),
-  zsh:parent(Name, Cmd, "name", _),
-  zsh:parent(W, Name, _, _),
-  zsh:text(W, "cd"),
+  zsh_command(Cmd, Name, Line),
+  changes_dir(Name),
   !checked_cd(Cmd),
   !zsh_errexit(File).
 
