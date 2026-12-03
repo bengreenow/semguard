@@ -268,9 +268,9 @@ export function waveSpeedBars(rows: WaveBenchRow[]): string {
       </div>`;
     })
     .join('\n');
-  return `<div class="speed-card" aria-label="Warm check latency across 13 more languages">
+  return `<div class="speed-card" aria-label="Warm check latency across ${rows.length} more languages">
     <div class="speed-card-head">
-      <strong>13 more languages · warm turn latency</strong>
+      <strong>${rows.length} more languages · warm turn latency</strong>
       <span>Incumbent linter = 100%</span>
     </div>
     ${items}
