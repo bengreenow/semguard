@@ -1,13 +1,34 @@
 % A target that names no file, `clean`, `test`, `build`, is listed in `.PHONY`.
 %
-% Otherwise make treats it as a file, and once a file or directory of that name exists
-% (a `build/` or `docs/` directory, a `test` script), `make build` says it's up to date
-% and runs nothing. A rule that depends on `FORCE` (a target with no recipe, GNU make's own
-% idiom for the same) is left alone. checkmake's phonydeclared (RFD0025).
-forced(Rule) :-
+% Otherwise make treats it as a file. Once a file or directory of that name exists (a
+% `build/` or `docs/` directory, a `test` script), `make build` says it's up to date and runs
+% nothing. And for a target with no recipe, make looks for an implicit rule: next to a
+% `build.sh`, `make build` writes a file named `build` (`cat build.sh >build`).
+% checkmake's phonydeclared and minphony (RFD0025).
+%
+% It's reported once, at the target's first rule. A target that depends on `FORCE` (a target
+% with no recipe, GNU make's own idiom for the same) is left alone. So is a makefile whose
+% `.PHONY` may be in another file, which a rule that reads one file can't see: one that
+% includes another (PostgreSQL's `src/Makefile.global` lists the standard targets for the 298
+% Makefiles that include it), and a `.mk` file, which make reads only when another makefile
+% includes it. An environment file (`-include .env`) only sets variables, so including one
+% doesn't count.
+forced(Name) :-
+  make_target(Rule, Name, _),
   make:parent(P, Rule, "normal", _),
   make:parent(W, P, _, _),
   make:text(W, "FORCE").
+environment(I) :-
+  make:parent(C, I, _, _),
+  make:parent(W, C, _, _),
+  make:text(W, Name),
+  matchesRegex(Name, "(^|/)[.]env([.][A-Za-z0-9_-]+)?$").
+elsewhere(File) :-
+  make:file(File),
+  make:node(I, "include_directive", _, _, _),
+  !environment(I).
+elsewhere(File) :- make:file(File), !matchesRegex(File, "(^|/)(GNUmakefile|[Mm]akefile)$").
+first(Name, min(Line)) :- make_target(_, Name, Line).
 conventional("all"). conventional("build"). conventional("clean"). conventional("test").
 conventional("tests"). conventional("check"). conventional("install"). conventional("uninstall").
 conventional("lint"). conventional("fmt"). conventional("format"). conventional("run").
@@ -17,8 +38,9 @@ conventional("coverage"). conventional("help"). conventional("serve"). conventio
 conventional("stop"). conventional("watch"). conventional("setup"). conventional("ci").
 found(File, Line) :-
   make:file(File),
-  make_target(Rule, Name, Line),
+  first(Name, Line),
   conventional(Name),
   !make_phony(Name),
-  !forced(Rule).
+  !forced(Name),
+  !elsewhere(File).
 found(File, Line)

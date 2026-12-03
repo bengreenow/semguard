@@ -14,6 +14,7 @@ make/comment-vague-todo legacy.mk:4
 make/missing-phony tools/Makefile:16
 make/missing-phony tools/Makefile:24
 make/missing-phony tools/Makefile:7
+make/missing-phony web/Makefile:3
 make/no-curl-pipe-sh Makefile:8
 make/no-curl-pipe-sh tools/Makefile:25
 make/no-eval-call Makefile:2

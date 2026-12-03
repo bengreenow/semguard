@@ -28,3 +28,5 @@ dist: FORCE
 	tar czf app.tgz app
 
 FORCE:
+
+install: build
