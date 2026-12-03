@@ -1,0 +1,24 @@
+% Document every `@trusted` function or block with a comment immediately above or on the same line.
+%
+% `@trusted` asserts memory safety to `@safe` callers and requires an explicit safety rationale.
+%
+% Source: D Memory Safety guidelines
+
+d_trusted(File, Line) :-
+  d:file(File),
+  d:node(N, _, Line, _, _),
+  d:text(N, "trusted"),
+  d:parent(N, Attr, _, _),
+  d:node(Attr, "at_attribute", _, _, _).
+
+d_comment_near(File, Line) :-
+  d_trusted(File, Line),
+  d:comment(_, _, _, File, CLine),
+  CLine <= Line,
+  CLine >= (Line - 2).
+
+found(File, Line) :-
+  d_trusted(File, Line),
+  !d_comment_near(File, Line).
+
+found(File, Line)

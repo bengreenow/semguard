@@ -16,6 +16,8 @@ d/no-asm order.d:7
 d/no-delete order.d:6
 d/no-empty-catch order.d:12
 d/no-goto order.d:10
+d/no-gshared defects.d:3
+d/no-trusted-without-comment defects.d:5
 d/universal-constant-condition branches.d:7
 d/universal-constant-condition branches.d:9
 d/universal-hardcoded-secret universal.d:2

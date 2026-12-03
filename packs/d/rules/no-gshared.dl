@@ -1,0 +1,12 @@
+% Avoid `__gshared`; use thread-local storage or `shared` with synchronization.
+%
+% `__gshared` bypasses D's thread-safety type system and allows unsynchronized data races.
+%
+% Source: D-Scanner / D Memory Safety guidelines
+
+found(File, Line) :-
+  d:file(File),
+  d:node(N, _, Line, _, _),
+  d:text(N, "__gshared").
+
+found(File, Line)

@@ -21,6 +21,8 @@ warn = [
     "no-delete",
     "no-empty-catch",
     "no-goto",
+    "no-gshared",
+    "no-trusted-without-comment",
     "universal-identical-branches",
 ]
 off = [
