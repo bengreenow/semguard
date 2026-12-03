@@ -16,7 +16,6 @@ haskell/lazy-io-readfile src/Defects.hs:7
 haskell/no-debug-trace src/Order.hs:10
 haskell/no-foldl src/Defects.hs:10
 haskell/no-orphan-instances src/Defects.hs:15
-haskell/no-orphan-instances src/Defects.hs:20
 haskell/no-partial-functions src/Defects.hs:4
 haskell/no-partial-functions src/Defects.hs:4
 haskell/no-partial-head-tail src/Order.hs:9

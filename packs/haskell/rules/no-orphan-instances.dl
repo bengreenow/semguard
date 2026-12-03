@@ -31,6 +31,7 @@ found(File, Line) :-
   haskell:file(File),
   !haskell_test_file(File),
   haskell:node(Inst, "instance", Line, _, _),
+  haskell:parent(_, Inst, "name", _),
   !hs_inst_mentions_local(Inst).
 
 found(File, Line)
