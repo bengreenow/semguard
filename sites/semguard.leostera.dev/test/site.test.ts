@@ -121,7 +121,7 @@ test('the /startup route renders the startup landing page with 48 measured langu
   const res = handle(new Request('https://x/startup'))!;
   expect(res.status).toBe(200);
   const html = await res.text();
-  expect(html).toContain('Whole-program guardrails for every agent turn.');
+  expect(html).toContain('Own your codebase architecture.');
   expect(html).toContain('Show all 48 languages');
   expect(html).toContain('env-chokepoint.dl');
   expect(html).toContain('href="/try"');
