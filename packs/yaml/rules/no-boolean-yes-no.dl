@@ -1,4 +1,7 @@
 % YAML 1.1 `yes`/`no`/`on`/`off` scalars parse differently across YAML 1.1 and 1.2; use `true`/`false` or quote them.
+%
+% A GitHub workflow's `on:` key is left alone: GitHub reads it as the key `on`, and every
+% workflow has one.
 yes_no(File, Line, Text) :-
   yaml:file(File),
   yaml:node(S, Kind, Line, _, _),
@@ -6,6 +9,13 @@ yes_no(File, Line, Text) :-
   yaml:parent(S, Plain, _, _),
   yaml:node(Plain, "plain_scalar", _, _, _),
   yaml:text(S, Text),
-  matchesRegex(Text, "^(yes|no|on|off|YES|NO|ON|OFF|Yes|No|On|Off)$").
+  matchesRegex(Text, "^(yes|no|on|off|YES|NO|ON|OFF|Yes|No|On|Off)$"),
+  !workflow_key(File, Plain).
+
+workflow_key(File, Plain) :-
+  yaml:file(File),
+  matchesRegex(File, "(^|/)[.]github/workflows/"),
+  yaml:parent(Plain, Flow, _, _),
+  yaml:parent(Flow, _, "key", _).
 
 yes_no(File, Line, Text)

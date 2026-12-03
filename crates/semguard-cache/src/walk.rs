@@ -16,8 +16,26 @@ pub struct Wanted<'a> {
     /// Paths from the root that aren't looked at (the project's `exclude`s).
     pub excluded: &'a (dyn Fn(&str) -> bool + Sync),
     /// Names of directories never looked in, as `node_modules` or `.build`. Hidden entries
-    /// never are.
+    /// never are, except [`READ_HIDDEN`]'s.
     pub skipped: &'a (dyn Fn(&str) -> bool + Sync),
+}
+
+/// The hidden names a walk reads: where CI services keep their pipelines, which are a
+/// project's code as much as its sources are. Every other name that starts with `.` is a
+/// tool's state, an editor's, or a secret (`.git`, `.venv`, `.env`), and isn't read.
+pub const READ_HIDDEN: &[&str] = &[
+    ".github",
+    ".gitlab-ci.yml",
+    ".gitlab",
+    ".circleci",
+    ".buildkite",
+    ".forgejo",
+    ".gitea",
+];
+
+/// Whether a walk skips `name` for being hidden.
+fn hidden(name: &str) -> bool {
+    name.starts_with('.') && !READ_HIDDEN.contains(&name)
 }
 
 /// A file a walk found.
@@ -63,7 +81,7 @@ impl Walk<'_> {
                 continue;
             };
             let is_dir = *kind == Kind::Dir;
-            if name.starts_with('.') || (is_dir && (self.wanted.skipped)(name)) {
+            if hidden(name) || (is_dir && (self.wanted.skipped)(name)) {
                 continue;
             }
             if ignored(&ignores, path, is_dir) {
@@ -158,7 +176,14 @@ mod tests {
     fn a_walk_finds_what_no_gitignore_excludes_or_skips() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        for dir in ["src/gen", "src/keep", "vendor", ".hidden", "deep/a/b/c"] {
+        for dir in [
+            "src/gen",
+            "src/keep",
+            "vendor",
+            ".hidden",
+            "deep/a/b/c",
+            ".github/workflows",
+        ] {
             fs::create_dir_all(root.join(dir)).unwrap();
         }
         for file in [
@@ -172,6 +197,8 @@ mod tests {
             "deep/a/b/c/leaf.rs",
             "deep/a/b/skip.rs",
             ".env",
+            ".github/workflows/ci.yml",
+            ".gitlab-ci.yml",
         ] {
             fs::write(root.join(file), "").unwrap();
         }
@@ -185,6 +212,8 @@ mod tests {
         assert_eq!(
             files(root, &wanted),
             [
+                ".github/workflows/ci.yml",
+                ".gitlab-ci.yml",
                 "deep/a/b/c/leaf.rs",
                 "main.rs",
                 "src/keep/kept.rs",

@@ -11,6 +11,7 @@ yaml/comment-restates-code comments.yaml:25
 yaml/comment-tracker-reference comments.yaml:9
 yaml/comment-vague-todo comments.yaml:5
 yaml/comment-vague-todo deploy.yaml:2
+yaml/no-boolean-yes-no .github/workflows/ci.yml:7
 yaml/no-boolean-yes-no deploy.yaml:12
 yaml/no-deep-nesting deploy.yaml:20
 yaml/no-deep-nesting deploy.yaml:21
