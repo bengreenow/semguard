@@ -1,3 +1,3 @@
 [rules]
 packs = ["nix"]
-warn = ["nix/comment-ai-vocabulary", "nix/comment-em-dash"]
+warn = ["nix/comment-ai-vocabulary", "nix/comment-em-dash", "nix/useless-parens-and-eta"]

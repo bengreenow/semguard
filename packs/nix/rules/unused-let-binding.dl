@@ -1,0 +1,33 @@
+% Remove unused `let` bindings (or prefix intentionally ignored ones with `_`).
+%
+% Dead `let` bindings obscure which values actually flow into the derivation.
+%
+% Source: deadnix
+
+nix_sub(X, Anc) :- nix:parent(X, Anc, _, _).
+nix_sub(X, Anc) :- nix:parent(X, M, _, _), nix_sub(M, Anc).
+
+nix_let_bind(Let, Name, Line, Id) :-
+  nix:node(Let, "let_expression", _, _, _),
+  nix:parent(BSet, Let, _, _),
+  nix:node(BSet, "binding_set", _, _, _),
+  nix:parent(Bind, BSet, _, _),
+  nix:node(Bind, "binding", Line, _, _),
+  nix:parent(AttrPath, Bind, "attrpath", _),
+  nix:parent(Id, AttrPath, _, 0),
+  nix:text(Id, Name),
+  !matchesRegex(Name, "^_").
+
+nix_let_used(Let, Name, BindId) :-
+  nix_let_bind(Let, Name, _, BindId),
+  nix_sub(Ref, Let),
+  nix:node(Ref, "identifier", _, _, _),
+  nix:text(Ref, Name),
+  Ref != BindId.
+
+found(File, Line, Name) :-
+  nix:file(File),
+  nix_let_bind(Let, Name, Line, BindId),
+  !nix_let_used(Let, Name, BindId).
+
+found(File, Line, Name)

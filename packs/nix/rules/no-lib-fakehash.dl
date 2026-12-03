@@ -1,0 +1,19 @@
+% Replace placeholder `lib.fakeHash` / `lib.fakeSha256` / all-`A` hashes with the real SRI hash.
+%
+% Leaving a fake hash in place breaks Nix builds.
+%
+% Source: Nixpkgs review checklist
+
+found(File, Line, Text) :-
+  nix:file(File),
+  nix:node(N, _, Line, _, _),
+  nix:text(N, Text),
+  matchesRegex(Text, "^(fakeHash|fakeSha256|fakeSha512)$").
+
+found(File, Line, "placeholder-hash") :-
+  nix:file(File),
+  nix:node(N, _, Line, _, _),
+  nix:text(N, Text),
+  matchesRegex(Text, "sha256-A{20,}").
+
+found(File, Line, Text)

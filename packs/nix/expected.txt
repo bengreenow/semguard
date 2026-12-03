@@ -14,12 +14,17 @@ nix/comment-vague-todo comments.nix:6
 nix/comment-vague-todo default.nix:2
 nix/deep-nesting default.nix:17
 nix/deep-nesting default.nix:17
+nix/empty-let defects.nix:12
 nix/no-abort-throw default.nix:18
 nix/no-builtins-trace default.nix:12
 nix/no-channel-path default.nix:11
+nix/no-fetchurl-without-hash defects.nix:4
+nix/no-lib-fakehash defects.nix:11
 nix/no-rec-attrset default.nix:13
 nix/no-with default.nix:20
 nix/universal-duplicate-condition universal.nix:8
 nix/universal-hardcoded-secret universal.nix:4
 nix/universal-identical-operands universal.nix:6
 nix/universal-invisible-unicode universal.nix:1
+nix/unused-let-binding defects.nix:3
+nix/useless-parens-and-eta defects.nix:13

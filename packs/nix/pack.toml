@@ -1,10 +1,11 @@
-summary = "Nix: `with` scope pollution, `rec { ... }`, `<nixpkgs>` channel paths, `builtins.trace`, `abort`/`throw`, deep nesting, and comment hygiene."
+summary = "Nix: unpinned fetchers, `lib.fakeHash` placeholders, empty `let`, unused `let` bindings, `with` scope pollution, `rec { ... }`, `<nixpkgs>` channel paths, `builtins.trace`, `abort`/`throw`, and comment hygiene."
 languages = [
     "nix",
 ]
 sources = [
     "https://nix.dev/guides/best-practices",
     "https://github.com/oppiliappan/statix",
+    "https://github.com/astro/deadnix",
 ]
 warn = [
     "comment-banner",
@@ -17,13 +18,16 @@ warn = [
     "comment-tracker-reference",
     "comment-vague-todo",
     "deep-nesting",
+    "empty-let",
     "no-abort-throw",
     "no-builtins-trace",
     "no-channel-path",
     "no-rec-attrset",
     "no-with",
+    "unused-let-binding",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "useless-parens-and-eta",
 ]

@@ -1,0 +1,16 @@
+% Remove empty `let in` expressions.
+%
+% A `let ... in` block with no bindings is dead syntax.
+%
+% Source: statix empty_let_in
+
+nix_let_has_binding(Let) :-
+  nix:parent(B, Let, _, _),
+  nix:node(B, "binding_set", _, _, _).
+
+found(File, Line) :-
+  nix:file(File),
+  nix:node(Let, "let_expression", Line, _, _),
+  !nix_let_has_binding(Let).
+
+found(File, Line)

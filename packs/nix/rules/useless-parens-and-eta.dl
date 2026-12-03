@@ -1,0 +1,19 @@
+% Eta-reduce `x: f x` to `f`.
+%
+% Wrapping a function in a redundant `x: f x` lambda adds noise without changing behavior.
+%
+% Source: statix eta_reduction
+
+found(File, Line, Param) :-
+  nix:file(File),
+  nix:node(Fn, "function_expression", Line, _, _),
+  nix:parent(Univ, Fn, "universal", _),
+  nix:text(Univ, Param),
+  nix:parent(Body, Fn, "body", _),
+  nix:node(Body, "apply_expression", _, _, _),
+  nix:parent(Arg, Body, "argument", _),
+  nix:node(Arg, "variable_expression", _, _, _),
+  nix:parent(ArgId, Arg, _, _),
+  nix:text(ArgId, Param).
+
+found(File, Line, Param)

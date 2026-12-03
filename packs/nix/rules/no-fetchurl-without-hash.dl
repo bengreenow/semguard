@@ -1,0 +1,33 @@
+% Pin `fetchurl`, `fetchTarball`, `fetchGit`, and `builtins.fetch*` calls with a `hash`, `sha256`, or `rev`.
+%
+% Unpinned fetchers make Nix evaluations impure and unreproducible.
+%
+% Source: Nix purity best practices
+
+nix_sub(X, Anc) :- nix:parent(X, Anc, _, _).
+nix_sub(X, Anc) :- nix:parent(X, M, _, _), nix_sub(M, Anc).
+
+nix_has_pin(Arg) :-
+  nix_sub(Id, Arg),
+  nix:text(Id, Key),
+  matchesRegex(Key, "^(hash|sha256|narHash|rev)$").
+
+found(File, Line, Fn) :-
+  nix:file(File),
+  nix:node(App, "apply_expression", Line, _, _),
+  nix:parent(FnNode, App, "function", _),
+  nix_sub(FnId, FnNode),
+  nix:text(FnId, Fn),
+  matchesRegex(Fn, "^(fetchurl|fetchTarball|fetchGit|fetchTree|fetchClosure)$"),
+  nix:parent(Arg, App, "argument", _),
+  !nix_has_pin(Arg).
+found(File, Line, Fn) :-
+  nix:file(File),
+  nix:node(App, "apply_expression", Line, _, _),
+  nix:parent(FnNode, App, "function", _),
+  nix:text(FnNode, Fn),
+  matchesRegex(Fn, "^(fetchurl|fetchTarball|fetchGit|fetchTree|fetchClosure)$"),
+  nix:parent(Arg, App, "argument", _),
+  !nix_has_pin(Arg).
+
+found(File, Line, Fn)
