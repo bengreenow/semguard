@@ -1,0 +1,18 @@
+% Avoid invoking shell commands via `shell_exec`, `system`, `exec`, `passthru`, `popen`, `proc_open`, or backticks.
+%
+% Passing untrusted data to shell helpers leads to command injection.
+%
+% Source: Psalm TaintedShell; OWASP PHP Command Injection
+
+shell_call(File, Line, Callee) :-
+  php:file(File),
+  !php_test_file(File),
+  php:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(shell_exec|system|passthru|exec|popen|proc_open)$").
+
+shell_call(File, Line, "backtick") :-
+  php:file(File),
+  !php_test_file(File),
+  php:node(_, "shell_command_expression", Line, _, _).
+
+shell_call(File, Line, Callee)

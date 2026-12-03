@@ -1,4 +1,4 @@
-summary = "PHP: error suppression (`@`), `eval`, empty catches, `global`, `goto`, leftover debug dumps (`var_dump`, `dd`), `exit`/`die` in libraries, deep nesting, oversized functions, and comment hygiene."
+summary = "PHP: strict typing, strict array/equality checks, SQL/shell/unserialize safety, error suppression (`@`), `eval`, `extract`, empty catches, debug dumps, and comment hygiene."
 languages = [
     "php",
 ]
@@ -20,6 +20,10 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "in-array-not-strict",
+    "loose-equality",
+    "missing-strict-types",
+    "no-container-get",
     "no-debug-output",
     "no-empty-catch",
     "no-error-suppression",

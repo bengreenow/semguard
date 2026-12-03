@@ -1,0 +1,19 @@
+% Inject services via constructor parameters instead of calling `$container->get(...)` in controllers.
+%
+% Service-locator calls hide dependencies and complicate testing.
+%
+% Source: Symfony best practices; awesome-copilot php-symfony
+
+container_get(File, Line) :-
+  php:file(File),
+  !php_test_file(File),
+  matchesRegex(File, "(?i)controller"),
+  php:node(Call, "member_call_expression", Line, _, _),
+  php:parent(Obj, Call, "object", _),
+  php:parent(ObjName, Obj, _, _),
+  php:text(ObjName, Receiver),
+  matchesRegex(Receiver, "^(container|this)$"),
+  php:parent(Fn, Call, "name", _),
+  php:text(Fn, "get").
+
+container_get(File, Line)

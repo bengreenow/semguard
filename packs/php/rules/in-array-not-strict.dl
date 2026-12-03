@@ -1,0 +1,13 @@
+% Pass `true` as the third argument to `in_array`, `array_search`, and `array_keys`.
+%
+% Without strict mode, PHP uses loose `==` comparison so `in_array("abc", [0])` can match.
+%
+% Source: PHPStan strict-rules (in_array strict)
+
+loose_in_array(File, Line, Callee) :-
+  php:file(File),
+  !php_test_file(File),
+  php:call(_, Callee, 2, File, Line),
+  matchesRegex(Callee, "^(in_array|array_search|array_keys)$").
+
+loose_in_array(File, Line, Callee)

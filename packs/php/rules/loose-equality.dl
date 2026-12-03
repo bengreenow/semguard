@@ -1,0 +1,24 @@
+% Use strict comparison (`===` / `!==`) instead of loose `==` / `!=` with literals.
+%
+% PHP's loose equality silently coerces strings, `0`, `null`, and booleans.
+%
+% Source: PHPStan strict-rules
+
+php_juggling_lit(Node) :-
+  php:node(Node, Kind, _, _, _),
+  matchesRegex(Kind, "^(string|encapsed_string|null|boolean)$").
+php_juggling_lit(Node) :-
+  php:node(Node, "integer", _, _, _),
+  php:text(Node, "0").
+
+loose_eq(File, Line) :-
+  php:file(File),
+  !php_test_file(File),
+  php:node(Bin, "binary_expression", Line, _, _),
+  php:parent(Op, Bin, "operator", _),
+  php:text(Op, OpText),
+  matchesRegex(OpText, "^(==|!=)$"),
+  php:parent(Side, Bin, _, _),
+  php_juggling_lit(Side).
+
+loose_eq(File, Line)

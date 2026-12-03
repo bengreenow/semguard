@@ -1,0 +1,45 @@
+% Use prepared statements instead of concatenating or interpolating variables into SQL strings.
+%
+% Building SQL with `.` concatenation or `"$var"` interpolation risks SQL injection.
+%
+% Source: Psalm TaintedSql
+
+php_subnode(X, Anc) :- php:parent(X, Anc, _, _).
+php_subnode(X, Anc) :- php:parent(X, M, _, _), php_subnode(M, Anc).
+
+php_dynamic_sql_expr(Expr) :-
+  php:node(Expr, "binary_expression", _, _, _),
+  php:parent(Op, Expr, "operator", _),
+  php:text(Op, ".").
+php_dynamic_sql_expr(Expr) :-
+  php:node(Expr, "encapsed_string", _, _, _),
+  php_subnode(Var, Expr),
+  php:node(Var, "variable_name", _, _, _).
+
+php_arg_expr(Args, Expr) :-
+  php:parent(Arg, Args, _, _),
+  php:node(Arg, "argument", _, _, _),
+  php:parent(Expr, Arg, _, _).
+
+bad_sql(File, Line, Fn) :-
+  php:file(File),
+  !php_test_file(File),
+  php:node(Call, "member_call_expression", Line, _, _),
+  php:parent(Name, Call, "name", _),
+  php:text(Name, Fn),
+  matchesRegex(Fn, "^(query|exec)$"),
+  php:parent(Args, Call, "arguments", _),
+  php_arg_expr(Args, Expr),
+  php_dynamic_sql_expr(Expr).
+
+bad_sql(File, Line, "mysqli_query") :-
+  php:file(File),
+  !php_test_file(File),
+  php:node(Call, "function_call_expression", Line, _, _),
+  php:parent(Fn, Call, "function", _),
+  php:text(Fn, "mysqli_query"),
+  php:parent(Args, Call, "arguments", _),
+  php_arg_expr(Args, Expr),
+  php_dynamic_sql_expr(Expr).
+
+bad_sql(File, Line, Fn)

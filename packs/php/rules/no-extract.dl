@@ -1,0 +1,13 @@
+% Don't call `extract()`; read array keys explicitly instead.
+%
+% `extract()` imports arbitrary array keys into the local symbol table and can
+% silently overwrite security-sensitive variables.
+%
+% Source: PHP manual extract() warning
+
+bad_extract(File, Line) :-
+  php:file(File),
+  !php_test_file(File),
+  php:call(_, "extract", _, File, Line).
+
+bad_extract(File, Line)

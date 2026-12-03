@@ -1,0 +1,32 @@
+% Add `declare(strict_types=1);` to PHP files defining classes or functions.
+%
+% Without `strict_types=1`, PHP silently coerces scalar arguments across types.
+%
+% Source: PHP-CS-Fixer declare_strict_types; PHP 8 strict typing best practices
+
+php_has_strict_types(File) :-
+  php:file(File),
+  php:node(Decl, "declare_statement", _, _, _),
+  php:parent(Dir, Decl, _, _),
+  php:parent(Name, Dir, _, _),
+  php:text(Name, "strict_types").
+php_has_strict_types(File) :-
+  php:file(File),
+  php:node(Decl, "declare_directive", _, _, _),
+  php:parent(Name, Decl, _, _),
+  php:text(Name, "strict_types").
+
+php_has_decl(File, Line) :-
+  php:file(File),
+  php:node(_, Kind, Line, _, _),
+  matchesRegex(Kind, "^(class_declaration|function_definition)$").
+
+php_first_decl(File, min(Line)) :-
+  php_has_decl(File, Line).
+
+no_strict(File, Line) :-
+  php_first_decl(File, Line),
+  !php_test_file(File),
+  !php_has_strict_types(File).
+
+no_strict(File, Line)

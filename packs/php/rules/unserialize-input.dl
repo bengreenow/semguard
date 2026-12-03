@@ -1,0 +1,24 @@
+% Pass `["allowed_classes" => false]` to `unserialize()` (or prefer JSON).
+%
+% Calling `unserialize()` without restricting classes enables PHP object injection.
+%
+% Source: Psalm TaintedUnserialize; PHP manual unserialize()
+
+php_in_node(X, Anc) :- php:parent(X, Anc, _, _).
+php_in_node(X, Anc) :- php:parent(X, M, _, _), php_in_node(M, Anc).
+
+php_has_allowed_classes(Args) :-
+  php_in_node(Node, Args),
+  php:text(Node, T),
+  matchesRegex(T, "allowed_classes").
+
+unsafe_unserialize(File, Line) :-
+  php:file(File),
+  !php_test_file(File),
+  php:node(Call, "function_call_expression", Line, _, _),
+  php:parent(Fn, Call, "function", _),
+  php:text(Fn, "unserialize"),
+  php:parent(Args, Call, "arguments", _),
+  !php_has_allowed_classes(Args).
+
+unsafe_unserialize(File, Line)
