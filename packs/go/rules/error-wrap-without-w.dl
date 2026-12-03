@@ -1,0 +1,43 @@
+% Use `%w` in `fmt.Errorf` when wrapping an error so `errors.Is` and `errors.As` keep working.
+%
+% Formatting an error with `%v` or `%s` discards the wrapped error chain.
+%
+% Source: https://go.dev/blog/go1.13-errors; errorlint
+
+go_errorf_call(Call, Line, Args) :-
+  go:node(Call, "call_expression", Line, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Pkg, Sel, "operand", _),
+  go:text(Pkg, "fmt"),
+  go:parent(Fn, Sel, "field", _),
+  go:text(Fn, "Errorf"),
+  go:parent(Args, Call, "arguments", _).
+
+go_fmt_arg(Args, Fmt) :-
+  go:parent(Str, Args, _, _),
+  go:node(Str, "interpreted_string_literal", _, _, _),
+  go:text(Str, Fmt).
+go_fmt_arg(Args, Fmt) :-
+  go:parent(Str, Args, _, _),
+  go:node(Str, "interpreted_string_literal", _, _, _),
+  go:parent(Content, Str, _, _),
+  go:text(Content, Fmt).
+
+go_has_err_arg(Args) :-
+  go:parent(Arg, Args, _, _),
+  go:node(Arg, "identifier", _, _, _),
+  go:text(Arg, Name),
+  matchesRegex(Name, "^err$|Err").
+
+bad_wrap(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go_errorf_call(_, Line, Args),
+  go_fmt_arg(Args, Fmt),
+  matchesRegex(Fmt, "%[+.#0-9-]*[vs]"),
+  !matchesRegex(Fmt, "%w"),
+  go_has_err_arg(Args).
+
+bad_wrap(File, Line)

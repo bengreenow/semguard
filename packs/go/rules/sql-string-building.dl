@@ -1,0 +1,41 @@
+% Use query placeholders instead of `fmt.Sprintf` or `+` concatenation in SQL calls.
+%
+% Building SQL strings dynamically risks SQL injection; pass parameters to `Query` / `Exec`.
+%
+% Source: gosec G201, G202
+
+go_sprintf_node(Node) :-
+  go:node(Node, "call_expression", _, _, _),
+  go:parent(Sel, Node, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Pkg, Sel, "operand", _),
+  go:text(Pkg, "fmt"),
+  go:parent(Fn, Sel, "field", _),
+  go:text(Fn, "Sprintf").
+
+go_concat_node(Node) :-
+  go:node(Node, "binary_expression", _, _, _),
+  go:parent(Op, Node, "operator", _),
+  go:text(Op, "+").
+
+go_dynamic_sql_arg(Args) :-
+  go:parent(Arg, Args, _, _),
+  go_sprintf_node(Arg).
+go_dynamic_sql_arg(Args) :-
+  go:parent(Arg, Args, _, _),
+  go_concat_node(Arg).
+
+bad_sql(File, Line, FnName) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Call, "call_expression", Line, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Fn, Sel, "field", _),
+  go:text(Fn, FnName),
+  matchesRegex(FnName, "^(Query|QueryContext|Exec|ExecContext|QueryRow|QueryRowContext)$"),
+  go:parent(Args, Call, "arguments", _),
+  go_dynamic_sql_arg(Args).
+
+bad_sql(File, Line, FnName)

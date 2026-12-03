@@ -1,0 +1,40 @@
+% Don't silently discard errors from fallible stdlib calls with `_`.
+%
+% Dropping an error with `_ = ...` hides failures that should be handled or logged.
+% If discarding is intentional, add an inline comment on the same line explaining why.
+%
+% Source: https://github.com/github/awesome-copilot/blob/main/instructions/go.instructions.md
+
+go_err_call(Call) :-
+  go:node(Call, "call_expression", _, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Field, Sel, "field", _),
+  go:text(Field, Name),
+  matchesRegex(Name, "^(Close|Flush|Sync|Write|WriteFile|Remove|RemoveAll|Mkdir|MkdirAll|Rename|Unmarshal|Marshal|Copy|Fprint|Fprintf|Fprintln)$").
+
+go_blank_lhs(Assign) :-
+  go:parent(Lhs, Assign, "left", _),
+  go:parent(Id, Lhs, _, _),
+  go:node(Id, "identifier", _, _, _),
+  go:text(Id, "_").
+
+go_rhs_call(Assign, Call) :-
+  go:parent(Rhs, Assign, "right", _),
+  go:parent(Call, Rhs, _, _),
+  go_err_call(Call).
+
+go_line_commented(File, Line) :-
+  go:comment(_, _, _, File, Line).
+
+discarded(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Assign, Kind, Line, _, _),
+  matchesRegex(Kind, "^(assignment_statement|short_var_declaration)$"),
+  go_blank_lhs(Assign),
+  go_rhs_call(Assign, _),
+  !go_line_commented(File, Line).
+
+discarded(File, Line)

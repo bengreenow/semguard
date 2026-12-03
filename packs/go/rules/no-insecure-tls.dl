@@ -1,0 +1,31 @@
+% Never disable TLS certificate verification with `InsecureSkipVerify: true`.
+%
+% Disabling certificate checks opens the connection to man-in-the-middle attacks.
+%
+% Source: gosec G402
+
+go_key_text(Elem, Text) :-
+  go:parent(Key, Elem, _, _),
+  go:text(Key, Text).
+go_key_text(Elem, Text) :-
+  go:parent(Wrap, Elem, _, _),
+  go:parent(Key, Wrap, _, _),
+  go:text(Key, Text).
+
+go_val_true(Elem) :-
+  go:parent(Val, Elem, _, _),
+  go:node(Val, "true", _, _, _).
+go_val_true(Elem) :-
+  go:parent(Wrap, Elem, _, _),
+  go:parent(Val, Wrap, _, _),
+  go:node(Val, "true", _, _, _).
+
+insecure_tls(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Elem, "keyed_element", Line, _, _),
+  go_key_text(Elem, "InsecureSkipVerify"),
+  go_val_true(Elem).
+
+insecure_tls(File, Line)

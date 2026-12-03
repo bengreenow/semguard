@@ -1,0 +1,20 @@
+% Avoid side effects and I/O in `init()` functions.
+%
+% Side effects in `init()` create hidden import-order dependencies and make tests
+% harder to isolate. Limit `init()` to pure registrations or move setup to `main`.
+%
+% Source: https://github.com/uber-go/guide (Avoid init())
+
+go_init_allowed(Callee) :-
+  go:call(_, Callee, _, _, _),
+  matchesRegex(Callee, "^(regexp[.]MustCompile.*|flag[.].*|prometheus[.]MustRegister|sql[.]Register|gob[.]Register|http[.]Handle.*|encoding[.].*)$").
+
+init_side_effect(File, Line, Callee) :-
+  go:file(File),
+  !go_generated(File),
+  go:call(S, Callee, _, File, Line),
+  !go_test(S),
+  symbol(S, _, "init"),
+  !go_init_allowed(Callee).
+
+init_side_effect(File, Line, Callee)

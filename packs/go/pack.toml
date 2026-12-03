@@ -1,13 +1,14 @@
-summary = "Go: what Effective Go, Uber's Go style guide and golangci-lint ask that the compiler doesn't check: `panic` and exits in libraries, prints, dropped errors, `context.TODO`, sleeps in tests, bare `//nolint`."
+summary = "Go: Effective Go, Uber's Go style guide, 100 Go Mistakes, and high-signal golangci-lint / gosec / staticcheck / errorlint checks that the compiler doesn't enforce."
 languages = [
     "go",
 ]
 sources = [
     "https://go.dev/doc/effective_go",
-    "https://github.com/uber-go/guide (Don't Panic, Exit in Main)",
+    "https://github.com/uber-go/guide (Don't Panic, Exit in Main, Avoid init(), Avoid Mutable Globals)",
+    "https://100go.co (#35 defer in loop, #76 time.After in loop)",
     "https://pkg.go.dev/context#TODO",
-    "https://golangci-lint.run (nolintlint)",
-    "https://github.com/mgechev/revive (max-control-nesting, function-length)",
+    "https://golangci-lint.run (nolintlint, errorlint, gosec, contextcheck)",
+    "https://github.com/mgechev/revive (max-control-nesting, function-length, var-naming)",
 ]
 warn = [
     "comment-banner",
@@ -20,17 +21,30 @@ warn = [
     "comment-tracker-reference",
     "comment-vague-todo",
     "deep-nesting",
+    "defer-in-loop",
+    "error-string-compare",
+    "error-wrap-without-w",
     "exit-in-main",
     "function-size",
+    "http-without-timeout",
+    "lock-without-unlock",
     "no-blanket-nolint",
+    "no-context-background-in-library",
     "no-context-todo",
+    "no-discarded-error",
     "no-empty-error-check",
+    "no-init-side-effects",
     "no-panic",
     "no-print",
+    "no-shell-exec",
     "no-sleep-in-tests",
+    "no-utility-package",
+    "time-after-in-loop",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
     "no-empty-interface",
+    "no-goroutine-in-loop-without-wait",
+    "no-mutable-globals",
 ]

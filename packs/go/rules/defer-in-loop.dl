@@ -1,0 +1,26 @@
+% Don't use `defer` directly inside a `for` loop.
+%
+% Deferred calls run when the enclosing function returns, not at the end of each
+% iteration, so open files and locks accumulate for the entire loop. Extract the
+% iteration body into a helper function or closure.
+%
+% Source: 100 Go Mistakes #35; staticcheck SA9001; gocritic deferInLoop
+
+go_in_loop_no_closure(X, P) :-
+  go:parent(X, P, _, _),
+  !go:node(P, "func_literal", _, _, _),
+  !go:decl_node(_, P).
+go_in_loop_no_closure(X, A) :-
+  go_in_loop_no_closure(X, M),
+  go:parent(M, A, _, _),
+  !go:node(A, "func_literal", _, _, _),
+  !go:decl_node(_, A).
+
+bad_defer(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  go:node(D, "defer_statement", Line, _, _),
+  go_in_loop_no_closure(D, L),
+  go:node(L, "for_statement", _, _, _).
+
+bad_defer(File, Line)

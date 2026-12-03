@@ -1,0 +1,18 @@
+% A function that acquires a mutex lock should also release it.
+%
+% Calling `.Lock()` or `.RLock()` without a matching `.Unlock()` / `.RUnlock()`
+% in the same function risks deadlocks; pair with `defer mu.Unlock()`.
+%
+% Source: Go concurrency guidelines
+
+go_has_unlock(S) :-
+  go:call(S, Callee, 0, _, _),
+  matchesRegex(Callee, "[.](R?Unlock)$").
+
+missing_unlock(File, Line, Callee) :-
+  go:call(S, Callee, 0, File, Line),
+  matchesRegex(Callee, "[.](R?Lock)$"),
+  !go_test(S),
+  !go_has_unlock(S).
+
+missing_unlock(File, Line, Callee)

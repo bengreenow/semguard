@@ -1,0 +1,43 @@
+% Pass arguments directly to `exec.Command` instead of invoking `sh -c` or `bash -c`.
+%
+% Running commands through a shell invites command injection and quoting bugs.
+%
+% Source: gosec G204
+
+go_shell_str(Node) :-
+  go:node(Node, "interpreted_string_literal", _, _, _),
+  go:text(Node, Text),
+  matchesRegex(Text, "^\"(/bin/|/usr/bin/)?(sh|bash|zsh)\"$").
+go_shell_str(Node) :-
+  go:node(Node, "interpreted_string_literal", _, _, _),
+  go:parent(Content, Node, _, _),
+  go:text(Content, Text),
+  matchesRegex(Text, "^(/bin/|/usr/bin/)?(sh|bash|zsh)$").
+
+go_dash_c(Node) :-
+  go:node(Node, "interpreted_string_literal", _, _, _),
+  go:text(Node, "\"-c\"").
+go_dash_c(Node) :-
+  go:node(Node, "interpreted_string_literal", _, _, _),
+  go:parent(Content, Node, _, _),
+  go:text(Content, "-c").
+
+shell_exec(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Call, "call_expression", Line, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Pkg, Sel, "operand", _),
+  go:text(Pkg, "exec"),
+  go:parent(Fn, Sel, "field", _),
+  go:text(Fn, FnName),
+  matchesRegex(FnName, "^Command(Context)?$"),
+  go:parent(Args, Call, "arguments", _),
+  go:parent(A1, Args, _, _),
+  go_shell_str(A1),
+  go:parent(A2, Args, _, _),
+  go_dash_c(A2).
+
+shell_exec(File, Line)

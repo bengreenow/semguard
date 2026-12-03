@@ -1,0 +1,41 @@
+% Compare errors with `errors.Is` or `errors.As` instead of matching `err.Error()` strings.
+%
+% Comparing error text breaks when messages are wrapped or reworded.
+%
+% Source: https://go.dev/blog/go1.13-errors; errorlint
+
+go_error_call_node(Call) :-
+  go:node(Call, "call_expression", _, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Field, Sel, "field", _),
+  go:text(Field, "Error").
+
+bad_err_cmp(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Bin, "binary_expression", Line, _, _),
+  go:parent(Op, Bin, "operator", _),
+  go:text(Op, OpText),
+  matchesRegex(OpText, "^(==|!=)$"),
+  go:parent(Side, Bin, _, _),
+  go_error_call_node(Side).
+
+bad_err_cmp(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Call, "call_expression", Line, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Pkg, Sel, "operand", _),
+  go:text(Pkg, "strings"),
+  go:parent(Fn, Sel, "field", _),
+  go:text(Fn, FnName),
+  matchesRegex(FnName, "^(Contains|HasPrefix|HasSuffix|EqualFold)$"),
+  go:parent(Args, Call, "arguments", _),
+  go:parent(Arg, Args, _, _),
+  go_error_call_node(Arg).
+
+bad_err_cmp(File, Line)

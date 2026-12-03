@@ -1,0 +1,17 @@
+% Name Go packages for what they provide, not generic buckets like `util` or `common`.
+%
+% Catch-all packages grow without boundaries and attract unrelated dependencies.
+%
+% Source: https://go.dev/doc/effective_go#package-names; awesome-copilot go
+
+util_pkg(File, Line, Name) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(P, "package_clause", Line, _, _),
+  go:parent(Id, P, _, _),
+  go:node(Id, "package_identifier", _, _, _),
+  go:text(Id, Name),
+  matchesRegex(Name, "^(util|utils|common|helpers|helper|misc|base)$").
+
+util_pkg(File, Line, Name)

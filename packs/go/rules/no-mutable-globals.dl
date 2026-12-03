@@ -1,0 +1,36 @@
+% Avoid package-level mutable `var` declarations.
+%
+% Package-level mutable state couples callers implicitly and causes data races.
+% Prefer passing dependencies explicitly; sentinel `Err*` values, compiled
+% regexps, and `_ = ...` interface checks are exempt.
+%
+% Source: https://github.com/uber-go/guide (Avoid Mutable Globals); gochecknoglobals
+
+go_var_exempt(Spec) :-
+  go:parent(Name, Spec, "name", _),
+  go:text(Name, T),
+  matchesRegex(T, "^(_|Err[A-Z].*)$").
+go_var_exempt(Spec) :-
+  go:parent(Val, Spec, "value", _),
+  go:parent(Call, Val, _, _),
+  go:node(Call, "call_expression", _, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Pkg, Sel, "operand", _),
+  go:text(Pkg, P),
+  matchesRegex(P, "^(regexp|errors|fmt)$").
+
+mutable_global(File, Line, Name) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Root, "source_file", _, _, _),
+  go:parent(Decl, Root, _, _),
+  go:node(Decl, "var_declaration", _, _, _),
+  go:parent(Spec, Decl, _, _),
+  go:node(Spec, "var_spec", Line, _, _),
+  go:parent(N, Spec, "name", _),
+  go:text(N, Name),
+  !go_var_exempt(Spec).
+
+mutable_global(File, Line, Name)

@@ -1,0 +1,24 @@
+% Avoid `time.After` inside a `for` loop; reuse a `time.Timer` instead.
+%
+% Calling `time.After` on every loop iteration allocates a fresh timer each time.
+%
+% Source: 100 Go Mistakes #76
+
+go_loop_anc(X, P) :- go:parent(X, P, _, _), !go:decl_node(_, P).
+go_loop_anc(X, A) :- go_loop_anc(X, M), go:parent(M, A, _, _), !go:decl_node(_, A).
+
+time_after_loop(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Call, "call_expression", Line, _, _),
+  go:parent(Sel, Call, "function", _),
+  go:node(Sel, "selector_expression", _, _, _),
+  go:parent(Pkg, Sel, "operand", _),
+  go:text(Pkg, "time"),
+  go:parent(Fn, Sel, "field", _),
+  go:text(Fn, "After"),
+  go_loop_anc(Call, L),
+  go:node(L, "for_statement", _, _, _).
+
+time_after_loop(File, Line)

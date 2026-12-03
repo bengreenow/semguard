@@ -1,0 +1,17 @@
+% Propagate the caller's `context.Context` instead of `context.Background()` in library code.
+%
+% Creating a fresh `context.Background()` inside library code drops cancellation,
+% deadlines, and trace values. Reserve it for `package main`, `init`, and tests.
+%
+% Source: https://pkg.go.dev/context; contextcheck
+
+bg_in_lib(File, Line) :-
+  go:file(File),
+  !go_main_file(File),
+  !go_generated(File),
+  go:call(S, "context.Background", _, File, Line),
+  !go_test(S),
+  symbol(S, _, Name),
+  Name != "init".
+
+bg_in_lib(File, Line)

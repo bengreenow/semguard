@@ -1,0 +1,33 @@
+% Coordinate goroutines spawned inside loops with a `WaitGroup`, `errgroup`, or channel.
+%
+% Launching unbounded goroutines inside a loop without synchronization risks
+% goroutine leaks and uncontrolled concurrency.
+%
+% Source: Go concurrency best practices
+
+go_anc_fn(X, P) :- go:parent(X, P, _, _), !go:decl_node(_, P).
+go_anc_fn(X, A) :- go_anc_fn(X, M), go:parent(M, A, _, _), !go:decl_node(_, A).
+
+go_in_decl(X, D) :- go:parent(X, D, _, _), go:decl_node(_, D).
+go_in_decl(X, D) :- go_anc_fn(X, M), go:parent(M, D, _, _), go:decl_node(_, D).
+
+go_decl_waits(D) :-
+  go_in_decl(Node, D),
+  go:node(Node, Kind, _, _, _),
+  matchesRegex(Kind, "^(select_statement|receive_statement)$").
+go_decl_waits(D) :-
+  go_in_decl(Node, D),
+  go:text(Node, Text),
+  matchesRegex(Text, "^(WaitGroup|Wait|Go|errgroup)$").
+
+unjoined_go(File, Line) :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(G, "go_statement", Line, _, _),
+  go_anc_fn(G, L),
+  go:node(L, "for_statement", _, _, _),
+  go_in_decl(G, D),
+  !go_decl_waits(D).
+
+unjoined_go(File, Line)

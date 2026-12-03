@@ -1,0 +1,52 @@
+% Set an explicit timeout on HTTP clients instead of using the default client.
+%
+% `http.Get`, `http.Post`, `http.Head`, `http.DefaultClient`, and `http.Client{}`
+% without a `Timeout` field have no timeout and can hang indefinitely.
+%
+% Source: gosec G107; net/http best practices
+
+go_has_timeout_field(Lit) :-
+  go:parent(Body, Lit, "body", _),
+  go:parent(Elem, Body, _, _),
+  go:node(Elem, "keyed_element", _, _, _),
+  go:parent(Key, Elem, _, _),
+  go:text(Key, "Timeout").
+go_has_timeout_field(Lit) :-
+  go:parent(Body, Lit, "body", _),
+  go:parent(Elem, Body, _, _),
+  go:node(Elem, "keyed_element", _, _, _),
+  go:parent(KeyWrap, Elem, _, _),
+  go:parent(Key, KeyWrap, _, _),
+  go:text(Key, "Timeout").
+
+no_timeout(File, Line, Callee) :-
+  go:file(File),
+  !go_generated(File),
+  go:call(S, Callee, _, File, Line),
+  !go_test(S),
+  matchesRegex(Callee, "^http[.](Get|Post|PostForm|Head)$").
+
+no_timeout(File, Line, "http.DefaultClient") :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Sel, "selector_expression", Line, _, _),
+  go:parent(Op, Sel, "operand", _),
+  go:text(Op, "http"),
+  go:parent(Field, Sel, "field", _),
+  go:text(Field, "DefaultClient").
+
+no_timeout(File, Line, "http.Client{}") :-
+  go:file(File),
+  !go_generated(File),
+  !go_test_file(File),
+  go:node(Lit, "composite_literal", Line, _, _),
+  go:parent(Ty, Lit, "type", _),
+  go:node(Ty, "qualified_type", _, _, _),
+  go:parent(Pkg, Ty, "package", _),
+  go:text(Pkg, "http"),
+  go:parent(Name, Ty, "name", _),
+  go:text(Name, "Client"),
+  !go_has_timeout_field(Lit).
+
+no_timeout(File, Line, Callee)

@@ -1,3 +1,9 @@
 [rules]
 packs = ["go"]
-warn = ["go/comment-ai-vocabulary", "go/comment-em-dash", "go/no-empty-interface"]
+warn = [
+    "go/comment-ai-vocabulary",
+    "go/comment-em-dash",
+    "go/no-empty-interface",
+    "go/no-goroutine-in-loop-without-wait",
+    "go/no-mutable-globals",
+]
