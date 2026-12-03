@@ -1,0 +1,431 @@
+\documentclass[10.5pt]{article}
+\input{preamble}
+\fancyhead[L]{\footnotesize\textsc{semguard: Whole-Program Datalog Rules at Every Agent Turn}}
+\fancyhead[R]{\footnotesize\textsc{L. Ostera}}
+
+\begin{document}
+\thispagestyle{plain}
+
+\begin{center}
+  {\LARGE\bfseries \sg{}: Whole-Program Datalog Rules\\[0.2em]
+  at Every Agent Turn\par}
+  \vspace{0.7em}
+  {\large Leandro Ostera}\\[0.2em]
+  {\small Cloudflare \quad$\cdot$\quad \texttt{leandro@ostera.io} \quad$\cdot$\quad December 2026 \quad$\cdot$\quad Artifact \texttt{v0.1.0} (+ \texttt{main} at \paperrev)}\\[0.15em]
+  {\small \url{https://semguard.leostera.dev} \quad$\cdot$\quad \url{https://github.com/leostera/semguard}}
+\end{center}
+
+\vspace{0.35em}
+\noindent\rule{\textwidth}{0.6pt}
+\begin{center}\textbf{Abstract}\end{center}
+\vspace{-0.5em}
+\noindent
+Coding agents now write much of the code that reaches review, and the projects they work in tell them how to write it: in \code{AGENTS.md} files, skill files and review comments. Most of those instructions are never checked. The ones that are get checked by each language's linter, one file at a time, and only once the agent has stopped. Rules about the program as a whole (``only \code{config} reads the environment'', ``no layer calls the one above it'', ``nothing a request handler reaches reads the clock'') are checked by nothing an agent runs.
+
+This paper describes \sg{}, a checker built to run after every agent turn. A rule is a few lines of Datalog over facts extracted from the program: a file's full syntax tree, and a project-wide graph of declarations, imports and resolved references. One engine, one fact schema and one rule language cover \numlangs{} languages, and \sg{} ships \numrules{} rules in \numpacks{} packs. Three design decisions make a turn cost only what it changed. Extraction records what the code \emph{is} and never judges it, so every threshold, name list and definition lives in a rule. Facts come in two tiers: a file's syntax is never stored, and is rebuilt only when that file's cached answers are missing; the project graph is small and kept warm, and each file's name resolution is replayed unless a name it may look up has changed. A rule's scope, one file or the whole project, is inferred from the relations it reads, and rules that mix the two are rejected.
+
+Measured on seven pinned open-source projects after a one-line edit, \sg{} reports a planted defect, with the whole project checked, in 15--258\,ms (median 54\,ms\remeasure), against 16\,ms--4.4\,s for the languages' own linters on the same edits. It finds all 54 planted defects; the best incumbent on each project finds 25 of them. It is slower than Ruff on Django (182 vs.\ 148\,ms warm) and slower than every incumbent from a cold start on Python. We specify the server's freshness protocol, its file cache, per-file answer memoization and resolution replay in \spock{}, and each design choice has a bug model that the model checker finds. The small formal core is developed in a companion paper~\cite{ostera2026locality}.
+\vspace{0.3em}
+
+\noindent\rule{\textwidth}{0.6pt}
+\vspace{0.5em}
+
+% ============================================================================
+\section{Introduction: A Check After Every Turn}
+\label{sec:intro}
+
+An agent's turn ends when the model stops calling tools. If a check runs at that moment and hands back what the turn broke, the agent fixes it before it hands control back to a person. \code{pi-semguard}, the plugin for the pi agent, does exactly this. It records the project's violations when a turn starts and, before the turn ends, gives the agent the ones the turn introduced, with each rule's reason. Equivalent plugins exist for Claude Code, Codex and opencode. For that to be worth doing, three things must hold:
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=3pt,topsep=4pt]
+  \item \textbf{The check sees the whole program.} The instructions people give agents are often about structure: which module may call which, what may reach the network, where errors are created. A per-file linter can't state them.
+  \item \textbf{The check costs what the turn changed.} A turn edits a handful of files. If checking costs time proportional to the project, it is skipped. Our target is that checking a turn costs less than the model's first token.
+  \item \textbf{Rules are cheap to write.} Each project has its own rules. A rule should be a few lines in the repository, checked with everything else, not a compiler plugin.
+\end{enumerate}
+
+Figure~\ref{fig:rules} shows two project rules and what \sg{} reports for them.
+
+\begin{figure}[t]
+\begin{lstlisting}[language=Datalog]
+% .semguard/rules/env-chokepoint.dl
+% Only `config` reads environment variables.
+ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
+!within(From, "app::config")
+
+% .semguard/lib/layers.dl
+layer("app::http", 3).
+layer("app::domain", 2).
+in_layer(S, L) :- layer(M, L), within(S, M).
+
+% .semguard/rules/layers.dl
+% Nothing refers to a layer above its own.
+ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
+\end{lstlisting}
+\begin{lstlisting}[language={}]
+$ semguard check
+error[env-chokepoint]: Only `config` reads environment variables.
+  --> src/server.rs:5
+   = From: app::server::start, To: std::env::var
+error[layers]: Nothing refers to a layer above its own.
+  --> src/domain.rs:7
+   = From: app::domain::Order::render, To: app::http::html, A: 2, B: 3
+\end{lstlisting}
+\vspace{-4pt}
+\caption{Two project rules. A rule's leading comment is its message, and the rest is its help text. The final query's answers are violations. \code{ref}, \code{within} and the other core relations mean the same thing in every language.}
+\label{fig:rules}
+\end{figure}
+
+\paragraph{Contributions.}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item A checker that runs Datalog rules over the whole program, with one fact schema and rule language for \numlangs{} languages, built around a cost model for agent turns (Sections~\ref{sec:rules}--\ref{sec:arch}).
+  \item \emph{Facts, not verdicts}: a discipline for extraction that keeps every judgement in rules. Its consequence is that extraction can emit a file's full syntax tree without knowing which rules exist (Section~\ref{sec:facts}).
+  \item Two tiers of facts and scope inference, which make per-file answers memoizable and keep the warm state small. Resolution replay under lookup sets keeps whole-program rules incremental without incremental view maintenance (Sections~\ref{sec:tiers} and~\ref{sec:turn}; the formal core is in the companion paper~\cite{ostera2026locality}).
+  \item \spock{} models of the server's freshness protocol, the file cache, per-file memoization and replay. Every design choice comes with a bug model that fails (Section~\ref{sec:correct}).
+  \item A measurement against the incumbents on pinned projects, with the raw samples committed, and an honest account of where \sg{} is slower (Section~\ref{sec:eval}).
+\end{itemize}
+
+% ============================================================================
+\section{Rules}
+\label{sec:rules}
+
+\subsection{A Rule Is a Datalog Query}
+A rule is a file \code{<name>.dl}. Its leading comment says what must hold and why. It may then define relations of its own, including recursive ones, with stratified negation, aggregates (\code{count}, \code{sum}, \code{min}, \code{max}), arithmetic, comparisons and string and regex tests. It ends with a query, and every answer to the query is a violation. Shared definitions live in \code{.semguard/lib/*.dl}. Rules are evaluated by \df{}~\cite{datafox}, an embeddable Datalog engine in Rust that interprets programs at run time, with no code generation and no build step.
+
+A project turns on packs and sets severities in \code{semguard.toml}. \code{semguard init} enables the packs for the languages it finds, and \code{semguard baseline} accepts the violations a project already has, so that only new ones fail. \code{semguard query} answers a draft rule before it is saved. \code{semguard mcp} exposes all of this to an agent over the Model Context Protocol~\cite{mcp}, as a single \code{execute} tool that runs a JavaScript program against a typed \code{semguard} object. Only what that program returns reaches the model.
+
+\subsection{Facts, Not Verdicts}
+\label{sec:facts}
+Early versions of \sg{} had frontends that emitted relations such as \code{empty\_catch}, \code{wildcard\_arm} and \code{undocumented\_\allowbreak unsafe}. Each was a rule's verdict, hidden in extraction. Changing it meant changing Rust code and bumping a cache version, and the rule's threshold couldn't be read where the rule was. RFD0018 removed verdicts and RFD0023 removed definitions: what nests, which comment belongs to which code, what forwarding looks like. Today a frontend records only what is written and where:
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \code{L:node(Id, Kind, Line, EndLine, Children)}: every node of the parser's tree, with its kind as the parser names it;
+  \item \code{L:parent(Id, Parent, Field)}: the node's parent, and the grammar field it fills;
+  \item \code{L:text(Id, Text)}: the text of single-line nodes and leaf tokens, up to 200 bytes;
+  \item \code{L:comment*}: comments, their words, and where each sits relative to code;
+\end{itemize}
+with \code{L} the language's prefix (\code{rust:}, \code{py:}, \code{go:}, \ldots). Everything else is Datalog in the pack that needs it. Figure~\ref{fig:nesting} shows Rust's nesting depth, which was once a Rust function in the frontend and is now a definition in \code{packs/rust/lib/rust.dl}.
+
+\begin{figure}[t]
+\begin{lstlisting}[language=Datalog]
+% A level is each block, `if` branch, match arm, loop, closure, unsafe/async block.
+% An arm's or closure's own unlabeled block is theirs: no level of its own.
+rust_body_block(B) :- rust:node(B, "ExprBlock", _, _, _), rust:parent(B, P, body, _),
+                      rust_arm_or_closure(P), !rust_labeled(B).
+rust_may_nest(X) :- rust:node(X, K, _, _, _), rust_nest_kind(K).
+rust_may_nest(B) :- rust:node(B, "Block", _, _, _), rust:parent(B, _, then, _).
+rust_may_nest(B) :- rust:node(B, "ExprBlock", _, _, _), !rust_body_block(B).
+rust_around(X, X) :- rust_may_nest(X).
+rust_around(X, A) :- rust_around(X, M), rust:parent(M, A, _, _), !rust_decl_boundary(A).
+rust_in_macro(X) :- rust_around(X, M), rust:node(M, "ExprMacro", _, _, _).
+rust_level(X) :- rust_may_nest(X), !rust_in_macro(X).
+rust_depth(X, count(A)) :- rust_level(X), rust_around(X, A), rust_level(A).
+rust_nesting(F, max(D)) :- rust_depth(X, D), rust_scope(X, F), symbol(F, function, _).
+\end{lstlisting}
+\vspace{-4pt}
+\caption{A definition that used to live in extraction (\code{rust:nesting}) now lives in a pack's library. It was moved only once it matched the old count on every function of every comparison project.}
+\label{fig:nesting}
+\end{figure}
+
+Facts, not verdicts, is what makes full-syntax extraction viable. Because no frontend chooses facts for particular rules, a frontend can emit its whole tree. A new rule then needs no change to extraction, and no cache is invalidated when one is added. Since RFD0024 no rule-specific query is left in extraction: a grammar crate's \code{tags.scm} and \code{imports.scm} queries serve name resolution only.
+
+\subsection{Packs, and the Bar a Rule Must Clear}
+\sg{} ships \numrules{} rules in \numpacks{} packs, compiled into the binary. Each pack has a fixture that breaks every one of its rules, and the expected output is reviewed like code. For rules that overlap a language's incumbent linter (Clippy, ESLint, SwiftLint, Ruff, PMD, golangci-lint), RFD0016 sets a bar: such a rule ships only if \sg{} does its job as well as the incumbent, measured on a real project with the incumbent's configuration. Measured on ripgrep, five Rust rules didn't clear it and were fixed or dropped (RFD0017). Rules no incumbent has, about comments, structure and the graph, are \sg{}'s own. In an earlier study, all 23 of Dillon Mulroy's anti-slop oxlint rules~\cite{antislop} ported to 355 lines of Datalog, against 3,301 lines of TypeScript. They agree on 424 of 427 of anti-slop's RuleTester cases; the other three are about fixes, which \sg{} doesn't make.
+
+% ============================================================================
+\section{One Pipeline}
+\label{sec:arch}
+
+Every language goes through the same four steps (RFD0024, Figure~\ref{fig:arch}). A check walks the repository once, for all active languages.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.5cm and 0.42cm,
+  box/.style={draw=vulcan!80!black, fill=vulcanbg, rounded corners=2.5pt, minimum height=1.05cm, minimum width=2.25cm, align=center, font=\footnotesize\sffamily},
+  hot/.style={draw=vulcan, fill=vulcan!14, thick, rounded corners=2.5pt, minimum height=1.05cm, minimum width=2.25cm, align=center, font=\footnotesize\sffamily\bfseries},
+  store/.style={draw=black!55, fill=white, rounded corners=2.5pt, minimum height=0.8cm, minimum width=2.25cm, align=center, font=\scriptsize\sffamily},
+  arr/.style={-{Stealth[length=5pt]}, thick, draw=vulcan!85!black},
+  dashed arr/.style={-{Stealth[length=4pt]}, draw=black!50, dashed}
+]
+  \node[box] (walk) {\textbf{0. Walk}\\one listing,\\all languages};
+  \node[box, right=of walk] (load) {\textbf{1. Load}\\parse or reparse\\changed files};
+  \node[box, right=of load] (res) {\textbf{2. Resolve}\\replay unless a\\lookup changed};
+  \node[hot, right=of res] (file) {3. File rules\\\normalfont\footnotesize ephemeral full\\AST facts};
+  \node[hot, right=of file] (proj) {4. Project rules\\\normalfont\footnotesize over the graph};
+
+  \node[store, below=0.75cm of load] (fc) {\code{FileCache}\\summaries (big facts)};
+  \node[store, below=0.75cm of res] (graph) {\code{Graph}\\symbols, refs (RAM)};
+  \node[store, below=0.75cm of file] (ans) {per-file answers\\(content, context, rule)};
+  \node[store, below=0.75cm of walk] (trees) {server RAM:\\trees, listings};
+
+  \draw[arr] (walk) -- (load);
+  \draw[arr] (load) -- (res);
+  \draw[arr] (res) -- (file);
+  \draw[arr] (file) -- (proj);
+  \draw[dashed arr] (load) -- (fc);
+  \draw[dashed arr] (res) -- (graph);
+  \draw[dashed arr] (file) -- (ans);
+  \draw[dashed arr] (walk) -- (trees);
+  \draw[dashed arr] (graph.east) -- ++(0.25,0) |- (proj.south);
+\end{tikzpicture}
+\vspace{-2pt}
+\caption{A check. Only summaries and per-file answers are written to disk. A file's syntax is built in step~3 only for files whose answers are missing, then dropped. A server also keeps each file's tree-sitter tree, to reparse the next edit incrementally, and its directory listings.}
+\label{fig:arch}
+\end{figure}
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=3pt,topsep=4pt]
+  \item \textbf{Load.} Each file whose \code{stat} or content digest doesn't match the cache is parsed, or reparsed from its last tree in a server. The result is a \code{FileSummary}: its declarations, signatures, imports and unresolved references. That is all that is cached.
+  \item \textbf{Resolve.} Summaries are resolved into one \code{Graph}: symbols, their parents and where they are defined, and references with both ends named. Language-specific big facts such as \code{cargo:dependency} are added here. A file whose resolution can't have changed is replayed (Section~\ref{sec:turn}).
+  \item \textbf{File rules.} For each file whose answers are missing, its tree and its slice of the resolved graph become small facts, numbered densely into \df{}'s \code{NumberedFacts}. The file's rules run, and their answers are cached under the file's content, its context and the rule's digest. The small facts are then dropped.
+  \item \textbf{Project rules.} The library and project-scoped rules run once, in memory, over the graph and its derived relations (\code{ref}, \code{within}, \code{scc}, \code{fan\_in}, \ldots). A derived relation that no rule reads isn't derived. Results are merged with step~3's answers, sorted, filtered by the baseline and inline suppressions, and returned.
+\end{enumerate}
+
+Table~\ref{tab:crates} lists the workspace. There is one crate per language. The shared machinery is in \code{semguard-lang}: the summary format, layouts, the tree-sitter frontend, the native frontend for languages without a usable grammar, and name resolution with replay. A language crate says only what is particular to its language and ecosystem: Go's packages are directories named by \code{go.mod}, Java's are named by \code{package} lines, and Ruby's \code{require\_relative} names a file.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l r X@{}}
+\toprule
+\textbf{Crate} & \textbf{Rust LOC} & \textbf{Responsibility} \\
+\midrule
+\code{semguard}           & 1,792 & CLI, MCP code mode, report formats (text, JSON, GitHub) \\
+\code{semguard-check}     & 5,462 & Rules, scope inference, packs, the pipeline, per-file and project evaluation \\
+\code{semguard-lang}      & 5,206 & Summaries, tree-sitter and native frontends, resolution and replay \\
+\code{semguard-cache}     & 1,725 & BLAKE3 digests, \code{stat} index with racy window, file and answer caches \\
+\code{semguard-server}    & 1,324 & Daemon per home: warm projects, watcher, reused reports \\
+\code{semguard-graph}     & 1,239 & Symbols, references, derived relations, fact sets \\
+\code{semguard-scip}      &   436 & rust-analyzer's SCIP index~\cite{scip} as method-call targets \\
+\code{semguard-fsevents}  &   223 & macOS FSEvents, loaded once a server watches \\
+\code{semguard-lang-*} (50) & 16,878 & One per language; largest: Rust (6,327, \code{syn}), TypeScript (3,298, \code{oxc}), Python (1,497, Ruff's parser) \\
+\midrule
+\textbf{Total} & \textbf{34,285} & \code{crates/*/src}, counted with \code{tokei} (code lines) \\
+\bottomrule
+\end{tabularx}
+\caption{The workspace at \paperrev{}. Rule packs (\code{packs/}, Datalog) are not counted.}
+\label{tab:crates}
+\end{table}
+
+% ============================================================================
+\section{Two Tiers of Facts}
+\label{sec:tiers}
+
+\subsection{Big Facts and Small Facts}
+Facts are split by how far they reach and how often they change.
+
+\textbf{Big facts} are what name resolution needs and what rules join across files: declarations, signatures, imports and references. They are small. On Django, a check places 67,275 symbols, and its derived relations totalled 544,256 rows before RFD0021 stopped deriving unread ones. They are stable under most edits, and are cached per file as a \code{FileSummary} blob, then resolved into one in-memory \code{Graph}. Earlier versions kept TypeScript's facts in a SQLite database and streamed them into \df{} (RFD0004). The unified pipeline removed that database, its dual-backend store, and its 3\,MB of binary.
+
+\textbf{Small facts} are everything the parser produces inside a file. They are many: a spike on fzf's \code{terminal.go} (8,966 lines) produced 82,924 CST nodes, 54,151 of them named. They mean nothing outside their file, because their ids are dense \code{u32}s numbered per file. They are never written to disk. They are built in step~3 only for a file whose cached answers are missing, evaluated, and dropped. In the spike, emitting every named node as \code{node}/\code{parent}/\code{text} and running all nine Go rules over them took 22--30\,ms after parsing, with the same answers as the hand-written extractors they replaced. That was faster than those extractors' 43\,ms.\remeasure
+
+\subsection{Scope Is Inferred, and Never Mixed}
+Every relation \sg{} provides is either one language's file syntax or the project's. A rule's \emph{reads} are the relations its own rules and the library's reach, transitively. Its scope follows from them (\code{rules.rs::scope}):
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item no file syntax: \code{Scope::Project}, evaluated once per check over the graph;
+  \item one language's syntax, and otherwise only that file's slice of the graph (its symbols, where they are defined, and for Rust its crate and \code{rust:test\_only}): \code{Scope::File(L)}, evaluated per file;
+  \item two languages' syntax, or syntax and a project relation: rejected when loaded, with a message naming both relations.
+\end{itemize}
+
+A file rule's answers are then a function of three things: the file's bytes (through the extractor that read them), the file's slice of the graph, and the rule's text with its library's. The answer cache is keyed by exactly these. For Rust, the context digest hashes every resolved detail the slice exposes: crate ids, package and target kind, module and item symbol ids, and \code{test\_only} bits. An edit that wraps \code{mod f;} in \code{\#[cfg(test)]} in the parent module therefore re-checks \code{f.rs}, even though \code{f.rs}'s bytes didn't change. Rule keys hash the rule's digest with the frontend's extractor key, so a build whose frontend extracts something new re-checks every file. That is why each frontend has a \code{VERSION} to bump.
+
+The rejection is what makes this sound. A rule that read a file's syntax and, say, \code{ref} across the project would have answers that depend on other files. No per-file key could hold them, and a check would serve them stale after an edit elsewhere. Section~\ref{sec:correct} shows this bug in a model, and the companion paper~\cite{ostera2026locality} states the obligation precisely.
+
+% ============================================================================
+\section{A Turn Costs What It Changed}
+\label{sec:turn}
+
+RFDs 0019--0022 measured where an agent's turn spent its time and removed, one by one, the parts of that time that scaled with the project rather than with the edit. Each change landed only if every project found the same violations before and after.
+
+\paragraph{Reading only what changed.} A server keeps in memory what its checks read from the cache, so a turn reads from disk only what the edit changed. A file is trusted by its \code{stat} only if its modification time was already outside a racy window when it was last observed. This is Git's racy-git problem~\cite{racygit}, and the window is checked against the observation time, not the current time (Section~\ref{sec:correct}). A directory whose \code{stat} still vouches for it reuses the last listing, and a check lists each directory once for every frontend. The walk's threads share no lock: listings are kept in 64 shards, and each directory returns its files to its parent.
+
+\paragraph{Resolving only what can change.} Each file's resolved references are kept, and replayed when nothing they depended on changed. RFD0007 introduced this for Rust, and RFD0020 extended it to the shared resolver. At first a file's key included every file's interface, so any new declaration anywhere resolved every file again. That is exactly the turn in which an agent writes new code. RFD0021 keys a file instead by its own content, plus the set of names it may look up, read off its summary: the segments of its declarations, namespaces, import paths and aliases, references and called method names. A check finds the names whose declarations or import bindings changed. It decides this on whole summaries, not hashes, and follows the changes through other modules' imports until nothing more changes. A file is resolved again only if its key changed or it may look up a changed name. Names are routed by 64-bit hashes, so a collision only resolves an extra file. References name their ends by file and position in that file, so a declaration added to one file moves no other file's references.
+
+\paragraph{Parsing, writing and answering only what changed.} A server keeps each edited file's tree-sitter tree, so the next edit reparses incrementally. Replacing a file's facts writes only the rows that differ. The server answers before its cache's disk is written, using one writer thread, and every reader treats an unreadable entry as a miss. It serves a report in the bytes its client prints, so \code{--format json} copies them without parsing. \df{} folds aggregates as it finds solutions instead of materializing them (\code{693e410}). A check doesn't derive relations that no rule reads.
+
+\paragraph{What it bought.} Table~\ref{tab:turns} shows two of these steps, measured by \code{bench/turns.py}. It runs two builds alternately, each with its own copy of each project and its own server, and checks that they report identical violations. On Django, the turn that adds a function went from 291.9\,ms to 172.4\,ms once lookups were tracked, and the turn that changed nothing went from 27.0 to 21.4\,ms once reports were served as bytes. One idea was measured and rejected: mimalloc made edit turns 4--17\% faster but grew the server's resident memory by 10--129\%, with Django's peak 51\% higher.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l r r r r@{}}
+\toprule
+\textbf{Project} & \textbf{Lang} & \textbf{Edit (ms)} & \textbf{Declare (ms)} & \textbf{Reused (ms)} & \textbf{Cold (ms)} \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{RFD0021, lookup sets: \code{6767e46} $\to$ \code{af0c3a4}}} \\
+Django    & Python & 225.1 $\to$ 172.6 & 291.9 $\to$ 172.4 & 27.3 $\to$ 26.7 & 727.8 $\to$ 692.6 \\
+Gson      & Java   &  36.9 $\to$ 33.0  &  50.9 $\to$ 32.7  &  8.6 $\to$ 8.5  & 129.9 $\to$ 131.3 \\
+Polly     & C\#    &  53.0 $\to$ 45.5  &  61.8 $\to$ 45.1  & 12.9 $\to$ 12.7 & 229.0 $\to$ 221.6 \\
+Alamofire & Swift  &  39.4 $\to$ 36.0  &  41.7 $\to$ 36.2  &  8.9 $\to$ 8.8  &  98.2 $\to$ 94.8 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{RFD0022, reparse, row diffs, byte-for-byte reports: \code{0847a38} $\to$ \code{a923f6e}}} \\
+Django    & Python & 155.5 $\to$ 155.0 & 156.8 $\to$ 156.9 & 27.0 $\to$ 21.4 & 692.6 $\to$ 684.8 \\
+zod       & TS     & 135.8 $\to$ 127.5 & 136.2 $\to$ 129.7 & 22.0 $\to$ 13.9 & 152.1 $\to$ 152.4 \\
+ripgrep   & Rust   &  73.1 $\to$ 68.7  &  75.2 $\to$ 71.8  &  9.7 $\to$ 7.2  & 147.1 $\to$ 146.8 \\
+fzf       & Go     &  97.7 $\to$ 96.3  &  98.5 $\to$ 95.6  &  8.2 $\to$ 6.4  & 119.7 $\to$ 119.8 \\
+\bottomrule
+\end{tabular}
+\caption{Wall time of the client process, medians of 9 alternating runs on an Apple M1 Ultra (\code{bench/results/2026-11-30T09-59-37Z-rfd0021-mac-studio.json} and \code{...T15-39-18Z-rfd0022-mac-studio.json}). \emph{Edit} appends a comment, \emph{declare} adds a function, \emph{reused} changes nothing. Both builds found identical violations on every project. These builds predate the unified pipeline. RFD0024 reports this table again for it, but its raw samples are not committed.\remeasure}
+\label{tab:turns}
+\end{table}
+
+% ============================================================================
+\section{The Server, and Why It Is Never Stale}
+\label{sec:correct}
+
+\code{semguard server} is one daemon per \sg{} home. \code{semguard check} finds it, or starts one (RFD0002). For each project it keeps the last report, everything that report was computed from, and an FSEvents watcher. When the watcher sees a change, it debounces and checks in the background, so a check asked for after an agent's edits usually finds its answer ready. A report is reused only if the opened configuration and rules still hold \emph{and} no input file has changed. Only one check runs per project, and clients wait on it. The invariant is linearizability of answers: a client's answer is never older than the disk was when its request began.
+
+That protocol, and every cache under it, is specified in \spock{}~\cite{ostera2026spock}. Two of the specifications are new in this work (Table~\ref{tab:spock}). Each model has a correct configuration that the model checker explores exhaustively, a set of bug configurations, each removing one design decision, that it must refute, and where possible an unbounded inductive proof.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l l r X@{}}
+\toprule
+\textbf{Spec} & \textbf{Model} & \textbf{States} & \textbf{Result} \\
+\midrule
+\code{server\_freshness} & \code{fixed} & 22,483 & ok: never stale, one checker, kept report matches opened config \\
+ & \code{unbounded} & --- & proved 176/176 obligations, any number of clients \\
+ & \code{bug\_skip\_opened\_check} & & refuted: stale report after editing \code{semguard.toml} \\
+ & \code{bug\_skip\_inputs\_check} & & refuted: watcher trusted without checking inputs \\
+\code{cache\_invalidation} & \code{fixed} & 2,080 & ok: no stale summary, no stale answer \\
+ & \code{unbounded} & --- & proved 46/46 obligations \\
+ & \code{bug\_no\_racy\_window} & & refuted: a same-tick write is missed \\
+ & \code{bug\_racy\_against\_now} & & refuted: window checked against now, not observation time \\
+ & \code{bug\_no\_context\_digest} & & refuted: \code{\#[cfg(test)]} toggled in parent \\
+\code{file\_rule\_memo} (new) & \code{fixed} & 981,963 & ok: sound, and re-evaluates only dirty files \\
+ & \code{unbounded} & --- & proved 117/117 obligations, any files and versions \\
+ & \code{bug\_mixed\_scope} & & refuted: a rule reading syntax and the project \\
+ & \code{bug\_no\_\{slice,rule,extractor\}\_in\_key} & & each refuted \\
+ & \code{bug\_graph\_in\_key} & & refuted (cost): sound, but re-evaluates every file \\
+\code{resolution\_replay} (new) & \code{fixed} & 13,659,923 & ok: replay equals resolving everything \\
+ & \code{colliding\_hashes} & 13,089,479 & ok: hash collisions only resolve more \\
+ & \code{bug\_no\_import\_closure} & & refuted in 6 states: an aliased import \\
+ & \code{bug\_lookup\_set\_misses\_a\_name} & & refuted in 6 states \\
+ & \code{bug\_hash\_decides} & & refuted in 7 states: a rename keeps a weak digest \\
+\bottomrule
+\end{tabularx}
+\caption{\spock{}~0.10.0 models in \code{specs/}, all run by \code{spock test specs/} (22 models, 22 pass). The largest model takes about 30\,s alone on an Apple M4 Pro. Bug models are expected to fail: \code{spock test} passes them only if the stated invariant is violated.}
+\label{tab:spock}
+\end{table}
+
+The models are small on purpose. They name the decisions code review must protect, and they make deleting one of them a failing test. Two of the four bugs in \code{file\_rule\_memo} are bugs \sg{} had or nearly had: the missing \code{\#[cfg(test)]} context, and rules that mixed scopes, which the loader now rejects. In \code{resolution\_replay}, the shortest counterexample for a missing import closure is the one in RFD0021: \code{c} reads \code{b.y}, \code{b} has \code{from a import x as y}, and \code{x} changes in \code{a}. The models are not proofs about the Rust code. They are checked alongside property tests that compare replay with full resolution on random projects (Section~\ref{sec:eval}).
+
+% ============================================================================
+\section{Fifty Languages, and a Browser}
+\label{sec:langs}
+
+Five languages have frontends of their own: Rust (\code{syn}), TypeScript and JavaScript (\code{oxc}~\cite{oxc}), Python (Ruff's parser~\cite{ruff}), and Swift and C\# (tree-sitter, with hand-written summarizers). The rest implement \code{semguard\_lang::grammar::Grammar} over a tree-sitter~\cite{treesitter} grammar and are listed in \code{each\_grammar!}. A few, such as WebAssembly text (\code{.wat}), \spock{} and Datalog, use a hand-written native scanner. A survey found 422 crates named \code{tree-sitter-*}. Of those, 215 build against \sg{}'s tree-sitter (0.25), and 66 of those ship the \code{tags.scm} queries that give definitions and references for free. For Rust, method calls can be resolved to what they call through rust-analyzer's SCIP index~\cite{rustanalyzer,scip}. The rest of \sg{}'s types are types as written.
+
+\sg{} also compiles to \code{wasm32-wasip1}. The site's playground (\url{https://semguard.leostera.dev/try}) runs the real checker in the browser over an in-memory WASI virtual filesystem. The grammars' C and C++ are compiled with \code{zig cc -target wasm32-wasi}. The playground splits 45 of the \numlangs{} languages into 8 lazily loaded bundles of 2.9--4.5\,MiB gzipped each. The five languages with frontends of their own are not in the browser build yet. On \code{wasm32}, \sg{} runs single-threaded, because the background threads that drop large values are compiled out.
+
+% ============================================================================
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Against the Incumbents, After an Edit}
+\code{bench/defects.ts} plants a defect in a pinned open-source project and times, for each tool, the wall time from the edit to the report, with the whole project checked. \emph{Warm} means the tool ran on the tree before the edit and kept whatever it keeps: \sg{} its server, Clippy its target directory, ESLint and SwiftLint their caches. oxlint and Biome keep nothing. \emph{Cold} means nothing was kept. A defect counts as found when the tool reports its rule for it on the edited file. Each tool is given its language's defects: patterns (\code{dbg!}, \code{console.log}, \code{try!}, \code{except:}), commented-out code, a change-narrating comment, a placeholder body, an import cycle, a layer violation and a transitive reach (a handler $\to$ \code{settings()} $\to$ \code{os.environ}). We chose the defects, and half of them are of kinds \sg{} was built for, so the \emph{Found} column measures coverage of these defect kinds, not linter quality. Table~\ref{tab:defects} summarizes the runs of 2 December 2026.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l r l r r r r r@{}}
+\toprule
+ & & & \multicolumn{2}{c}{\textbf{\sg{}}} & \multicolumn{2}{c}{\textbf{Incumbent}} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Project} & \textbf{LOC} & \textbf{Incumbent} & \textbf{warm} & \textbf{cold} & \textbf{warm} & \textbf{cold} & \textbf{Found} \\
+\midrule
+ripgrep   &  58,485 & Clippy    &  52.5 &  219.5 &   604.6 &  4,910.8 & 7/7 vs 2/7 \\
+uv        & 600,502 & Clippy    & 258.0 &  945.5 & 4,403.5 & 46,486.5 & 7/7 vs 2/7 \\
+zod       & 104,251 & ESLint    &  76.7 &  326.2 &   593.7 &  8,737.7 & 8/8 vs 5/8 \\
+          &         & oxlint    &       &        &   601.9 &    548.0 & \phantom{8/8 vs }5/8 \\
+          &         & Biome     &       &        & 1,356.4 &  1,250.2 & \phantom{8/8 vs }5/8 \\
+Alamofire &  43,746 & SwiftLint &  28.0 &  172.6 &   106.6 &    216.8 & 7/7 vs 3/7 \\
+swift-nio & 211,110 & SwiftLint &  53.7 &  511.6 &   189.4 &    496.0 & 7/7 vs 3/7 \\
+httpx     &  17,753 & Ruff      &  15.2 &   77.9 &    16.3 &     20.7 & 9/9 vs 5/9 \\
+django    & 532,273 & Ruff      & 181.9 & 1,610.4 &  147.5 &    411.3 & 9/9 vs 5/9 \\
+\bottomrule
+\end{tabular}
+\caption{Milliseconds from edit to report, as the median over defects of each defect's median of 7--9 runs, on an Apple M1 Ultra (20 cores), \sg{} at \code{cd90004}. The data are in \code{bench/results/2026-12-02T15-*-defects-mac-studio-v010-*.json}. The one-minute load average during these runs was 10.6--25.3, so absolute numbers are inflated and noisy, and they will be measured again on an idle machine.\remeasure{} LOC are from the site's table and have not been recounted.\remeasure}
+\label{tab:defects}
+\end{table}
+
+Three things stand out. After an edit, \sg{} is faster than Clippy, the JavaScript linters and SwiftLint, by 3.5$\times$ (swift-nio) to 17$\times$ (uv), and level with Ruff on httpx, while checking the whole program. It is \emph{slower} than Ruff on Django (182 vs.\ 148\,ms), and from a cold start it is slower than Ruff on both Python projects (1.6\,s vs.\ 0.41\,s on Django). A cold check parses and resolves every file and builds the graph; Ruff checks files independently. And the incumbents catch the pattern defects and, by file path, the layer violations, but miss what is outside their model: change-narrating comments and transitive reach everywhere; cycles outside JavaScript; commented-out code outside Ruff; and Python's placeholder bodies.
+
+\subsection{Correctness of Replay}
+Replay must give a wrong answer never, rather than slowly. The tests that check this compare a replaying check with one that resolves everything, fact for fact:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \code{crates/semguard-lang-\{python,csharp,swift\}/tests/replay.rs} generate 150 random projects each and edit each 10 times, for 4,500 edits in total. Edits insert, remove, rename and swap declarations and methods, change imports, usings and bodies, move namespaces, and add, delete and rewrite files. Python's tests also follow five chains of imports through other modules.
+  \item Seventeen deliberate mutations of the planner each fail at least one of these tests.
+  \item On Django, httpx, Polly, Alamofire, Gson and fzf, 27 scripted edits each gave the same violations and bindings through the server as from nothing.
+\end{itemize}
+The worst case is real. Removing \code{from django.db.models.aggregates import *} from \code{django/db/models/\_\_init\_\_.py} reaches 1,834 names through imports and costs a full resolve.
+
+\subsection{What Is Not Yet Measured}
+A newer benchmark covers fifteen more languages against golangci-lint, Cppcheck, Checkstyle, detekt, PHPStan, RuboCop, Credo, HLint, zlint, Selene, buf, statix and Biome (committed in \code{bench/results/} as \code{2026-12-03-wave12-\allowbreak mac-studio.json}). We don't report it here. Its warm samples alternate between two modes (for example 22 and 7\,ms on gin) in a way that suggests every other run was answered from a reused report. Its zod and httpx line counts and cold times disagree with Table~\ref{tab:defects}. Appendix~\ref{app:measure} lists what must be measured again before any of it is published.
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Capability} & \textbf{\sg{}} & \textbf{CodeQL} & \textbf{Glean} & \textbf{Semgrep} & \textbf{Soufflé/Doop} & \textbf{Per-language linters} \\
+\midrule
+Rules in Datalog                & \textbf{Yes}        & QL (Datalog)      & Angle          & Patterns     & Yes            & Plugins (JS, Rust) \\
+Whole-program rules             & \textbf{Yes}        & Yes               & Yes            & Pro only     & Yes            & Partial (import graph) \\
+One schema across languages     & \textbf{Core graph} & Per language      & Per language   & Generic AST  & Per frontend   & No \\
+Full syntax as facts            & \textbf{Ephemeral}  & Stored in DB      & Stored         & In memory    & Per frontend   & In memory \\
+Edit-to-report incrementality   & \textbf{Per file + replay} & Rebuild DB & Per-unit stacks & Per file  & Batch          & Per file / cache \\
+Data flow, control flow         & No                  & \textbf{Yes}      & No             & Partial      & \textbf{Yes}   & Yes (some) \\
+Auto-fix                        & No                  & No                & No             & Yes          & No             & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\caption{\sg{} among code-query systems and linters.}
+\label{tab:compare}
+\end{table}
+
+\paragraph{Datalog over code.} Querying programs in Datalog goes back to CodeQuest~\cite{hajiyev2006codequest} and bddbddb~\cite{whaley2004bddbddb}. Doop~\cite{bravenboer2009doop}, Soufflé~\cite{jordan2016souffle} and Flix~\cite{madsen2016flix} made it the standard way to write deep analyses such as points-to analysis, and LogicBlox~\cite{aref2015logicblox} made it a database. CodeQL's QL~\cite{avgustinov2016ql} extracts a whole database per language and queries it. Its strength is data flow and taint, which \sg{} doesn't attempt, and its database is built per snapshot. Meta's Glean~\cite{glean} stores facts per unit in stacked databases and derives predicates over them. \sg{} differs in what it keeps: no syntax is stored at all, and the warm state is a name graph and answers.
+
+\paragraph{Incremental computation.} Incremental Datalog maintains derived relations under changes: DRed~\cite{gupta1993dred}, differential dataflow and DDlog~\cite{mcsherry2013differential,ryzhyk2019ddlog}, and for program analyses IncA~\cite{szabo2016inca,szabo2018lattice}. Salsa~\cite{salsa} and Adapton~\cite{hammer2014adapton} record dependencies dynamically and cut off early, and build systems formalize the same trade-offs~\cite{mokhov2018buildsystems,erdweg2015pluto}. \sg{} uses none of these mechanisms for rules. It memoizes per file, because scope inference guarantees that per-file answers depend on a known key, and it re-runs project rules over a small graph. For name resolution, its lookup sets are closest to the name hashing of Scala's Zinc compiler~\cite{zincnamehashing}. The companion paper makes the comparison precise~\cite{ostera2026locality}.
+
+\paragraph{Linters.} Semgrep~\cite{semgrep} and ast-grep~\cite{astgrep} match tree patterns one file at a time across many languages. Clippy~\cite{clippy}, ESLint~\cite{eslint}, oxlint~\cite{oxc}, Biome~\cite{biome}, SwiftLint~\cite{swiftlint} and Ruff~\cite{ruff} are each excellent at their own language, and have types, control flow and fixes that \sg{} lacks. \sg{} is meant to run beside them, not instead of them.
+
+% ============================================================================
+\section{Limitations and Roadmap}
+\label{sec:future}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{No data or control flow.} Rules see nesting and order, not paths. ``A path that doesn't return'' and taint are out of reach.
+  \item \textbf{Types as written.} Apart from Rust's method targets through SCIP, a rule sees declared types, not inferred ones. ``An unawaited promise'' in TypeScript needs typescript-eslint.
+  \item \textbf{No fixes.} \sg{} reports. The agent it runs for is what fixes.
+  \item \textbf{Per-file semantics for syntax.} A file rule can't join two files' syntax. Cross-file rules must be written over project relations, such as body hashes for duplicates.
+  \item \textbf{Cold checks.} A cold check of a large Python project is several times slower than Ruff. Parallel resolution and a shared, content-addressed summary cache across worktrees are the next steps.
+  \item \textbf{Measurements.} Everything marked \remeasure{} must be measured again on an idle machine, from committed raw data (Appendix~\ref{app:measure}).
+\end{itemize}
+
+\paragraph{Conclusion.} An agent will run a check at every turn if the check is fast enough to run, sees what the project's instructions are about, and lets the project write its own rules. \sg{} gets there by keeping extraction free of judgement, splitting facts by how far they reach, inferring each rule's scope from what it reads, and replaying name resolution unless a lookup could have changed. The result checks whole-program Datalog rules in tens of milliseconds after an edit on most of the projects we measured. \sg{} is open source under the MIT license, available through Cargo, npm and release binaries, and at \url{https://semguard.leostera.dev}.
+
+\appendix
+\section{Measurement Status}
+\label{app:measure}
+
+Numbers marked \remeasure{} are not final. Before publication:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{Defects run (Table~\ref{tab:defects}).} Re-run \code{bench/defects.ts} on an idle machine (one-minute load $<$ 2) at the release commit. The 2 December runs had load averages of 10.6--25.3 on 20 cores. Record LOC with \code{tokei} at each pinned revision, and report p95 alongside the median.
+  \item \textbf{Unified pipeline (RFD0024).} Commit the raw \code{turns.py} samples behind RFD0024's results table (\code{9140ac4} $\to$ \code{9b65589}), or measure them again, and replace Table~\ref{tab:turns} with the current pipeline.
+  \item \textbf{Wave 1--2 languages (\code{2026-12-03-wave12}).} Investigate the bimodal warm samples and the gap to the defects run on zod and httpx (cold 26.8\,ms vs.\ 326\,ms; 90,382 vs.\ 104,251 LOC). Re-run with the edit applied before every sample and with the server's \code{answer} (checked or reused) recorded per sample.
+  \item \textbf{Small-fact spike.} The 22--30\,ms and 43\,ms figures come from a laptop under load 11--18 (RFD0024's spike). Measure again on the final \code{NumberedFactsBuilder} path.
+  \item \textbf{Site and README copy.} Replace every number on \url{https://semguard.leostera.dev} and in \code{README.md} with ones regenerated from the new runs by \code{bench/defects-report.ts}. Drop claims that no committed run supports.
+  \item \textbf{Counts.} Rules, packs and languages (\numrules{}, \numpacks{}, \numlangs{}) are placeholders until every wave of packs lands. They live in \code{paper/numbers.tex}.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

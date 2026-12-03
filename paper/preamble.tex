@@ -1,0 +1,93 @@
+% Shared preamble for semguard's papers. Matches spock/paper's typography exactly.
+\usepackage[margin=1.08in,top=1.0in,bottom=1.05in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage[scaled=0.88]{inconsolata}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,stmaryrd}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=teal!70!black,citecolor=teal!70!black,urlcolor=teal!70!black]{hyperref}
+\emergencystretch=1.5em
+
+\definecolor{vulcan}{HTML}{167282}
+\definecolor{vulcanbg}{HTML}{F5F8F8}
+\definecolor{codegray}{HTML}{556066}
+\definecolor{rulegray}{HTML}{D5DCDE}
+\definecolor{todo}{HTML}{C2571A}
+
+\pagestyle{fancy}
+\setlength{\headheight}{19pt}
+\fancyhf{}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+
+\titleformat{\section}{\Large\bfseries\color{black}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{vulcan!90!black}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{16pt plus 3pt minus 2pt}{6pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{11pt plus 2pt minus 1pt}{4pt plus 1pt}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\theoremstyle{plain}
+\newtheorem{proposition}[definition]{Proposition}
+\newtheorem{lemma}[definition]{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}[section]
+
+\lstdefinelanguage{Datalog}{
+  morekeywords={count,min,max,sum,startsWith,matchesRegex},
+  sensitive=true,
+  morecomment=[l]{\%},
+  morestring=[b]"
+}
+\lstdefinelanguage{Spock}{
+  morekeywords={type,struct,impl,action,fn,model,let,require,any,all,choose,in,if,else,match,for,self,Self,true,false,invariants,properties,inductive,fairness,deadlock,const,symmetry,init,next,expect,Some,None},
+  sensitive=true,
+  morecomment=[l]{//},
+  morestring=[b]"
+}
+\lstdefinelanguage{TOML}{
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]"
+}
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{vulcan},
+  commentstyle=\color{codegray},
+  stringstyle=\color{teal!60!black},
+  backgroundcolor=\color{vulcanbg},
+  frame=single,
+  rulecolor=\color{rulegray},
+  framerule=0.4pt,
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+  aboveskip=7pt,
+  belowskip=7pt,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  breaklines=true
+}
+
+\newcommand{\sg}{\textsf{semguard}}
+\newcommand{\df}{\textsf{datafox}}
+\newcommand{\spock}{\textsc{Spock}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+% A number that is not final: rule-pack counts until every pack lands, and numbers
+% that must be measured again (Appendix "Measurement status").
+\newcommand{\placeholder}[1]{\textcolor{todo}{\textsf{#1}}}
+\newcommand{\remeasure}{\textsuperscript{\textcolor{todo}{\dag}}}
+
+\input{numbers}

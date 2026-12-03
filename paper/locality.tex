@@ -1,0 +1,305 @@
+\documentclass[10.5pt]{article}
+\input{preamble}
+\fancyhead[L]{\footnotesize\textsc{Locality-Scoped Datalog}}
+\fancyhead[R]{\footnotesize\textsc{L. Ostera}}
+
+\newcommand{\reads}{\mathsf{reads}}
+\newcommand{\scope}{\mathsf{scope}}
+\newcommand{\Eval}{\mathsf{Eval}}
+\newcommand{\Ans}{\mathsf{Ans}}
+\newcommand{\slice}{\pi}
+\newcommand{\key}{\mathsf{key}}
+\newcommand{\bind}{\mathsf{bind}}
+\newcommand{\look}{\mathsf{L}}
+\newcommand{\res}{\mathsf{resolve}}
+\newcommand{\SigP}{\Sigma_{\mathsf{P}}}
+\newcommand{\SigC}{\Sigma_{\mathsf{C}}}
+\newcommand{\SigL}{\Sigma_{\ell}}
+
+\begin{document}
+\thispagestyle{plain}
+
+\begin{center}
+  {\LARGE\bfseries Locality-Scoped Datalog:\\[0.2em]
+  Whole-Program Code Rules at the Cost of an Edit\par}
+  \vspace{0.7em}
+  {\large Leandro Ostera}\\[0.2em]
+  {\small Cloudflare \quad$\cdot$\quad \texttt{leandro@ostera.io} \quad$\cdot$\quad December 2026 \quad$\cdot$\quad Companion to the \sg{} systems paper~\cite{ostera2026semguard}}\\[0.15em]
+  {\small \url{https://semguard.leostera.dev} \quad$\cdot$\quad \url{https://github.com/leostera/semguard}}
+\end{center}
+
+\vspace{0.35em}
+\noindent\rule{\textwidth}{0.6pt}
+\begin{center}\textbf{Abstract}\end{center}
+\vspace{-0.5em}
+\noindent
+A code checker that runs after every turn of a coding agent must check whole-program rules at a cost proportional to the edit, not the project. The usual answer is incremental Datalog: maintain every derived relation under fact deletions and insertions, using DRed, counting or differential dataflow. We argue that for code rules this is unnecessary. Incrementality reduces to memoization plus one replay discipline, provided each base relation has a \emph{locality}, either one file's syntax or the project's name graph, and each rule's scope is inferred from the relations it reads, with rules that mix the two rejected.
+
+We state two key-completeness obligations. (1)~A file-scoped rule's answers are determined by the file's bytes, its extractor, the file's slice of the resolved graph, and the rule's text. A per-file key over exactly these is sound, and it is sound for exactly the rules the scope check accepts. (2)~A file's name resolution can be replayed whenever its own summary is unchanged and no name in its syntactically derived \emph{lookup set} is in the backward import closure of the names whose bindings changed. Hashes may route that test but must never decide it. We prove both on paper, model-check them in \spock{} together with five bug models that each fail, and test (2) against full resolution on 4,500 random edits. In \sg{}, this design re-evaluates one file's rules out of 3,052 on a Django edit and cut Django's add-a-function turn from 292\,ms to 172\,ms, with no incremental view maintenance anywhere.
+\vspace{0.3em}
+
+\noindent\rule{\textwidth}{0.6pt}
+\vspace{0.5em}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\sg{}~\cite{ostera2026semguard} checks Datalog rules over facts extracted from a program: every node of each file's syntax tree, and a project-wide graph of declarations, imports and resolved references. Its rules range from ``no bare \code{except:}'' to ``no module cycles'' to ``nothing a handler reaches reads the environment''. An agent runs the check after every turn, and a turn typically edits one or two files. A check therefore has to answer whole-program questions in tens of milliseconds, on a project whose cold check takes seconds.
+
+A database theorist would reach for incremental view maintenance~\cite{gupta1993dred,mcsherry2013differential,ryzhyk2019ddlog,szabo2016inca}. It would work, but it is heavy machinery: every derived tuple is tracked, deletions need rederivation or counts, and the warm state contains every fact, including every syntax node of every file. That is millions of tuples on a large project, most of which no edit ever touches.
+
+This paper describes what \sg{} does instead and why it is correct. The observation is that code facts have \emph{locality}. A file's syntax means nothing outside the file: its node ids are numbered per file. The facts that cross files are few: declarations, imports and references. If the type system of the rule language tracks this locality, two consequences follow.
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item Rules that read syntax are functions of one file and a small, explicit slice of the graph. Their answers can be memoized under a key, and the syntax never needs to be stored.
+  \item Rules that read the graph run from scratch over a graph small enough to keep warm. The only expensive part of maintaining it, name resolution, can be replayed per file under a cheap, statically derived key.
+\end{itemize}
+
+\paragraph{Contributions.}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \emph{Locality-scoped Datalog}: relation localities, scope inference by transitive reads, and the mixed-scope rejection (Section~\ref{sec:scope}).
+  \item \emph{Memo soundness} for file-scoped rules under a key of bytes, extractor, context slice and rule digest, with a converse: the key is complete for exactly the rules the scope check accepts (Section~\ref{sec:memo}).
+  \item \emph{Replay soundness} for name resolution under lookup sets and a backward import closure, with hashes that route but don't decide (Section~\ref{sec:replay}).
+  \item \spock{} models of both, with bug models, property tests, and measurements in \sg{} (Sections~\ref{sec:check}--\ref{sec:eval}).
+\end{itemize}
+
+None of the ingredients is new by itself. Datalog over code facts~\cite{hajiyev2006codequest,avgustinov2016ql,bravenboer2009doop}, memoized builds~\cite{mokhov2018buildsystems}, name-based invalidation~\cite{zincnamehashing}, and incremental Datalog for analyses~\cite{szabo2016inca} all predate this work. What we contribute is the combination, and the observation that a static locality check on rules is what lets each piece stay simple. Section~\ref{sec:related} draws the lines.
+
+% ============================================================================
+\section{Locality-Scoped Datalog}
+\label{sec:scope}
+
+\begin{definition}[Localities]
+The base relations are partitioned as $\Sigma = \SigP \uplus \biguplus_{\ell} \SigL$. Here $\SigL$ holds language $\ell$'s file syntax (\code{py:node}, \code{py:parent}, \code{py:text}, \code{py:comment}, \ldots) and $\SigP$ the project graph (\code{symbol}, \code{parent}, \code{ref}, \code{scc}, \ldots). A subset $\SigC \subseteq \SigP$ is \emph{file-indexed}: each tuple belongs to one file. Examples are \code{symbol} and \code{defined\_at}, and for Rust \code{rust:crate} and \code{rust:test\_only}. For a graph $G$ and a file $f$, the \emph{slice} $\slice_f(G)$ is the set of $\SigC$ tuples of $G$ that belong to $f$.
+\end{definition}
+
+A rule $r$ is a stratified Datalog program with a query, evaluated together with a shared library $\Lambda$ of definitions. The query's answers are violations.
+
+\begin{definition}[Reads, scope]
+$\reads(r)$ is the set of base relations reachable from $r$'s query in the predicate dependency graph of $r \cup \Lambda$. Then
+\[
+\scope(r) = \begin{cases}
+\mathsf{Project} & \text{if } \reads(r) \cap \SigL = \emptyset \text{ for all } \ell,\\
+\mathsf{File}(\ell) & \text{if } \reads(r) \subseteq \SigL \cup \SigC \text{ and } \reads(r) \cap \SigL \neq \emptyset,\\
+\text{rejected} & \text{otherwise.}
+\end{cases}
+\]
+\end{definition}
+
+The definition is syntactic and computed when the rule is loaded (\code{semguard-check/src/rules.rs}, \code{fn scope}). A rule that reads two languages' syntax, or syntax and a project relation outside $\SigC$ such as \code{ref}, is rejected with a message that names both relations. Note that $\reads$ is transitive through the library. A rule that calls a library predicate which reads \code{ref} is a project rule, even if its own body names no project relation.
+
+\begin{definition}[Semantics]
+Let a project $P$ have files $F$, with syntax facts $S_f = X_v(b_f)$ extracted from bytes $b_f$ by extractor version $v$, and resolved graph $G$. Then
+\[
+\Ans(r, P) = \begin{cases}
+\Eval(r \cup \Lambda,\; G) & \scope(r) = \mathsf{Project}\\
+\bigcup_{f \in F_\ell} \{f\} \times \Eval(r \cup \Lambda,\; S_f \cup \slice_f(G)) & \scope(r) = \mathsf{File}(\ell).
+\end{cases}
+\]
+\end{definition}
+
+\begin{remark}
+The per-file semantics is a definition, not a theorem. Syntax ids are numbered per file, so a whole-program evaluation over $\bigcup_f S_f$ would join unrelated nodes that happen to share an id. Rules that do need to relate two files' code, such as duplicate bodies, are written over project relations (body hashes), which have project scope.
+\end{remark}
+
+% ============================================================================
+\section{Memoizing File Rules}
+\label{sec:memo}
+
+\begin{definition}[Key]
+For a file-scoped rule $r$ and a file $f$,
+\[
+\key(f, r) = H\big(\,H(b_f) \,\|\, H(\slice_f(G)) \,\|\, H(r, \Lambda) \,\|\, v\,\big),
+\]
+where $H$ is BLAKE3~\cite{blake3} over length-prefixed parts. In \sg{}, $H(b_f)$ and $H(\slice_f(G))$ are combined into one \emph{context digest} per file (\code{file\_facts.rs}, \code{context\_digest}). $H(r,\Lambda)$ is the rule's digest, which covers its name, its source and the library's, and $v$ is the frontend's extractor key, bumped as \code{VERSION} whenever extraction changes.
+\end{definition}
+
+The key rests on three obligations:
+\begin{enumerate}[leftmargin=2.2em,label=(O\arabic*),itemsep=2pt,topsep=3pt]
+  \item \textbf{Deterministic extraction.} $S_f$ is a function of $b_f$ and $v$ alone: no clock, no environment, no other file.
+  \item \textbf{Context completeness.} The context digest hashes \emph{every} tuple of $\slice_f(G)$: in Rust, crate ids, package, target kind, module and item symbol ids, and \code{test\_only} bits.
+  \item \textbf{Collision resistance.} Equal keys imply equal inputs. We assume this of BLAKE3.
+\end{enumerate}
+
+\begin{proposition}[Memo soundness]
+Let $\scope(r) = \mathsf{File}(\ell)$, and let an answer $A$ have been cached under $\key(f,r)$ for project $P$. For any later project $P'$ with $\key'(f,r) = \key(f,r)$, we have $A = \Eval(r\cup\Lambda', S'_f \cup \slice_f(G'))$.
+\end{proposition}
+\begin{proof}
+By (O3), equal keys give $b'_f = b_f$, $\slice_f(G') = \slice_f(G)$, $(r,\Lambda') = (r,\Lambda)$ and $v' = v$. By (O1), $S'_f = S_f$. Since $\scope(r) = \mathsf{File}(\ell)$, every base relation $r \cup \Lambda$ reads is in $\SigL \cup \SigC$, so the database it is evaluated over is exactly $S_f \cup \slice_f(G)$, and by (O2) this is the same in $P$ and $P'$. Stratified Datalog evaluation is deterministic, so the answers are equal.
+\end{proof}
+
+The interesting direction is the converse. It says that the scope check is not merely sufficient for this key but exactly the condition that makes it complete.
+
+\begin{proposition}[Mixed scopes break every per-file key]
+Let $r$ read some $\ell$-syntax relation and some $p \in \SigP \setminus \SigC$, and let $r$'s answers depend on $p$. Then there exist projects $P, P'$ that differ only in files other than $f$ and leave $f$'s slice unchanged, with $\key(f,r)$ equal and $r$'s answers on $f$ different.
+\end{proposition}
+\begin{proof}[Proof sketch]
+That $r$'s answers depend on $p$ means that some change to $p$'s tuples changes them. Tuples of $p \notin \SigC$ belong to no single file. Assume, as holds for \code{ref}, \code{scc}, \code{fan\_in} and the other project relations \sg{} has, that such a change can be caused by an edit to a file $g \neq f$ that leaves $\slice_f$ unchanged, such as a reference added in $g$. Every component of $\key(f,r)$ is a function of $b_f$, $\slice_f$, $r$, $\Lambda$ and $v$, none of which changed.
+\end{proof}
+
+So among keys built from what belongs to $f$, the key is complete exactly for the rules that $\scope$ accepts. The rejection isn't a limitation added for convenience: it is the price of a key that is local to the file.
+
+\begin{proposition}[A turn costs what it changed]
+After a change from $P$ to $P'$, a check re-evaluates a file rule $r$ on $f$ only if $b_f$ changed, $\slice_f$ changed, $r$ or $\Lambda$ changed, or $v$ changed. In particular, a change to $G$ outside every slice re-evaluates no file rule.
+\end{proposition}
+\begin{proof}
+A file is re-evaluated only if it misses the cache, which means its key changed, and the key's inputs are exactly those listed.
+\end{proof}
+
+Both propositions depend on the key holding exactly what the rule reads. Adding anything more costs work but stays sound. A project-wide digest in the key, for instance, makes every declaration anywhere re-check every file. Leaving anything out breaks soundness. Section~\ref{sec:check} makes both mistakes, one at a time, and shows that the model checker catches each.
+
+% ============================================================================
+\section{Replaying Name Resolution}
+\label{sec:replay}
+
+Project rules run from scratch over the graph each check. They read in-memory relations of a few hundred thousand rows; on Django the evaluation stage takes about 9\,ms. What is expensive is building the graph: resolving every reference of every file against every file's declarations. \sg{} keeps each file's resolved references and replays them when nothing they depend on could have changed. The difficulty is knowing what they depend on without instrumenting the resolvers of fifty languages.
+
+We present the Python-shaped model, which is the hardest case because a module's imports are its members. A \emph{summary} $\sigma_m$ of module $m$ has declarations $D_m \subseteq \mathsf{Name}$, import bindings $I_m : \mathsf{Name} \rightharpoonup \mathsf{Module} \times \mathsf{Name}$ (where $I_m(n) = (g, n')$ is \code{from g import n' as n}), and references $R_m \subseteq \mathsf{Module} \times \mathsf{Name}$.
+
+\begin{definition}[Lookup]
+For a summary set $S$ and a depth bound $k$:
+\[
+\bind_S(m, n, k) = \begin{cases}
+(m, n) & n \in D_m\\
+\bind_S(g, n', k-1) & n \notin D_m,\ I_m(n) = (g, n'),\ k > 0\\
+\bot & \text{otherwise.}
+\end{cases}
+\]
+Then $\res_S(f) = \{ (m,n) \mapsto \bind_S(m, n, |F|) \mid (m,n) \in R_f \}$.
+\end{definition}
+
+Real lookups also find the \emph{first} of several declarations of a name, follow \code{*} imports, and look modules up by name. The implementation's change sets account for each of these, as we note below.
+
+\begin{definition}[Lookup set, changed names, closure]
+The \emph{lookup set} of $f$ is $\look(f) = \{ n \mid (m, n) \in R_f \}$. In \sg{} it is read off the summary: the segments of declarations, namespaces, import paths and aliases, references, and called method names (\code{changes.rs}, \code{Shape::looks\_up}). For an old and a new summary set $S, S'$, the \emph{changed names} are
+\[
+\Delta = \{\, n \mid \exists m.\ (n \in D_m) \neq (n \in D'_m) \;\lor\; I_m(n) \neq I'_m(n) \,\},
+\]
+decided on whole summaries. The \emph{backward import closure} $\Delta^*$ is the least superset of $\Delta$ such that $I'_m(n) = (g, n') \land n' \in \Delta^* \implies n \in \Delta^*$.
+\end{definition}
+
+\begin{lemma}
+If $n \notin \Delta^*$, then $\bind_S(m, n, k) = \bind_{S'}(m, n, k)$ for all $m$ and $k$.
+\end{lemma}
+\begin{proof}
+By induction on $k$. Since $n \notin \Delta$, we have $n \in D_m \iff n \in D'_m$ and $I_m(n) = I'_m(n)$, so both lookups take the same case. In the first and third cases they return the same value. In the second, both continue with the same $(g, n')$ and $k-1$. Because $I'_m(n) = (g,n')$ and $n \notin \Delta^*$, the closure condition gives $n' \notin \Delta^*$, and the induction hypothesis applies.
+\end{proof}
+
+\begin{proposition}[Replay soundness]
+If $\sigma_f = \sigma'_f$ and $\look(f) \cap \Delta^* = \emptyset$, then $\res_S(f) = \res_{S'}(f)$.
+\end{proposition}
+\begin{proof}
+$R_f = R'_f$ because the summary is unchanged, and every reference $(m,n) \in R_f$ has $n \in \look(f)$, so $n \notin \Delta^*$. Apply the lemma to each reference.
+\end{proof}
+
+The closure is \emph{backward}: it starts from the names that changed and moves to the names that alias them, never forward along a file's own lookups. That is what makes it cheap to compute. \sg{} does one pass over every module's imports per round, indexed by the names each import reads, until no new name is added (\code{through\_imports}). And it computes the closure once per check, not once per file.
+
+\paragraph{Hashes route, never decide.} Names are compared as 64-bit FxHash values. Let $h$ be any function on names. If $h(\look(f)) \cap h(\Delta^*) = \emptyset$, then $\look(f) \cap \Delta^* = \emptyset$. So routing by hashes only ever resolves extra files, and the proposition still holds. $\Delta$ itself, by contrast, must be decided exactly: whether a declaration or a binding is what it was is decided by comparing whole summaries (kind, name, namespace and parent, in order). A weak digest of a summary is unsound. Renaming one declaration keeps the declaration count, and no file looking up either name is resolved again. Section~\ref{sec:check} exhibits that bug.
+
+\paragraph{What the model leaves to the implementation.} Three refinements extend $\Delta$ without changing the argument. A name's declarations are compared as a sequence, because a lookup finds the first one. A changed \code{*} import marks its module as ``anything changed'', which reaches every name read through it. A module appearing or disappearing marks its name. References name their two ends by file and position in the file, not by a global offset, so a declaration added to one file moves no other file's resolved entries. A file whose own declarations changed has its entries remapped by what each declaration is and its index among declarations of that name. Outside Python, a file's imports are visible only to that file, so the closure is empty.
+
+% ============================================================================
+\section{Checking It}
+\label{sec:check}
+
+Both propositions are small enough to model-check exhaustively at small sizes, and the first also to prove by induction for all sizes. Figure~\ref{fig:spock} shows the heart of the replay model. Table~\ref{tab:models} lists the results.
+
+\begin{figure}[t]
+\begin{lstlisting}[language=Spock]
+fn bind(self, m: File, n: Name, k: Int) -> Site {
+    if n in self.decls[m] { Some((m, n)) } else {
+        match self.imports[(m, n)] {
+            Some(t) => if k <= 0 { None } else { self.bind(t.0, t.1, k - 1) },
+            None => None,
+        } } }
+// One round of `through_imports`: what an import binds, if it reads a changed name.
+fn through(self, changed: Set<Name>) -> Set<Name> {
+    changed | { n for m: File, n: Name
+        if match self.imports[(m, n)] { Some(t) => t.1 in changed, None => false } } }
+fn resolve_again(self, f: File, reaching: Set<Int>) -> Bool {
+    !self.checked || !self.same_summary(f)
+        || (hashes(self.looks_up(f)) & reaching).len() > 0 }
+// RFD0020's invariant: replaying finds what resolving everything finds.
+fn replay_sound(self) -> Bool {
+    self.checked_now ==> all f: File { self.resolved[f] == self.fresh(f) } }
+\end{lstlisting}
+\vspace{-4pt}
+\caption{Excerpt of \code{specs/resolution\_replay.spock}. An edit declares or removes a name, sets or removes an import \code{from g import n2 as n}, or adds or removes a reference. A check replays every file that \code{resolve\_again} spares.}
+\label{fig:spock}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l r X@{}}
+\toprule
+\textbf{Model} & \textbf{States} & \textbf{Result} \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{\code{specs/file\_rule\_memo.spock}: 2 files, versions $\le 2$}} \\
+\code{fixed} & 981,963 & ok: \code{sound} and \code{costs\_what\_changed} hold in every reachable state \\
+\code{unbounded} & --- & proved 117/117 obligations for any set of files and versions \\
+\code{bug\_mixed\_scope} & & refuted: the loader accepts a rule reading the graph; an edit elsewhere leaves it stale \\
+\code{bug\_no\_slice\_in\_key} & & refuted: the slice changes (e.g.\ \code{\#[cfg(test)]} in the parent), bytes don't \\
+\code{bug\_no\_rule\_in\_key} & & refuted: editing a rule serves the old rule's answers \\
+\code{bug\_no\_extractor\_in\_key} & & refuted: a new extractor's facts are never read \\
+\code{bug\_graph\_in\_key} & & refuted on cost, not soundness: every file is re-evaluated after any graph edit \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{\code{specs/resolution\_replay.spock}: 3 modules, 2 names, up to 4 edits, any interleaving of checks}} \\
+\code{fixed} & 13,659,923 & ok: \code{replay\_sound} \\
+\code{colliding\_hashes} & 13,089,479 & ok: with every name in one bucket \\
+\code{bug\_no\_import\_closure} & & refuted in 6 states: \code{a} reads \code{a.0}, bound by \code{from b import 1 as 0}; \code{b} declares \code{1} \\
+\code{bug\_lookup\_set\_misses\_a\_name} & & refuted in 6 states: own-module lookups left out of $\look(f)$ \\
+\code{bug\_hash\_decides} & & refuted in 7 states: a re-pointed import keeps the weak digest \\
+\bottomrule
+\end{tabularx}
+\caption{\spock{}~0.10.0~\cite{ostera2026spock}. \code{spock test specs/} runs these and the server's models, 22 models in total, all as expected. The largest takes about 30\,s alone on an Apple M4 Pro. A bug model passes only if \spock{} finds a violation of the invariant it names.}
+\label{tab:models}
+\end{table}
+
+The \code{unbounded} memo proof leaves the \code{KEY\_GRAPH} flag unbound, so it shows soundness both with and without the over-keying. Adding to the key costs work; it never breaks soundness. We have no unbounded proof of replay. The model's \code{bind} is recursive, which takes it outside the decidable fragment \spock{}'s prover handles automatically. The paper proof above, the bounded check, and the property tests below stand in for one.
+
+\paragraph{Against the implementation.} The models are of the design, not of the Rust. The implementation is checked by differential tests: \code{crates/semguard-lang-\{python,csharp,swift\}/tests/replay.rs} generate 150 random projects each and edit each one 10 times, for 4,500 edits. The edits insert, remove, rename and swap declarations and methods, change imports, usings and bodies, move namespaces, and add, delete and rewrite files. After every edit, a replaying check is compared fact for fact with a check that resolves everything. Python's tests also follow five import chains: an import of what another module imports, of what a \code{*} import brings, and from a module's own package; a module appearing; and a \code{*} import changing. Seventeen mutations of the planner, each breaking one part on purpose (lookups, moves, order, parents, what imports bind, \code{*} imports, the closure, relative imports, a module appearing), each fail at least one test. The tests also showed that one piece of tracking was unnecessary: C\# namespaces that appear or disappear change no lookup by themselves, and 1,500 random projects with that tracking removed never failed, so it was removed.
+
+% ============================================================================
+\section{What It Buys}
+\label{sec:eval}
+
+All numbers are wall time of the client process through a warm \sg{} server, medians of alternating runs on an Apple M1 Ultra. The raw samples are committed in \code{bench/results/}.
+
+\begin{itemize}[leftmargin=1.5em,itemsep=3pt,topsep=4pt]
+  \item \textbf{Memoization.} After a one-file edit, every project in the \code{stages} run evaluated file rules on exactly one file: 1 of 3,052 on Django, 1 of 803 on Polly, 1 of 524 on zod. Django's turn took 145.6\,ms, of which name resolution took 38.9\,ms and the per-file stage (load the edited file's facts, evaluate its rules, look up every other file's answers) 8.7\,ms (\code{2026-11-30T18-12-53Z-stages-rfd0022}).\remeasure
+  \item \textbf{Replay with coarse keys} (every file keyed by every file's interface, RFD0020). A Django turn that appends a comment went from 286.2 to 218.7\,ms, and a Gson turn from 49.3 to 36.9\,ms (\code{...T06-36-24Z-replay}).
+  \item \textbf{Replay with lookup sets} (RFD0021). The turn an agent takes when it writes new code, adding a function, went from 291.9 to 172.4\,ms on Django, 50.9 to 32.7 on Gson, and 61.8 to 45.1 on Polly, with identical violations (\code{...T09-59-37Z-rfd0021}). Before this change, a turn that declared something cost 67\,ms more than one that only edited a body. After it, the two cost the same.
+  \item \textbf{The worst case.} Removing \code{from django.db.models.aggregates import *} reaches 1,834 names through the closure and costs a full resolve. Replay never costs more than resolving everything, plus computing $\Delta^*$.
+\end{itemize}
+
+\paragraph{What we have not measured.} We have not run \sg{}'s project rules in an incremental Datalog engine (DDlog~\cite{ryzhyk2019ddlog} or IncA~\cite{szabo2016inca}) on the same edits. That comparison would quantify what the locality discipline saves in warm state and per-turn latency, and it is the main open item for this paper.\remeasure{} Our claim so far is the weaker one: no incremental view maintenance is needed to reach these latencies.
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Datalog over code.} CodeQuest~\cite{hajiyev2006codequest}, bddbddb~\cite{whaley2004bddbddb}, Doop~\cite{bravenboer2009doop}, Soufflé~\cite{jordan2016souffle}, Flix~\cite{madsen2016flix} and CodeQL~\cite{avgustinov2016ql} evaluate rules over a stored database of program facts, usually whole-program and per snapshot. Glean~\cite{glean} stores facts per unit and stacks databases for incrementality. None of them separates relations by locality, or infers a rule's evaluation granularity from what it reads. In all of them, the syntax is part of the stored database.
+
+\paragraph{Incremental Datalog.} DRed~\cite{gupta1993dred}, counting, and differential dataflow~\cite{mcsherry2013differential,ryzhyk2019ddlog} maintain arbitrary derived relations under updates. IncA~\cite{szabo2016inca,szabo2018lattice} brings this to program analyses in the IDE, including lattice-based ones. They are strictly more general than what we do. We give up generality, since a file rule can't read the project, for a much simpler mechanism (a key) and a much smaller warm state (no syntax). The two approaches compose: a project rule's evaluation over the graph could itself be maintained incrementally.
+
+\paragraph{Memoization and build systems.} Our file-rule cache is a build-system rule in the sense of Mokhov et al.~\cite{mokhov2018buildsystems}, with static dependencies and a verifying trace keyed by digests. The contribution is not the cache but the static locality check that tells the cache its dependencies are complete. Salsa~\cite{salsa}, used by rust-analyzer~\cite{rustanalyzer}, Adapton~\cite{hammer2014adapton} and pluto~\cite{erdweg2015pluto} record dependencies dynamically, which is precise but requires instrumenting the computation. Our lookup sets are a static over-approximation read off summaries before resolution. That is less precise, but costs one sorted vector of name hashes per file and no change to fifty resolvers.
+
+\paragraph{Name-based invalidation.} Zinc, sbt's incremental Scala compiler, invalidates dependents by the names they use and per-name hashes of APIs~\cite{zincnamehashing}. Replay is closest to this. It differs in that used names are read from summaries rather than from the type checker, changes are decided on whole summaries with hashes only routing, and aliasing re-exports are handled by an explicit backward closure that we prove sufficient.
+
+\paragraph{Per-file linters.} Semgrep~\cite{semgrep}, ast-grep~\cite{astgrep} and the language linters get per-file incrementality because they have only per-file rules. Locality-scoped Datalog keeps that cost for per-file rules and adds whole-program rules in the same language and engine.
+
+% ============================================================================
+\section{Limitations and Conclusion}
+\label{sec:future}
+
+The memo argument assumes deterministic extraction (O1) and a complete context digest (O2). Neither is checked mechanically against the Rust code. O2 in particular is a list of fields to hash that must grow whenever $\SigC$ grows, and it is exactly what the \code{\#[cfg(test)]} bug violated. A type-level link between $\SigC$'s declaration and the digest would close this gap. The replay argument covers a model of lookup. The implementation's extra cases (order, \code{*} imports, modules appearing) are argued informally and tested, not proved. Rust and TypeScript use their own replay (RFD0007) and are not covered by this section's model.
+
+\paragraph{Conclusion.} If rules are typed by the locality of what they read, a checker can treat syntax as ephemeral and per-file answers as memoizable, and can keep whole-program rules incremental by replaying name resolution under statically derived lookup sets. Two key-completeness obligations carry the correctness argument, and both are small enough to state, prove on paper and model-check. In \sg{} this is what makes whole-program Datalog rules cost about what the agent's edit changed.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

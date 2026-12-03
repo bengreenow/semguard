@@ -1,0 +1,12 @@
+% Every count that changes as rule packs land, in one place. Update these, rebuild both
+% papers, and drop \placeholder once the packs are final.
+%
+% Source of truth when updating:
+%   rules:     find packs -path '*/rules/*.dl' | wc -l
+%   packs:     ls -d packs/*/ | wc -l
+%   languages: ls -d crates/semguard-lang-*/ | wc -l
+%   commit:    git rev-parse --short HEAD
+\newcommand{\numrules}{\placeholder{1,420}}
+\newcommand{\numpacks}{\placeholder{54}}
+\newcommand{\numlangs}{\placeholder{50}}
+\newcommand{\paperrev}{\placeholder{6b01689}}

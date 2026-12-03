@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: "semguard: Fast Semantic Rules for Every Agent Turn"
-message: "If you use semguard, its rule packs, its benchmarks, or the locality-scoped checking model in research, talks, or derivative tools, please cite the paper below."
+message: "If you use semguard, its rule packs, its benchmarks, or locality-scoped Datalog in research, talks, or derivative tools, please cite the relevant paper below."
 type: software
 authors:
   - family-names: Ostera
@@ -31,3 +31,14 @@ preferred-citation:
   year: 2026
   month: 12
   url: "https://semguard.leostera.dev/paper.pdf"
+references:
+  - type: report
+    title: "Locality-Scoped Datalog: Whole-Program Code Rules at the Cost of an Edit"
+    authors:
+      - family-names: Ostera
+        given-names: Leandro
+        email: leandro@ostera.io
+        affiliation: Cloudflare
+    year: 2026
+    month: 12
+    url: "https://semguard.leostera.dev/locality.pdf"
