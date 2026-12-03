@@ -1,0 +1,66 @@
+{
+  "machine": "Apple M1 Ultra (mac_studio)",
+  "date": "2026-12-03",
+  "runs": 7,
+  "mode": "interleaved warm single-edit",
+  "targets": [
+    {
+      "id": "spock",
+      "language": "Spock",
+      "repo": "spock",
+      "repoFull": "leostera/spock",
+      "files": 88,
+      "loc": 13248,
+      "tool": "spock test",
+      "toolMs": 37.86,
+      "sgMs": 12.24,
+      "toolSamplesMs": [
+        38.83,
+        37.86,
+        37.16,
+        37.82,
+        38.34,
+        37.95,
+        37.33
+      ],
+      "sgSamplesMs": [
+        13.19,
+        11.73,
+        12.27,
+        12.41,
+        11.54,
+        12.24,
+        11.83
+      ]
+    },
+    {
+      "id": "mojo",
+      "language": "Mojo",
+      "repo": "modular",
+      "repoFull": "modular/modular",
+      "files": 21,
+      "loc": 1960,
+      "tool": "mojo build",
+      "toolMs": 756.57,
+      "sgMs": 11.41,
+      "toolSamplesMs": [
+        756.57,
+        741.55,
+        744.24,
+        743.75,
+        777.6,
+        797.68,
+        757.18
+      ],
+      "sgSamplesMs": [
+        13.05,
+        6.7,
+        11.84,
+        7.36,
+        11.79,
+        7.84,
+        11.41
+      ]
+    }
+  ]
+}
