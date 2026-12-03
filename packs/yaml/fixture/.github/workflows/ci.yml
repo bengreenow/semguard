@@ -11,3 +11,21 @@ jobs:
       - run: echo "$TITLE"
         env:
           TITLE: ${{ github.event.pull_request.title }}
+  scan:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    services:
+      postgres:
+        image: postgres:16.4
+    steps:
+      - run: semgrep ci
+  matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [ubuntu:24.04, fedora:41]
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - run: make test

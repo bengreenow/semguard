@@ -3,7 +3,10 @@
 % `privileged: true` gives the container every capability of the host, so a process that
 % escapes it owns the node; `hostNetwork`, `hostPID` and `hostIPC` share what isolation
 % exists for; `allowPrivilegeEscalation` lets a process gain more than it started with.
-% Kubernetes' Pod Security Standards refuse all of these (RFD0025).
+% Kubernetes' Pod Security Standards refuse all of these. A host namespace is read in a pod's
+% spec, the mapping that has its `containers:`: a PodSecurityPolicy's `hostPID: true` lets
+% pods ask for one, and asks for none. kube-linter's privileged-container,
+% privilege-escalation-container, host-network, host-pid and host-ipc (RFD0025).
 host("hostNetwork"). host("hostPID"). host("hostIPC").
 contained("privileged"). contained("allowPrivilegeEscalation").
 % A pair written in a pod's or a container's `securityContext:`.
@@ -12,10 +15,16 @@ secured(P) :-
   yaml:parent(M, B, _, _),
   yaml:parent(B, Q, "value", _),
   yaml_key(Q, "securityContext").
+% A pair of a pod's spec.
+podded(P) :-
+  yaml:parent(P, M, _, _),
+  yaml:parent(C, M, _, _),
+  yaml_key(C, "containers").
 found(File, Line) :-
   yaml:file(File),
   yaml_key(P, Key),
   host(Key),
+  podded(P),
   yaml_value(P, Line, "true").
 found(File, Line) :-
   yaml:file(File),

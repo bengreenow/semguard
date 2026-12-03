@@ -1,0 +1,26 @@
+% An action's or a workflow's `run:` script doesn't expand its inputs: `${{ inputs.version }}`.
+%
+% `${{ }}` is pasted into the script before the shell runs it, so an input is code. An action
+% can't know what its callers pass it (`version: ${{ github.event.issue.title }}`), nor a
+% reusable workflow, and whoever can dispatch a workflow writes its inputs: a token with
+% `actions: write` runs code with this workflow's secrets. Pass it through `env:` and quote
+% the variable (`"$VERSION"`). An input typed `boolean`, `number` or `choice` holds no code,
+% and is left alone, as is one only compared (`${{ inputs.debug == 'true' && '-v' || '' }}`
+% pastes `-v` or nothing). zizmor's template-injection (RFD0025).
+text_input(Name) :-
+  yaml_key(I, "inputs"),
+  yaml_child(I, D),
+  yaml_key(D, Name),
+  !typed(D).
+typed(D) :-
+  yaml_child(D, T),
+  yaml_key(T, "type"),
+  yaml_value(T, _, Type),
+  matchesRegex(Type, "^(boolean|number|choice)$").
+found(File, Line) :-
+  yaml_run(File, Line, Text),
+  matchesRegex(Text, "[$][{][{][^}]*\binputs[.][A-Za-z0-9_-]+([^A-Za-z0-9_\s!=-]|\s+[^\s!=]|\s*$)"),
+  text_input(Name),
+  contains(Text, Name),
+  !yaml_zizmor_off("template-injection", File, Line).
+found(File, Line)

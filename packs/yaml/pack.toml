@@ -1,4 +1,4 @@
-summary = "YAML: GitHub workflows that run what a stranger wrote (template injection, `pull_request_target` checkouts, `curl | sh`), unpinned actions, `write-all` tokens, privileged containers; `:latest` floating tags, insecure `http://` URLs, ambiguous YAML 1.1 `yes`/`no`/`on`/`off` booleans, deep nesting, and comment hygiene."
+summary = "YAML: GitHub workflows that run what a stranger wrote (template injection, inputs pasted into scripts, `pull_request_target` checkouts, `curl | sh`), `if:` conditions that are always true, unpinned actions, `write-all` tokens, privileged containers; images without a version (`:latest`, no tag), insecure `http://` URLs, ambiguous YAML 1.1 `yes`/`no`/`on`/`off` booleans, and comment hygiene."
 languages = [
     "yaml",
 ]
@@ -20,14 +20,15 @@ warn = [
     "comment-tracker-reference",
     "comment-vague-todo",
     "gha-curl-pipe-shell",
+    "gha-input-injection",
     "gha-permissions-write-all",
     "gha-unpinned-action",
     "no-boolean-yes-no",
-    "no-deep-nesting",
     "no-http-url",
     "no-latest-tag",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-deep-nesting",
 ]

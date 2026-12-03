@@ -1,4 +1,9 @@
 % YAML mapping nested more than 6 levels deep.
+%
+% Off by default: how deep a file nests is its schema's choice, not its author's. A
+% Kubernetes pod's container is six mappings down (`spec.template.spec.containers[]
+% .securityContext.capabilities`), and a CRD's schema deeper: 14,759 of them in
+% kube-prometheus's manifests, 319 in ingress-nginx's.
 deep_yaml(File, Line, D) :-
   yaml:file(File),
   yaml_depth(X, D), D > 6,

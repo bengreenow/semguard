@@ -1,0 +1,32 @@
+name: conditions
+on: push
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    if: |
+      (needs.changes.outputs.lua == 'true') || ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - run: make lint
+        if: ${{ github.ref == 'refs/heads/main' }} && ${{ success() }}
+      - run: make docs
+        if: >
+          ${{ github.event_name == 'push' }}
+      - run: make bare
+        if: github.ref == 'refs/heads/main' && success()
+      - run: make fenced
+        if: ${{ github.ref == 'refs/heads/main' }}
+      - run: make quoted
+        if: "${{ !cancelled() }}"
+      - run: make stripped
+        if: |-
+          ${{ github.event_name == 'push' }}
+      - run: make spanning
+        if: >-
+          ${{ github.event_name == 'push' &&
+              github.ref == 'refs/heads/main' }}
+      - run: make multiline
+        if: |
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main'

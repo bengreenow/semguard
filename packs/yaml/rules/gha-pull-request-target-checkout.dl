@@ -1,29 +1,67 @@
-% A `pull_request_target` workflow doesn't check out the pull request's code for anyone
-% who opens one.
+% A `pull_request_target` or `workflow_run` workflow doesn't check out the pull request's
+% code for anyone who opens one.
 %
-% `pull_request_target` runs with the base repository's secrets and a write token, which is
-% safe only while it runs the base's code. Checking out the pull request's head runs a
-% stranger's code with them. Use `pull_request`, or check out only the base. A job or step
-% whose `if:` admits only one author (`github.event.pull_request.user.login == ...`,
-% `github.actor == ...`) or only branches of this repository (`head.repo.full_name ==
-% github.repository`) is left alone. zizmor's dangerous-triggers (RFD0025).
-triggered(File) :- yaml_workflow(File), yaml:node(I, _, _, _, 0), yaml:text(I, "pull_request_target").
-checkout(File, P, Line) :-
+% Those workflows run with the base repository's secrets and a write token, which is safe
+% only while they run the base's code. Checking out the pull request's head runs a
+% stranger's code with them, and so does checking out its merge (`refs/pull/N/merge`).
+% Use `pull_request`, or check out only the base.
+%
+% Since July 2026, `actions/checkout` refuses a fork's code there unless the step sets
+% `allow-unsafe-pr-checkout: true` (v3.7.0, v4.4.0, v5.1.0, v6.1.0 and v7 on): that
+% setting is reported, and a checkout by a release that refuses is left alone, a major
+% tag (`@v4`) or a commit whose comment names one (`@3d3c42e... # v7.0.1`). A job or step
+% whose `if:` admits only one author (`github.event.pull_request.user.login == ...`), only
+% branches of this repository (`head.repo.full_name == github.repository`) or only pushes
+% (`github.event.workflow_run.event == 'push'`) is left alone. `github.actor` is no such
+% guard: it names whoever acted last, and a fork's author can make that Dependabot (zizmor's
+% bot-conditions). zizmor's unsafe-checkout (RFD0025).
+triggered(File) :-
+  yaml_workflow(File),
+  yaml:node(I, _, _, _, 0),
+  yaml:text(I, Event),
+  matchesRegex(Event, "^(pull_request_target|workflow_run)$").
+% The step a `with:` setting is in.
+step_of(X, Step) :- yaml_child(W, X), yaml_key(W, "with"), yaml:parent(W, Step, _, _).
+uses(Step, Action, Line) :-
+  yaml:parent(U, Step, _, _),
+  yaml_key(U, "uses"),
+  yaml_value(U, Line, Action).
+opted(Step, Line) :-
+  yaml_key(A, "allow-unsafe-pr-checkout"),
+  yaml_value(A, Line, "true"),
+  step_of(A, Step).
+% A release of `actions/checkout` that refuses a fork's code.
+refuses(Step) :-
+  uses(Step, Action, _),
+  matchesRegex(Action, "^actions/checkout@v([3-9]|[1-9][0-9]+)$").
+refuses(Step) :-
+  uses(Step, Action, Line),
+  matchesRegex(Action, "^actions/checkout@[0-9a-f]{40}$"),
+  yaml:comment(_, _, Version, _, Line),
+  matchesRegex(Version, "^v?([7-9]|[1-9][0-9]+|6[.][1-9]|5[.][1-9]|4[.]([4-9]|[1-9][0-9])|3[.]([7-9]|[1-9][0-9]))([.]|\s|$)").
+checkout(File, Step, Line) :-
   triggered(File),
-  yaml_key(P, "ref"),
-  yaml_value(P, Line, Ref),
-  matchesRegex(Ref, "github[.](event[.]pull_request[.]head|head_ref)").
+  yaml_key(R, "ref"),
+  yaml_value(R, Line, Ref),
+  matchesRegex(Ref, "github[.](event[.](pull_request[.](head|merge_commit_sha)|workflow_run[.]head_)|head_ref)|refs/pull/"),
+  step_of(R, Step),
+  !opted(Step, _),
+  !refuses(Step).
+checkout(File, Step, Line) :-
+  triggered(File),
+  opted(Step, Line).
 % The mappings a checkout is written in: its step's, its job's.
-up(P, P) :- checkout(_, P, _).
-up(P, A) :- up(P, X), yaml:parent(X, A, _, _).
-guarded(P) :-
-  up(P, M),
+up(S, S) :- checkout(_, S, _).
+up(S, A) :- up(S, X), yaml:parent(X, A, _, _).
+guarded(S) :-
+  up(S, M),
   yaml:node(M, "block_mapping", _, _, _),
   yaml:parent(G, M, _, _),
   yaml_key(G, "if"),
   yaml_value(G, _, Cond),
-  matchesRegex(Cond, "(pull_request[.]user[.]login|github[.](triggering_)?actor|head[.]repo[.]full_name)[ ]*==").
+  matchesRegex(Cond, "(pull_request[.]user[.]login|head[.]repo[.](full_name|id)|head_repository[.](full_name|id))[ ]*==|workflow_run[.]event[ ]*==[ ]*'push'").
 found(File, Line) :-
-  checkout(File, P, Line),
-  !guarded(P).
+  checkout(File, S, Line),
+  !guarded(S),
+  !yaml_zizmor_off("unsafe-checkout", File, Line).
 found(File, Line)

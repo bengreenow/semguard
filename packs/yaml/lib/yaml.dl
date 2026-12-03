@@ -43,4 +43,36 @@ yaml_workflow(File) :-
 yaml_run(File, Line, Text) :-
   yaml_workflow(File),
   yaml_key(P, "run"),
-  yaml_value(P, Line, Text).
+  yaml_value(P, Line, Text),
+  !yaml_disabled(P).
+% A step's `uses:` or `run:` in a job or step that never runs: its `if:` is `false` (a job
+% "temporarily disabled"). What it would run is left alone, as zizmor leaves it.
+yaml_step_pair(P) :- yaml_key(P, Key), matchesRegex(Key, "^(uses|run)$").
+yaml_step_up(P, X) :- yaml_step_pair(P), yaml:parent(P, X, _, _).
+yaml_step_up(P, X) :- yaml_step_up(P, Y), yaml:parent(Y, X, _, _).
+yaml_disabled(P) :-
+  yaml_step_up(P, M),
+  yaml:node(M, "block_mapping", _, _, _),
+  yaml:parent(G, M, _, _),
+  yaml_key(G, "if"),
+  yaml_value(G, _, Cond),
+  matchesRegex(Cond, "^(false|[$][{][{]\s*false\s*[}][}])$").
+% A pair in the mapping another pair's value is: `inputs:` > `version:`.
+yaml_child(Q, P) :-
+  yaml:parent(N, Q, "value", _),
+  yaml:node(N, "block_node", _, _, _),
+  yaml:parent(M, N, _, _),
+  yaml:node(M, "block_mapping", _, _, _),
+  yaml:parent(P, M, _, _),
+  yaml:node(P, "block_mapping_pair", _, _, _).
+% A line a project told zizmor to leave alone for one of its audits, as a rule that makes
+% the audit's check does (RFD0025): `uses: x/y@v1  # zizmor: ignore[unpinned-uses]`.
+yaml_zizmor_off(Code, File, Line) :-
+  yaml:comment(_, _, Text, File, Line),
+  matchesRegex(Text, "^zizmor:\s*ignore\["),
+  yaml_zizmor_audit(Code),
+  contains(Text, Code).
+yaml_zizmor_audit("template-injection").
+yaml_zizmor_audit("unpinned-uses").
+yaml_zizmor_audit("excessive-permissions").
+yaml_zizmor_audit("unsafe-checkout").

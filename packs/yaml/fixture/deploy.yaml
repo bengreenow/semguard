@@ -19,3 +19,11 @@ l1:
           l6:
             l7:
               leaf: true
+internal:
+  - http://etcd:2379
+  - http://prometheus-k8s.monitoring.svc:9090/
+  - http://minio-0.minio.default.svc.cluster.local/data
+  - http://10.0.0.12:8080
+  - http://printer.local
+schema: http://json-schema.org/draft-07/schema#
+mirror: "http://203.0.113.7:7860"

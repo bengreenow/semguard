@@ -1,10 +1,16 @@
-% Insecure `http://` URL in YAML (outside localhost); prefer `https://`.
-http_url(File, Line, Text) :-
+% A URL to another machine is `https://`, not `http://`.
+%
+% Whoever is on the network between can read and rewrite what `http://` carries: a token,
+% a download, a webhook's payload. A host inside the cluster or the machine is left alone:
+% one without a dot (`http://etcd:2379`), a Kubernetes service (`.svc`, `.cluster.local`),
+% a `.local` or `.internal` name, a loopback or private address (`127.`, `10.`, `192.168.`,
+% `172.16.` to `172.31.`). So is a name that is never fetched, a JSON Schema's or the W3C's
+% (`http://json-schema.org/draft-07/schema#`).
+found(File, Line) :-
   yaml:file(File),
   yaml:node(S, Kind, Line, _, _),
   matchesRegex(Kind, "^(string_scalar|double_quote_scalar|single_quote_scalar)$"),
   yaml:text(S, Text),
-  matchesRegex(Text, "http://"),
-  !matchesRegex(Text, "http://(localhost|127[.]0[.]0[.]1)").
-
-http_url(File, Line, Text)
+  matchesRegex(Text, "http://[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+"),
+  !matchesRegex(Text, "http://(localhost|127[.]|0[.]0[.]0[.]0|10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|(www[.])?(json-schema|w3)[.]org/|[^/:?#]*[.](svc|cluster[.]local|local|internal|localhost)([:/?#]|$))").
+found(File, Line)

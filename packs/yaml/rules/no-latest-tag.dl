@@ -1,9 +1,36 @@
-% Floating `:latest` container/image tag makes builds non-reproducible.
-latest_tag(File, Line, Text) :-
+% A container image names its version: not `:latest`, and not no tag at all (`image: nginx`).
+%
+% A floating tag runs whatever was pushed last, so the same file deploys a different program
+% tomorrow, and a rollback rolls back to nothing. An image without a tag or digest is
+% `:latest`. The untagged image is read where a container is run from: a Kubernetes pod's
+% containers, a Compose or Actions service, an Actions job's `container:`. A value written
+% with a template (`${{ matrix.image }}`) or a placeholder (`<YOUR-IMAGE>`) is left alone.
+% kube-linter's latest-tag, zizmor's unpinned-images (RFD0025).
+latest(File, Line) :-
   yaml:file(File),
   yaml:node(S, Kind, Line, _, _),
   matchesRegex(Kind, "^(string_scalar|double_quote_scalar|single_quote_scalar)$"),
   yaml:text(S, Text),
-  matchesRegex(Text, ":latest[\"\']?$").
-
-latest_tag(File, Line, Text)
+  matchesRegex(Text, ":latest[\"']?$").
+% An `image:` a container is run from.
+image(P) :-
+  yaml_key(P, "image"),
+  yaml:parent(P, M, _, _),
+  yaml:parent(M, N, _, _),
+  yaml:parent(N, I, _, _),
+  yaml:node(I, "block_sequence_item", _, _, _),
+  yaml:parent(I, S, _, _),
+  yaml:parent(S, V, _, _),
+  yaml:parent(V, C, "value", _),
+  yaml_key(C, Key),
+  matchesRegex(Key, "^(initContainers|containers|ephemeralContainers)$").
+image(P) :- yaml_key(P, "image"), yaml_child(S, P), yaml_child(V, S), yaml_key(V, "services").
+image(P) :- yaml_key(P, "image"), yaml_child(C, P), yaml_key(C, "container").
+untagged(File, Line) :-
+  yaml:file(File),
+  image(P),
+  yaml_value(P, Line, Ref),
+  matchesRegex(Ref, "^[\"']?([A-Za-z0-9._-]+(:[0-9]+)?/)*[a-z0-9._-]+[\"']?$").
+found(File, Line) :- latest(File, Line).
+found(File, Line) :- untagged(File, Line).
+found(File, Line)

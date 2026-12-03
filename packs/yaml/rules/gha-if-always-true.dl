@@ -1,0 +1,35 @@
+% A workflow's `if:` is an expression, not text with one pasted in: `if: |` and `${{ x }}` on
+% the next line is always true.
+%
+% GitHub reads an `if:` that has `${{ }}` in it as text with the expression's value pasted
+% in, and any text but the empty one is true. A block scalar (`|`, `>`) ends with a newline
+% outside the `${{ }}`, and `(a == 'x') || ${{ b }}` or `${{ a }} && ${{ b }}` keep text
+% between, so the step or job runs whatever the expression says. Write the expression bare
+% (`if: a == 'x' || b`), or as one `${{ }}` with nothing around it (`|-` for a block).
+% zizmor's unsound-condition (RFD0025).
+block(P, Line, Header) :-
+  yaml_key(P, "if"),
+  yaml:parent(V, P, "value", _),
+  yaml:parent(B, V, _, _),
+  yaml:node(B, "block_scalar", Line, _, _),
+  yaml:text_line(B, Line, Header).
+% `|-` and `>-` strip the last newline; `|`, `|+`, `>` and `>+` keep it.
+kept(P, Line) :-
+  block(P, Line, Header),
+  !matchesRegex(Header, "^[|>]([1-9]?-|-)").
+pasted(P) :-
+  yaml_value(P, _, Text),
+  matchesRegex(Text, "[$][{][{]").
+found(File, Line) :-
+  yaml_workflow(File),
+  kept(P, Line),
+  pasted(P).
+% A one-line `if:` with text around its `${{ }}`, or two of them.
+found(File, Line) :-
+  yaml_workflow(File),
+  yaml_key(P, "if"),
+  !block(P, _, _),
+  yaml_value(P, Line, Text),
+  matchesRegex(Text, "[$][{][{]"),
+  !matchesRegex(Text, "^[\"']?[$][{][{]([^}]|[}][^}])*[}][}][\"']?$").
+found(File, Line)

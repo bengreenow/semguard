@@ -7,5 +7,6 @@
 % template-injection (RFD0025).
 found(File, Line) :-
   yaml_run(File, Line, Text),
-  matchesRegex(Text, "[$][{][{][^}]*github[.](head_ref|event[.](issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|workflow_run|pages)[^}]*[.](title|body|ref|label|message|name|email|head_branch|page_name))").
+  matchesRegex(Text, "[$][{][{][^}]*github[.](head_ref|event[.](issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|workflow_run|pages)[^}]*[.](title|body|ref|label|message|name|email|head_branch|page_name))"),
+  !yaml_zizmor_off("template-injection", File, Line).
 found(File, Line)

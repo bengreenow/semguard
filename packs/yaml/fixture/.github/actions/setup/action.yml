@@ -1,0 +1,16 @@
+name: setup
+description: Installs the toolchain a job asks for.
+inputs:
+  version:
+    description: The toolchain's version.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "installing ${{ inputs.version }}"
+    - shell: bash
+      run: ./install ${{ inputs.version == 'latest' && '--latest' || '' }}
+    - shell: bash
+      run: echo "installing $VERSION"
+      env:
+        VERSION: ${{ inputs.version }}

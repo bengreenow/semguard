@@ -18,3 +18,25 @@ data:
 roles:
   admin:
     privileged: true
+---
+apiVersion: v1
+kind: Pod
+spec:
+  initContainers:
+    - image: busybox
+      name: init
+  containers:
+    - name: app
+      image: "quay.io/acme/app"
+    - name: pinned
+      image: registry.example.com:5000/acme/app:1.4.2
+    - name: digest
+      image: nginx@sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31
+    - name: templated
+      image: <YOUR-IMAGE>
+---
+apiVersion: policy/v1beta1
+kind: PodSecurityPolicy
+spec:
+  privileged: true
+  hostPID: true

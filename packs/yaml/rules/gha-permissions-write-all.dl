@@ -6,5 +6,6 @@
 found(File, Line) :-
   yaml_workflow(File),
   yaml_key(P, "permissions"),
-  yaml_value(P, Line, "write-all").
+  yaml_value(P, Line, "write-all"),
+  !yaml_zizmor_off("excessive-permissions", File, Line).
 found(File, Line)

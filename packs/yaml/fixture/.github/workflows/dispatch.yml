@@ -1,0 +1,22 @@
+name: dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: string
+      dry-run:
+        type: boolean
+      region:
+        type: choice
+        options: [eu, us]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./deploy "${{ inputs.target }}"
+      - run: ./deploy "${{ github.event.inputs.target }}"
+      - run: ./deploy --dry-run=${{ inputs.dry-run }} --region=${{ inputs.region }}
+      - uses: tj-actions/changed-files@v45 # zizmor: ignore[unpinned-uses]
+      - run: echo "${{ github.event.issue.title }}" # zizmor: ignore[template-injection]
