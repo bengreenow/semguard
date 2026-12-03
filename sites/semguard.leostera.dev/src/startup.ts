@@ -131,8 +131,8 @@ export function startupLanding(): string {
 <meta property="og:description" content="Enforce module boundaries, eliminate cycles, and catch semantic defects on every agent turn across 50 languages in under 20 ms.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/startup.css">
-<script src="/startup.js" defer></script>
+<link rel="stylesheet" href="/startup.css?v=2">
+<script src="/startup.js?v=2" defer></script>
 <title>SemGuard — Whole-program guardrails for builders and agents</title>
 </head>
 <body>
