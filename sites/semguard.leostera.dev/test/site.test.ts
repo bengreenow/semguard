@@ -18,10 +18,23 @@ test('the page names semguard, links GitHub, and onboards from llms.txt', async 
   expect(page).toContain('href="/try"');
 });
 
-test('llms.txt tells an agent how to install, set up, write rules and keep checking', async () => {
+test('llms.txt tells an agent how to install, prioritize agent hooks/plugins, set up, write rules and keep checking', async () => {
   const text = await handle(new Request('https://x/llms.txt'))!.text();
-  for (const step of ['## Install', '## Set up', '## Write the project', '## Keep checking', 'semguard init'])
+  for (const step of [
+    '## Install',
+    '## Install the agent plugin and hooks (priority)',
+    'pi install npm:pi-semguard',
+    'claude plugin install semguard@semguard',
+    'codex plugin add semguard@semguard',
+    '"opencode-semguard"',
+    '## Set up',
+    '## Write the project',
+    '## Keep checking',
+    'semguard init',
+  ])
     expect(text).toContain(step);
+  expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Set up'));
+  expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Write the project'));
 });
 
 test('what the static assets serve is not a page, and pages are only read', async () => {

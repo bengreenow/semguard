@@ -1,7 +1,7 @@
 /**
  * /llms.txt: what an agent reads when someone pastes the onboarding prompt. It installs
- * semguard, sets it up in the project, writes the project's first rules with the person, and
- * keeps checking.
+ * semguard, wires the agent's hooks/plugin first, sets up the project, writes the project's
+ * first rules with the person, and keeps checking.
  */
 import { languageList, RULES } from './languages.ts';
 
@@ -18,31 +18,123 @@ answer to a rule is a violation.
 A rule that denies fails \`semguard check\` (exit 1); one set to warn is reported and doesn't.
 A check of a project semguard has seen takes milliseconds, so run it after every change.
 
+Follow these steps in order. Do not skip **Install the agent plugin and hooks** — automatic
+turn-end checking is the primary way semguard protects the codebase.
+
 ## Install
 
-First check whether it is there: \`semguard --version\`. If that prints a version, skip to Set up.
+First check whether the CLI is already installed: \`semguard --version\`. If that prints a
+version, skip straight to **Install the agent plugin and hooks**.
 
-Install a prebuilt binary (macOS arm64/x64, Linux musl x64/arm64):
+Install a prebuilt binary (macOS arm64/x64, Linux musl x64/arm64, Windows x64):
 
 \`\`\`sh
 curl -fsSL https://semguard.leostera.dev/install.sh | sh
 \`\`\`
 
-Or build from crates.io with Cargo (or install via npm):
+Or install via npm or Cargo:
 
 \`\`\`sh
-cargo install semguard
-# or: npm install -g semguard
+npm install -g semguard
+# or: cargo install semguard
 \`\`\`
+
+Verify \`semguard --version\` succeeds before continuing.
+
+## Install the agent plugin and hooks (priority)
+
+Before writing rules, wire semguard into your agent harness so it runs automatically at the
+start and end of every turn (recording baseline violations on prompt, and blocking turn-end
+until new errors are fixed, up to 3 attempts).
+
+Detect which harness you are running in (check environment variables, installed CLIs, and
+existing config files in the repo or home directory) and install the matching integration right
+now. If the team uses multiple harnesses, install every one present:
+
+### Pi (\`PI_*\` env vars or \`pi\` on PATH)
+
+\`\`\`sh
+pi install npm:pi-semguard
+# or project-local: pi install npm:pi-semguard -l
+\`\`\`
+
+Verify with \`pi list\`, and tell the user to run \`/reload\` (or restart pi) to activate the
+extension.
+
+### Claude Code (\`CLAUDECODE\` env var, \`.claude/\`, or \`claude\` CLI)
+
+Preferred — install the official plugin (adds both turn hooks and the \`semguard mcp\` server):
+
+\`\`\`sh
+claude plugin marketplace add leostera/semguard
+claude plugin install semguard@semguard
+\`\`\`
+
+If running inside Claude Code without plugin CLI access, ask the user to run:
+
+\`\`\`
+/plugin marketplace add leostera/semguard
+/plugin install semguard@semguard
+\`\`\`
+
+Or wire project-scoped hooks directly into \`.claude/settings.json\` (merge into existing
+\`hooks\` if present):
+
+\`\`\`json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\${SEMGUARD_BIN:-semguard} hook claude", "timeout": 300 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\${SEMGUARD_BIN:-semguard} hook claude", "timeout": 300 }
+        ]
+      }
+    ]
+  }
+}
+\`\`\`
+
+### Codex (\`CODEX_*\` env vars or \`codex\` CLI)
+
+\`\`\`sh
+codex plugin marketplace add leostera/semguard
+codex plugin add semguard@semguard
+\`\`\`
+
+Verify with \`codex plugin list\`, and remind the user to approve/trust the plugin's hooks when
+Codex prompts.
+
+### OpenCode (\`opencode.json\` / \`opencode.jsonc\`)
+
+Add \`"opencode-semguard"\` to the \`"plugins"\` array in \`opencode.json\` (at the project root or
+\`~/.config/opencode/opencode.json\`), creating the file if it doesn't exist:
+
+\`\`\`json
+{
+  "plugins": ["opencode-semguard"]
+}
+\`\`\`
+
+### Fallback & team instructions (always do this too)
+
+Add a short note to the project's \`AGENTS.md\` (and \`CLAUDE.md\` if present) instructing every
+agent to run \`semguard check\` before finishing a task and fix what it reports.
 
 ## Set up
 
-In the project's root (the directory with its Cargo.toml, package.json or tsconfig.json,
-Package.swift, .sln or .csproj, pyproject.toml or setup.py, go.mod, pom.xml or build.gradle):
+In the project's root (the directory with its \`Cargo.toml\`, \`package.json\`, \`pyproject.toml\`,
+\`go.mod\`, \`pom.xml\`, \`Package.swift\`, \`.sln\`/\`.csproj\`, etc.):
 
 \`\`\`sh
-semguard init      # semguard.toml, with the packs for the project's languages and structure
-semguard baseline  # accept what they find today, so only new violations fail a check
+semguard init      # writes semguard.toml with packs for the project's languages and structure
+semguard baseline  # accepts existing violations so only new ones fail a check
 semguard check
 \`\`\`
 
@@ -50,10 +142,10 @@ semguard check
 
 ## Write the project's rules
 
-Ask the person what must stay true about their program: which module alone reads the
-environment or the clock, which layers may not call which, what is being replaced. Write each
-as a rule, check it finds what it should (plant a violation, run \`semguard check\`, remove it),
-and show the person what it finds today.
+Once the hooks and baseline are in place, ask the person what must stay true about their
+program: which module alone reads the environment or the clock, which layers may not call
+which, what is being replaced. Write each as a rule, verify it catches what it should (plant a
+violation, run \`semguard check\`, remove it), and show the person what it finds today.
 
 A rule is \`.semguard/rules/<name>.dl\`: a \`%\` comment whose first line says what must hold (the
 rest says why, and how to fix it), then a query. Every answer is a violation; its File and
@@ -79,20 +171,17 @@ The relations (\`semguard facts <relation>\` prints them; \`semguard query '<que
 - \`ref(From, To, Kind, File, Line)\`: kinds use, call, type, value, macro, impl, method.
   Method calls are matched by name only.
 - \`dep(Parent, From, To)\`, \`scc(Parent, Scc, Size)\`, \`scc_member(Scc, S)\`, \`fan_in(S, N)\`
-- \`rust:crate\`, \`rust:visibility\`, \`rust:trait_impl\`, \`rust:inherent_impl\`,
-  \`rust:attribute\`, \`rust:derive\`, \`rust:test_only\`, \`rust:unsafe\`, \`rust:method_call\`,
-  \`rust:unresolved\`
-- Bodies and signatures: \`rust:lines\`, \`rust:params\`, \`rust:param\`, \`rust:returns\`,
-  \`rust:body_hash\`, \`rust:body_shape\`, \`rust:forwards\`, \`rust:delegates\`,
-  \`rust:field\`, \`rust:literal\`
-- Cargo: \`cargo:package(P, Dir)\`, \`cargo:dependency(P, Name, Kind, Source)\`
+- Language AST relations (\`<lang>:node\`, \`<lang>:parent\`, \`<lang>:text\`, \`<lang>:call\`,
+  \`<lang>:comment\`, \`<lang>:lines\`, \`<lang>:params\`, etc.) — inspect with \`semguard facts\`
+  or the \`semguard mcp\` server.
 - \`rust:method_target(From, Target, File, Line)\`: what a method call calls, by its receiver's
-  type. Naming it runs rust-analyzer (\`rustup component add rust-analyzer\`): seconds to a
-  minute on each change, then kept.
+  type. Naming it runs rust-analyzer (\`rustup component add rust-analyzer\`).
 
 A rule that names a relation that doesn't exist, or uses one with the wrong number of
-arguments, is an error \`semguard check\` explains, with the name it may mean. In \`semguard.toml\`, \`[rules] warn = [...]\`
-and \`off = [...]\` set a rule's severity.
+arguments, is an error \`semguard check\` explains, with the name it may mean. In
+\`semguard.toml\`, \`[rules] warn = [...]\` and \`off = [...]\` set a rule's severity. Individual
+lines or files can be suppressed with inline comments (\`// semguard: -<rule> -- <reason>\` or
+\`// semguard-file: -<rule> -- <reason>\`).
 
 ## Adopt a rule without fixing everything first
 
@@ -102,15 +191,9 @@ and \`off = [...]\` set a rule's severity.
 ## Keep checking
 
 Run \`semguard check\` before you finish a task, and fix what it reports. If a rule is wrong for
-the change, say so instead of working around it. Add that to the project's AGENTS.md so
-every agent does it.
+the change, say so instead of working around it.
 
-Agent plugins run \`semguard check\` automatically when a turn settles:
-- Claude Code: \`/plugin marketplace add leostera/semguard\`, then \`/plugin install semguard@semguard\`
-- Codex: \`codex plugin marketplace add leostera/semguard\`, then \`codex plugin add semguard@semguard\`
-- opencode: add \`"plugins": ["opencode-semguard"]\` to \`opencode.json\`
-- Pi: \`pi install npm:pi-semguard\`
-
-\`semguard check\` asks \`semguard server\`, which it starts, and which checks again as soon as a change
-settles; in CI (\`CI\` set) it checks in its own process.
+\`semguard check\` asks \`semguard server\`, which it starts automatically, and which checks again
+as soon as a change settles; in CI (\`CI\` set) it checks in its own process. To run semguard in
+GitHub Actions, add \`uses: leostera/semguard@v0\`.
 `;
