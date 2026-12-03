@@ -9,3 +9,7 @@ ALTER TABLE users ALTER COLUMN age TYPE bigint;
 ALTER TABLE users RENAME COLUMN age TO years;
 ALTER TABLE users RENAME TO people;
 CREATE TABLE events (id bigint PRIMARY KEY, at timestamp, at2 timestamptz, code char(3), price money, body text);
+ALTER TYPE order_status RENAME TO order_state;
+ALTER TYPE order_state RENAME VALUE 'open' TO 'active';
+ALTER VIEW recent_orders RENAME TO latest_orders;
+ALTER INDEX orders_user_idx RENAME TO orders_by_user;

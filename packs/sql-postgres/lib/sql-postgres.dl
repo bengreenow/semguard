@@ -1,0 +1,25 @@
+% Shared predicates for the Postgres pack.
+
+% The table a statement acts on, by the name it's written with: `ALTER TABLE t`,
+% `CREATE INDEX ... ON t`, `CREATE TABLE t`.
+sql_postgres_table(T, Name) :-
+  sql:parent(O, T, _, _),
+  sql:node(O, "object_reference", _, _, _),
+  sql:parent(N, O, "name", _),
+  sql:text(N, Name).
+% A statement on a table the same file creates first: the table is empty, so indexing it,
+% constraining it and adding columns to it lock nothing anyone waits on. `CREATE TABLE IF
+% NOT EXISTS` counts, as Squawk counts it: it's how many projects create every table (all
+% 90 of Mattermost's migrations' and 28 of supabase/auth's).
+sql_postgres_new_table(T) :-
+  sql_postgres_table(T, Name),
+  sql:node(T, _, Line, _, _),
+  sql:node(C, "create_table", Created, _, _),
+  sql_postgres_table(C, Name),
+  Created < Line.
+% A migration whose header says its runner doesn't wrap it in a transaction: morph's
+% `-- morph:nontransactional`, dbmate's `-- migrate:up transaction:false`, graphile-migrate's
+% `--! no-transaction`. Prisma 7.4 and later run each statement alone, and say so nowhere.
+sql_postgres_nontransactional(File) :-
+  sql:comment(_, _, Text, File, _),
+  matchesRegex(Text, "(?i)^(morph:nontransactional|migrate:up\b.*\btransaction:false|!\s*no-transaction)").

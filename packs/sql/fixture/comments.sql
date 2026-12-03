@@ -24,3 +24,6 @@ SELECT 2;
 
 -- Charge order
 SELECT charge_order FROM orders;
+
+-- CreateTable
+CREATE TABLE invoices (id integer PRIMARY KEY);

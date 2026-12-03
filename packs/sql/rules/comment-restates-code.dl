@@ -18,4 +18,8 @@ unsaid(C) :- said(C, W), sql:comment_code_word(C, _), !sql:comment_code_word(C, 
 alone(C) :- sql:comment(C, _, _, _, _), !sql:comment_beside(C, _), !sql:comment_run(_, C), !sql:comment_run(C, _).
 leads(C) :- alone(C), sql:comment_code_word(C, _).
 says(C) :- said(C, _).
-sql:comment(C, Kind, _, File, Line), Kind != doc, leads(C), says(C), !unsaid(C)
+% Prisma's migrations label each statement with what it does (`-- CreateTable`, `-- AlterTable`,
+% 1,236 of cal.com's 1,239 findings): one word in PascalCase is a tool's label, not a person's
+% prose, and is left alone.
+tool_label(C) :- sql:comment(C, _, Text, _, _), matchesRegex(Text, "^[A-Z][a-z]+([A-Z][a-z]+)+$").
+sql:comment(C, Kind, _, File, Line), Kind != doc, leads(C), says(C), !unsaid(C), !tool_label(C)

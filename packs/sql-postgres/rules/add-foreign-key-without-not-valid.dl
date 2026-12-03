@@ -1,15 +1,19 @@
 % A foreign key or check added to a table is added `NOT VALID`, then validated.
 %
-% `ADD CONSTRAINT ... FOREIGN KEY` checks every row while holding a lock that blocks writes.
-% Add it `NOT VALID` (new rows are checked at once), then `VALIDATE CONSTRAINT` in a second
-% statement, which doesn't block. Squawk's adding-foreign-key-constraint and
-% constraint-missing-not-valid (RFD0025).
+% `ADD CONSTRAINT ... FOREIGN KEY` checks every row while holding a lock that blocks writes,
+% and so does `ADD COLUMN ... REFERENCES`. Add it `NOT VALID` (new rows are checked at once),
+% then `VALIDATE CONSTRAINT` in a later migration, which doesn't block: in the same one, the
+% transaction it runs in holds the first statement's lock while the second checks every row.
+% A table the same migration creates is empty, and left alone. Squawk's
+% adding-foreign-key-constraint and constraint-missing-not-valid (RFD0025).
+% `ADD CONSTRAINT c FOREIGN KEY ... REFERENCES`, `ADD FOREIGN KEY ... REFERENCES` (whose
+% `FOREIGN` the grammar reads as the constraint's name), `ADD CONSTRAINT c CHECK (...)`.
 checked(A) :-
   sql:parent(C, A, _, _),
   sql:node(C, "constraint", _, _, _),
   sql:parent(K, C, _, _),
   sql:node(K, Kind, _, _, _),
-  matchesRegex(Kind, "^keyword_(foreign|check)$").
+  matchesRegex(Kind, "^keyword_(foreign|references|check)$").
 % `NOT VALID` isn't SQL the grammar reads: it's an `ERROR` after the statement, beside it,
 % where the statement ends.
 not_valid(T) :-
@@ -22,9 +26,45 @@ not_valid(T) :-
   matchesRegex(Text, "(?i)^not\s+valid").
 found(File, Line) :-
   sql:file(File),
-  sql:node(T, "alter_table", Line, _, _),
+  sql:node(T, "alter_table", _, _, _),
   sql:parent(A, T, _, _),
-  sql:node(A, "add_constraint", _, _, _),
+  sql:node(A, "add_constraint", Line, _, _),
   checked(A),
-  !not_valid(T).
+  !not_valid(T),
+  !sql_postgres_new_table(T).
+% `ADD COLUMN c bigint REFERENCES t`: the constraint can't be written `NOT VALID` there.
+found(File, Line) :-
+  sql:file(File),
+  sql:node(T, "alter_table", _, _, _),
+  sql:parent(A, T, _, _),
+  sql:node(A, "add_column", Line, _, _),
+  sql:parent(D, A, _, _),
+  sql:node(D, "column_definition", _, _, _),
+  sql:parent(K, D, _, _),
+  sql:node(K, "keyword_references", _, _, _),
+  !sql_postgres_new_table(T).
+% `ALTER TABLE t VALIDATE CONSTRAINT c`, which the grammar reads as adding a column named
+% `validate` of the type `constraint`, after the same file adds one of `t`'s `NOT VALID`.
+validates(V, Line) :-
+  sql:node(V, "alter_table", _, _, _),
+  sql:parent(A, V, _, _),
+  sql:node(A, "add_column", Line, _, _),
+  sql:parent(D, A, _, _),
+  sql:node(D, "column_definition", _, _, _),
+  sql:parent(N, D, "name", _),
+  sql:text(N, Verb),
+  matchesRegex(Verb, "(?i)^validate$"),
+  sql:parent(Ty, D, "custom_type", _),
+  sql:parent(What, Ty, "name", _),
+  sql:text(What, Noun),
+  matchesRegex(Noun, "(?i)^constraint$").
+found(File, Line) :-
+  sql:file(File),
+  validates(V, Line),
+  sql_postgres_table(V, Name),
+  sql:node(T, "alter_table", Added, _, _),
+  sql_postgres_table(T, Name),
+  not_valid(T),
+  Added < Line,
+  !sql_postgres_nontransactional(File).
 found(File, Line)

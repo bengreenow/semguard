@@ -7,3 +7,7 @@ sql_stmt_has_where(Stmt) :-
   sql:parent(Mid, Stmt, _, _),
   sql:parent(W, Mid, _, _),
   sql:node(W, "where", _, _, _).
+
+% A migration: what it does to every row, it does on purpose (`UPDATE users SET plan =
+% 'free'` fills a column it just added).
+sql_migration(File) :- sql:file(File), matchesRegex(File, "(^|/)(migrations?|migrate)/").

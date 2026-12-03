@@ -29,3 +29,26 @@ CREATE TEMPORARY TABLE scratch (id bigint);
 ALTER TABLE users DROP COLUMN nickname;
 SELECT id FROM users WHERE name LIKE '%son';
 SELECT id FROM users WHERE name LIKE 'Jo%';
+-- A `*` the query around it narrows: counted, tested for, or selected from.
+SELECT count(*) FROM orders;
+SELECT id FROM users WHERE EXISTS (SELECT * FROM orders WHERE orders.user_id = users.id);
+SELECT id FROM (SELECT * FROM orders) recent;
+WITH open_orders AS (SELECT * FROM orders) SELECT id FROM open_orders;
+INSERT INTO orders_archive SELECT * FROM orders;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT * FROM pg_type WHERE typname = 'order_state') THEN
+    CREATE TYPE order_state AS ENUM ('open', 'closed');
+  END IF;
+END;
+$$;
+DO $$
+DECLARE
+    batch integer;
+BEGIN
+    FOR batch IN SELECT * FROM generate_series(1, 10) LOOP
+        RAISE NOTICE 'batch %', batch;
+    END LOOP;
+END;
+$$;
+SELECT * FROM refunds;

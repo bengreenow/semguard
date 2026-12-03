@@ -1,8 +1,8 @@
 % A table has a primary key.
 %
 % Without one, a row can't be named, updated or deleted alone, duplicates creep in, and
-% logical replication can't send its changes. A key of one column or of several counts
-% (RFD0025; lintbook's sql053).
+% logical replication can't send its changes. A key of one column or of several counts, and
+% so does one the same file adds with `ALTER TABLE` (RFD0025; lintbook's sql053).
 keyed(T) :-
   sql:parent(Defs, T, _, _),
   sql:node(Defs, "column_definitions", _, _, _),
@@ -17,6 +17,39 @@ keyed(T) :-
   sql:parent(C, Cs, _, _),
   sql:parent(K, C, _, _),
   sql:node(K, "keyword_primary", _, _, _).
+% `ALTER TABLE t ADD [CONSTRAINT c] PRIMARY KEY (id)` or `ADD COLUMN id ... PRIMARY KEY`, later
+% in the same file. Without a name, the grammar reads `PRIMARY` as the constraint's name.
+keyed(T) :-
+  sql:node(T, "create_table", Created, _, _),
+  table(T, Name),
+  sql:node(A, "alter_table", Line, _, _),
+  table(A, Name),
+  Created < Line,
+  adds_key(A).
+adding(A, X) :-
+  sql:node(A, "alter_table", _, _, _),
+  sql:parent(X, A, _, _),
+  sql:node(X, Kind, _, _, _),
+  matchesRegex(Kind, "^add_(column|constraint)$").
+adding(A, X) :- adding(A, P), sql:parent(X, P, _, _).
+adds_key(A) :- adding(A, K), sql:node(K, "keyword_primary", _, _, _).
+adds_key(A) :-
+  sql:parent(Add, A, _, _),
+  sql:node(Add, "add_constraint", _, _, _),
+  sql:parent(P, Add, _, 1),
+  sql:node(P, "identifier", _, _, _),
+  sql:text(P, Word),
+  matchesRegex(Word, "^(?i)primary$").
+table(T, Name) :-
+  sql:parent(O, T, _, _),
+  sql:node(O, "object_reference", _, _, _),
+  sql:parent(N, O, "name", _),
+  sql:text(N, Name).
+% What the parser couldn't read may be the key (a template's `{{ .Schema }}.type` in a
+% column's type, say): such a table is left alone.
+inside(T, X) :- sql:node(T, "create_table", _, _, _), sql:parent(X, T, _, _).
+inside(T, X) :- inside(T, P), sql:parent(X, P, _, _).
+broken(T) :- inside(T, E), sql:node(E, "ERROR", _, _, _).
 has_columns(T) :- sql:parent(Defs, T, _, _), sql:node(Defs, "column_definitions", _, _, _).
 temporary(T) :- sql:parent(K, T, _, _), sql:node(K, Kind, _, _, _), matchesRegex(Kind, "^keyword_(temporary|temp|unlogged)$").
 found(File, Line) :-
@@ -24,5 +57,6 @@ found(File, Line) :-
   sql:node(T, "create_table", Line, _, _),
   has_columns(T),
   !keyed(T),
-  !temporary(T).
+  !temporary(T),
+  !broken(T).
 found(File, Line)

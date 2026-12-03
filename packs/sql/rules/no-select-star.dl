@@ -1,6 +1,27 @@
 % `SELECT *` couples queries to column ordering and fetches unnecessary data.
+%
+% Only what a statement returns or writes is read: a `*` in `count(*)`, in a subquery
+% (`EXISTS (SELECT * ...)`, `FROM (SELECT * ...) s`) or in a `WITH` query is narrowed by the
+% query around it, and left alone, as SQLFluff's AM04 leaves it. So is one in a function's
+% or a `DO` block's body, which selects a row into a record (`FOR r IN SELECT * FROM t`),
+% tests one exists, or returns the table's rows as the function says it does.
+up(N, P) :- sql:node(N, "all_fields", _, _, _), sql:parent(N, P, _, _).
+up(N, P) :- up(N, M), sql:parent(M, P, _, _).
+narrowed(N) :-
+  up(N, A),
+  sql:node(A, Kind, _, _, _),
+  matchesRegex(Kind, "^(invocation|subquery|cte|block|function_body|procedure_body)$").
+% A body the grammar didn't read as one (a `DO` block with a `DECLARE` section, say): what's
+% between its dollar quotes, paired in order.
+first_quote(min(Q)) :- sql:node(Q, "dollar_quote", _, _, _).
+next_quote(A, min(B)) :- sql:node(A, "dollar_quote", _, _, _), sql:node(B, "dollar_quote", _, _, _), B > A.
+opens(A) :- first_quote(A).
+closes(B) :- opens(A), next_quote(A, B).
+opens(C) :- closes(B), next_quote(B, C).
+narrowed(N) :- sql:node(N, "all_fields", _, _, _), opens(A), next_quote(A, B), N > A, N < B.
 select_star(File, Line, "SELECT *") :-
   sql:file(File),
-  sql:node(N, "all_fields", Line, _, _).
+  sql:node(N, "all_fields", Line, _, _),
+  !narrowed(N).
 
 select_star(File, Line, Msg)

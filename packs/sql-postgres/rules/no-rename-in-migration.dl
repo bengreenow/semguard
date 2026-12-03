@@ -1,12 +1,24 @@
-% A column or table isn't renamed while code reads it by its old name.
+% A column, table, type or view isn't renamed while code reads it by its old name.
 %
 % Every running version of the code that names it fails the moment the rename commits. Add
-% the new one, move readers to it, then drop the old one. Squawk's renaming-column and
-% renaming-table (RFD0025).
+% the new one, move readers to it, then drop the old one. An enum's value is a name too
+% (`ALTER TYPE status RENAME VALUE 'open' TO 'active'`). An index is left alone: code doesn't
+% name one. Squawk's renaming-column, renaming-table and renaming-object (RFD0025).
 found(File, Line) :-
   sql:file(File),
   sql:node(T, "alter_table", _, _, _),
   sql:parent(R, T, _, _),
   sql:node(R, Kind, Line, _, _),
   matchesRegex(Kind, "^rename_(column|object)$").
+found(File, Line) :-
+  sql:file(File),
+  sql:node(T, Kind, Line, _, _),
+  matchesRegex(Kind, "^alter_(type|view)$"),
+  sql:parent(R, T, _, _),
+  sql:node(R, "rename_object", _, _, _).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(T, "alter_type", Line, _, _),
+  sql:parent(R, T, _, _),
+  sql:node(R, "keyword_rename", _, _, _).
 found(File, Line)

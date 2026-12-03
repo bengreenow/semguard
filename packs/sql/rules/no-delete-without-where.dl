@@ -1,6 +1,9 @@
 % `DELETE` without a `WHERE` clause deletes every row in the table.
+%
+% A migration is left alone: it empties a table on purpose.
 del_no_where(File, Line, "DELETE without WHERE") :-
   sql:file(File),
+  !sql_migration(File),
   sql:node(Stmt, "statement", Line, _, _),
   sql:parent(Del, Stmt, _, _),
   sql:node(Del, "delete", _, _, _),

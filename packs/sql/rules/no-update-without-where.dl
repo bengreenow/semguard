@@ -1,6 +1,10 @@
 % `UPDATE` without a `WHERE` clause overwrites every row in the table.
+%
+% A migration is left alone: a backfill sets every row on purpose (17 of 17 in cal.com's and
+% Mattermost's migrations).
 upd_no_where(File, Line, "UPDATE without WHERE") :-
   sql:file(File),
+  !sql_migration(File),
   sql:node(Upd, "update", Line, _, _),
   !sql_stmt_has_where(Upd).
 

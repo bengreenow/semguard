@@ -1,9 +1,15 @@
 sql-postgres/add-column-not-null-without-default db/migrations/0002_orders.sql:1
 sql-postgres/add-foreign-key-without-not-valid db/migrations/0002_orders.sql:6
+sql-postgres/add-foreign-key-without-not-valid db/migrations/0003_teams.sql:13
+sql-postgres/add-foreign-key-without-not-valid db/migrations/0003_teams.sql:19
+sql-postgres/add-foreign-key-without-not-valid db/migrations/0003_teams.sql:24
 sql-postgres/create-index-not-concurrently db/migrations/0002_orders.sql:4
 sql-postgres/no-char-n db/migrations/0002_orders.sql:11
 sql-postgres/no-column-type-change db/migrations/0002_orders.sql:8
 sql-postgres/no-money-type db/migrations/0002_orders.sql:11
 sql-postgres/no-rename-in-migration db/migrations/0002_orders.sql:10
+sql-postgres/no-rename-in-migration db/migrations/0002_orders.sql:12
+sql-postgres/no-rename-in-migration db/migrations/0002_orders.sql:13
+sql-postgres/no-rename-in-migration db/migrations/0002_orders.sql:14
 sql-postgres/no-rename-in-migration db/migrations/0002_orders.sql:9
 sql-postgres/prefer-timestamptz db/migrations/0002_orders.sql:11
