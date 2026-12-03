@@ -1,0 +1,2 @@
+% `unsafe` operation in Carbon; isolate behind a safe API boundary.
+carbon:node(_, "unsafe_expression", Line, _, _), carbon:file(File)

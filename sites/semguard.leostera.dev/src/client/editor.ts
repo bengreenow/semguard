@@ -135,9 +135,14 @@ function languageFor(filename: string, langId: string): Extension {
   if (lower.endsWith('.rs')) return rust();
   if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return javascript({ typescript: true, jsx: true });
   if (lower.endsWith('.js') || lower.endsWith('.jsx') || lower.endsWith('.mjs')) return javascript({ jsx: true });
-  if (lower.endsWith('.py') || lower.endsWith('.gd')) return python();
+  if (lower.endsWith('.py') || lower.endsWith('.gd') || lower.endsWith('.mojo')) return python();
   if (lower.endsWith('.verse')) return verseMode;
-  if (lower.endsWith('.c') || lower.endsWith('.h') || lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx') || lower.endsWith('.hpp')) return cpp();
+  if (lower.endsWith('.c') || lower.endsWith('.h') || lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx') || lower.endsWith('.hpp') || lower.endsWith('.m') || lower.endsWith('.mm') || lower.endsWith('.d') || lower.endsWith('.dart') || lower.endsWith('.carbon')) return cpp();
+  if (lower.endsWith('.cr') || lower.endsWith('.pl') || lower.endsWith('.pm')) return StreamLanguage.define(ruby);
+  if (lower.endsWith('.fs') || lower.endsWith('.fsx')) return StreamLanguage.define(oCaml);
+  if (lower.endsWith('.mk') || lower === 'makefile' || lower === 'gnumakefile') return StreamLanguage.define(shell);
+  if (lower.endsWith('.clj') || lower.endsWith('.cljs') || lower.endsWith('.wat') || lower.endsWith('.wast')) return datalogMode;
+  if (lower.endsWith('.pony') || lower.endsWith('.s') || lower.endsWith('.asm') || lower.endsWith('.f90') || lower.endsWith('.f95')) return rust();
   if (lower.endsWith('.go')) return go();
   if (lower.endsWith('.java')) return java();
   if (lower.endsWith('.php')) return php();

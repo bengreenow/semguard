@@ -1,0 +1,6 @@
+[project]
+languages = ["pony"]
+
+[rules]
+packs = ["pony"]
+warn = ["pony/comment-ai-vocabulary", "pony/comment-em-dash"]

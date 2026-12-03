@@ -1,0 +1,21 @@
+% A comment says what the code doesn't: not `// Get the user` above `getUser()`.
+%
+% A comment restates the code it leads when each of its words but filler is a word of
+% that code's first line. Doc comments are left alone: documentation tools want them on
+% every public item.
+%
+% tldraw: "Don't restate the code". cal.diy: "Never add comments that simply restate
+% what the code does". pnpm, goose, directus, warp and sccache say the same.
+filler("the"). filler("a"). filler("an"). filler("to"). filler("of"). filler("and").
+filler("for"). filler("in"). filler("on"). filler("is"). filler("it"). filler("this").
+filler("that"). filler("with"). filler("from"). filler("by"). filler("we"). filler("if").
+filler("new"). filler("all"). filler("our"). filler("its"). filler("be"). filler("as").
+said(C, W) :- perl:comment_word(C, W), !filler(W).
+unsaid(C) :- said(C, W), perl:comment_code_word(C, _), !perl:comment_code_word(C, W).
+% A comment speaks of the code right after it only when it's alone: on lines of
+% its own, with no other comment right above or below it. A paragraph of `//`
+% lines is several comments, the last of which would say little alone.
+alone(C) :- perl:comment(C, _, _, _, _), !perl:comment_beside(C, _), !perl:comment_run(_, C), !perl:comment_run(C, _).
+leads(C) :- alone(C), perl:comment_code_word(C, _).
+says(C) :- said(C, _).
+perl:comment(C, Kind, _, File, Line), Kind != doc, leads(C), says(C), !unsaid(C)

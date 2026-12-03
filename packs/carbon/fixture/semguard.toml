@@ -1,0 +1,6 @@
+[project]
+languages = ["carbon"]
+
+[rules]
+packs = ["carbon"]
+warn = ["carbon/comment-ai-vocabulary", "carbon/comment-em-dash"]

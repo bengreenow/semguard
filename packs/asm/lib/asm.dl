@@ -1,0 +1,2 @@
+% Shared predicates for the Assembly pack.
+asm_instr(N, Op, Line) :- asm:node(N, "instruction", Line, _, _), asm:parent(K, N, "kind", _), asm:text(K, Op).

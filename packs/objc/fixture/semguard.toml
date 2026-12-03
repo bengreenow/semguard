@@ -1,0 +1,6 @@
+[project]
+languages = ["objc"]
+
+[rules]
+packs = ["objc"]
+warn = ["objc/comment-ai-vocabulary", "objc/comment-em-dash"]

@@ -1,0 +1,2 @@
+% Bare `error` aborts partial functions; prefer returning a union type like `(T | None)`.
+pony:node(_, "error_expression", Line, _, _), pony:file(File), !pony_test_file(File)

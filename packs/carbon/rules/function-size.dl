@@ -1,0 +1,2 @@
+% A Carbon function longer than 80 lines.
+carbon:lines(F, N), N > 80, defined_at(F, File, Line)

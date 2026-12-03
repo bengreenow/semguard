@@ -1,0 +1,2 @@
+% `NSLog` writes synchronously to the system console; use `os_log` in production.
+objc:node(C, "call_expression", Line, _, _), objc:parent(Fn, C, "function", _), objc:text(Fn, "NSLog"), objc:file(File), !objc_test_file(File)

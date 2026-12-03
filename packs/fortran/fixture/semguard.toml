@@ -1,0 +1,6 @@
+[project]
+languages = ["fortran"]
+
+[rules]
+packs = ["fortran"]
+warn = ["fortran/comment-ai-vocabulary", "fortran/comment-em-dash"]

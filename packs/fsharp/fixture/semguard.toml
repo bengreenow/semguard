@@ -1,0 +1,6 @@
+[project]
+languages = ["fsharp"]
+
+[rules]
+packs = ["fsharp"]
+warn = ["fsharp/comment-ai-vocabulary", "fsharp/comment-em-dash"]

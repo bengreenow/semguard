@@ -1,0 +1,4 @@
+% Direct interrupt mask instruction (`cli`/`sti`) outside privileged boot code.
+irq_op("cli").
+irq_op("sti").
+asm_instr(_, Op, Line), irq_op(Op), asm:file(File)

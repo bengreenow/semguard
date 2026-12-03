@@ -1,0 +1,28 @@
+summary = "Carbon: `unsafe`, `Print` in libraries, empty blocks, global `var`, deep nesting, oversized functions, and comment hygiene."
+languages = [
+    "carbon",
+]
+sources = [
+    "https://github.com/carbon-language/carbon-lang",
+]
+warn = [
+    "comment-banner",
+    "comment-change-narration",
+    "comment-commented-out-code",
+    "comment-emoji",
+    "comment-empty-label",
+    "comment-legacy",
+    "comment-restates-code",
+    "comment-tracker-reference",
+    "comment-vague-todo",
+    "deep-nesting",
+    "function-size",
+    "no-empty-block",
+    "no-global-var",
+    "no-print",
+    "no-unsafe",
+]
+off = [
+    "comment-ai-vocabulary",
+    "comment-em-dash",
+]

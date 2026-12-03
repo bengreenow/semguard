@@ -1,0 +1,6 @@
+[project]
+languages = ["dart"]
+
+[rules]
+packs = ["dart"]
+warn = ["dart/comment-ai-vocabulary", "dart/comment-em-dash"]

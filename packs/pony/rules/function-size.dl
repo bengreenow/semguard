@@ -1,0 +1,2 @@
+% A Pony method or behavior longer than 80 lines.
+pony:lines(F, N), N > 80, defined_at(F, File, Line)

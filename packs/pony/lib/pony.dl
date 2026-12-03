@@ -1,0 +1,13 @@
+% Shared predicates for the Pony pack.
+pony_test_file(File) :- pony:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]pony$").
+pony_nests("if_expression").
+pony_nests("while_expression").
+pony_nests("for_expression").
+pony_nests("repeat_expression").
+pony_nests("match_expression").
+pony_nests("try_expression").
+pony_level(X) :- pony:node(X, Kind, _, _, _), pony_nests(Kind).
+pony_anc(X, X) :- pony_level(X).
+pony_anc(X, P) :- pony_anc(X, M), pony:parent(M, P, _, _), !pony:decl_node(_, M).
+pony_depth(X, count(A)) :- pony_anc(X, A), pony_level(A).
+pony_nesting(S, max(D)) :- pony_depth(X, D), pony_anc(X, DNode), pony:decl_node(S, DNode).

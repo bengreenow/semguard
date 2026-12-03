@@ -1,0 +1,9 @@
+% Shared predicates for the Fortran pack.
+ft_nests("if_statement").
+ft_nests("do_loop").
+ft_nests("select_case_statement").
+ft_level(X) :- fortran:node(X, Kind, _, _, _), ft_nests(Kind).
+ft_anc(X, X) :- ft_level(X).
+ft_anc(X, P) :- ft_anc(X, M), fortran:parent(M, P, _, _), !fortran:decl_node(_, M).
+ft_depth(X, count(A)) :- ft_anc(X, A), ft_level(A).
+ft_nesting(S, max(D)) :- ft_depth(X, D), ft_anc(X, DNode), fortran:decl_node(S, DNode).

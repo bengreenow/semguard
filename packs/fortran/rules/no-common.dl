@@ -1,0 +1,2 @@
+% Obsolescent `COMMON` block; share state through `MODULE` variables instead.
+fortran:node(_, "common_statement", Line, _, _), fortran:file(File)

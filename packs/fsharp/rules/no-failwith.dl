@@ -1,0 +1,4 @@
+% `failwith`/`failwithf` throws untyped exceptions; return `Result` or `Option` instead.
+fail_fn("failwith").
+fail_fn("failwithf").
+fsharp:node(Id, "identifier", Line, _, _), fsharp:text(Id, Name), fail_fn(Name), fsharp:file(File), !fs_test_file(File)

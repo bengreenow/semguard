@@ -1,0 +1,2 @@
+% Mutable `var` at package scope introduces global mutable state.
+carbon:node(V, "var_definition", Line, _, _), carbon:parent(V, P, _, _), carbon:node(P, "program", _, _, _), carbon:file(File)

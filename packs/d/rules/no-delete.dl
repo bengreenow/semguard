@@ -1,0 +1,2 @@
+% `delete` is deprecated in D; use `destroy()` or GC/RAII.
+d:node(_, "delete_expression", Line, _, _), d:file(File)

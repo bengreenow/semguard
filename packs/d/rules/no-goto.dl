@@ -1,0 +1,2 @@
+% `goto` obscures control flow; prefer structured loops or `scope(exit)`.
+d:node(_, "goto_statement", Line, _, _), d:file(File)

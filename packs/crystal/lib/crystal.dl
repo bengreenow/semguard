@@ -1,0 +1,13 @@
+% Shared predicates for the Crystal pack.
+cr_test_file(File) :- crystal:file(File), matchesRegex(File, "(^|/)specs?/|(_spec|^spec_).*[.]cr$").
+cr_nests("if_expression").
+cr_nests("unless_expression").
+cr_nests("while_expression").
+cr_nests("until_expression").
+cr_nests("case_expression").
+cr_nests("begin_expression").
+cr_level(X) :- crystal:node(X, Kind, _, _, _), cr_nests(Kind).
+cr_anc(X, X) :- cr_level(X).
+cr_anc(X, P) :- cr_anc(X, M), crystal:parent(M, P, _, _), !crystal:decl_node(_, M).
+cr_depth(X, count(A)) :- cr_anc(X, A), cr_level(A).
+cr_nesting(S, max(D)) :- cr_depth(X, D), cr_anc(X, DNode), crystal:decl_node(S, DNode).

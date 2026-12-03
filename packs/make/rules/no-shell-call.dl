@@ -1,0 +1,2 @@
+% `$(shell ...)` runs a subprocess during Makefile parse time on every invocation.
+make:node(_, "shell_function", Line, _, _), make:file(File)

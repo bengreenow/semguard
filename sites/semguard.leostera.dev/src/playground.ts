@@ -12,9 +12,9 @@ export function playground(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Interactive semguard playground across 36 languages and ${RULES} built-in rules plus custom Datalog.">
+<meta name="description" content="Interactive semguard playground across 50 languages and ${RULES} built-in rules plus custom Datalog.">
 <meta property="og:title" content="semguard playground">
-<meta property="og:description" content="Edit code and custom Datalog rules across 36 languages with live diagnostics.">
+<meta property="og:description" content="Edit code and custom Datalog rules across 50 languages with live diagnostics.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/try.css">

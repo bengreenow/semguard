@@ -1,0 +1,2 @@
+% A Crystal method longer than 80 lines.
+crystal:lines(F, N), N > 80, defined_at(F, File, Line)

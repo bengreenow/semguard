@@ -40,6 +40,20 @@ default = [
     "lang-cpp",
     "lang-gdscript",
     "lang-verse",
+    "lang-asm",
+    "lang-carbon",
+    "lang-clojure",
+    "lang-crystal",
+    "lang-d",
+    "lang-dart",
+    "lang-fsharp",
+    "lang-fortran",
+    "lang-make",
+    "lang-mojo",
+    "lang-objc",
+    "lang-perl",
+    "lang-pony",
+    "lang-wasm",
 ]
 # Each language read with its tree-sitter or native frontend (RFD0016): `cargo install
 # --no-default-features --features lang-go` builds a semguard with only the ones named.
@@ -74,6 +88,20 @@ lang-c = ["semguard-check/lang-c"]
 lang-cpp = ["semguard-check/lang-cpp"]
 lang-gdscript = ["semguard-check/lang-gdscript"]
 lang-verse = ["semguard-check/lang-verse"]
+lang-asm = ["semguard-check/lang-asm"]
+lang-carbon = ["semguard-check/lang-carbon"]
+lang-clojure = ["semguard-check/lang-clojure"]
+lang-crystal = ["semguard-check/lang-crystal"]
+lang-d = ["semguard-check/lang-d"]
+lang-dart = ["semguard-check/lang-dart"]
+lang-fsharp = ["semguard-check/lang-fsharp"]
+lang-fortran = ["semguard-check/lang-fortran"]
+lang-make = ["semguard-check/lang-make"]
+lang-mojo = ["semguard-check/lang-mojo"]
+lang-objc = ["semguard-check/lang-objc"]
+lang-perl = ["semguard-check/lang-perl"]
+lang-pony = ["semguard-check/lang-pony"]
+lang-wasm = ["semguard-check/lang-wasm"]
 
 [dependencies]
 semguard-cache.workspace = true

@@ -1,0 +1,7 @@
+% `sleep()` blocks the Dart isolate event loop; await `Future.delayed` instead.
+dart:node(Id, "identifier", Line, _, _),
+  dart:text(Id, "sleep"),
+  dart:parent(Id, Expr, _, 0),
+  dart:parent(Sel, Expr, _, 1),
+  dart:node(Sel, "selector", _, _, _),
+  dart:file(File)

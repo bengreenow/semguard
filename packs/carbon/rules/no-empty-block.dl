@@ -1,0 +1,2 @@
+% Empty `{}` block left as a placeholder.
+carbon:node(_, "empty_block", Line, _, _), carbon:file(File)

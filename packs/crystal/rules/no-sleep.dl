@@ -1,0 +1,2 @@
+% `sleep` stalls execution; use channels or explicit timeouts.
+crystal:node(C, "call_expression", Line, _, _), crystal:parent(Fn, C, "function", _), crystal:text(Fn, "sleep"), crystal:file(File)

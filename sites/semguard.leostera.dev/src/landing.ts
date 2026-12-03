@@ -81,6 +81,20 @@ const LANG_LOGOS: { id: string; name: string }[] = [
   { id: 'toml', name: 'TOML' },
   { id: 'yaml', name: 'YAML' },
   { id: 'json', name: 'JSON' },
+  { id: 'asm', name: 'Assembly' },
+  { id: 'carbon', name: 'Carbon' },
+  { id: 'clojure', name: 'Clojure' },
+  { id: 'crystal', name: 'Crystal' },
+  { id: 'd', name: 'D' },
+  { id: 'dart', name: 'Dart' },
+  { id: 'fsharp', name: 'F#' },
+  { id: 'fortran', name: 'Fortran' },
+  { id: 'make', name: 'Makefile' },
+  { id: 'mojo', name: 'Mojo' },
+  { id: 'objc', name: 'Objective-C' },
+  { id: 'perl', name: 'Perl' },
+  { id: 'pony', name: 'Pony' },
+  { id: 'wasm', name: 'WebAssembly' },
 ];
 
 /** Quotes from coding agents dogfooding semguard across real codebases. */

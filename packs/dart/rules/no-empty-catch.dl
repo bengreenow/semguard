@@ -1,0 +1,8 @@
+% Empty `catch` block silently swallows exceptions.
+dart:node(T, "try_statement", _, _, _),
+  dart:parent(Catch, T, _, _),
+  dart:node(Catch, "catch_clause", Line, _, _),
+  dart:parent(Block, T, _, _),
+  dart:node(Block, "block", BlockLine, _, 0),
+  BlockLine >= Line,
+  dart:file(File)

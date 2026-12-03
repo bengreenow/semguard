@@ -1,0 +1,13 @@
+% Shared predicates for the Dart pack.
+dart_test_file(File) :- dart:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]dart$").
+dart_bin_file(File) :- dart:file(File), matchesRegex(File, "(^|/)bin/|(^|/)main[.]dart$").
+dart_nests("if_statement").
+dart_nests("for_statement").
+dart_nests("while_statement").
+dart_nests("switch_statement").
+dart_nests("try_statement").
+dart_level(X) :- dart:node(X, Kind, _, _, _), dart_nests(Kind).
+dart_anc(X, X) :- dart_level(X).
+dart_anc(X, P) :- dart_anc(X, M), dart:parent(M, P, _, _), !dart:decl_node(_, M).
+dart_depth(X, count(A)) :- dart_anc(X, A), dart_level(A).
+dart_nesting(S, max(D)) :- dart_depth(X, D), dart_anc(X, DNode), dart:decl_node(S, DNode).

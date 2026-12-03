@@ -1,0 +1,4 @@
+% Debugger trap instruction (`int3`/`brk`) left in assembly.
+trap_op("int3").
+trap_op("brk").
+asm_instr(_, Op, Line), trap_op(Op), asm:file(File)

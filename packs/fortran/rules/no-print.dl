@@ -1,0 +1,2 @@
+% `PRINT` left in a Fortran module; pass an explicit output unit or return results.
+fortran:node(_, "print_statement", Line, _, _), fortran:file(File)

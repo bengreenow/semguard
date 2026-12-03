@@ -1,0 +1,2 @@
+% `ignore` silently discards a value; bind explicitly or return `unit`.
+fsharp:node(Id, "identifier", Line, _, _), fsharp:text(Id, "ignore"), fsharp:file(File)

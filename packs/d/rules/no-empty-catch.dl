@@ -1,0 +1,6 @@
+% Empty `catch` block silently swallows exceptions.
+d:node(C, "catch_statement", Line, _, _),
+  d:parent(Scope, C, "body", _),
+  d:parent(Block, Scope, _, _),
+  d:node(Block, "block_statement", _, _, 0),
+  d:file(File)

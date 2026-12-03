@@ -1,0 +1,16 @@
+asm/comment-ai-vocabulary legacy.s:13
+asm/comment-banner legacy.s:3
+asm/comment-change-narration legacy.s:5
+asm/comment-commented-out-code legacy.s:6
+asm/comment-em-dash legacy.s:14
+asm/comment-emoji legacy.s:9
+asm/comment-empty-label legacy.s:11
+asm/comment-legacy legacy.s:8
+asm/comment-restates-code legacy.s:16
+asm/comment-tracker-reference legacy.s:7
+asm/comment-vague-todo boot.s:4
+asm/comment-vague-todo legacy.s:4
+asm/no-cli-sti boot.s:7
+asm/no-hlt boot.s:8
+asm/no-int3-breakpoint boot.s:6
+asm/no-nop-sled boot.s:5

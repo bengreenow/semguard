@@ -1,0 +1,2 @@
+% `goto` obscures control flow; use structured loops or early `return`.
+perl:node(_, "goto_expression", Line, _, _), perl:file(File)

@@ -1,0 +1,2 @@
+% `memory.grow` dynamically expands linear memory and can fail with `-1`.
+wasm:node(_, "memory.grow", Line, _, _), wasm:file(File)

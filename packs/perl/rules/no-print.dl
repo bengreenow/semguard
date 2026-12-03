@@ -1,0 +1,4 @@
+% Leftover `print`/`say` in a Perl module.
+out_fn("print").
+out_fn("say").
+perl:node(C, "ambiguous_function_call_expression", Line, _, _), perl:parent(Fn, C, "function", _), perl:text(Fn, Name), out_fn(Name), perl:file(File), !perl_test_file(File)

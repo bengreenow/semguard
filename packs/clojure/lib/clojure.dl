@@ -1,0 +1,21 @@
+% Shared predicates for the Clojure pack.
+clj_test_file(File) :- clojure:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]clj[cs]?$").
+clj_head(List, Head, Line) :-
+  clojure:node(List, "list_lit", Line, _, _),
+  clojure:parent(Sym, List, "value", 1),
+  clojure:node(Sym, "sym_lit", _, _, _),
+  clojure:parent(Name, Sym, "name", _),
+  clojure:text(Name, Head).
+clj_nests("if").
+clj_nests("when").
+clj_nests("cond").
+clj_nests("case").
+clj_nests("loop").
+clj_nests("try").
+clj_level(X) :- clj_head(X, H, _), clj_nests(H).
+clj_anc(X, X) :- clj_level(X).
+clj_anc(X, P) :- clj_anc(X, M), clojure:parent(M, P, _, _), !clojure:decl_node(_, M).
+clj_depth(X, count(A)) :- clj_anc(X, A), clj_level(A).
+clj_nesting(S, max(D)) :- clj_depth(X, D), clj_anc(X, DNode), clojure:decl_node(S, DNode).
+clj_in_node(N, N) :- clojure:node(N, _, _, _, _).
+clj_in_node(N, Anc) :- clj_in_node(N, Mid), clojure:parent(Mid, Anc, _, _).

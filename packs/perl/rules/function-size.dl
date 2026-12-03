@@ -1,0 +1,2 @@
+% A Perl subroutine longer than 80 lines.
+perl:lines(F, N), N > 80, defined_at(F, File, Line)

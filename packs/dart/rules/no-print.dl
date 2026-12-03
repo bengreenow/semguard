@@ -1,0 +1,7 @@
+% Leftover `print()` in Dart library code; use a logger.
+dart:node(Id, "identifier", Line, _, _),
+  dart:text(Id, "print"),
+  dart:parent(Id, Expr, _, 0),
+  dart:parent(Sel, Expr, _, 1),
+  dart:node(Sel, "selector", _, _, _),
+  dart:file(File), !dart_bin_file(File), !dart_test_file(File)

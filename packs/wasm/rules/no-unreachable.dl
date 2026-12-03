@@ -1,0 +1,2 @@
+% `unreachable` unconditionally traps the WebAssembly VM.
+wasm:node(_, "unreachable", Line, _, _), wasm:file(File)

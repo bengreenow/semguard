@@ -1,0 +1,6 @@
+[project]
+languages = ["make"]
+
+[rules]
+packs = ["make"]
+warn = ["make/comment-ai-vocabulary", "make/comment-em-dash"]

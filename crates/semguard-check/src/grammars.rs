@@ -42,6 +42,20 @@ macro_rules! each_grammar {
             Cpp: semguard_lang_cpp::Frontend, "cpp", "C++", "lang-cpp", ["*.cpp", "*.cc", "*.cxx", "*.hpp"];
             Gdscript: semguard_lang_gdscript::Frontend, "gdscript", "GDScript", "lang-gdscript", ["project.godot", "*.gd"];
             Verse: semguard_lang_verse::Frontend, "verse", "Verse", "lang-verse", ["*.verse", "*.uefnproject"];
+            Asm: semguard_lang_asm::Frontend, "asm", "Assembly", "lang-asm", ["*.asm", "*.s", "*.S"];
+            Carbon: semguard_lang_carbon::Frontend, "carbon", "Carbon", "lang-carbon", ["*.carbon"];
+            Clojure: semguard_lang_clojure::Frontend, "clojure", "Clojure", "lang-clojure", ["deps.edn", "project.clj", "shadow-cljs.edn", "*.clj"];
+            Crystal: semguard_lang_crystal::Frontend, "crystal", "Crystal", "lang-crystal", ["shard.yml", "*.cr"];
+            D: semguard_lang_d::Frontend, "d", "D", "lang-d", ["dub.json", "dub.sdl", "*.d"];
+            Dart: semguard_lang_dart::Frontend, "dart", "Dart", "lang-dart", ["pubspec.yaml", "*.dart"];
+            Fsharp: semguard_lang_fsharp::Frontend, "fsharp", "F#", "lang-fsharp", ["*.fsproj", "*.fs", "*.fsx"];
+            Fortran: semguard_lang_fortran::Frontend, "fortran", "Fortran", "lang-fortran", ["fpm.toml", "*.f90", "*.f95", "*.for"];
+            Make: semguard_lang_make::Frontend, "make", "Makefile", "lang-make", [];
+            Mojo: semguard_lang_mojo::Frontend, "mojo", "Mojo", "lang-mojo", ["mojoproject.toml", "*.mojo"];
+            Objc: semguard_lang_objc::Frontend, "objc", "Objective-C", "lang-objc", ["*.m", "*.mm"];
+            Perl: semguard_lang_perl::Frontend, "perl", "Perl", "lang-perl", ["cpanfile", "Makefile.PL", "Build.PL", "*.pm", "*.perl"];
+            Pony: semguard_lang_pony::Frontend, "pony", "Pony", "lang-pony", ["corral.json", "*.pony"];
+            Wasm: semguard_lang_wasm::Frontend, "wasm", "WebAssembly", "lang-wasm", ["*.wat", "*.wast"];
         }
     };
 }

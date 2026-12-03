@@ -1,0 +1,2 @@
+% Leftover `Debug.out` call in production Pony code.
+pony:node(C, "call_expression", Line, _, _), pony:parent(Fn, C, "function", _), pony:text(Fn, "Debug.out"), pony:file(File), !pony_test_file(File)

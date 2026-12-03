@@ -1,0 +1,11 @@
+% Shared predicates for the Carbon pack.
+carbon_test_file(File) :- carbon:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]carbon$").
+carbon_nests("if_statement").
+carbon_nests("for_statement").
+carbon_nests("while_statement").
+carbon_nests("match_statement").
+carbon_level(X) :- carbon:node(X, Kind, _, _, _), carbon_nests(Kind).
+carbon_anc(X, X) :- carbon_level(X).
+carbon_anc(X, P) :- carbon_anc(X, M), carbon:parent(M, P, _, _), !carbon:decl_node(_, M).
+carbon_depth(X, count(A)) :- carbon_anc(X, A), carbon_level(A).
+carbon_nesting(S, max(D)) :- carbon_depth(X, D), carbon_anc(X, DNode), carbon:decl_node(S, DNode).

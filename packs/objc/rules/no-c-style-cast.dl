@@ -1,0 +1,2 @@
+% Unchecked C-style cast; verify type safety or use explicit bridged conversions.
+objc:node(_, "cast_expression", Line, _, _), objc:file(File)

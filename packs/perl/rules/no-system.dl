@@ -1,0 +1,4 @@
+% `system`/`exec` invokes external commands; prefer safe list-form wrappers or dedicated libraries.
+shell_fn("system").
+shell_fn("exec").
+perl:node(C, "function_call_expression", Line, _, _), perl:parent(Fn, C, "function", _), perl:text(Fn, Name), shell_fn(Name), perl:file(File)

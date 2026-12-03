@@ -1,0 +1,6 @@
+[project]
+languages = ["clojure"]
+
+[rules]
+packs = ["clojure"]
+warn = ["clojure/comment-ai-vocabulary", "clojure/comment-em-dash"]

@@ -1,0 +1,6 @@
+[project]
+languages = ["mojo"]
+
+[rules]
+packs = ["mojo"]
+warn = ["mojo/comment-ai-vocabulary", "mojo/comment-em-dash"]

@@ -1,0 +1,7 @@
+% Function body is only a `pass` placeholder.
+mojo:node(Fn, "function_definition", Line, _, _),
+  mojo:parent(Body, Fn, "body", _),
+  mojo:node(Body, "block", _, _, 1),
+  mojo:parent(P, Body, _, _),
+  mojo:node(P, "pass_statement", _, _, _),
+  mojo:file(File), !mojo_test_file(File)

@@ -1,0 +1,6 @@
+[project]
+languages = ["perl"]
+
+[rules]
+packs = ["perl"]
+warn = ["perl/comment-ai-vocabulary", "perl/comment-em-dash"]

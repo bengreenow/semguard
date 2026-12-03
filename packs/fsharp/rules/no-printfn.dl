@@ -1,0 +1,4 @@
+% `printfn`/`printf` debug output left in F# library code.
+print_fn("printfn").
+print_fn("printf").
+fsharp:node(Id, "identifier", Line, _, _), fsharp:text(Id, Name), print_fn(Name), fsharp:file(File), !fs_test_file(File)

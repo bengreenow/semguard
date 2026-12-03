@@ -39,10 +39,24 @@ export const LANGUAGES = [
   'TOML',
   'YAML',
   'JSON',
+  'Assembly',
+  'Carbon',
+  'Clojure',
+  'Crystal',
+  'D',
+  'Dart',
+  'F#',
+  'Fortran',
+  'Makefile',
+  'Mojo',
+  'Objective-C',
+  'Perl',
+  'Pony',
+  'WebAssembly',
 ];
 
 /** Every rule of every pack semguard ships. */
-export const RULES = 761;
+export const RULES = 993;
 
 /** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */
 export function languageList(last: 'and' | 'or' = 'and'): string {

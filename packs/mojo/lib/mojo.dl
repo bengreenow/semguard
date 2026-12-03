@@ -1,0 +1,13 @@
+% Shared predicates for the Mojo pack.
+mojo_test_file(File) :- mojo:file(File), matchesRegex(File, "(^|/)tests?/|(_test|^test_).*[.]mojo$").
+mojo_bin_file(File) :- mojo:file(File), matchesRegex(File, "(^|/)main[.]mojo$").
+mojo_nests("if_statement").
+mojo_nests("for_statement").
+mojo_nests("while_statement").
+mojo_nests("try_statement").
+mojo_nests("match_statement").
+mojo_level(X) :- mojo:node(X, Kind, _, _, _), mojo_nests(Kind).
+mojo_anc(X, X) :- mojo_level(X).
+mojo_anc(X, P) :- mojo_anc(X, M), mojo:parent(M, P, _, _), !mojo:decl_node(_, M).
+mojo_depth(X, count(A)) :- mojo_anc(X, A), mojo_level(A).
+mojo_nesting(S, max(D)) :- mojo_depth(X, D), mojo_anc(X, DNode), mojo:decl_node(S, DNode).

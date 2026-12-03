@@ -1,0 +1,2 @@
+% A Mojo function longer than 80 lines.
+mojo:lines(F, N), N > 80, defined_at(F, File, Line)

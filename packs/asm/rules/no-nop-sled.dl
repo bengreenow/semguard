@@ -1,0 +1,2 @@
+% Leftover `nop` instruction in assembly.
+asm_instr(_, "nop", Line), asm:file(File)

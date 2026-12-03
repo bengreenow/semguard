@@ -27,6 +27,7 @@ mod frontend;
 pub mod grammar;
 pub mod ids;
 pub mod layout;
+pub mod native;
 #[cfg(feature = "tree-sitter")]
 pub mod oracle;
 mod parses;

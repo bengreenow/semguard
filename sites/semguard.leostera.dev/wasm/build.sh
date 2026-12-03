@@ -67,8 +67,10 @@ build_bundle() {
   printf "    %s.wasm.gz: %.2f MiB\n" "$name" "$(echo "$gz / 1048576" | bc -l)"
 }
 
-build_bundle "core" "lang-spock,lang-datalog,lang-verse"
+build_bundle "core" "lang-spock,lang-datalog,lang-verse,lang-carbon,lang-crystal,lang-pony,lang-wasm"
 build_bundle "systems" "lang-c,lang-cpp,lang-go,lang-java,lang-kotlin,lang-zig,lang-odin,lang-proto,lang-toml,lang-yaml,lang-json"
+build_bundle "native" "lang-asm,lang-d,lang-fortran,lang-objc,lang-make"
+build_bundle "polyglot" "lang-clojure,lang-dart,lang-fsharp,lang-mojo,lang-perl"
 build_bundle "scripting" "lang-gdscript,lang-php,lang-ruby,lang-bash,lang-zsh,lang-lua,lang-julia,lang-nix"
 build_bundle "functional" "lang-ocaml,lang-erlang,lang-elixir,lang-haskell,lang-gleam,lang-rescript,lang-prolog"
 build_bundle "sql" "lang-sql"

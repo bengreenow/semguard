@@ -1,0 +1,15 @@
+make/comment-ai-vocabulary legacy.mk:13
+make/comment-banner legacy.mk:3
+make/comment-change-narration legacy.mk:5
+make/comment-commented-out-code legacy.mk:6
+make/comment-em-dash legacy.mk:14
+make/comment-emoji legacy.mk:9
+make/comment-empty-label legacy.mk:11
+make/comment-legacy legacy.mk:8
+make/comment-restates-code legacy.mk:17
+make/comment-tracker-reference legacy.mk:7
+make/comment-vague-todo legacy.mk:4
+make/no-curl-pipe-sh Makefile:8
+make/no-eval-call Makefile:2
+make/no-shell-call Makefile:1
+make/no-sudo-in-recipe Makefile:7

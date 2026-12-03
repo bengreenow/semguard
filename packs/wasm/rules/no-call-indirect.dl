@@ -1,0 +1,2 @@
+% `call_indirect` dispatches dynamically through a table; verify bounds and signature invariants.
+wasm:node(_, "call_indirect", Line, _, _), wasm:file(File)

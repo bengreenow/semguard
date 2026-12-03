@@ -107,13 +107,18 @@ test('the page says as many rules as the packs have, and a pack for each languag
     'C++': 'cpp',
     Python: 'python',
     Protobuf: 'proto',
+    Assembly: 'asm',
+    'F#': 'fsharp',
+    Makefile: 'make',
+    'Objective-C': 'objc',
+    WebAssembly: 'wasm',
   } as Record<string, string>;
   for (const language of LANGUAGES) {
     expect(readdirSync(packs)).toContain(pack[language] ?? language.toLowerCase());
   }
 });
 
-test('the /try playground route serves WASM-enabled CSP and covers all 36 languages', async () => {
+test('the /try playground route serves WASM-enabled CSP and covers all 50 languages', async () => {
   const res = handle(new Request('https://x/try'))!;
   expect(res.status).toBe(200);
   const csp = res.headers.get('content-security-policy') || '';

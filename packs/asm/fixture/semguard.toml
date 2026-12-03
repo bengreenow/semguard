@@ -1,0 +1,6 @@
+[project]
+languages = ["asm"]
+
+[rules]
+packs = ["asm"]
+warn = ["asm/comment-ai-vocabulary", "asm/comment-em-dash"]

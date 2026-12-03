@@ -1,0 +1,2 @@
+% `eval` executes dynamic code or masks exceptions; use `Try::Tiny` or `try`/`catch`.
+perl:node(_, "eval_expression", Line, _, _), perl:file(File)

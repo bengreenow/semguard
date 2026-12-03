@@ -1,0 +1,6 @@
+% `def` nested inside a function mutates a global var; use `let` instead.
+clj_head(Def, "def", Line),
+  clj_head(Fn, "defn", _),
+  clj_in_node(Def, Fn),
+  Def != Fn,
+  clojure:file(File)

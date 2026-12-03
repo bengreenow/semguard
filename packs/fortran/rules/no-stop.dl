@@ -1,0 +1,2 @@
+% `STOP` aborts the process directly; return an error status code from procedures.
+fortran:node(_, "stop_statement", Line, _, _), fortran:file(File)

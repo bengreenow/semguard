@@ -1,0 +1,2 @@
+% Leftover `print()` in Mojo library code.
+mojo:node(C, "call", Line, _, _), mojo:parent(Fn, C, "function", _), mojo:text(Fn, "print"), mojo:file(File), !mojo_bin_file(File), !mojo_test_file(File)

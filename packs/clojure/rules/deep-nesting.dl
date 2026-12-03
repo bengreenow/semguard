@@ -1,0 +1,6 @@
+% A Clojure function nested more than four control-flow forms deep.
+deep_nesting(File, Line, Name) :-
+  clj_nesting(S, D), D > 4,
+  symbol(S, _, Name),
+  defined_at(S, File, Line).
+deep_nesting(File, Line, Name)

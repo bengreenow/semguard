@@ -1,0 +1,12 @@
+% Shared predicates for the Objective-C pack.
+objc_test_file(File) :- objc:file(File), matchesRegex(File, "(^|/)Tests?/|Tests?[.]mm?$").
+objc_nests("if_statement").
+objc_nests("for_statement").
+objc_nests("while_statement").
+objc_nests("switch_statement").
+objc_nests("try_statement").
+objc_level(X) :- objc:node(X, Kind, _, _, _), objc_nests(Kind).
+objc_anc(X, X) :- objc_level(X).
+objc_anc(X, P) :- objc_anc(X, M), objc:parent(M, P, _, _), !objc:decl_node(_, M).
+objc_depth(X, count(A)) :- objc_anc(X, A), objc_level(A).
+objc_nesting(S, max(D)) :- objc_depth(X, D), objc_anc(X, DNode), objc:decl_node(S, DNode).

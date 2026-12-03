@@ -1,0 +1,12 @@
+% Shared predicates for the F# pack.
+fs_test_file(File) :- fsharp:file(File), matchesRegex(File, "(^|/)tests?/|Tests?[.]fs$").
+fs_nests("if_expression").
+fs_nests("for_expression").
+fs_nests("while_expression").
+fs_nests("match_expression").
+fs_nests("try_expression").
+fs_level(X) :- fsharp:node(X, Kind, _, _, _), fs_nests(Kind).
+fs_anc(X, X) :- fs_level(X).
+fs_anc(X, P) :- fs_anc(X, M), fsharp:parent(M, P, _, _), !fsharp:decl_node(_, M).
+fs_depth(X, count(A)) :- fs_anc(X, A), fs_level(A).
+fs_nesting(S, max(D)) :- fs_depth(X, D), fs_anc(X, DNode), fsharp:decl_node(S, DNode).

@@ -1,0 +1,2 @@
+% `hlt` halts the processor.
+asm_instr(_, "hlt", Line), asm:file(File)

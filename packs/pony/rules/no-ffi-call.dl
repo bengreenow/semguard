@@ -1,0 +1,2 @@
+% C FFI `@call` bypasses Pony's reference capability guarantees; isolate FFI wrappers.
+pony:node(_, "ffi_call", Line, _, _), pony:file(File)

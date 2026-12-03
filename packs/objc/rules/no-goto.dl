@@ -1,0 +1,2 @@
+% `goto` obscures control flow and ARC lifetimes; prefer structured returns.
+objc:node(_, "goto_statement", Line, _, _), objc:file(File)

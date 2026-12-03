@@ -1,0 +1,5 @@
+% Debug `println`/`prn` left in Clojure namespace.
+print_fn("println").
+print_fn("prn").
+print_fn("pprint").
+clj_head(_, Fn, Line), print_fn(Fn), clojure:file(File), !clj_test_file(File)

@@ -1,0 +1,2 @@
+% A Dart function longer than 80 lines.
+dart:node(_, "function_body", Line, End, _), End >= (Line + 80), dart:file(File)

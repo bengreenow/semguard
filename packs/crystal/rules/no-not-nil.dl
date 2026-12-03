@@ -1,0 +1,2 @@
+% `.not_nil!` raises `NilAssertionError` at runtime; handle `nil` explicitly.
+crystal:node(_, "not_nil_call", Line, _, _), crystal:file(File), !cr_test_file(File)

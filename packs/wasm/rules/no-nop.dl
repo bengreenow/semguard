@@ -1,0 +1,2 @@
+% Dead `nop` instruction left in WebAssembly module.
+wasm:node(_, "nop", Line, _, _), wasm:file(File)

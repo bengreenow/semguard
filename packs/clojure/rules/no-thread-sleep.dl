@@ -1,0 +1,7 @@
+% `Thread/sleep` blocks a thread; use async timers or channels instead.
+clojure:node(Sym, "sym_lit", Line, _, _),
+  clojure:parent(Ns, Sym, "namespace", _),
+  clojure:text(Ns, "Thread"),
+  clojure:parent(Name, Sym, "name", _),
+  clojure:text(Name, "sleep"),
+  clojure:file(File)

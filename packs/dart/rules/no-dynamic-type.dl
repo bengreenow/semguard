@@ -1,0 +1,2 @@
+% `dynamic` disables static type checking; prefer `Object?` or a concrete type.
+dart:node(N, "type_identifier", Line, _, _), dart:text(N, "dynamic"), dart:file(File)

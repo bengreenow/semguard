@@ -1,0 +1,8 @@
+(function_declaration
+  (identifier) @name) @definition.function
+
+(class_declaration
+  (identifier) @name) @definition.class
+
+(struct_declaration
+  (identifier) @name) @definition.struct

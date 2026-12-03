@@ -1,0 +1,5 @@
+% `GOTO` statement complicates structured control flow; use `EXIT`/`CYCLE` or structured blocks.
+fortran:node(N, "keyword_statement", Line, _, _),
+  fortran:parent(L, N, _, _),
+  fortran:node(L, "statement_label_reference", _, _, _),
+  fortran:file(File)

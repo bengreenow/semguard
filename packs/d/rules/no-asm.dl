@@ -1,0 +1,2 @@
+% Inline `asm` is non-portable and bypasses `@safe`.
+d:node(_, "asm_statement", Line, _, _), d:file(File)

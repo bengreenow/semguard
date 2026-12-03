@@ -1,0 +1,17 @@
+wasm/comment-ai-vocabulary legacy.wat:13
+wasm/comment-banner legacy.wat:3
+wasm/comment-change-narration legacy.wat:5
+wasm/comment-commented-out-code legacy.wat:6
+wasm/comment-em-dash legacy.wat:14
+wasm/comment-emoji legacy.wat:9
+wasm/comment-empty-label legacy.wat:11
+wasm/comment-legacy legacy.wat:8
+wasm/comment-restates-code legacy.wat:16
+wasm/comment-tracker-reference legacy.wat:7
+wasm/comment-vague-todo legacy.wat:4
+wasm/comment-vague-todo order.wat:5
+wasm/function-size legacy.wat:19
+wasm/no-call-indirect order.wat:9
+wasm/no-memory-grow order.wat:7
+wasm/no-nop order.wat:6
+wasm/no-unreachable order.wat:10

@@ -1,0 +1,6 @@
+[project]
+languages = ["crystal"]
+
+[rules]
+packs = ["crystal"]
+warn = ["crystal/comment-ai-vocabulary", "crystal/comment-em-dash"]

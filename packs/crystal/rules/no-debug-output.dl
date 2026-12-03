@@ -1,0 +1,7 @@
+% Debug `puts`/`p!`/`pp!` left in Crystal library code.
+dbg_fn("puts").
+dbg_fn("p").
+dbg_fn("p!").
+dbg_fn("pp").
+dbg_fn("pp!").
+crystal:node(C, "call_expression", Line, _, _), crystal:parent(Fn, C, "function", _), crystal:text(Fn, Name), dbg_fn(Name), crystal:file(File), !cr_test_file(File)

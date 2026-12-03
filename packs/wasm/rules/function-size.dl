@@ -1,0 +1,2 @@
+% A WebAssembly function longer than 80 lines.
+wasm:lines(F, N), N > 80, defined_at(F, File, Line)

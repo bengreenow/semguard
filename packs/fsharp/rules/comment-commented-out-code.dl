@@ -1,0 +1,11 @@
+% No commented-out code.
+%
+% The history keeps it. reth: "Never commit commented-out code." desloppify and
+% anti-slop say the same; Sonar's S125: "Sections of code should not be commented out".
+%
+% An example in a comment is code too: the lines of a Javadoc `<pre>` example, from the
+% line that opens it to the one that closes it, are left alone.
+code_like(File, Line) :- fsharp:comment(_, line, Text, File, Line), matchesRegex(Text, "^(final\s+)?[\w.]+(<[\w<>, ?.]*>)?(\[\])*\s+\w+\s*=\s*.+;$|^[\w.\[\]()]+\s*[-+*/]?=\s*[^;]+;$|^(return|throw|if|for|while|switch|try|else|import|package)\b[^.?!]*[;{})]$|^[\w.]+\(.*\);$").
+in_example(File, Line) :- fsharp:comment(_, _, Text, File, Above), matchesRegex(Text, "<pre>"), notMatchesRegex(Text, "</pre>"), fsharp:comment(_, _, _, File, Line), (Above + 1) = Line.
+in_example(File, Line) :- in_example(File, Above), fsharp:comment(_, _, Text, File, Above), notMatchesRegex(Text, "</pre>"), fsharp:comment(_, _, _, File, Line), (Above + 1) = Line.
+code_like(File, Line), !in_example(File, Line)

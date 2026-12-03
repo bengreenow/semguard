@@ -1,0 +1,2 @@
+% Bare `except:` catches every error indiscriminately; name or handle specific errors.
+mojo:node(E, "except_clause", Line, _, 1), mojo:file(File)

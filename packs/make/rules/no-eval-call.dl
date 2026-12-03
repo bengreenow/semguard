@@ -1,0 +1,2 @@
+% `$(eval ...)` dynamically generates Makefile syntax and makes build graphs hard to trace.
+make:node(F, "function_call", Line, _, _), make:parent(Fn, F, "function", _), make:text(Fn, "eval"), make:file(File)

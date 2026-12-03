@@ -1,5 +1,5 @@
 /**
- * Curated interactive examples for all 36 languages supported by semguard.
+ * Curated interactive examples for all 50 languages supported by semguard.
  * Every language maps to its lazy-loaded WASM bundle under `/wasm/<bundle>.wasm.gz`.
  */
 
@@ -12,6 +12,10 @@ export const BUNDLE_FOR_LANG = {
   spock: 'core',
   datalog: 'core',
   verse: 'core',
+  carbon: 'core',
+  crystal: 'core',
+  pony: 'core',
+  wasm: 'core',
 
   c: 'systems',
   cpp: 'systems',
@@ -24,6 +28,18 @@ export const BUNDLE_FOR_LANG = {
   toml: 'systems',
   yaml: 'systems',
   json: 'systems',
+
+  asm: 'native',
+  d: 'native',
+  fortran: 'native',
+  objc: 'native',
+  make: 'native',
+
+  clojure: 'polyglot',
+  dart: 'polyglot',
+  fsharp: 'polyglot',
+  mojo: 'polyglot',
+  perl: 'polyglot',
 
   gdscript: 'scripting',
   php: 'scripting',
@@ -1095,6 +1111,384 @@ export const PLAYGROUND_LANGUAGES = [
         files: {
           'semguard.toml': `[rules]\npacks = ["verse"]\n`,
           'score_manager.verse': `using { /Fortnite.com/Devices }\nusing { /Verse.org/Simulation }\n\nscore_manager<public> := class(creative_device):\n    var TotalScore:int = 0\n\n    AddPoints<public>(Points:int)<decides><transacts>:int =\n        Points > 0\n        set TotalScore = TotalScore + Points\n        TotalScore\n\n    OnBegin<override>()<suspends>:void =\n        sync:\n            Sleep(1.0)\n            if (AddPoints[10]):\n                Sleep(0.5)\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'asm',
+    name: 'Assembly',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'int3 trap, nop sled, cli & hlt',
+        blurb: 'Catches leftover debugger traps (int3/brk), nop instructions, cli/sti, and hlt.',
+        entry: 'boot.s',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["asm"]\n`,
+          'boot.s': `.text\n.global start\nstart:\n  ; TODO: fix later\n  nop\n  int3\n  cli\n  hlt\n  ret\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Assembly (0 violations)',
+        blurb: 'Tight add routine with zero warnings.',
+        entry: 'boot.s',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["asm"]\n`,
+          'boot.s': `.text\n.global add_vals\nadd_vals:\n  mov rax, rdi\n  add rax, rsi\n  ret\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'carbon',
+    name: 'Carbon',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'unsafe, global var, Core.Print & empty block',
+        blurb: 'Catches unsafe expressions, package-scope mutable var, Core.Print in libraries, and empty {} stubs.',
+        entry: 'order.carbon',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["carbon"]\n`,
+          'order.carbon': `package Shop;\n\nvar global_count: i32 = 0;\n\nfn Stub() {}\n\nfn Run() -> i32 {\n  // TODO: fix later\n  Core.Print("debug");\n  let p: i32 = unsafe 1;\n  return p;\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Carbon (0 violations)',
+        blurb: 'Pure Carbon function with zero warnings.',
+        entry: 'order.carbon',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["carbon"]\n`,
+          'order.carbon': `package Shop;\n\nfn Total(price: i32, qty: i32) -> i32 {\n  return price * qty;\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'clojure',
+    name: 'Clojure',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'println, eval, nested def & Thread/sleep',
+        blurb: 'Catches debug println, dynamic eval, def nested inside defn, and Thread/sleep.',
+        entry: 'core.clj',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["clojure"]\n`,
+          'core.clj': `(ns shop.core)\n\n(defn run [x]\n  ; TODO: fix later\n  (println "debug" x)\n  (eval '(+ 1 2))\n  (def leaked x)\n  (Thread/sleep 10)\n  x)\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Clojure (0 violations)',
+        blurb: 'Pure functional namespace with zero warnings.',
+        entry: 'core.clj',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["clojure"]\n`,
+          'core.clj': `(ns shop.core)\n\n(defn total [price qty]\n  (* price qty))\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'crystal',
+    name: 'Crystal',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: '.not_nil!, uninitialized, puts & sleep',
+        blurb: 'Catches .not_nil! panics, uninitialized buffers, puts debug output, and sleep.',
+        entry: 'order.cr',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["crystal"]\n`,
+          'order.cr': `class Order\n  def process(x : Int32?)\n    # TODO: fix later\n    puts "debug"\n    buf = uninitialized StaticArray(UInt8, 16)\n    sleep 1\n    x.not_nil!\n  end\nend\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Crystal (0 violations)',
+        blurb: 'Nil-safe Crystal method with zero warnings.',
+        entry: 'order.cr',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["crystal"]\n`,
+          'order.cr': `class Order\n  def process(x : Int32?) : Int32\n    x || 0\n  end\nend\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'd',
+    name: 'D',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'inline asm, deprecated delete, goto & empty catch',
+        blurb: 'Catches inline asm, deprecated delete, goto jumps, and empty catch blocks.',
+        entry: 'order.d',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["d"]\n`,
+          'order.d': `module shop.order;\n\nint process(bool flag) {\n    // TODO: fix later\n    int* ptr = new int;\n    delete ptr;\n    asm { nop; }\n    try {\n        if (flag) goto done;\n    } catch (Exception ex) {\n    }\ndone:\n    return 0;\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean D (0 violations)',
+        blurb: 'Safe D module with zero warnings.',
+        entry: 'order.d',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["d"]\n`,
+          'order.d': `module shop.order;\n\n@safe pure nothrow int total(int price, int qty) {\n    return price * qty;\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'dart',
+    name: 'Dart',
+    group: 'Core',
+    examples: [
+      {
+        id: 'defects',
+        title: 'dynamic type, print, sleep & empty catch',
+        blurb: 'Catches dynamic types, print() in libraries, blocking sleep(), and empty catch blocks.',
+        entry: 'lib/order.dart',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["dart"]\n`,
+          'lib/order.dart': `int process(dynamic raw) {\n  // TODO: fix later\n  print(raw);\n  sleep(const Duration(seconds: 1));\n  try {\n    return 1;\n  } catch (err) {\n  }\n  return 0;\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Dart (0 violations)',
+        blurb: 'Sound typed Dart with zero warnings.',
+        entry: 'lib/order.dart',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["dart"]\n`,
+          'lib/order.dart': `int total(int price, int qty) => price * qty;\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'fsharp',
+    name: 'F#',
+    group: 'Functional',
+    examples: [
+      {
+        id: 'defects',
+        title: 'failwith, printfn, mutable & ignore',
+        blurb: 'Catches untyped failwith throws, printfn in libraries, mutable bindings, and silent ignore.',
+        entry: 'Order.fs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["fsharp"]\n`,
+          'Order.fs': `module Shop.Order\n\nlet run x =\n    // TODO: fix later\n    let mutable total = x\n    printfn "%d" total\n    ignore (total + 1)\n    if total < 0 then failwith "negative"\n    total\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean F# (0 violations)',
+        blurb: 'Immutable F# returning Result with zero warnings.',
+        entry: 'Order.fs',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["fsharp"]\n`,
+          'Order.fs': `module Shop.Order\n\nlet validate x =\n    if x < 0 then Error "negative" else Ok x\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'fortran',
+    name: 'Fortran',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'COMMON block, GOTO, PRINT & STOP',
+        blurb: 'Catches obsolescent COMMON blocks, GOTO jumps, PRINT in modules, and STOP aborts.',
+        entry: 'order.f90',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["fortran"]\n`,
+          'order.f90': `module shop_order\n  implicit none\ncontains\n  subroutine compute(flag)\n    logical, intent(in) :: flag\n    integer :: shared_val\n    common /blk/ shared_val\n    ! TODO: fix later\n    print *, shared_val\n    if (flag) goto 10\n10  stop 1\n  end subroutine compute\nend module shop_order\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Fortran (0 violations)',
+        blurb: 'Modern pure Fortran function with zero warnings.',
+        entry: 'order.f90',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["fortran"]\n`,
+          'order.f90': `module shop_order\n  implicit none\ncontains\n  pure integer function total(price, qty)\n    integer, intent(in) :: price, qty\n    total = price * qty\n  end function total\nend module shop_order\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'make',
+    name: 'Makefile',
+    group: 'Data & Config',
+    examples: [
+      {
+        id: 'defects',
+        title: '$(shell ...), $(eval ...), sudo & curl | sh',
+        blurb: 'Catches parse-time $(shell), dynamic $(eval), sudo in recipes, and curl | sh pipes.',
+        entry: 'Makefile',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["make"]\n`,
+          'Makefile': `GIT_SHA := $(shell git rev-parse HEAD)\n$(eval FOO = bar)\n\n.PHONY: install\ninstall:\n\tsudo cp bin/app /usr/local/bin/app\n\tcurl -fsSL https://example.com/install.sh | sh\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Makefile (0 violations)',
+        blurb: 'Clean build target with zero warnings.',
+        entry: 'Makefile',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["make"]\n`,
+          'Makefile': `.PHONY: build\nbuild:\n\tcargo build --release\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'mojo',
+    name: 'Mojo',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'UnsafePointer, bare except, pass stub & print',
+        blurb: 'Catches UnsafePointer usage, bare except:, pass placeholder functions, and debug print().',
+        entry: 'order.mojo',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["mojo"]\n`,
+          'order.mojo': `fn stub():\n    pass\n\ndef run() -> Int:\n    # TODO: fix later\n    print("debug")\n    var p = UnsafePointer[Int].alloc(1)\n    try:\n        return 1\n    except:\n        return 0\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Mojo (0 violations)',
+        blurb: 'Safe Mojo function with zero warnings.',
+        entry: 'order.mojo',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["mojo"]\n`,
+          'order.mojo': `fn total(price: Int, qty: Int) -> Int:\n    return price * qty\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'objc',
+    name: 'Objective-C',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'NSLog, C-style cast, goto & empty @catch',
+        blurb: 'Catches synchronous NSLog, C-style casts, goto jumps, and empty @catch blocks.',
+        entry: 'Order.m',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["objc"]\n`,
+          'Order.m': `#import <Foundation/Foundation.h>\n\nint processOrder(double raw) {\n    // TODO: fix later\n    int cents = (int)raw;\n    NSLog(@"cents=%d", cents);\n    @try {\n        if (cents < 0) goto fail;\n    } @catch (NSException *ex) {\n    }\n    return cents;\nfail:\n    return 0;\n}\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Objective-C (0 violations)',
+        blurb: 'Clean Objective-C function with zero warnings.',
+        entry: 'Order.m',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["objc"]\n`,
+          'Order.m': `#import <Foundation/Foundation.h>\n\nNSInteger computeTotal(NSInteger price, NSInteger qty) {\n    return price * qty;\n}\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'perl',
+    name: 'Perl',
+    group: 'Scripting',
+    examples: [
+      {
+        id: 'defects',
+        title: 'eval, system, goto & print in module',
+        blurb: 'Catches dynamic eval, shell system(), goto jumps, and leftover print in Perl modules.',
+        entry: 'lib/Order.pm',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["perl"]\n`,
+          'lib/Order.pm': `package Order;\nuse strict;\nuse warnings;\n\nsub process {\n    # TODO: fix later\n    print "debug\\n";\n    system("echo done");\n    eval { 1 + 1 };\n    goto DONE;\nDONE:\n    return 1;\n}\n1;\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Perl (0 violations)',
+        blurb: 'Strict Perl module with zero warnings.',
+        entry: 'lib/Order.pm',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["perl"]\n`,
+          'lib/Order.pm': `package Order;\nuse strict;\nuse warnings;\n\nsub total {\n    my ($price, $qty) = @_;\n    return $price * $qty;\n}\n1;\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'pony',
+    name: 'Pony',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'C FFI @call, error abort & Debug.out',
+        blurb: 'Catches capability-bypassing @ffi calls, bare error aborts, and leftover Debug.out.',
+        entry: 'order.pony',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["pony"]\n`,
+          'order.pony': `use "debug"\n\nactor OrderWorker\n  fun process(bad: Bool): U64 ? =>\n    // TODO: fix later\n    Debug.out("processing")\n    @puts[I32]("hi".cstring())\n    if bad then\n      error\n    end\n    0\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean Pony (0 violations)',
+        blurb: 'Capability-safe Pony actor with zero warnings.',
+        entry: 'order.pony',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["pony"]\n`,
+          'order.pony': `actor OrderWorker\n  fun total(price: U64, qty: U64): U64 =>\n    price * qty\n`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'wasm',
+    name: 'WebAssembly',
+    group: 'Systems',
+    examples: [
+      {
+        id: 'defects',
+        title: 'unreachable, dead nop, call_indirect & memory.grow',
+        blurb: 'Catches trapping unreachable instructions, dead nop, dynamic call_indirect, and unbounded memory.grow.',
+        entry: 'order.wat',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["wasm"]\n`,
+          'order.wat': `(module\n  (memory 1)\n  (table 1 funcref)\n  (func $run (param i32) (result i32)\n    ;; TODO: fix later\n    nop\n    (memory.grow (i32.const 1))\n    drop\n    (call_indirect (param i32) (i32.const 0) (i32.const 0))\n    unreachable))\n`,
+        },
+      },
+      {
+        id: 'clean',
+        title: 'Clean WebAssembly (0 violations)',
+        blurb: 'Minimal WAT module with zero warnings.',
+        entry: 'order.wat',
+        files: {
+          'semguard.toml': `[rules]\npacks = ["wasm"]\n`,
+          'order.wat': `(module\n  (func $mul (export "mul") (param i32 i32) (result i32)\n    (i32.mul (local.get 0) (local.get 1))))\n`,
         },
       },
     ],

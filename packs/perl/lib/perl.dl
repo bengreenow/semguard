@@ -1,0 +1,12 @@
+% Shared predicates for the Perl pack.
+perl_test_file(File) :- perl:file(File), matchesRegex(File, "(^|/)t/|[.]t$").
+perl_nests("conditional_statement").
+perl_nests("for_statement").
+perl_nests("cstyle_for_statement").
+perl_nests("loop_statement").
+perl_nests("try_statement").
+perl_level(X) :- perl:node(X, Kind, _, _, _), perl_nests(Kind).
+perl_anc(X, X) :- perl_level(X).
+perl_anc(X, P) :- perl_anc(X, M), perl:parent(M, P, _, _), !perl:decl_node(_, M).
+perl_depth(X, count(A)) :- perl_anc(X, A), perl_level(A).
+perl_nesting(S, max(D)) :- perl_depth(X, D), perl_anc(X, DNode), perl:decl_node(S, DNode).

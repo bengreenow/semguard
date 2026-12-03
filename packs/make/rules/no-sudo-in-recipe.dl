@@ -1,0 +1,2 @@
+% `sudo` inside a Makefile recipe escalates privileges unexpectedly during builds.
+make:node(T, "shell_text", Line, _, _), make:text(T, Text), matchesRegex(Text, "(^|\s)sudo\b"), make:file(File)

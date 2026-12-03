@@ -1,0 +1,4 @@
+% Leftover `Print` debug call in Carbon library code.
+print_fn("Print").
+print_fn("Core.Print").
+carbon:node(C, "call_expression", Line, _, _), carbon:parent(Fn, C, "function", _), carbon:text(Fn, Name), print_fn(Name), carbon:file(File), !carbon_test_file(File)

@@ -1,0 +1,2 @@
+% `mutable` binding in F#; prefer immutable values or recursion.
+fsharp:node(N, "mutable", Line, _, _), fsharp:file(File)

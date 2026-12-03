@@ -1,0 +1,2 @@
+% `UnsafePointer` bypasses Mojo's borrow checker and lifetime guarantees.
+mojo:node(Id, "identifier", Line, _, _), mojo:text(Id, "UnsafePointer"), mojo:file(File)

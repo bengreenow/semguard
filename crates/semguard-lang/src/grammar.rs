@@ -89,6 +89,9 @@ pub trait Grammar: Units + Send + Sync + 'static {
     const PREFIX: &'static str;
     /// The extensions of its files.
     const EXTENSIONS: &'static [&'static str];
+    /// Exact filenames (no extension required) read in addition to [`Self::EXTENSIONS`],
+    /// such as `Makefile` or `GNUmakefile`.
+    const FILENAMES: &'static [&'static str] = &[];
     /// Directories that hold what's built or fetched: `vendor`, `node_modules`.
     const SKIPPED: &'static [&'static str];
     /// Its syntax relations, made with [`crate::ast_relations!`].
@@ -194,6 +197,20 @@ impl<G: Grammar> Frontend for Sitter<G> {
 
     fn unit(path: &str, markers: &[String], root_name: &str) -> Place {
         G::unit(path, markers, root_name)
+    }
+
+    fn reads(path: &str) -> bool {
+        let p = std::path::Path::new(path);
+        if p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| G::EXTENSIONS.contains(&e))
+        {
+            return true;
+        }
+        !G::FILENAMES.is_empty()
+            && p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| G::FILENAMES.contains(&n))
     }
 }
 

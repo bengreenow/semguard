@@ -1,0 +1,2 @@
+% `uninitialized` leaves memory uninitialized; prefer safe initialization.
+crystal:node(_, "uninitialized_expression", Line, _, _), crystal:file(File)
