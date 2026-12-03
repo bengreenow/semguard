@@ -4,7 +4,6 @@
  */
 import { handleGitProxy, handleTarballProxy } from './git-proxy.ts';
 import { landing } from './landing.ts';
-import { startupLanding } from './startup.ts';
 import { onboarding } from './onboarding.ts';
 import { playground } from './playground.ts';
 
@@ -37,8 +36,6 @@ export function handle(request: Request): Response | null {
   const { pathname } = new URL(request.url);
   const pages: Record<string, { body: () => string; headers: Record<string, string> }> = {
     '/': { body: landing, headers: HTML },
-    '/startup': { body: startupLanding, headers: HTML },
-    '/startup/': { body: startupLanding, headers: HTML },
     '/try': { body: playground, headers: PLAYGROUND_HTML },
     '/try/': { body: playground, headers: PLAYGROUND_HTML },
     '/llms.txt': { body: () => onboarding, headers: TEXT },

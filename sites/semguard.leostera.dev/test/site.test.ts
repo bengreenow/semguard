@@ -38,7 +38,7 @@ test('a session is escaped, and what semguard prints is set apart', () => {
   expect(paint('startsWith(To, "std")')).toBe('startsWith(To, <span class="s">&quot;std&quot;</span>)');
 });
 
-test('the page renders the Twig-style benchmark table alphabetically across 46 measured languages', async () => {
+test('the page renders the Twig-style benchmark table alphabetically across 48 measured languages', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   for (const lang of ['asm', 'rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean', 'mojo', 'spock', 'zsh']) {
     expect(page).toContain(`src="/langs/${lang}.svg"`);
@@ -117,18 +117,6 @@ test('the page says as many rules as the packs have, and a pack for each languag
   }
 });
 
-test('the /startup route renders the 4-beat small-to-large + every-edit page with 48 measured languages', async () => {
-  const res = handle(new Request('https://x/startup'))!;
-  expect(res.status).toBe(200);
-  const html = await res.text();
-  expect(html).toContain('stupid-fast static analysis that runs on every agent edit');
-  expect(html).toContain('AUTOMATIC IN YOUR HARNESS');
-  expect(html).toContain('data-zoom="file"');
-  expect(html).toContain('data-zoom="package"');
-  expect(html).toContain('data-zoom="repo"');
-  expect(html).toContain('48 measured languages');
-  expect(html).toContain('href="/try"');
-});
 
 test('the /try playground route serves WASM-enabled CSP and covers all 50 languages', async () => {
   const res = handle(new Request('https://x/try'))!;
