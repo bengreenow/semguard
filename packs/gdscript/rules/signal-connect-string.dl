@@ -1,0 +1,21 @@
+% Connect Godot 4 signals via `signal.connect(callable)` instead of string-based `connect("signal", ...)`.
+%
+% String signal names are a Godot 3 pattern that bypasses compile-time signal checks.
+%
+% Source: Godot 4 migration guide
+
+gd_sub(X, Anc) :- gdscript:parent(X, Anc, _, _).
+gd_sub(X, Anc) :- gdscript:parent(X, M, _, _), gd_sub(M, Anc).
+
+found(File, Line) :-
+  gdscript:file(File),
+  !gd_test_file(File),
+  gdscript:node(Call, "call", Line, _, _),
+  gdscript:parent(Callee, Call, _, 0),
+  gdscript:text(Callee, "connect"),
+  gdscript:parent(Args, Call, _, _),
+  gdscript:node(Args, "arguments", _, _, _),
+  gdscript:parent(First, Args, _, 0),
+  gdscript:node(First, "string", _, _, _).
+
+found(File, Line)

@@ -14,9 +14,14 @@ gdscript/deep-nesting player.gd:14
 gdscript/function-size legacy.gd:19
 gdscript/no-breakpoint player.gd:12
 gdscript/no-engine-sleep player.gd:11
+gdscript/no-get-node-in-process defects.gd:7
+gdscript/no-get-node-in-process defects.gd:8
+gdscript/no-get-node-in-process player.gd:9
 gdscript/no-load-in-process player.gd:8
 gdscript/no-parent-node-path player.gd:9
 gdscript/no-pass-placeholder player.gd:3
+gdscript/no-print defects.gd:9
 gdscript/no-print player.gd:10
+gdscript/signal-connect-string defects.gd:4
 gdscript/universal-hardcoded-secret universal.gd:4
 gdscript/universal-invisible-unicode universal.gd:1

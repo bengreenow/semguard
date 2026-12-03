@@ -1,0 +1,32 @@
+% Cache node lookups with `@onready` instead of calling `get_node()` or `$Path` inside `_process` / `_physics_process`.
+%
+% Walking the scene tree every frame adds avoidable overhead.
+%
+% Source: Godot GDScript best practices
+
+gd_frame_fn("_process").
+gd_frame_fn("_physics_process").
+
+gd_process_fn(Fn) :-
+  gdscript:node(Fn, "function_definition", _, _, _),
+  gdscript:parent(FnName, Fn, "name", _),
+  gdscript:text(FnName, Name),
+  gd_frame_fn(Name).
+
+found(File, Line, "get_node") :-
+  gdscript:file(File),
+  !gd_test_file(File),
+  gd_process_fn(Fn),
+  gdscript:node(Call, "call", Line, _, _),
+  gd_in_node(Call, Fn),
+  gdscript:parent(Callee, Call, _, 0),
+  gdscript:text(Callee, "get_node").
+
+found(File, Line, "$node") :-
+  gdscript:file(File),
+  !gd_test_file(File),
+  gd_process_fn(Fn),
+  gdscript:node(GetN, "get_node", Line, _, _),
+  gd_in_node(GetN, Fn).
+
+found(File, Line, Kind)

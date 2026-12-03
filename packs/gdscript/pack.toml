@@ -19,10 +19,12 @@ warn = [
     "function-size",
     "no-breakpoint",
     "no-engine-sleep",
+    "no-get-node-in-process",
     "no-load-in-process",
     "no-parent-node-path",
     "no-pass-placeholder",
     "no-print",
+    "signal-connect-string",
 ]
 off = [
     "comment-ai-vocabulary",
