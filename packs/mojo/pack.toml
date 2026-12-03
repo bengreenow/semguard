@@ -20,6 +20,7 @@ warn = [
     "no-bare-except",
     "no-pass-placeholder",
     "no-print",
+    "no-raises-swallowed",
     "no-unsafe-pointer",
 ]
 off = [

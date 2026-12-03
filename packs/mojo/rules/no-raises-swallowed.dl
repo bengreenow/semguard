@@ -1,0 +1,25 @@
+% Don't swallow raised errors with `except: pass` or `except e: pass`.
+%
+% Ignoring an error in an `except` block hides failures silently.
+%
+% Source: Mojo error-handling best practices
+
+mojo_sub(X, Anc) :- mojo:parent(X, Anc, _, _).
+mojo_sub(X, Anc) :- mojo:parent(X, M, _, _), mojo_sub(M, Anc).
+
+mojo_except_non_pass(Blk) :-
+  mojo:parent(Stmt, Blk, _, _),
+  mojo:node(Stmt, K, _, _, _),
+  !matchesRegex(K, "^(pass_statement|comment)$").
+
+found(File, Line) :-
+  mojo:file(File),
+  !mojo_test_file(File),
+  mojo:node(Exc, "except_clause", Line, _, _),
+  mojo:parent(Blk, Exc, _, _),
+  mojo:node(Blk, "block", _, _, _),
+  mojo:parent(Pass, Blk, _, _),
+  mojo:node(Pass, "pass_statement", _, _, _),
+  !mojo_except_non_pass(Blk).
+
+found(File, Line)
