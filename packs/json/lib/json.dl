@@ -5,8 +5,14 @@ json_anc(X, X) :- json_obj(X).
 json_anc(X, P) :- json_anc(X, M), json:parent(M, P, _, _).
 json_depth(X, count(A)) :- json_anc(X, A), json_obj(A).
 
+% A file a tool reads by the names of its keys: npm's and Composer's manifests, TypeScript's
+% configuration. The relations below are only these files': each rule that reads them reads
+% one of these, and a dashboard's million pairs have no `scripts` to read.
+json_manifest(File) :- json:file(File), matchesRegex(File, "(^|/)(package|composer)[.]json$|(^|/)tsconfig[^/]*[.]json$").
+
 % A pair's key, when it's a name written without escapes: `"scripts"`.
 json_pair_key(Obj, Pair, Key, Line) :-
+  json_manifest(_),
   json:node(Pair, "pair", Line, _, _),
   json:parent(Pair, Obj, _, _),
   json:parent(Str, Pair, "key", _),
@@ -24,9 +30,10 @@ json_member(Section, Pair, Name, Line) :-
   json_pair_key(Obj, Pair, Name, Line).
 % A pair's value, when it's a string: what's between its quotes.
 json_string_value(Pair, Text) :-
+  json_manifest(_),
   json:parent(V, Pair, "value", _),
   json:parent(C, V, _, _),
   json:node(C, "string_content", _, _, _),
   json:text(C, Text).
 % A pair whose value is `true`, `false`, or `""`.
-json_value_kind(Pair, Kind) :- json:parent(V, Pair, "value", _), json:node(V, Kind, _, _, 0).
+json_value_kind(Pair, Kind) :- json_manifest(_), json:parent(V, Pair, "value", _), json:node(V, Kind, _, _, 0).
