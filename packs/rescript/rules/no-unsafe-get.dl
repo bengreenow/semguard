@@ -1,0 +1,14 @@
+% Avoid unsafe partial getters (`getExn`, `unsafeGet`, `getUnsafe`); handle the `option` explicitly.
+%
+% Unsafe getters throw JS exceptions or return `undefined` at runtime, bypassing ReScript's type safety.
+%
+% Source: ReScript standard library guidelines
+
+found(File, Line, Fn) :-
+  rescript:file(File),
+  !rescript_test_file(File),
+  rescript:node(N, _, Line, _, _),
+  rescript:text(N, Fn),
+  matchesRegex(Fn, "^(getExn|unsafeGet|getUnsafe)$").
+
+found(File, Line, Fn)

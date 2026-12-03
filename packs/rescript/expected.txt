@@ -17,6 +17,9 @@ rescript/no-console-log src/Order.res:11
 rescript/no-obj-magic src/Order.res:12
 rescript/no-raise-error src/Order.res:19
 rescript/no-raw-js src/Order.res:13
+rescript/no-unsafe-get src/Defects.res:1
+rescript/no-unsafe-get src/Defects.res:2
+rescript/no-unsafe-get src/Defects.res:3
 rescript/universal-hardcoded-secret src/Universal.res:2
 rescript/universal-identical-operands src/Universal.res:5
 rescript/universal-invisible-unicode src/Universal.res:1
