@@ -1,0 +1,33 @@
+% Guard `setState(...)` with `if (!mounted) return;` after an `await`.
+%
+% Calling `setState` on a disposed State object throws an unhandled Flutter framework error.
+%
+% Source: Flutter State lifecycle best practices
+
+dart_in_blk(X, Body) :- dart:parent(X, Body, _, _), dart:node(Body, "block", _, _, _).
+dart_in_blk(X, Body) :- dart:parent(X, M, _, _), !dart:node(M, "block", _, _, _), dart_in_blk(M, Body).
+
+dart_has_mounted(Body, Aw, Set) :-
+  dart:node(Aw, "await_expression", AwLine, _, _),
+  dart_in_blk(Aw, Body),
+  dart_in_blk(Set, Body),
+  dart:node(Set, "identifier", UseLine, _, _),
+  dart:text(Set, "setState"),
+  dart_in_blk(M, Body),
+  dart:node(M, "identifier", MLine, _, _),
+  dart:text(M, "mounted"),
+  MLine >= AwLine,
+  MLine <= UseLine.
+
+found(File, Line) :-
+  dart:file(File),
+  !dart_test_file(File),
+  dart:node(Aw, "await_expression", AwLine, _, _),
+  dart_in_blk(Aw, Body),
+  dart_in_blk(Set, Body),
+  dart:node(Set, "identifier", Line, _, _),
+  dart:text(Set, "setState"),
+  Line > AwLine,
+  !dart_has_mounted(Body, Aw, Set).
+
+found(File, Line)

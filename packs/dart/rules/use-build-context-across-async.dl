@@ -1,0 +1,33 @@
+% Check `mounted` before using `context` after an `await` gap.
+%
+% Using a `BuildContext` after an async suspension crashes if the widget was unmounted.
+%
+% Source: Flutter lints use_build_context_synchronously
+
+dart_in_body(X, Body) :- dart:parent(X, Body, _, _), dart:node(Body, "block", _, _, _).
+dart_in_body(X, Body) :- dart:parent(X, M, _, _), !dart:node(M, "block", _, _, _), dart_in_body(M, Body).
+
+dart_mounted_between(Body, Aw, Ctx) :-
+  dart:node(Aw, "await_expression", AwLine, _, _),
+  dart_in_body(Aw, Body),
+  dart_in_body(Ctx, Body),
+  dart:node(Ctx, "identifier", UseLine, _, _),
+  dart:text(Ctx, "context"),
+  dart_in_body(M, Body),
+  dart:node(M, "identifier", MLine, _, _),
+  dart:text(M, "mounted"),
+  MLine >= AwLine,
+  MLine <= UseLine.
+
+found(File, Line) :-
+  dart:file(File),
+  !dart_test_file(File),
+  dart:node(Aw, "await_expression", AwLine, _, _),
+  dart_in_body(Aw, Body),
+  dart_in_body(Ctx, Body),
+  dart:node(Ctx, "identifier", Line, _, _),
+  dart:text(Ctx, "context"),
+  Line > AwLine,
+  !dart_mounted_between(Body, Aw, Ctx).
+
+found(File, Line)

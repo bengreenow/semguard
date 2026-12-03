@@ -1,0 +1,28 @@
+% Avoid calling methods on `dynamic`-typed parameters or locals without narrowing first.
+%
+% Calls on `dynamic` bypass static type checking and fail with `NoSuchMethodError` at runtime.
+%
+% Source: Dart lints avoid_dynamic_calls
+
+dart_in_fn(X, Fn) :- dart:parent(X, Fn, _, _), dart:node(Fn, "method_signature", _, _, _).
+dart_in_fn(X, Fn) :- dart:parent(X, M, _, _), dart_in_fn(M, Fn).
+
+dart_dynamic_var(Name, DeclLine) :-
+  dart:node(Dyn, "type_identifier", DeclLine, _, _),
+  dart:text(Dyn, "dynamic"),
+  dart:parent(Dyn, Param, _, _),
+  dart:parent(Id, Param, _, _),
+  dart:node(Id, "identifier", DeclLine, _, _),
+  dart:text(Id, Name),
+  Name != "dynamic",
+  Name != "context".
+
+found(File, Line, Name) :-
+  dart:file(File),
+  !dart_test_file(File),
+  dart_dynamic_var(Name, DeclLine),
+  dart:node(Use, "identifier", Line, _, _),
+  dart:text(Use, Name),
+  Line > DeclLine.
+
+found(File, Line, Name)

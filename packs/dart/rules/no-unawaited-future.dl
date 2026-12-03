@@ -1,0 +1,25 @@
+% `await` async calls or wrap intentional fire-and-forget calls in `unawaited(...)`.
+%
+% Dropping a `Future` hides thrown exceptions and races subsequent code.
+%
+% Source: Dart lints unawaited_futures
+
+dart_sub(X, Anc) :- dart:parent(X, Anc, _, _).
+dart_sub(X, Anc) :- dart:parent(X, M, _, _), dart_sub(M, Anc).
+
+dart_stmt_awaited(Stmt) :-
+  dart_sub(N, Stmt),
+  dart:text(N, T),
+  matchesRegex(T, "^(await|unawaited)$").
+
+found(File, Line, Name) :-
+  dart:file(File),
+  !dart_test_file(File),
+  dart:node(Stmt, "expression_statement", Line, _, _),
+  !dart_stmt_awaited(Stmt),
+  dart_sub(Id, Stmt),
+  dart:node(Id, "identifier", Line, _, _),
+  dart:text(Id, Name),
+  matchesRegex(Name, "Async$").
+
+found(File, Line, Name)

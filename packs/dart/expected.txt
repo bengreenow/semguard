@@ -1,3 +1,5 @@
+dart/avoid-dynamic-calls lib/defects.dart:29
+dart/avoid-dynamic-calls lib/order.dart:3
 dart/comment-ai-vocabulary lib/legacy.dart:13
 dart/comment-banner lib/legacy.dart:3
 dart/comment-change-narration lib/legacy.dart:5
@@ -12,9 +14,16 @@ dart/comment-vague-todo lib/legacy.dart:4
 dart/comment-vague-todo lib/order.dart:2
 dart/deep-nesting lib/order.dart:1
 dart/function-size lib/legacy.dart:20
+dart/no-dynamic-type lib/defects.dart:15
+dart/no-dynamic-type lib/defects.dart:21
+dart/no-dynamic-type lib/defects.dart:28
 dart/no-dynamic-type lib/order.dart:1
 dart/no-empty-catch lib/order.dart:17
+dart/no-late-without-init lib/defects.dart:2
 dart/no-print lib/order.dart:3
 dart/no-sleep lib/order.dart:4
+dart/no-unawaited-future lib/defects.dart:8
+dart/setstate-after-dispose lib/defects.dart:18
 dart/universal-hardcoded-secret lib/universal.dart:2
 dart/universal-invisible-unicode lib/universal.dart:1
+dart/use-build-context-across-async lib/defects.dart:17

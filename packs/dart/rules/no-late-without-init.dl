@@ -1,0 +1,12 @@
+% Avoid `late` declarations without an inline initializer; prefer nullable types or constructor initialization.
+%
+% Reading an uninitialized `late` variable throws `LateInitializationError` at runtime.
+%
+% Source: Effective Dart
+
+found(File, Line) :-
+  dart:file(File),
+  !dart_test_file(File),
+  dart:node(L, "late", Line, _, _).
+
+found(File, Line)

@@ -3,4 +3,4 @@ languages = ["dart"]
 
 [rules]
 packs = ["dart"]
-warn = ["dart/comment-ai-vocabulary", "dart/comment-em-dash"]
+warn = ["dart/comment-ai-vocabulary", "dart/comment-em-dash", "dart/no-late-without-init"]

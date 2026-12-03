@@ -1,11 +1,13 @@
-summary = "Dart: `print` in libraries, empty `catch`, `dynamic`, `sleep`, deep nesting, oversized functions, and comment hygiene."
+summary = "Dart & Flutter: unawaited futures, BuildContext/setState across async gaps, dynamic calls, `print` in libraries, empty `catch`, `sleep`, deep nesting, oversized functions, and comment hygiene."
 languages = [
     "dart",
 ]
 sources = [
     "https://dart.dev/effective-dart",
+    "https://dart.dev/tools/linter-rules",
 ]
 warn = [
+    "avoid-dynamic-calls",
     "comment-banner",
     "comment-change-narration",
     "comment-commented-out-code",
@@ -21,8 +23,11 @@ warn = [
     "no-empty-catch",
     "no-print",
     "no-sleep",
+    "no-unawaited-future",
+    "setstate-after-dispose",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-late-without-init",
 ]
