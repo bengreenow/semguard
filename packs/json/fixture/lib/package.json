@@ -14,6 +14,7 @@
     "react": "^18.2.0",
     "shared": "workspace:*"
   },
+  "peerDependencies": { "react": "*" },
   "$schema": "http://json-schema.org/draft-07/schema#",
   "description": "URL must start with http:// or https://"
 }

@@ -3,8 +3,10 @@
 % Any version at all means the next install can bring in a major release that breaks the
 % build, or a version someone published after taking over the package. Name a range
 % (`^4.2.0`). Only `package.json`'s and `composer.json`'s dependencies are read: `*` means
-% something else elsewhere (`engines.vscode`, `activationEvents`) (RFD0025).
-section("dependencies"). section("devDependencies"). section("peerDependencies").
+% something else elsewhere (`engines.vscode`, `activationEvents`) (RFD0025). Nor are its
+% `peerDependencies`: a peer is the app's to install, and `*` there says the package works
+% with whichever version the app has (77 of 78 on Rocket.Chat's and Grafana's manifests).
+section("dependencies"). section("devDependencies").
 section("optionalDependencies"). section("require"). section("require-dev").
 manifest(File) :- json:file(File), matchesRegex(File, "(^|/)(package|composer)[.]json$").
 found(File, Line) :-
