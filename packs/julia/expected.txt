@@ -16,8 +16,10 @@ julia/function-size src/long.jl:1
 julia/no-empty-catch src/order.jl:27
 julia/no-eval src/order.jl:14
 julia/no-global src/order.jl:11
+julia/no-global-nonconst src/defects.jl:3
 julia/no-println src/order.jl:12
 julia/no-println src/order.jl:13
 julia/no-sleep-in-tests test/order_test.jl:2
+julia/no-type-piracy src/defects.jl:10
 julia/universal-hardcoded-secret src/universal.jl:2
 julia/universal-invisible-unicode src/universal.jl:1

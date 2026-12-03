@@ -1,0 +1,45 @@
+% Don't extend `Base.*` / `Core.*` methods using only standard built-in argument types (type piracy).
+%
+% Type piracy globally alters behavior for unrelated packages and causes invalidations.
+%
+% Source: Aqua.jl test_piracies; Julia Style Guide
+
+jl_sub(X, Anc) :- julia:parent(X, Anc, _, _).
+jl_sub(X, Anc) :- julia:parent(X, M, _, _), jl_sub(M, Anc).
+
+jl_builtin_type("Int").
+jl_builtin_type("Int64").
+jl_builtin_type("Float64").
+jl_builtin_type("String").
+jl_builtin_type("AbstractString").
+jl_builtin_type("Bool").
+jl_builtin_type("Symbol").
+jl_builtin_type("Any").
+jl_builtin_type("Number").
+jl_builtin_type("Real").
+jl_builtin_type("Vector").
+jl_builtin_type("Dict").
+
+jl_has_custom_type(Sig) :-
+  jl_sub(Typed, Sig),
+  julia:node(Typed, "typed_expression", _, _, _),
+  julia:parent(T, Typed, _, 2),
+  julia:text(T, TName),
+  !jl_builtin_type(TName).
+
+found(File, Line, Owner) :-
+  julia:file(File),
+  !julia_test_file(File),
+  julia:node(Fn, "function_definition", Line, _, _),
+  julia:parent(Sig, Fn, _, _),
+  julia:node(Sig, "signature", _, _, _),
+  jl_sub(Field, Sig),
+  julia:node(Field, "field_expression", _, _, _),
+  julia:parent(Mod, Field, "value", _),
+  julia:text(Mod, Owner),
+  matchesRegex(Owner, "^(Base|Core)$"),
+  jl_sub(Typed, Sig),
+  julia:node(Typed, "typed_expression", _, _, _),
+  !jl_has_custom_type(Sig).
+
+found(File, Line, Owner)

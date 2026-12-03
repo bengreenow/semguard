@@ -1,0 +1,36 @@
+% Mark module-level variables `const` when read inside functions.
+%
+% Non-`const` globals have unstable runtime types and defeat Julia specialization.
+%
+% Source: Julia Performance Tips ("Avoid untyped global variables")
+
+jl_sub(X, Anc) :- julia:parent(X, Anc, _, _).
+jl_sub(X, Anc) :- julia:parent(X, M, _, _), jl_sub(M, Anc).
+
+jl_in_fn(X) :- julia:parent(X, P, _, _), julia:node(P, "function_definition", _, _, _).
+jl_in_fn(X) :- julia:parent(X, M, _, _), jl_in_fn(M).
+
+jl_in_const(X) :- julia:parent(X, P, _, _), julia:node(P, "const_statement", _, _, _).
+jl_in_const(X) :- julia:parent(X, M, _, _), jl_in_const(M).
+
+jl_top_nonconst(Name, Line) :-
+  julia:node(Assign, "assignment", Line, _, _),
+  !jl_in_fn(Assign),
+  !jl_in_const(Assign),
+  julia:parent(Lhs, Assign, _, 0),
+  julia:node(Lhs, "identifier", _, _, _),
+  julia:text(Lhs, Name).
+
+jl_read_in_fn(Name) :-
+  julia:node(Fn, "function_definition", _, _, _),
+  jl_sub(Id, Fn),
+  julia:node(Id, "identifier", _, _, _),
+  julia:text(Id, Name).
+
+found(File, Line, Name) :-
+  julia:file(File),
+  !julia_test_file(File),
+  jl_top_nonconst(Name, Line),
+  jl_read_in_fn(Name).
+
+found(File, Line, Name)

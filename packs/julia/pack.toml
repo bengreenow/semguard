@@ -20,8 +20,10 @@ warn = [
     "no-empty-catch",
     "no-eval",
     "no-global",
+    "no-global-nonconst",
     "no-println",
     "no-sleep-in-tests",
+    "no-type-piracy",
 ]
 off = [
     "comment-ai-vocabulary",
