@@ -1,0 +1,16 @@
+% What `rm`, `mv`, `cp`, `chmod` and `chown` act on is quoted: `rm "$file"`, not `rm $file`.
+%
+% The shell splits an unquoted `$file` at spaces and expands its globs, so `rm $file` with
+% `file="My Documents"` removes `My` and `Documents`, and one holding `*` removes everything
+% in the directory. Quote it; to pass a list, use an array (`rm "${files[@]}"`). ShellCheck
+% SC2086 (RFD0025).
+destructive("rm"). destructive("rmdir"). destructive("mv"). destructive("cp"). destructive("ln").
+destructive("chmod"). destructive("chown"). destructive("chgrp"). destructive("shred").
+destructive("unlink"). destructive("truncate").
+found(File, Line) :-
+  bash:file(File),
+  bash_command(Cmd, Name, Line),
+  destructive(Name),
+  bash:parent(A, Cmd, "argument", _),
+  bash_unquoted(A).
+found(File, Line)

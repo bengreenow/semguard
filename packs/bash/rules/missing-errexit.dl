@@ -1,0 +1,10 @@
+% A script stops at the first command that fails: `set -euo pipefail`.
+%
+% Without `set -e`, a failed `cd build` is followed by `rm -rf *` in whatever directory
+% the script was in, and a failed download by running what's left of it. A file without a
+% `#!` line is sourced, not run, and is left alone: it shouldn't change its caller's
+% options (RFD0025).
+found(File, 1) :-
+  bash_script(File),
+  !bash_errexit(File).
+found(File, Line)

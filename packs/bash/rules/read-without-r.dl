@@ -1,0 +1,10 @@
+% `read -r`, so backslashes in the input are kept.
+%
+% Without `-r`, `read` treats `\` as an escape: `C:\new` is read as `C:new`, and a line
+% ending in `\` is joined to the next. ShellCheck SC2162 (RFD0025).
+raw(Cmd) :- bash_flag(Cmd, Flag), matchesRegex(Flag, "^-[a-zA-Z]*r").
+found(File, Line) :-
+  bash:file(File),
+  bash_command(Cmd, "read", Line),
+  !raw(Cmd).
+found(File, Line)

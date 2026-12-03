@@ -1,4 +1,4 @@
-summary = "Bash: `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, oversized functions, and comment hygiene."
+summary = "Bash: `rm -rf \"$dir/\"*` with `dir` empty, `[ -n $x ]` (always true), unquoted arguments to `rm`/`mv`/`chmod`, `for` over `ls`, `local x=$(cmd)` hiding failures, `chmod 777`, fixed `/tmp` names, `curl | sh`; `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, oversized functions, and comment hygiene."
 languages = [
     "bash",
 ]
@@ -6,6 +6,13 @@ sources = [
     "https://www.shellcheck.net/wiki/SC2006 (Use $(...) notation instead of legacy backticks)",
     "https://www.shellcheck.net/wiki/SC2164 (Use cd ... || exit in case cd fails)",
     "https://google.github.io/styleguide/shellguide.html",
+    "https://www.shellcheck.net/wiki/SC2115 (Use \"${var:?}\" to ensure this never expands to /*)",
+    "https://www.shellcheck.net/wiki/SC2086 (Double quote to prevent globbing and word splitting)",
+    "https://www.shellcheck.net/wiki/SC2045 (Iterating over ls output is fragile)",
+    "https://www.shellcheck.net/wiki/SC2155 (Declare and assign separately to avoid masking return values)",
+    "https://www.shellcheck.net/wiki/SC2162 (read without -r will mangle backslashes)",
+    "https://www.shellcheck.net/wiki/SC2070 (-n doesn't work with unquoted arguments)",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
     "comment-banner",
@@ -17,15 +24,23 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
+    "curl-pipe-shell",
     "deep-nesting",
+    "for-over-ls",
     "function-size",
+    "local-masks-exit-status",
     "no-backticks",
     "no-cd-without-check",
     "no-eval",
     "no-sleep-in-tests",
     "no-sudo-in-script",
+    "predictable-tmp-file",
+    "read-without-r",
+    "unquoted-destructive-argument",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "missing-errexit",
+    "unquoted-single-bracket-test",
 ]

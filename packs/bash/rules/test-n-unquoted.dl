@@ -1,0 +1,26 @@
+% `[ -n "$x" ]`, quoted: unquoted, `[ -n $x ]` is always true.
+%
+% An empty `x` leaves `[ -n ]`, which tests whether the string `-n` is empty, and it
+% isn't, so the test is true whether `x` is empty or not. Quote it, or use `[[ -n $x ]]`.
+% ShellCheck SC2070 (RFD0025).
+found(File, Line) :-
+  bash:file(File),
+  bash:node(T, "test_command", Line, _, _),
+  bash:parent(U, T, _, _),
+  bash:node(U, "unary_expression", _, _, _),
+  bash:parent(O, U, "operator", _),
+  bash:text(O, "-n"),
+  bash:parent(E, U, _, _),
+  bash_unquoted(E),
+  !double(T).
+% `test -n $x`: the command, `-n` and `$x`, and nothing else.
+found(File, Line) :-
+  bash:file(File),
+  bash_command(Cmd, "test", Line),
+  bash:node(Cmd, _, _, _, 3),
+  bash:parent(N, Cmd, "argument", _),
+  bash:text(N, "-n"),
+  bash:parent(E, Cmd, "argument", _),
+  bash_unquoted(E).
+double(T) :- bash:parent(K, T, _, _), bash:node(K, "[[", _, _, _).
+found(File, Line)

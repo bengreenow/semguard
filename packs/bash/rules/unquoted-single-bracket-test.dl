@@ -1,0 +1,20 @@
+% In `[ ]`, an expansion is quoted: `[ "$name" = x ]`, or use `[[ ]]`.
+%
+% `[` is a command, so an empty `$name` leaves `[ = x ]`, which fails with "unary operator
+% expected", and one with a space in it is two arguments. `[[ ]]` doesn't split.
+% ShellCheck SC2086 (RFD0025).
+found(File, Line) :-
+  bash:file(File),
+  bash:node(T, "test_command", Line, _, _),
+  !double(T),
+  bash:parent(B, T, _, _),
+  bash:parent(Side, B, _, _),
+  bash_unquoted(Side).
+found(File, Line) :-
+  bash:file(File),
+  bash:node(T, "test_command", Line, _, _),
+  !double(T),
+  bash:parent(E, T, _, _),
+  bash_unquoted(E).
+double(T) :- bash:parent(K, T, _, _), bash:node(K, "[[", _, _, _).
+found(File, Line)

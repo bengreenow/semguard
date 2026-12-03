@@ -1,0 +1,21 @@
+% A temporary file comes from `mktemp`, not a fixed name in `/tmp`.
+%
+% Anyone on the machine can create `/tmp/out.txt` first, as a link to a file of yours, and
+% the script writes through it; two runs at once write over each other. `out=$(mktemp)`
+% makes a fresh one each time (RFD0025).
+found(File, Line) :-
+  bash:file(File),
+  bash:node(R, "file_redirect", Line, _, _),
+  bash:parent(D, R, "destination", _),
+  bash:node(D, "word", _, _, _),
+  bash:text(D, Path),
+  matchesRegex(Path, "^/tmp/").
+found(File, Line) :-
+  bash:file(File),
+  bash:node(R, "file_redirect", Line, _, _),
+  bash:parent(D, R, "destination", _),
+  bash:node(D, "string", _, _, 1),
+  bash:parent(C, D, _, _),
+  bash:text(C, Path),
+  matchesRegex(Path, "^/tmp/").
+found(File, Line)

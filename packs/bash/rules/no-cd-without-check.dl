@@ -1,12 +1,17 @@
 % Check `cd` (`cd dir || exit 1` or inside `if`) so a failed directory change does not run later commands in the wrong place (ShellCheck SC2164).
+%
+% A script that stops at the first failure (`set -e`) is left alone, as ShellCheck does.
 checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "list", _, _, _).
 checked_cd(Cmd) :- bash:parent(Cmd, P, "condition", _), bash:node(P, "if_statement", _, _, _).
 checked_cd(Cmd) :- bash:parent(Cmd, P, _, _), bash:node(P, "negated_command", _, _, _).
+% `cd dir >/dev/null 2>&1 && pwd`: the redirection is what's checked.
+checked_cd(Cmd) :- bash:parent(Cmd, R, "body", _), bash:node(R, "redirected_statement", _, _, _), checked_cd(R).
 found(File, Line) :-
   bash:file(File),
   bash:node(Cmd, "command", Line, _, _),
   bash:parent(Name, Cmd, "name", _),
   bash:parent(Word, Name, _, _),
   bash:text(Word, "cd"),
-  !checked_cd(Cmd).
+  !checked_cd(Cmd),
+  !bash_errexit(File).
 found(File, Line)

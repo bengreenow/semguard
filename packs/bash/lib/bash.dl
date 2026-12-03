@@ -14,3 +14,50 @@ bash_anc(X, X) :- bash_level(X).
 bash_anc(X, P) :- bash_anc(X, M), bash:parent(M, P, _, _), !bash:decl_node(_, M).
 bash_depth(X, count(A)) :- bash_anc(X, A), bash_level(A).
 bash_nesting(S, max(D)) :- bash_depth(X, D), bash_anc(X, DNode), bash:decl_node(S, DNode).
+
+% A command, by the name it's written with.
+bash_command(Cmd, Name, Line) :-
+  bash:node(Cmd, "command", Line, _, _),
+  bash:parent(N, Cmd, "name", _),
+  bash:parent(W, N, _, _),
+  bash:text(W, Name).
+% A command's flag, as written (`-rf`, `--recursive`).
+bash_flag(Cmd, Flag) :-
+  bash:parent(A, Cmd, "argument", _),
+  bash:node(A, "word", _, _, _),
+  bash:text(A, Flag),
+  matchesRegex(Flag, "^-").
+% An expansion the shell splits into words and globs: `$x`, `${x}`, `$(cmd)`, unquoted.
+% `$#`, `$?`, `$$`, `$!` and `$-` hold no spaces and no globs.
+bash_unquoted(A) :- bash:node(A, "simple_expansion", _, _, _), !bash_plain_special(A).
+bash_unquoted(A) :- bash:node(A, "expansion", _, _, _).
+bash_unquoted(A) :- bash:node(A, "command_substitution", _, _, _).
+bash_unquoted(A) :- bash:node(A, "concatenation", _, _, _), bash:parent(E, A, _, _), bash_unquoted(E).
+bash_plain_special(A) :-
+  bash:parent(S, A, _, _),
+  bash:node(S, "special_variable_name", _, _, _),
+  bash:text(S, T),
+  matchesRegex(T, "^[#?$!-]$").
+% A script that stops at the first failing command: `set -e`, `set -o errexit`, or `-e` on
+% its `#!` line.
+bash_errexit(File) :-
+  bash:file(File),
+  bash_command(Set, "set", _),
+  bash_flag(Set, Flag),
+  matchesRegex(Flag, "^-[a-zA-Z]*e").
+bash_errexit(File) :-
+  bash:file(File),
+  bash_command(Set, "set", _),
+  bash:parent(A, Set, "argument", _),
+  bash:text(A, "errexit").
+bash_errexit(File) :-
+  bash:file(File),
+  bash:node(C, "comment", 1, _, _),
+  bash:text(C, Shebang),
+  matchesRegex(Shebang, "^#!.*[ ]-[a-zA-Z]*e").
+% A file run as a program, not sourced: its first line is `#!`.
+bash_script(File) :-
+  bash:file(File),
+  bash:node(C, "comment", 1, _, _),
+  bash:text(C, Shebang),
+  matchesRegex(Shebang, "^#!").

@@ -1,3 +1,8 @@
 [rules]
 packs = ["bash"]
-warn = ["bash/comment-ai-vocabulary", "bash/comment-em-dash"]
+warn = [
+    "bash/comment-ai-vocabulary",
+    "bash/comment-em-dash",
+    "bash/missing-errexit",
+    "bash/unquoted-single-bracket-test",
+]

@@ -1,0 +1,49 @@
+% `rm -r "$dir/"*` says what happens when `dir` is empty: `"${dir:?}/"*`.
+%
+% An empty or unset `dir` turns `rm -rf "$dir/"*` into `rm -rf /*`, which is how Steam's
+% Linux client deleted its users' files in 2015; `"$dir/usr"` becomes `/usr`. `${dir:?}`
+% stops the script instead, and a default (`${dir:-build}`) works too. Only what's left
+% after the variable being the root or a top-level system directory is an error: there
+% an empty variable destroys the machine. ShellCheck SC2115 (RFD0025).
+recursive(Cmd) :- bash_flag(Cmd, Flag), matchesRegex(Flag, "^-[a-zA-Z]*[rR]|^--recursive$").
+guarded(E) :- bash:parent(O, E, "operator", _), bash:text(O, Op), matchesRegex(Op, "^:?[?=-]$").
+lead(E) :- bash_unquoted(E), !guarded(E).
+arg(Arg) :- bash:parent(Arg, Cmd, "argument", _), bash_command(Cmd, "rm", _).
+% What follows the variable, and nothing after it: `"$dir/"`, `$dir/*`, `"$dir"/*`.
+tail(Arg, Text) :-
+  arg(Arg),
+  bash:node(Arg, _, _, _, 2),
+  bash:parent(E, Arg, _, 0),
+  lead(E),
+  bash:parent(Rest, Arg, _, 1),
+  bash:text(Rest, Text).
+tail(Arg, Text) :-
+  arg(Arg),
+  bash:node(Arg, "concatenation", _, _, 2),
+  bash:parent(S, Arg, _, 0),
+  bash:node(S, "string", _, _, 1),
+  bash:parent(E, S, _, 0),
+  lead(E),
+  bash:parent(Rest, Arg, _, 1),
+  bash:text(Rest, Text).
+% `"${dir}/"*`: the quoted `/`, then the glob.
+tail(Arg, Text) :-
+  arg(Arg),
+  bash:node(Arg, "concatenation", _, _, 2),
+  bash:parent(S, Arg, _, 0),
+  bash:node(S, "string", _, _, 2),
+  bash:parent(E, S, _, 0),
+  lead(E),
+  bash:parent(Rest, S, _, 1),
+  bash:text(Rest, Text),
+  bash:parent(Glob, Arg, _, 1),
+  bash:text(Glob, "*").
+system(Arg) :- tail(Arg, Text), matchesRegex(Text, "^/[.]?[*]?$").
+system(Arg) :- tail(Arg, Text), matchesRegex(Text, "^/(bin|boot|dev|etc|home|lib|lib64|opt|root|sbin|srv|usr|var|Users|System|Library|Applications)/?[*]?$").
+found(File, Line) :-
+  bash:file(File),
+  bash_command(Cmd, "rm", Line),
+  recursive(Cmd),
+  bash:parent(Arg, Cmd, "argument", _),
+  system(Arg).
+found(File, Line)
