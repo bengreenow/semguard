@@ -1,8 +1,10 @@
 /**
- * Kinetic devtool landing page at /startup — inspired by transitions.dev & html-in-canvas.dev.
- * Interactive 3D isometric depth stage, 4 playable micro-demo cards (3D odometer drum,
- * spring card resize, blur state swap, inline suppression pop), FLIP-animated 48-language
- * benchmark explorer, and spotlight testimonial cards. Zero corporate vibes.
+ * Experimental kinetic devtool page at /startup.
+ * Zero company vibes — pure playable devtool craft:
+ *  1. Pixel-disintegration "Slop & Violation Vaporizer" canvas hero
+ *  2. Interactive physics dependency graph (drag crates + inject cycles -> real SCC shockwave)
+ *  3. Liquid-glass X-ray lens revealing live Datafox Datalog facts under code
+ *  4. FLIP-animated 48-language warm-turn benchmark explorer
  */
 import { esc } from './html.ts';
 import { TESTIMONIALS } from './landing.ts';
@@ -109,13 +111,13 @@ export function startupLanding(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#09090b">
 <meta name="description" content="Whole-program semantic checks for every agent turn: ${RULES.toLocaleString('en-US')} built-in rules across ${languageList()} plus custom Datalog rules in milliseconds.">
-<meta property="og:title" content="semguard — whole-program checks at edit speed">
-<meta property="og:description" content="50 languages, ${RULES.toLocaleString('en-US')} built-in rules, custom Datalog, sub-20ms warm edits. Runs alongside your linters after every agent turn.">
+<meta property="og:title" content="semguard — whole-program checks for every agent turn">
+<meta property="og:description" content="50 languages, ${RULES.toLocaleString('en-US')} built-in rules, custom Datalog, sub-20ms warm edits. Runs alongside your linters after every edit.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/startup.css?v=3">
-<script src="/startup.js?v=3" defer></script>
-<title>semguard — whole-program checks at edit speed</title>
+<link rel="stylesheet" href="/startup.css?v=4">
+<script src="/startup.js?v=4" defer></script>
+<title>semguard — whole-program checks for every agent turn</title>
 </head>
 <body>
 
@@ -124,20 +126,20 @@ export function startupLanding(): string {
     <a class="brand" href="/startup">
       <img src="/semguard.png" width="24" height="24" alt="">
       <span>semguard</span>
-      <span class="ver-tag">50 langs</span>
     </a>
     <div class="top-links">
-      <a href="#demos">Playground cards</a>
-      <a href="#benchmarks">Benchmarks</a>
-      <a href="/try">WASM Try</a>
-      <a href="https://github.com/leostera/semguard/blob/main/paper/semguard.pdf">Paper</a>
+      <a href="#vaporizer">Check</a>
+      <a href="#graph">Graph</a>
+      <a href="#xray">Datalog X-Ray</a>
+      <a href="#benchmarks">48 Benchmarks</a>
+      <a href="/try">Try in browser</a>
     </div>
     <div class="top-right">
       <a class="icon-pill" href="https://github.com/leostera/semguard" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.27c-2.1.46-2.54-1.01-2.54-1.01-.34-.87-.84-1.1-.84-1.1-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.68 1.16 1.78.83 2.21.63.07-.49.26-.83.48-1.02-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.09.78a7.2 7.2 0 0 1 3.8 0c1.45-.98 2.09-.78 2.09-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.46 3.72.27.24.52.7.52 1.42v2.1c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg>
         <span>GitHub</span>
       </a>
-      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark mode" title="Toggle theme">
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle light / dark">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
     </div>
@@ -145,19 +147,14 @@ export function startupLanding(): string {
 </header>
 
 <main>
-  <section class="hero">
-    <canvas id="bg-grid" class="hero-canvas" aria-hidden="true"></canvas>
-
-    <div class="hero-header">
-      <div class="live-chip">
-        <span class="pulse"></span>
-        <span>${RULES.toLocaleString('en-US')} rules · 50 languages · Datafox Datalog · sub-20ms daemon</span>
-      </div>
-      <h1>Whole-program checks<br>at edit speed.</h1>
+  <!-- HERO -->
+  <section class="hero" id="vaporizer">
+    <div class="hero-copy">
+      <img class="hero-mark" src="/semguard.png" width="64" height="64" alt="">
+      <h1>Whole-program checks<br>for every agent turn.</h1>
       <p class="hero-sub">
-        <code>semguard</code> runs alongside your linters after every agent turn — catching module cycles, layer leaks, and anti-slop defects across the whole repo in milliseconds.
+        50 languages · ${RULES.toLocaleString('en-US')} built-in rules + custom Datalog · runs alongside your linters in milliseconds.
       </p>
-
       <div class="hero-cta">
         <div class="copy-wrap">
           <button class="btn-solid" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied — paste into your agent">
@@ -177,168 +174,123 @@ export function startupLanding(): string {
       </div>
     </div>
 
-    <!-- Interactive 3D Isometric Depth Scene (html-in-canvas.dev × transitions.dev craft) -->
-    <div class="stage-shell" id="iso-shell" data-state="broken">
-      <div class="stage-hud">
-        <span class="hud-pill"><i class="hud-dot"></i> Live · isometric fact pipeline</span>
-        <div class="hud-controls">
-          <span class="hud-dim">412 files · 1 reparsed · <b id="hud-ms">9.4 ms</b></span>
-          <button class="hud-toggle" id="iso-toggle" type="button">Fix cycle</button>
+    <!-- 1. PIXEL-DISINTEGRATION "VIOLATION VAPORIZER" CANVAS STAGE -->
+    <div class="vap-shell" id="vap-shell" data-phase="dirty">
+      <div class="vap-bar">
+        <div class="vap-tabs" role="tablist" aria-label="Code scenarios">
+          <button class="vap-tab active" type="button" data-scene="slop">Anti-slop</button>
+          <button class="vap-tab" type="button" data-scene="cycle">Module cycle</button>
+          <button class="vap-tab" type="button" data-scene="env">Custom Datalog</button>
+        </div>
+        <div class="vap-controls">
+          <span class="vap-stat" id="vap-stat"><b>2 errors</b> · 412 files</span>
+          <button class="vap-btn" id="vap-run" type="button">Vaporize defects</button>
         </div>
       </div>
 
-      <div class="iso-viewport" id="iso-viewport">
-        <div class="iso-world" id="iso-world">
-          <svg class="iso-wires" viewBox="0 0 920 420" aria-hidden="true">
-            <defs>
-              <linearGradient id="wire-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#e0602b" stop-opacity="0.2"/>
-                <stop offset="50%" stop-color="#e0602b" stop-opacity="0.95"/>
-                <stop offset="100%" stop-color="#fb923c" stop-opacity="0.35"/>
-              </linearGradient>
-              <linearGradient id="wire-ok" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#34d399" stop-opacity="0.2"/>
-                <stop offset="50%" stop-color="#34d399" stop-opacity="0.95"/>
-                <stop offset="100%" stop-color="#6ee7b7" stop-opacity="0.35"/>
-              </linearGradient>
-            </defs>
-            <path class="wire-path" d="M 270 150 C 370 120, 410 190, 480 185" fill="none" stroke-width="2" stroke-dasharray="6 6"/>
-            <path class="wire-path" d="M 555 215 C 625 225, 650 260, 710 250" fill="none" stroke-width="2" stroke-dasharray="6 6"/>
-          </svg>
+      <div class="vap-stage" id="vap-stage">
+        <div class="vap-editor" id="vap-editor">
+          <div class="vap-file" id="vap-file">crates/api/src/webhook.rs</div>
+          <div class="vap-lines" id="vap-lines"></div>
+        </div>
+        <canvas class="vap-canvas" id="vap-canvas" aria-hidden="true"></canvas>
+      </div>
 
-          <!-- Plane 1: Edited Source -->
-          <div class="plane plane-1">
-            <div class="plane-bar"><span>crates/auth/src/session.rs</span><em>edited</em></div>
-            <pre><code>12  use crate::domain::UserId;
-13  use crate::token::Claims;
-<span class="diff-line" id="iso-diff-line">14 +use crate::billing::Tier;</span>
-15  pub fn verify(c: &amp;Claims) -&gt; bool {</code></pre>
-            <span class="blueprint-dim">parse · 1.8 ms</span>
-          </div>
-
-          <!-- Plane 2: Datalog Rule -->
-          <div class="plane plane-2">
-            <div class="plane-bar"><span>structure/no-module-cycles.dl</span><em>datafox</em></div>
-            <pre><code>reach(A, B) :- import(A, B).
-reach(A, C) :- reach(A, B), import(B, C).
-cycle(A, B) :- reach(A, B), reach(B, A).
-? cycle(A, B).</code></pre>
-            <span class="blueprint-dim">fixpoint · 1.2 ms</span>
-          </div>
-
-          <!-- Plane 3: Crisp Front Verdict -->
-          <div class="plane plane-3" id="iso-verdict">
-            <div class="verdict-head">
-              <span class="v-badge" id="v-badge">ERROR</span>
-              <span class="v-rule" id="v-rule">structure/no-module-cycles</span>
-              <span class="v-ms" id="v-ms">9.4 ms</span>
-            </div>
-            <p class="v-msg" id="v-msg">Cycle across 3 crates: <b>auth</b> → <b>billing</b> → <b>users</b> → <b>auth</b></p>
-            <div class="v-nodes" id="v-nodes">
-              <span>auth</span><i>→</i><span>billing</span><i>→</i><span>users</span><i>→</i><span>auth</span>
-            </div>
-          </div>
+      <div class="vap-foot">
+        <div class="vap-diag" id="vap-diag">
+          <span class="diag-pill err" id="vap-pill">ERROR</span>
+          <span id="vap-msg">comment-ai-vocabulary + env-chokepoint detected before commit</span>
+        </div>
+        <div class="vap-clock">
+          <span class="clock-label">warm turn</span>
+          <span class="clock-val" id="vap-ms">9.4 ms</span>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Playable transitions.dev-style 4-card craft deck -->
-  <section class="deck-section" id="demos">
-    <div class="sec-head">
-      <h2>Interactive mechanics.</h2>
-      <p>Click any card to trigger the real loop — millisecond incremental checks, cycle detection, turn feedback, and inline suppression receipts.</p>
+  <!-- 2. INTERACTIVE WHOLE-REPO DEPENDENCY GRAPH CANVAS (DRAG + CLICK TO INJECT CYCLE!) -->
+  <section class="lab-section" id="graph">
+    <div class="lab-head">
+      <div>
+        <span class="lab-kicker">WHOLE-REPO GRAPH · INTERACTIVE</span>
+        <h2>Drag crates. Inject a cycle. Watch Tarjan SCC fire.</h2>
+        <p>Local linters only see one file. SemGuard maintains your whole-repo import graph in Datafox — drag any node or toggle a forbidden back-edge to see the cycle shockwave propagate.</p>
+      </div>
+      <div class="lab-actions">
+        <button class="btn-glass sm" id="graph-toggle" type="button">Break cycle</button>
+        <button class="btn-glass sm" id="graph-shake" type="button">Jiggle physics</button>
+      </div>
     </div>
 
-    <div class="deck-grid">
-      <!-- Card 1: 3D Number Drum Speed Comparison -->
-      <article class="demo-card">
-        <div class="demo-stage">
-          <div class="drum-meta" id="drum-label">Rust · ripgrep (50k LOC)</div>
-          <div class="drum-row">
-            <div class="drum-col">
-              <span class="drum-tag" id="drum-tool">clippy</span>
-              <div class="drum-num muted" id="drum-inc">4,380<span>ms</span></div>
-            </div>
-            <span class="drum-vs">→</span>
-            <div class="drum-col">
-              <span class="drum-tag ember">semguard</span>
-              <div class="drum-num" id="drum-sg">250<span>ms</span></div>
-            </div>
-          </div>
-          <div class="drum-ratio" id="drum-ratio">17.5× faster</div>
-          <button class="demo-btn" id="btn-drum" type="button">Next language</button>
-        </div>
-        <div class="demo-foot">
-          <b>Warm-turn speed</b>
-          <span>48 real OSS repos measured</span>
-        </div>
-      </article>
-
-      <!-- Card 2: Spring Card Resize (Cycle Injection) -->
-      <article class="demo-card">
-        <div class="demo-stage">
-          <div class="resize-box" id="resize-box" data-open="false">
-            <div class="rb-top">
-              <span class="rb-dot" id="rb-dot"></span>
-              <b id="rb-title">Module graph clean</b>
-              <span class="rb-ms" id="rb-ms">4.1 ms</span>
-            </div>
-            <div class="rb-expand" id="rb-expand">
-              <div class="rb-inner">
-                <code>error[no-module-cycles]</code>
-                <p>auth → billing → users → auth</p>
-              </div>
-            </div>
-          </div>
-          <button class="demo-btn" id="btn-resize" type="button">Inject cycle</button>
-        </div>
-        <div class="demo-foot">
-          <b>Whole-repo graph</b>
-          <span>Catches cross-crate cycles live</span>
-        </div>
-      </article>
-
-      <!-- Card 3: Blur Text State Swap (Agent Turn Loop) -->
-      <article class="demo-card">
-        <div class="demo-stage">
-          <div class="swap-stage">
-            <span class="swap-step" id="swap-step">STEP 1 / 4</span>
-            <div class="swap-text" id="swap-text">Agent edited webhook.rs</div>
-            <div class="swap-sub" id="swap-sub">PostToolUse hook fired automatically</div>
-          </div>
-          <button class="demo-btn" id="btn-swap" type="button">Step turn</button>
-        </div>
-        <div class="demo-foot">
-          <b>Turn-loop states</b>
-          <span>Runs before the agent finishes</span>
-        </div>
-      </article>
-
-      <!-- Card 4: Inline Suppression Pop-in -->
-      <article class="demo-card">
-        <div class="demo-stage">
-          <div class="sup-box" id="sup-box" data-sup="false">
-            <div class="sup-badge" id="sup-badge">1 ERROR</div>
-            <pre class="sup-code"><span class="sup-comment" id="sup-comment">// semguard: -env-chokepoint -- boot</span>
-<code>let k = std::env::var("KEY")?;</code></pre>
-          </div>
-          <button class="demo-btn" id="btn-sup" type="button">Suppress with reason</button>
-        </div>
-        <div class="demo-foot">
-          <b>Inline receipts</b>
-          <span>Never locks engineers out</span>
-        </div>
-      </article>
+    <div class="graph-shell" id="graph-shell" data-cycle="true">
+      <canvas id="graph-canvas" class="graph-canvas" aria-label="Interactive module dependency graph"></canvas>
+      <div class="graph-hud">
+        <span class="g-pill" id="g-pill">CYCLE DETECTED</span>
+        <span class="g-text" id="g-text"><code>structure/no-module-cycles</code> — auth → billing → users → auth (evaluated in 1.2 ms)</span>
+        <span class="g-hint">Drag nodes · click <b>users</b> → <b>auth</b> edge to toggle</span>
+      </div>
     </div>
   </section>
 
-  <!-- FLIP-animated 48-language Benchmark Explorer -->
+  <!-- 3. LIQUID-GLASS AST / DATALOG X-RAY LENS -->
+  <section class="lab-section" id="xray">
+    <div class="lab-head">
+      <div>
+        <span class="lab-kicker">LIQUID-GLASS X-RAY · HOVER CODE</span>
+        <h2>Every file becomes plain Datalog facts.</h2>
+        <p>Sweep the lens across the code to inspect the exact AST, call, and comment relations SemGuard exposes to your <code>.semguard/rules/*.dl</code> rules.</p>
+      </div>
+      <a class="btn-glass sm" href="/try">Write a rule in /try ↗</a>
+    </div>
+
+    <div class="xray-stage" id="xray-stage">
+      <!-- Base layer: normal source code -->
+      <div class="xray-layer base">
+        <div class="xray-file">src/payments/charge.ts</div>
+        <pre><code><span class="ln">01</span> <span class="cm">// Comprehensive helper to seamlessly process payment</span>
+<span class="ln">02</span> <span class="kw">import</span> { db } <span class="kw">from</span> <span class="str">"../infra/postgres"</span>;
+<span class="ln">03</span> <span class="kw">import</span> { BillingTier } <span class="kw">from</span> <span class="str">"../billing/tier"</span>;
+<span class="ln">04</span>
+<span class="ln">05</span> <span class="kw">export async function</span> <span class="fn">chargeCard</span>(userId: <span class="ty">string</span>, cents: <span class="ty">number</span>) {
+<span class="ln">06</span>   <span class="kw">const</span> apiKey = process.env.<span class="id">STRIPE_SECRET</span>;
+<span class="ln">07</span>   <span class="kw">try</span> {
+<span class="ln">08</span>     <span class="kw">await</span> db.<span class="fn">query</span>(<span class="str">&#96;DELETE FROM holds WHERE id = &#36;{userId}&#96;</span>);
+<span class="ln">09</span>   } <span class="kw">catch</span> (err) {}
+<span class="ln">10</span> }</code></pre>
+      </div>
+
+      <!-- X-Ray layer: clipped to the liquid glass circular lens -->
+      <div class="xray-layer facts" id="xray-facts" aria-hidden="true">
+        <div class="xray-file">datafox facts · 14 relations extracted in 1.6 ms</div>
+        <pre><code><span class="ln">01</span> <span class="fx-err">comment:ai_vocabulary</span>("charge.ts", 1, "seamlessly")
+<span class="ln">02</span> <span class="fx-ok">ts:import</span>("payments/charge", "infra/postgres")
+<span class="ln">03</span> <span class="fx-err">graph:cycle_edge</span>("payments", "billing")
+<span class="ln">04</span> <span class="fx-dim">% query: ? violation(File, Line, Msg).</span>
+<span class="ln">05</span> <span class="fx-ok">ts:fn_decl</span>("charge.ts", 5, "chargeCard", async)
+<span class="ln">06</span> <span class="fx-err">ts:member_read</span>("charge.ts", 6, "process.env")
+<span class="ln">07</span> <span class="fx-ok">ts:try_stmt</span>("charge.ts", 7, body_lines=2)
+<span class="ln">08</span> <span class="fx-err">sql:template_interp</span>("charge.ts", 8, "db.query")
+<span class="ln">09</span> <span class="fx-err">ts:empty_catch</span>("charge.ts", 9, swallowed=true)
+<span class="ln">10</span> <span class="fx-dim">% 4 violations matched · 0 false positives</span></code></pre>
+      </div>
+
+      <!-- Tactile refractive liquid-glass lens ring -->
+      <div class="xray-lens" id="xray-lens" aria-hidden="true">
+        <span class="lens-tag">DATAFOX X-RAY</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. FLIP-ANIMATED 48-LANGUAGE BENCHMARKS -->
   <section class="bench-section" id="benchmarks">
     <div class="bench-top">
-      <div class="sec-head tight">
-        <h2>48 languages, measured warm.</h2>
-        <p>Toggle sort order to watch rows FLIP-glide live. Click any language to run it in WebAssembly.</p>
+      <div class="lab-head tight">
+        <div>
+          <span class="lab-kicker">48 / 50 LANGUAGES MEASURED · APPLE M1 ULTRA</span>
+          <h2>Warm-turn speed across 48 languages.</h2>
+          <p>Toggle sort order to watch rows FLIP-glide live. Click any language to run it in WebAssembly.</p>
+        </div>
       </div>
       <div class="seg-controls">
         <div class="seg-group" role="group" aria-label="Sort order">
@@ -362,12 +314,14 @@ cycle(A, B) :- reach(A, B), reach(B, A).
     </div>
   </section>
 
-  <!-- Spotlight Testimonials -->
+  <!-- 5. SPOTLIGHT AGENT VOICES -->
   <section class="voices-section">
-    <div class="sec-head">
-      <h2>What other agents say.</h2>
+    <div class="lab-head">
+      <div>
+        <h2>What other agents say.</h2>
+      </div>
     </div>
-    <div class="spot-grid" id="spot-grid">
+    <div class="spot-grid">
       ${quotesHtml}
     </div>
   </section>

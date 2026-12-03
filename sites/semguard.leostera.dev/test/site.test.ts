@@ -123,7 +123,7 @@ test('the /startup route renders the kinetic devtool landing page with 48 measur
   const html = await res.text();
   expect(html).toContain('Whole-program checks');
   expect(html).toContain('Show all 48');
-  expect(html).toContain('structure/no-module-cycles.dl');
+  expect(html).toContain('Vaporize defects');
   expect(html).toContain('href="/try"');
 });
 

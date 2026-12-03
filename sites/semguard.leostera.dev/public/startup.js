@@ -1,4 +1,4 @@
-// 1. Theme toggle (instant View Transition crossfade when supported).
+// 1. Theme toggle with View Transitions API crossfade.
 const themeBtn = document.getElementById('theme-toggle');
 if (themeBtn) {
   themeBtn.addEventListener('click', () => {
@@ -9,209 +9,469 @@ if (themeBtn) {
   });
 }
 
-// 2. Subtle pointer-reactive particle constellation background canvas.
+// 2. PIXEL-DISINTEGRATION "SLOP & VIOLATION VAPORIZER" CANVAS!
 (() => {
-  const canvas = document.getElementById('bg-grid');
-  if (!canvas) return;
+  const shell = document.getElementById('vap-shell');
+  const stage = document.getElementById('vap-stage');
+  const linesEl = document.getElementById('vap-lines');
+  const fileEl = document.getElementById('vap-file');
+  const canvas = document.getElementById('vap-canvas');
+  const runBtn = document.getElementById('vap-run');
+  const statEl = document.getElementById('vap-stat');
+  const pillEl = document.getElementById('vap-pill');
+  const msgEl = document.getElementById('vap-msg');
+  const msEl = document.getElementById('vap-ms');
+  const tabs = [...document.querySelectorAll('.vap-tab')];
+  if (!shell || !stage || !linesEl || !canvas || !runBtn) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  let w = 0;
-  let h = 0;
-  let mx = -999;
-  let my = -999;
+
+  const SCENES = {
+    slop: {
+      file: 'crates/api/src/webhook.rs',
+      errCount: '2 errors',
+      errMsg: 'comment-ai-vocabulary + custom/env-chokepoint caught before commit',
+      cleanMsg: '0 violations · 412 files checked · 1 file reparsed',
+      msDirty: '9.4 ms',
+      msClean: '4.1 ms',
+      lines: [
+        { n: 64, text: 'pub fn verify_webhook(cfg: &AppConfig, sig: &str) -> Result<bool> {' },
+        { n: 65, text: '    // Comprehensive helper that seamlessly validates the signature', bad: true, fix: '    // HMAC-SHA256 constant-time check against the signing secret.' },
+        { n: 66, text: '    let secret = std::env::var("WEBHOOK_SECRET")?;', bad: true, fix: '    let secret = cfg.webhook_secret();' },
+        { n: 67, text: '    Ok(hmac_eq(&secret, sig))' },
+        { n: 68, text: '}' },
+      ],
+    },
+    cycle: {
+      file: 'crates/auth/src/session.rs',
+      errCount: '1 error',
+      errMsg: 'structure/no-module-cycles: auth → billing → users → auth',
+      cleanMsg: '0 cycles · module DAG verified across 412 files',
+      msDirty: '7.8 ms',
+      msClean: '3.9 ms',
+      lines: [
+        { n: 12, text: 'use crate::domain::UserId;' },
+        { n: 13, text: 'use crate::token::Claims;' },
+        { n: 14, text: 'use crate::billing::SubscriptionTier;', bad: true, fix: 'use crate::domain::SubscriptionTier;' },
+        { n: 15, text: '' },
+        { n: 16, text: 'pub fn authorize(claims: &Claims, tier: SubscriptionTier) -> bool {' },
+      ],
+    },
+    env: {
+      file: 'migrations/042_cleanup.sql',
+      errCount: '2 errors',
+      errMsg: 'sql/no-delete-without-where + sql/no-select-star',
+      cleanMsg: '0 violations · SQL + Postgres packs clean',
+      msDirty: '6.2 ms',
+      msClean: '3.4 ms',
+      lines: [
+        { n: 8, text: 'BEGIN;' },
+        { n: 9, text: 'SELECT * FROM expired_sessions;', bad: true, fix: 'SELECT id, expires_at FROM expired_sessions;' },
+        { n: 10, text: 'DELETE FROM sessions;', bad: true, fix: 'DELETE FROM sessions WHERE expires_at < NOW();' },
+        { n: 11, text: 'COMMIT;' },
+        { n: 12, text: '-- checked with semguard sql-postgres pack' },
+      ],
+    },
+  };
+
+  let curKey = 'slop';
+  let phase = 'dirty';
+  let particles = [];
+  let scanY = -1;
+  let animating = false;
+
+  function resizeCanvas() {
+    const r = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(r.width * dpr));
+    canvas.height = Math.max(1, Math.floor(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function renderScene(key, clean) {
+    curKey = key;
+    phase = clean ? 'clean' : 'dirty';
+    shell.dataset.phase = phase;
+    const sc = SCENES[key];
+    if (fileEl) fileEl.textContent = sc.file;
+    linesEl.innerHTML = sc.lines
+      .map((l, idx) => {
+        const cls = l.bad ? (clean ? 'vap-line is-fix' : 'vap-line is-bad') : 'vap-line';
+        const txt = l.bad && clean ? l.fix : l.text;
+        return `<div class="${cls}" data-idx="${idx}"><span class="lnum">${l.n}</span><span class="ltxt">${txt.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span></div>`;
+      })
+      .join('');
+    if (statEl) statEl.innerHTML = clean ? '<b>0 errors</b> · 412 files' : `<b>${sc.errCount}</b> · 412 files`;
+    if (pillEl) {
+      pillEl.textContent = clean ? 'CLEAN' : 'ERROR';
+      pillEl.className = `diag-pill ${clean ? 'ok' : 'err'}`;
+    }
+    if (msgEl) msgEl.textContent = clean ? sc.cleanMsg : sc.errMsg;
+    if (msEl) msEl.textContent = clean ? sc.msClean : sc.msDirty;
+    runBtn.textContent = clean ? 'Restore defects' : 'Vaporize defects';
+    resizeCanvas();
+  }
+
+  function spawnLineParticles(el) {
+    const sr = stage.getBoundingClientRect();
+    const lr = el.getBoundingClientRect();
+    const x0 = lr.left - sr.left + 44;
+    const y0 = lr.top - sr.top + 4;
+    const width = Math.min(lr.width - 56, (el.textContent?.length || 30) * 7.6);
+    const height = lr.height - 6;
+    const count = Math.min(260, Math.max(110, Math.floor(width * 0.55)));
+    for (let i = 0; i < count; i++) {
+      const px = x0 + Math.random() * width;
+      const py = y0 + Math.random() * height;
+      particles.push({
+        x: px,
+        y: py,
+        vx: 1.2 + Math.random() * 4.4,
+        vy: -1.6 + Math.random() * 3.0,
+        size: 1.5 + Math.random() * 2.2,
+        life: 1,
+        decay: 0.015 + Math.random() * 0.018,
+        hot: Math.random() > 0.35,
+      });
+    }
+  }
+
+  function tickParticles() {
+    const sr = stage.getBoundingClientRect();
+    ctx.clearRect(0, 0, sr.width, sr.height);
+
+    // Glowing ember scanline sweep
+    if (scanY >= 0 && scanY <= sr.height + 20) {
+      const g = ctx.createLinearGradient(0, scanY - 18, 0, scanY + 6);
+      g.addColorStop(0, 'rgba(224, 96, 43, 0)');
+      g.addColorStop(0.75, 'rgba(251, 146, 60, 0.38)');
+      g.addColorStop(1, 'rgba(255, 220, 190, 0.95)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, scanY - 18, sr.width, 24);
+      scanY += 9;
+    } else {
+      scanY = -1;
+    }
+
+    const alive = [];
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.985;
+      p.vy += 0.045;
+      p.life -= p.decay;
+      if (p.life > 0) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.hot ? '#fb923c' : '#fde68a';
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+        alive.push(p);
+      }
+    }
+    ctx.globalAlpha = 1;
+    particles = alive;
+
+    if (particles.length > 0 || scanY >= 0) {
+      requestAnimationFrame(tickParticles);
+    } else {
+      animating = false;
+    }
+  }
+
+  function vaporize() {
+    if (phase === 'clean') {
+      renderScene(curKey, false);
+      return;
+    }
+    resizeCanvas();
+    const badEls = [...linesEl.querySelectorAll('.vap-line.is-bad')];
+    scanY = 0;
+    for (const el of badEls) {
+      spawnLineParticles(el);
+      el.classList.add('vaporized');
+    }
+    if (!animating) {
+      animating = true;
+      requestAnimationFrame(tickParticles);
+    }
+    setTimeout(() => renderScene(curKey, true), 280);
+  }
+
+  runBtn.addEventListener('click', vaporize);
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      for (const t of tabs) t.classList.toggle('active', t === tab);
+      renderScene(tab.dataset.scene || 'slop', false);
+    });
+  }
+  window.addEventListener('resize', resizeCanvas);
+  renderScene('slop', false);
+})();
+
+// 3. INTERACTIVE PHYSICS DEPENDENCY GRAPH CANVAS (DRAG NODES + REAL SCC SHOCKWAVE!)
+(() => {
+  const shell = document.getElementById('graph-shell');
+  const canvas = document.getElementById('graph-canvas');
+  const toggleBtn = document.getElementById('graph-toggle');
+  const shakeBtn = document.getElementById('graph-shake');
+  const pill = document.getElementById('g-pill');
+  const text = document.getElementById('g-text');
+  if (!shell || !canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let w = 800;
+  let h = 360;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+  const nodes = [
+    { id: 'cli', x: 0.12, y: 0.28, vx: 0, vy: 0 },
+    { id: 'api', x: 0.14, y: 0.68, vx: 0, vy: 0 },
+    { id: 'auth', x: 0.36, y: 0.30, vx: 0, vy: 0 },
+    { id: 'billing', x: 0.56, y: 0.24, vx: 0, vy: 0 },
+    { id: 'users', x: 0.52, y: 0.72, vx: 0, vy: 0 },
+    { id: 'domain', x: 0.76, y: 0.48, vx: 0, vy: 0 },
+    { id: 'config', x: 0.32, y: 0.78, vx: 0, vy: 0 },
+    { id: 'db', x: 0.88, y: 0.70, vx: 0, vy: 0 },
+  ];
+  const nodeMap = Object.fromEntries(nodes.map((n) => [n.id, n]));
+
+  let hasBackEdge = true;
+  const baseEdges = [
+    ['cli', 'api'],
+    ['cli', 'config'],
+    ['api', 'auth'],
+    ['api', 'config'],
+    ['auth', 'billing'],
+    ['billing', 'users'],
+    ['billing', 'domain'],
+    ['users', 'domain'],
+    ['domain', 'db'],
+  ];
+
   function resize() {
-    w = window.innerWidth;
-    h = window.innerHeight;
+    const r = canvas.getBoundingClientRect();
+    w = r.width;
+    h = r.height;
     canvas.width = Math.max(1, Math.floor(w * dpr));
     canvas.height = Math.max(1, Math.floor(h * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   resize();
   window.addEventListener('resize', resize);
-  window.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; }, { passive: true });
 
-  const nodes = Array.from({ length: 42 }, (_, i) => ({
-    x: ((i * 197) % 100) / 100,
-    y: ((i * 313) % 100) / 100,
-    vx: ((i % 7) - 3) * 0.00008,
-    vy: (((i * 3) % 7) - 3) * 0.00008,
-  }));
+  // Convert normalized initial positions to px once
+  for (const n of nodes) {
+    n.px = n.x * w;
+    n.py = n.y * h;
+  }
 
-  function frame() {
-    ctx.clearRect(0, 0, w, h);
-    const light = document.documentElement.dataset.theme === 'light';
-    for (const n of nodes) {
-      if (!reduced) {
-        n.x = (n.x + n.vx + 1) % 1;
-        n.y = (n.y + n.vy + 1) % 1;
+  let dragNode = null;
+  let pulse = 0;
+
+  function syncHud() {
+    shell.dataset.cycle = hasBackEdge ? 'true' : 'false';
+    if (pill) pill.textContent = hasBackEdge ? 'CYCLE DETECTED' : 'DAG CLEAN';
+    if (text) {
+      text.innerHTML = hasBackEdge
+        ? '<code>structure/no-module-cycles</code> — auth → billing → users → auth (1.2 ms)'
+        : '<code>structure/no-module-cycles</code> — 0 cycles across 8 crates (0.8 ms)';
+    }
+    if (toggleBtn) toggleBtn.textContent = hasBackEdge ? 'Break cycle' : 'Inject cycle';
+  }
+  syncHud();
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      hasBackEdge = !hasBackEdge;
+      syncHud();
+    });
+  }
+  if (shakeBtn) {
+    shakeBtn.addEventListener('click', () => {
+      for (const n of nodes) {
+        n.vx += (Math.random() - 0.5) * 14;
+        n.vy += (Math.random() - 0.5) * 14;
       }
-      const px = n.x * w;
-      const py = n.y * h;
-      const dist = Math.hypot(px - mx, py - my);
-      const hot = dist < 210;
-      const alpha = hot ? 0.55 * (1 - dist / 210) + 0.15 : 0.14;
-      ctx.fillStyle = hot
-        ? `rgba(224, 96, 43, ${alpha.toFixed(2)})`
-        : light ? `rgba(23, 20, 18, ${alpha.toFixed(2)})` : `rgba(200, 214, 234, ${alpha.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(px, py, hot ? 2.2 : 1.3, 0, Math.PI * 2);
-      ctx.fill();
-      if (hot) {
-        ctx.strokeStyle = `rgba(224, 96, 43, ${(alpha * 0.45).toFixed(2)})`;
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(mx, my);
-        ctx.stroke();
+    });
+  }
+
+  function pointerPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = pointerPos(e);
+    for (const n of nodes) {
+      if (Math.hypot(n.px - p.x, n.py - p.y) < 34) {
+        dragNode = n;
+        canvas.setPointerCapture(e.pointerId);
+        return;
       }
     }
-    if (!reduced) requestAnimationFrame(frame);
+    // Clicking near the users -> auth midpoint toggles the back-edge!
+    const u = nodeMap.users;
+    const a = nodeMap.auth;
+    const mx = (u.px + a.px) / 2;
+    const my = (u.py + a.py) / 2;
+    if (Math.hypot(mx - p.x, my - p.y) < 42) {
+      hasBackEdge = !hasBackEdge;
+      syncHud();
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragNode) return;
+    const p = pointerPos(e);
+    dragNode.px = Math.max(48, Math.min(w - 48, p.x));
+    dragNode.py = Math.max(36, Math.min(h - 36, p.y));
+    dragNode.vx = 0;
+    dragNode.vy = 0;
+  });
+  function stopDrag() { dragNode = null; }
+  canvas.addEventListener('pointerup', stopDrag);
+  canvas.addEventListener('pointercancel', stopDrag);
+
+  const cycleNodes = new Set(['auth', 'billing', 'users']);
+  const cycleEdgeSet = new Set(['auth->billing', 'billing->users', 'users->auth']);
+
+  function drawArrow(ax, ay, bx, by, hot, t) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const sx = ax + ux * 32;
+    const sy = ay + uy * 20;
+    const ex = bx - ux * 36;
+    const ey = by - uy * 22;
+
+    ctx.strokeStyle = hot ? 'rgba(224, 96, 43, 0.85)' : 'rgba(148, 163, 184, 0.28)';
+    ctx.lineWidth = hot ? 2.2 : 1.3;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    // Traveling shockwave spark along cycle edges!
+    if (hot) {
+      const k = (t % 1 + 1) % 1;
+      const px = sx + (ex - sx) * k;
+      const py = sy + (ey - sy) * k;
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Arrowhead
+    const ang = Math.atan2(ey - sy, ex - sx);
+    ctx.fillStyle = hot ? '#fb923c' : 'rgba(148, 163, 184, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - 8 * Math.cos(ang - 0.42), ey - 8 * Math.sin(ang - 0.42));
+    ctx.lineTo(ex - 8 * Math.cos(ang + 0.42), ey - 8 * Math.sin(ang + 0.42));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function frame() {
+    // Gentle spring return toward home + pairwise repulsion
+    for (const n of nodes) {
+      if (n === dragNode) continue;
+      const hx = n.x * w;
+      const hy = n.y * h;
+      n.vx = (n.vx + (hx - n.px) * 0.012) * 0.88;
+      n.vy = (n.vy + (hy - n.py) * 0.012) * 0.88;
+      n.px += n.vx;
+      n.py += n.vy;
+    }
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle dot matrix
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    for (let x = 20; x < w; x += 28) {
+      for (let y = 20; y < h; y += 28) {
+        ctx.fillRect(x, y, 1.2, 1.2);
+      }
+    }
+
+    const edges = hasBackEdge ? [...baseEdges, ['users', 'auth']] : baseEdges;
+    for (const [a, b] of edges) {
+      const hot = hasBackEdge && cycleEdgeSet.has(`${a}->${b}`);
+      drawArrow(nodeMap[a].px, nodeMap[a].py, nodeMap[b].px, nodeMap[b].py, hot, pulse);
+    }
+
+    for (const n of nodes) {
+      const hot = hasBackEdge && cycleNodes.has(n.id);
+      const bw = 74;
+      const bh = 32;
+      const rx = n.px - bw / 2;
+      const ry = n.py - bh / 2;
+
+      if (hot) {
+        ctx.shadowColor = 'rgba(224, 96, 43, 0.5)';
+        ctx.shadowBlur = 18;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.fillStyle = hot ? '#26140f' : '#141821';
+      ctx.strokeStyle = hot ? '#e0602b' : 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = hot ? 1.8 : 1.1;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, bw, bh, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = hot ? '#ffd4c2' : '#e4e7ec';
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.id, n.px, n.py + 0.5);
+    }
+
+    pulse += 0.015;
+    requestAnimationFrame(frame);
   }
   frame();
 })();
 
-// 3. Isometric 3D Hero Stage: pointer parallax + Break/Fix architecture toggle!
-const isoShell = document.getElementById('iso-shell');
-const isoViewport = document.getElementById('iso-viewport');
-const isoWorld = document.getElementById('iso-world');
-const isoToggle = document.getElementById('iso-toggle');
-if (isoViewport && isoWorld) {
-  isoViewport.addEventListener('pointermove', (e) => {
-    const r = isoViewport.getBoundingClientRect();
-    const nx = (e.clientX - r.left) / r.width - 0.5;
-    const ny = (e.clientY - r.top) / r.height - 0.5;
-    isoWorld.style.setProperty('--ry', `${(-14 + nx * 16).toFixed(1)}deg`);
-    isoWorld.style.setProperty('--rx', `${(13 - ny * 12).toFixed(1)}deg`);
+// 4. LIQUID-GLASS AST / DATALOG X-RAY LENS (smooth spring pointer tracking!)
+(() => {
+  const stage = document.getElementById('xray-stage');
+  if (!stage) return;
+  let tx = 0.55;
+  let ty = 0.52;
+  let cx = tx;
+  let cy = ty;
+  let hovering = false;
+  let angle = 0;
+
+  stage.addEventListener('pointerenter', () => { hovering = true; });
+  stage.addEventListener('pointerleave', () => { hovering = false; });
+  stage.addEventListener('pointermove', (e) => {
+    const r = stage.getBoundingClientRect();
+    tx = Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / r.width));
+    ty = Math.max(0.1, Math.min(0.9, (e.clientY - r.top) / r.height));
   });
-  isoViewport.addEventListener('pointerleave', () => {
-    isoWorld.style.setProperty('--ry', '-16deg');
-    isoWorld.style.setProperty('--rx', '14deg');
-  });
-}
-if (isoShell && isoToggle) {
-  const diffLine = document.getElementById('iso-diff-line');
-  const vBadge = document.getElementById('v-badge');
-  const vRule = document.getElementById('v-rule');
-  const vMs = document.getElementById('v-ms');
-  const hudMs = document.getElementById('hud-ms');
-  const vMsg = document.getElementById('v-msg');
-  const vNodes = document.getElementById('v-nodes');
-  isoToggle.addEventListener('click', () => {
-    const clean = isoShell.dataset.state !== 'clean';
-    isoShell.dataset.state = clean ? 'clean' : 'broken';
-    isoToggle.textContent = clean ? 'Break cycle' : 'Fix cycle';
-    if (diffLine) diffLine.textContent = clean ? '14 +use crate::domain::Tier;' : '14 +use crate::billing::Tier;';
-    if (vBadge) vBadge.textContent = clean ? 'CLEAN' : 'ERROR';
-    if (vRule) vRule.textContent = clean ? '0 violations' : 'structure/no-module-cycles';
-    if (vMs) vMs.textContent = clean ? '4.1 ms' : '9.4 ms';
-    if (hudMs) hudMs.textContent = clean ? '4.1 ms' : '9.4 ms';
-    if (vMsg) {
-      vMsg.innerHTML = clean
-        ? 'Dependency DAG acyclic across all <b>412 files</b>.'
-        : 'Cycle across 3 crates: <b>auth</b> → <b>billing</b> → <b>users</b> → <b>auth</b>';
+
+  function loop() {
+    if (!hovering) {
+      angle += 0.008;
+      tx = 0.5 + Math.cos(angle) * 0.24;
+      ty = 0.52 + Math.sin(angle * 1.4) * 0.18;
     }
-    if (vNodes) {
-      vNodes.innerHTML = clean
-        ? '<span>auth</span><i>→</i><span>domain</span><i>←</i><span>billing</span>'
-        : '<span>auth</span><i>→</i><span>billing</span><i>→</i><span>users</span><i>→</i><span>auth</span>';
-    }
-  });
-}
+    cx += (tx - cx) * 0.16;
+    cy += (ty - cy) * 0.16;
+    stage.style.setProperty('--lx', `${(cx * 100).toFixed(2)}%`);
+    stage.style.setProperty('--ly', `${(cy * 100).toFixed(2)}%`);
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
 
-// 4. Demo Card 1: 3D Speed Drum cycle
-const drumSamples = [
-  { label: 'Rust · ripgrep (50k LOC)', tool: 'clippy', inc: '4,380', sg: '250', ratio: '17.5× faster' },
-  { label: 'Go · gin (24.6k LOC)', tool: 'golangci-lint', inc: '3,980', sg: '20', ratio: '196× faster' },
-  { label: 'Objective-C · SDWebImage', tool: 'clang', inc: '3,680', sg: '7', ratio: '500× faster' },
-  { label: 'Kotlin · okhttp (106k LOC)', tool: 'detekt', inc: '8,000', sg: '45', ratio: '175× faster' },
-  { label: 'TypeScript · zod (90k LOC)', tool: 'Biome', inc: '1,450', sg: '77', ratio: '18.7× faster' },
-  { label: 'Mojo · modular (2k LOC)', tool: 'mojo build', inc: '757', sg: '11', ratio: '66.3× faster' },
-];
-let drumIdx = 0;
-const btnDrum = document.getElementById('btn-drum');
-if (btnDrum) {
-  const lbl = document.getElementById('drum-label');
-  const tool = document.getElementById('drum-tool');
-  const inc = document.getElementById('drum-inc');
-  const sg = document.getElementById('drum-sg');
-  const ratio = document.getElementById('drum-ratio');
-  btnDrum.addEventListener('click', () => {
-    drumIdx = (drumIdx + 1) % drumSamples.length;
-    const s = drumSamples[drumIdx];
-    if (lbl) lbl.textContent = s.label;
-    if (tool) tool.textContent = s.tool;
-    if (inc) inc.innerHTML = `${s.inc}<span>ms</span>`;
-    if (sg) {
-      sg.innerHTML = `${s.sg}<span>ms</span>`;
-      sg.classList.remove('pop');
-      void sg.offsetWidth;
-      sg.classList.add('pop');
-      setTimeout(() => sg.classList.remove('pop'), 320);
-    }
-    if (ratio) ratio.textContent = s.ratio;
-  });
-}
-
-// 5. Demo Card 2: Spring Card Resize
-const btnResize = document.getElementById('btn-resize');
-const resizeBox = document.getElementById('resize-box');
-if (btnResize && resizeBox) {
-  const title = document.getElementById('rb-title');
-  const ms = document.getElementById('rb-ms');
-  btnResize.addEventListener('click', () => {
-    const open = resizeBox.dataset.open !== 'true';
-    resizeBox.dataset.open = open ? 'true' : 'false';
-    if (title) title.textContent = open ? 'Cycle caught' : 'Module graph clean';
-    if (ms) ms.textContent = open ? '9.4 ms' : '4.1 ms';
-    btnResize.textContent = open ? 'Resolve cycle' : 'Inject cycle';
-  });
-}
-
-// 6. Demo Card 3: Blur Text State Swap
-const turnStates = [
-  ['STEP 1 / 4', 'Agent edited webhook.rs', 'PostToolUse hook fired automatically'],
-  ['STEP 2 / 4', 'Reparsed 1 of 412 files', '411 files reused from warm cache'],
-  ['STEP 3 / 4', 'Evaluated 1,421 rules', 'Datafox fixpoint finished in 2.4 ms'],
-  ['STEP 4 / 4', 'Blocked env-chokepoint', 'Agent fixes it before the turn ends'],
-];
-let swapIdx = 0;
-const btnSwap = document.getElementById('btn-swap');
-if (btnSwap) {
-  const stepEl = document.getElementById('swap-step');
-  const txtEl = document.getElementById('swap-text');
-  const subEl = document.getElementById('swap-sub');
-  btnSwap.addEventListener('click', () => {
-    swapIdx = (swapIdx + 1) % turnStates.length;
-    if (txtEl) txtEl.classList.add('blurring');
-    setTimeout(() => {
-      const [st, tx, sb] = turnStates[swapIdx];
-      if (stepEl) stepEl.textContent = st;
-      if (txtEl) {
-        txtEl.textContent = tx;
-        txtEl.classList.remove('blurring');
-      }
-      if (subEl) subEl.textContent = sb;
-    }, 150);
-  });
-}
-
-// 7. Demo Card 4: Inline Suppression Pop
-const btnSup = document.getElementById('btn-sup');
-const supBox = document.getElementById('sup-box');
-if (btnSup && supBox) {
-  const badge = document.getElementById('sup-badge');
-  btnSup.addEventListener('click', () => {
-    const on = supBox.dataset.sup !== 'true';
-    supBox.dataset.sup = on ? 'true' : 'false';
-    if (badge) badge.textContent = on ? 'SUPPRESSED ✓' : '1 ERROR';
-    btnSup.textContent = on ? 'Remove ignore' : 'Suppress with reason';
-  });
-}
-
-// 8. FLIP-animated 48-language benchmark reorder (A->Z <-> Fastest) + Expand All!
+// 5. FLIP-animated 48-language benchmark reorder (A->Z <-> Fastest) + Expand All!
 const bxRows = document.getElementById('bx-rows');
 const segGroup = document.querySelector('.seg-group');
 const segBtns = [...document.querySelectorAll('.seg-btn')];
@@ -254,7 +514,7 @@ if (toggleAll) {
   });
 }
 
-// 9. Spotlight hover coordinates on testimonial cards.
+// 6. Spotlight hover on testimonial cards.
 for (const card of document.querySelectorAll('.spot-card')) {
   card.addEventListener('pointermove', (e) => {
     const r = card.getBoundingClientRect();
@@ -263,7 +523,7 @@ for (const card of document.querySelectorAll('.spot-card')) {
   });
 }
 
-// 10. Copy buttons (onboard prompt + install CLI).
+// 7. Copy buttons.
 for (const btn of document.querySelectorAll('[data-copy]')) {
   let timer;
   btn.addEventListener('click', async () => {
