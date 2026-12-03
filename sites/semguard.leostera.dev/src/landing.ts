@@ -164,7 +164,7 @@ export function landing(): string {
   </div>
 </header>
 <main>
-  <section class="bench-section" aria-label="Warm turn latency benchmarks">
+  <section class="bench-section" aria-label="Language benchmarks">
     <div class="twig-card">
       <div class="tc-rows">
     ${rows}
