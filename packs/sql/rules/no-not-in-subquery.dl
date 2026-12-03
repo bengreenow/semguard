@@ -1,0 +1,13 @@
+% `NOT EXISTS`, not `NOT IN (SELECT ...)`.
+%
+% If the subquery returns a single `NULL`, `x NOT IN (...)` is unknown for every row and the
+% query returns nothing, silently. `NOT EXISTS` says what was meant. PostgreSQL wiki, "Don't
+% use NOT IN"; lintbook's sql048 (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(B, "binary_expression", Line, _, _),
+  sql:parent(O, B, "operator", _),
+  sql:node(O, "not_in", _, _, _),
+  sql:parent(R, B, "right", _),
+  sql:node(R, "subquery", _, _, _).
+found(File, Line)

@@ -1,0 +1,11 @@
+ALTER TABLE users ADD COLUMN age integer NOT NULL;
+ALTER TABLE users ADD COLUMN score integer NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN nickname text;
+CREATE INDEX idx_users_email ON users (email);
+CREATE INDEX CONCURRENTLY idx_users_name ON users (name);
+ALTER TABLE orders ADD CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users (id);
+ALTER TABLE orders ADD CONSTRAINT fk_user2 FOREIGN KEY (user_id) REFERENCES users (id) NOT VALID;
+ALTER TABLE users ALTER COLUMN age TYPE bigint;
+ALTER TABLE users RENAME COLUMN age TO years;
+ALTER TABLE users RENAME TO people;
+CREATE TABLE events (id bigint PRIMARY KEY, at timestamp, at2 timestamptz, code char(3), price money, body text);

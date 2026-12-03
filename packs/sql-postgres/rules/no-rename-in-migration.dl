@@ -1,0 +1,12 @@
+% A column or table isn't renamed while code reads it by its old name.
+%
+% Every running version of the code that names it fails the moment the rename commits. Add
+% the new one, move readers to it, then drop the old one. Squawk's renaming-column and
+% renaming-table (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(T, "alter_table", _, _, _),
+  sql:parent(R, T, _, _),
+  sql:node(R, Kind, Line, _, _),
+  matchesRegex(Kind, "^rename_(column|object)$").
+found(File, Line)

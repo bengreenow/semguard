@@ -1,0 +1,9 @@
+% A column isn't dropped while code may still read it.
+%
+% `DROP COLUMN` destroys its data, and every running version of the code that selects it
+% fails. Stop reading it first, deploy, then drop it in a later migration. Squawk's
+% ban-drop-column (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(D, "drop_column", Line, _, _).
+found(File, Line)

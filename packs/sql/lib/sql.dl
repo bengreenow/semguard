@@ -7,3 +7,4 @@ sql_stmt_has_where(Stmt) :-
   sql:parent(Mid, Stmt, _, _),
   sql:parent(W, Mid, _, _),
   sql:node(W, "where", _, _, _).
+

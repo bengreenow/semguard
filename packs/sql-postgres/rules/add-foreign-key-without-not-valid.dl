@@ -1,0 +1,30 @@
+% A foreign key or check added to a table is added `NOT VALID`, then validated.
+%
+% `ADD CONSTRAINT ... FOREIGN KEY` checks every row while holding a lock that blocks writes.
+% Add it `NOT VALID` (new rows are checked at once), then `VALIDATE CONSTRAINT` in a second
+% statement, which doesn't block. Squawk's adding-foreign-key-constraint and
+% constraint-missing-not-valid (RFD0025).
+checked(A) :-
+  sql:parent(C, A, _, _),
+  sql:node(C, "constraint", _, _, _),
+  sql:parent(K, C, _, _),
+  sql:node(K, Kind, _, _, _),
+  matchesRegex(Kind, "^keyword_(foreign|check)$").
+% `NOT VALID` isn't SQL the grammar reads: it's an `ERROR` after the statement, beside it,
+% where the statement ends.
+not_valid(T) :-
+  sql:parent(T, St, _, _),
+  sql:node(St, "statement", _, End, _),
+  sql:parent(St, Up, _, _),
+  sql:parent(E, Up, _, _),
+  sql:node(E, "ERROR", End, _, _),
+  sql:text(E, Text),
+  matchesRegex(Text, "(?i)^not\s+valid").
+found(File, Line) :-
+  sql:file(File),
+  sql:node(T, "alter_table", Line, _, _),
+  sql:parent(A, T, _, _),
+  sql:node(A, "add_constraint", _, _, _),
+  checked(A),
+  !not_valid(T).
+found(File, Line)

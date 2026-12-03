@@ -1,0 +1,14 @@
+% A read sees committed rows: no `WITH (NOLOCK)`, no `READ UNCOMMITTED`.
+%
+% A dirty read returns rows another transaction will roll back, skips rows, and returns
+% others twice while pages split. If readers block writers, `READ COMMITTED SNAPSHOT` is
+% the fix. lintbook's sql066 (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(I, _, Line, _, _),
+  sql:text(I, Text),
+  matchesRegex(Text, "(?i)\b(nolock|readuncommitted)\b").
+found(File, Line) :-
+  sql:file(File),
+  sql:node(I, "keyword_uncommitted", Line, _, _).
+found(File, Line)

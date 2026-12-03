@@ -1,0 +1,16 @@
+% `IS NULL`, never `= NULL`: a comparison with `NULL` is never true.
+%
+% `WHERE deleted_at = NULL` is unknown for every row, so it matches none, and `<> NULL`
+% matches none either. Write `IS NULL` or `IS NOT NULL`. lintbook's sql007; SQLFluff CV05
+% (RFD0025).
+compares("="). compares("!="). compares("<>").
+null_side(B) :- sql:parent(R, B, "right", _), sql:node(R, "literal", _, _, _), sql:parent(N, R, _, _), sql:node(N, "keyword_null", _, _, _).
+null_side(B) :- sql:parent(R, B, "left", _), sql:node(R, "literal", _, _, _), sql:parent(N, R, _, _), sql:node(N, "keyword_null", _, _, _).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(B, "binary_expression", Line, _, _),
+  sql:parent(O, B, "operator", _),
+  sql:text(O, Op),
+  compares(Op),
+  null_side(B).
+found(File, Line)

@@ -39,7 +39,9 @@ off = ["swift/one-type-per-file"]
 | [datalog](datalog) | 17 | Empty rule bodies, negation-only unsafe rules, self-negating unstratifiable rules, and wide rules. |
 | [prolog](prolog) | 19 | Cuts (`!`), dynamic `assert`/`retract`, `write`/`writeln` debug output, `halt`, `fail`, and oversized clauses. |
 | [rescript](rescript) | 21 | `Obj.magic`, `%raw`, `Js.log`/`Console.log`, `assert(false)`, `Js.Exn.raiseError`, deep nesting, and oversized bindings. |
-| [sql](sql) | 20 | `SELECT *`, `DELETE`/`UPDATE` without `WHERE`, `DROP TABLE`, `TRUNCATE`, and `NATURAL JOIN`. |
+| [sql](sql) | 26 | Every dialect: `= NULL`, `NOT IN (SELECT ...)`, `SELECT *`, `DELETE`/`UPDATE` without `WHERE`, `DROP TABLE` and `DROP COLUMN`, `TRUNCATE`, `NATURAL JOIN`, `GRANT ALL`, tables without a primary key. |
+| [sql-postgres](sql-postgres) | 8 | PostgreSQL migrations that lock or break a live table (indexes without `CONCURRENTLY`, `NOT NULL` columns without a default, foreign keys without `NOT VALID`, type changes, renames), and `timestamp`, `char(n)`, `money`. |
+| [sql-tsql](sql-tsql) | 2 | SQL Server: `NOLOCK` and `READ UNCOMMITTED`, and the deprecated `text`, `ntext` and `image`. |
 | [spock](spock) | 17 | Placeholder `_` holes, empty `model` blocks, trivially true invariants, deep nesting, and oversized actions/functions. |
 | [toml](toml) | 17 | Duplicate `[table]` headers, wildcard `"*"` versions, insecure `http://` URLs, and nested inline tables. |
 | [yaml](yaml) | 18 | Floating `:latest` tags, insecure `http://` URLs, YAML 1.1 `yes`/`no`/`on`/`off` booleans, empty `{}` mappings, and deep nesting. |

@@ -1,0 +1,19 @@
+% A column added as `NOT NULL` has a `DEFAULT`.
+%
+% `ALTER TABLE ... ADD COLUMN c int NOT NULL` fails on any table that has rows: they'd have
+% no value for it. Give it a default, or add it nullable, fill it in, then set it
+% `NOT NULL`. Squawk's adding-required-field (RFD0025).
+required(C) :-
+  sql:parent(N, C, _, _),
+  sql:node(N, "keyword_not", _, _, _),
+  sql:parent(Null, C, _, _),
+  sql:node(Null, "keyword_null", _, _, _).
+defaulted(C) :- sql:parent(D, C, _, _), sql:node(D, "keyword_default", _, _, _).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(A, "add_column", Line, _, _),
+  sql:parent(C, A, _, _),
+  sql:node(C, "column_definition", _, _, _),
+  required(C),
+  !defaulted(C).
+found(File, Line)

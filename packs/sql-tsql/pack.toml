@@ -1,0 +1,15 @@
+summary = "T-SQL (SQL Server): `NOLOCK` and `READ UNCOMMITTED` reads, and the types SQL Server deprecated (`text`, `ntext`, `image`)."
+languages = [
+    "sql",
+]
+sources = [
+    "https://learn.microsoft.com/sql/t-sql/queries/hints-transact-sql-table",
+    "https://learn.microsoft.com/sql/t-sql/data-types/ntext-text-and-image-transact-sql",
+    "https://github.com/leostera/lintbook (sql064, sql066)",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
+]
+warn = [
+    "no-deprecated-types",
+    "no-nolock",
+]
+off = []

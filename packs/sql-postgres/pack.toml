@@ -1,0 +1,19 @@
+summary = "PostgreSQL: migrations that lock or break a live table (indexes without `CONCURRENTLY`, `NOT NULL` columns without a default, foreign keys without `NOT VALID`, type changes, renames), and the types PostgreSQL's wiki asks you not to use."
+languages = [
+    "sql",
+]
+sources = [
+    "https://squawkhq.com/docs/rules",
+    "https://wiki.postgresql.org/wiki/Don%27t_Do_This",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
+]
+warn = [
+    "add-foreign-key-without-not-valid",
+    "create-index-not-concurrently",
+    "no-char-n",
+    "no-column-type-change",
+    "no-money-type",
+    "no-rename-in-migration",
+    "prefer-timestamptz",
+]
+off = []

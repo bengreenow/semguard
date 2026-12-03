@@ -1,0 +1,10 @@
+% Text is `text` or `varchar`, not `char(n)`.
+%
+% `char(n)` pads with spaces, which comparisons and lengths then treat inconsistently, and
+% it's no faster. PostgreSQL's wiki: "Don't use char(n)"; Squawk's ban-char-field (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(C, "column_definition", Line, _, _),
+  sql:parent(T, C, "type", _),
+  sql:node(T, "char", _, _, _).
+found(File, Line)

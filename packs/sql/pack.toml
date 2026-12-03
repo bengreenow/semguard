@@ -1,9 +1,12 @@
-summary = "SQL: `SELECT *`, `DELETE`/`UPDATE` without `WHERE`, `DROP TABLE`, `TRUNCATE`, `NATURAL JOIN`, and comment hygiene."
+summary = "SQL, in every dialect: `= NULL`, `NOT IN (SELECT ...)`, `SELECT *`, `DELETE`/`UPDATE` without `WHERE`, `DROP TABLE` and `DROP COLUMN`, `TRUNCATE`, `NATURAL JOIN`, `GRANT ALL`, tables without a primary key. Turn on `sql-postgres` or `sql-tsql` for a dialect's own."
 languages = [
     "sql",
 ]
 sources = [
     "https://docs.sqlfluff.com/en/stable/rules.html",
+    "https://wiki.postgresql.org/wiki/Don%27t_Do_This",
+    "https://squawkhq.com/docs/rules",
+    "https://github.com/leostera/lintbook (sql007, sql048, sql049, sql053)",
 ]
 warn = [
     "comment-banner",
@@ -15,9 +18,13 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
+    "create-table-without-primary-key",
     "no-delete-without-where",
+    "no-drop-column",
+    "no-grant-all",
     "no-drop-table",
     "no-natural-join",
+    "no-not-in-subquery",
     "no-select-star",
     "no-truncate",
     "no-update-without-where",
@@ -25,4 +32,5 @@ warn = [
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "leading-wildcard-like",
 ]

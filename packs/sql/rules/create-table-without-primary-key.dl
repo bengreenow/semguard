@@ -1,0 +1,28 @@
+% A table has a primary key.
+%
+% Without one, a row can't be named, updated or deleted alone, duplicates creep in, and
+% logical replication can't send its changes. A key of one column or of several counts
+% (RFD0025; lintbook's sql053).
+keyed(T) :-
+  sql:parent(Defs, T, _, _),
+  sql:node(Defs, "column_definitions", _, _, _),
+  sql:parent(Col, Defs, _, _),
+  sql:parent(K, Col, _, _),
+  sql:node(K, "keyword_primary", _, _, _).
+keyed(T) :-
+  sql:parent(Defs, T, _, _),
+  sql:node(Defs, "column_definitions", _, _, _),
+  sql:parent(Cs, Defs, _, _),
+  sql:node(Cs, "constraints", _, _, _),
+  sql:parent(C, Cs, _, _),
+  sql:parent(K, C, _, _),
+  sql:node(K, "keyword_primary", _, _, _).
+has_columns(T) :- sql:parent(Defs, T, _, _), sql:node(Defs, "column_definitions", _, _, _).
+temporary(T) :- sql:parent(K, T, _, _), sql:node(K, Kind, _, _, _), matchesRegex(Kind, "^keyword_(temporary|temp|unlogged)$").
+found(File, Line) :-
+  sql:file(File),
+  sql:node(T, "create_table", Line, _, _),
+  has_columns(T),
+  !keyed(T),
+  !temporary(T).
+found(File, Line)

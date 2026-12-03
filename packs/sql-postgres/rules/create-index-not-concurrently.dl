@@ -1,0 +1,13 @@
+% A migration builds an index `CONCURRENTLY`.
+%
+% `CREATE INDEX` without it blocks every write to the table until the index is built, which
+% on a large table is minutes of outage. `CREATE INDEX CONCURRENTLY` doesn't (and can't run
+% in a transaction). Only migrations are read: a schema's first `CREATE INDEX` is on an
+% empty table. Squawk's require-concurrent-index-creation (RFD0025).
+concurrent(I) :- sql:parent(K, I, _, _), sql:node(K, "keyword_concurrently", _, _, _).
+found(File, Line) :-
+  sql:file(File),
+  matchesRegex(File, "(^|/)(migrations?|migrate)/"),
+  sql:node(I, "create_index", Line, _, _),
+  !concurrent(I).
+found(File, Line)

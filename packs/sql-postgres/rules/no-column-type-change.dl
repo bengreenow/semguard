@@ -1,0 +1,11 @@
+% A column's type isn't changed in place.
+%
+% `ALTER COLUMN ... TYPE` rewrites the whole table under a lock that blocks reads and writes,
+% and the running code may not read the new type. Add a column of the new type, copy into it,
+% and switch readers over. Squawk's changing-column-type (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(A, "alter_column", Line, _, _),
+  sql:parent(K, A, _, _),
+  sql:node(K, "keyword_type", _, _, _).
+found(File, Line)

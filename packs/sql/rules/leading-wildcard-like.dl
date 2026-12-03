@@ -1,0 +1,13 @@
+% `LIKE '%...'` can't use an index on the column, so it reads every row.
+%
+% Off by default: it's about speed, and small tables don't mind. lintbook's sql048 (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(B, "binary_expression", Line, _, _),
+  sql:parent(O, B, "operator", _),
+  sql:node(O, Kind, _, _, _),
+  matchesRegex(Kind, "^keyword_i?like$"),
+  sql:parent(R, B, "right", _),
+  sql:text(R, T),
+  matchesRegex(T, "^'%").
+found(File, Line)

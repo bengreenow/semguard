@@ -1,0 +1,3 @@
+sql-tsql/no-deprecated-types reports.sql:4
+sql-tsql/no-nolock reports.sql:1
+sql-tsql/no-nolock reports.sql:3

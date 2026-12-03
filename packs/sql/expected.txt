@@ -11,9 +11,17 @@ sql/comment-restates-code comments.sql:25
 sql/comment-tracker-reference comments.sql:9
 sql/comment-vague-todo comments.sql:5
 sql/comment-vague-todo queries.sql:2
+sql/create-table-without-primary-key queries.sql:25
+sql/leading-wildcard-like queries.sql:30
 sql/no-delete-without-where queries.sql:11
+sql/no-drop-column queries.sql:29
 sql/no-drop-table queries.sql:14
+sql/no-equals-null queries.sql:16
+sql/no-equals-null queries.sql:17
+sql/no-grant-all queries.sql:22
+sql/no-grant-all queries.sql:23
 sql/no-natural-join queries.sql:10
+sql/no-not-in-subquery queries.sql:19
 sql/no-select-star queries.sql:10
 sql/no-truncate queries.sql:13
 sql/no-update-without-where queries.sql:12

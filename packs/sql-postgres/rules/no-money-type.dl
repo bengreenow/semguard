@@ -1,0 +1,10 @@
+% Money is `numeric`, not `money`.
+%
+% `money` rounds to the session's locale, holds no currency, and reads differently when the
+% locale changes. PostgreSQL's wiki: "Don't use money" (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(C, "column_definition", Line, _, _),
+  sql:parent(T, C, "type", _),
+  sql:node(T, "keyword_money", _, _, _).
+found(File, Line)

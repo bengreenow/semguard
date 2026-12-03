@@ -1,0 +1,18 @@
+% A column isn't `text`, `ntext` or `image`: SQL Server deprecated them.
+%
+% They'll be removed, and most string functions don't take them. Use `varchar(max)`,
+% `nvarchar(max)` and `varbinary(max)`. lintbook's sql064 (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(C, "column_definition", Line, _, _),
+  sql:parent(T, C, _, _),
+  sql:node(T, Kind, _, _, _),
+  matchesRegex(Kind, "^keyword_(text|image|ntext)$").
+found(File, Line) :-
+  sql:file(File),
+  sql:node(C, "column_definition", Line, _, _),
+  sql:parent(T, C, "custom_type", _),
+  sql:parent(N, T, _, _),
+  sql:text(N, Name),
+  matchesRegex(Name, "(?i)^ntext$").
+found(File, Line)

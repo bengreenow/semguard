@@ -1,0 +1,15 @@
+% Grant what's needed, to whom it's needed: no `GRANT ALL`, no `TO PUBLIC`.
+%
+% `ALL` gives every privilege there is, those added later among them, and `PUBLIC` gives
+% them to every role, present and future. lintbook's sql049 (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(G, "grant_statement", Line, _, _),
+  sql:parent(A, G, _, _),
+  sql:node(A, "keyword_all", _, _, _).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(G, "grant_statement", Line, _, _),
+  sql:parent(P, G, _, _),
+  sql:node(P, "keyword_public", _, _, _).
+found(File, Line)

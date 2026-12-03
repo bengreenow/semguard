@@ -1,0 +1,11 @@
+% A point in time is a `timestamptz`.
+%
+% `timestamp` (without time zone) stores a wall-clock reading with no zone, so the same
+% value means different instants to different sessions. PostgreSQL's wiki: "Don't use
+% timestamp (without time zone)"; Squawk's prefer-timestamptz (RFD0025).
+found(File, Line) :-
+  sql:file(File),
+  sql:node(C, "column_definition", Line, _, _),
+  sql:parent(T, C, "type", _),
+  sql:node(T, "timestamp", _, _, _).
+found(File, Line)
