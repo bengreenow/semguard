@@ -308,7 +308,7 @@ fn check_here(root: &Path, cache: &CacheMode) -> Result<semguard_check::Report> 
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let analysis = project.analyze(cache, &inputs)?;
-    let report = project.evaluate(&analysis)?;
+    let report = project.evaluate(&analysis, &inputs)?;
     // The process is about to exit, and freeing the graph and its facts one allocation at a
     // time costs more than the rest of a cached check (140 ms of rust-analyzer's 500).
     std::mem::forget(analysis);
@@ -319,7 +319,7 @@ fn baseline(root: &Path, cache: &CacheMode) -> Result<ExitCode> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
     let analysis = project.analyze(cache, &inputs)?;
-    let report = project.evaluate(&analysis)?;
+    let report = project.evaluate(&analysis, &inputs)?;
     let baseline = semguard_check::Baseline::of(&report.violations);
     let path = root.join(&project.config.baseline);
     if let Some(dir) = path.parent() {

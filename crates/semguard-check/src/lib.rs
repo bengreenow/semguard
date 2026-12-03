@@ -24,5 +24,5 @@ pub use evaluate::{Binding, Site, Status, Violation};
 pub use project::{
     Analysis, CacheMode, Error, Project, Report, RuleInfo, Stages, find_root, project_root,
 };
-pub use rules::Rule;
+pub use rules::{IgnorePolicy, Rule};
 pub use severity::Severity;

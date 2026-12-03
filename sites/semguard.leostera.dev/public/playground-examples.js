@@ -61,7 +61,7 @@ export const PLAYGROUND_LANGUAGES = [
           'src/config.rs': `pub fn stripe_key() -> Option<String> {\n    std::env::var("STRIPE_KEY").ok()\n}\n`,
           'src/orders.rs': `pub fn total(cents: i64) -> i64 {\n    crate::billing::apply_tax(cents)\n}\n`,
           'src/billing.rs': `pub fn apply_tax(cents: i64) -> i64 {\n    if cents == 0 { return 0; }\n    crate::orders::total(cents - 1)\n}\n`,
-          '.semguard/rules/env-chokepoint.dl': `% Only config reads environment variables.\n%\n% Reading std::env::var from arbitrary modules makes tests flaky and hides config.\nref(From, To, _, File, Line),\n  startsWith(To, "std::env::"),\n  !startsWith(From, "shop::config::")\n`,
+          '.semguard/rules/env-chokepoint.dl': `% Only config reads environment variables.\n%\n% semguard-ignore: reason\n% Reading std::env::var from arbitrary modules makes tests flaky and hides config.\nref(From, To, _, File, Line),\n  startsWith(To, "std::env::"),\n  !startsWith(From, "shop::config::")\n`,
         },
       },
       {

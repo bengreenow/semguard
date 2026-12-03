@@ -216,6 +216,9 @@ pub fn violation(out: &mut String, violation: &Violation) {
     if !shown.is_empty() {
         let _ = writeln!(out, "   = {}", shown.join(", "));
     }
+    if let Some(note) = &violation.note {
+        let _ = writeln!(out, "   = note: {note}");
+    }
     out.push('\n');
 }
 

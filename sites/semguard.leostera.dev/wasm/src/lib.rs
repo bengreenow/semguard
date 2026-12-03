@@ -38,6 +38,8 @@ struct ViolationOut {
     severity: &'static str,
     summary: String,
     help: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
     file: String,
     line: u32,
     bindings: Vec<(String, String)>,
@@ -109,7 +111,9 @@ fn run_check() -> Result<CheckOutput, String> {
     let analysis = project
         .analyze(&CacheMode::Disabled, &inputs)
         .map_err(|e| e.to_string())?;
-    let report = project.evaluate(&analysis).map_err(|e| e.to_string())?;
+    let report = project
+        .evaluate(&analysis, &inputs)
+        .map_err(|e| e.to_string())?;
     let rule_help: std::collections::HashMap<&str, &str> = report
         .rules
         .iter()
@@ -131,6 +135,7 @@ fn run_check() -> Result<CheckOutput, String> {
                 .copied()
                 .unwrap_or_default()
                 .to_owned(),
+            note: v.note.clone(),
             file: v.site.as_ref().map(|s| s.file.clone()).unwrap_or_default(),
             line: v.site.as_ref().map(|s| s.line).unwrap_or(0),
             bindings: v

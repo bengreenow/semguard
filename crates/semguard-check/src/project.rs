@@ -171,6 +171,8 @@ pub struct RuleInfo {
     pub help: String,
     /// The rule's file, relative to the project root.
     pub path: PathBuf,
+    #[serde(default)]
+    pub ignore: crate::rules::IgnorePolicy,
 }
 
 impl RuleInfo {
@@ -181,6 +183,7 @@ impl RuleInfo {
             summary: rule.summary.clone(),
             help: rule.help.clone(),
             path: rule.path.clone(),
+            ignore: rule.ignore,
         }
     }
 }
@@ -650,11 +653,12 @@ impl Project {
         })
     }
 
-    /// Runs the rules against an analysis: a violation the baseline accepts is baselined.
+    /// Runs the rules against an analysis: violations suppressed inline are removed, and
+    /// violations the baseline accepts are baselined.
     ///
     /// # Errors
     /// If a rule can't be evaluated.
-    pub fn evaluate(&self, analysis: &Analysis) -> Result<Report, Error> {
+    pub fn evaluate(&self, analysis: &Analysis, inputs: &Inputs) -> Result<Report, Error> {
         let mut timed = Timed {
             stages: analysis.stages.clone(),
             by_rule: Stages::default(),
@@ -666,6 +670,7 @@ impl Project {
             .by_rule
             .0
             .extend(analysis.checked.took.iter().cloned());
+        crate::evaluate::suppress::filter(&mut violations, &running, &self.root, inputs);
         crate::evaluate::sort(&mut violations);
         let gone = classify(&mut violations, &self.baseline);
         let (symbols, facts) = analysis.counts();
@@ -864,7 +869,7 @@ impl Project {
     /// As [`Self::analyze`] and [`Self::evaluate`].
     pub fn check(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Report, Error> {
         let analysis = self.analyze(cache, inputs)?;
-        let report = self.evaluate(&analysis);
+        let report = self.evaluate(&analysis, inputs);
         // Nothing waits for the graph and its facts to be freed, one allocation at a time.
         #[cfg(not(target_family = "wasm"))]
         std::thread::spawn(move || drop(analysis));

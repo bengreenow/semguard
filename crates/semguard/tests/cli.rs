@@ -286,3 +286,59 @@ fn a_rule_that_reads_rusts_comments_checks_each_file_and_keeps_what_it_finds() {
         "{asked:?}"
     );
 }
+
+#[test]
+fn inline_suppressions_honor_rule_reason_policy() {
+    let project = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let root = project.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    write(root, "semguard.toml", "[rules]\npacks = [\"rust\"]\n");
+    write(
+        root,
+        ".semguard/rules/env-chokepoint.dl",
+        "% Only config reads env.\n%\n% semguard-ignore: reason\nref(From, To, _, File, Line), startsWith(To, \"std::env::\")\n",
+    );
+    // Bare ignore works for rust/no-unwrap, but is rejected for env-chokepoint (needs reason).
+    write(
+        root,
+        "src/lib.rs",
+        "pub fn run(x: Option<i64>) -> i64 {\n    // semguard: -env-chokepoint\n    let _k = std::env::var(\"K\");\n    // semguard: -rust/no-unwrap\n    x.unwrap()\n}\n",
+    );
+
+    let out = semguard(root, home.path(), &["check"]);
+    assert!(!out.status.success(), "{out:?}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("error[env-chokepoint]"), "{stdout}");
+    assert!(
+        stdout.contains("`env-chokepoint` requires a reason to be ignored"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("rust/no-unwrap"), "{stdout}");
+
+    // Adding a reason suppresses env-chokepoint cleanly.
+    write(
+        root,
+        "src/lib.rs",
+        "pub fn run(x: Option<i64>) -> i64 {\n    // semguard: -env-chokepoint -- cli bootstrap\n    let _k = std::env::var(\"K\");\n    // semguard: -rust/no-unwrap\n    x.unwrap()\n}\n",
+    );
+    let out = semguard(root, home.path(), &["check"]);
+    assert!(out.status.success(), "{out:?}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("No violations"), "{stdout}");
+
+    // File-level suppression hides every occurrence of that rule in the file.
+    write(
+        root,
+        "src/lib.rs",
+        "// semguard-file: -rust/no-unwrap -- generated test helper\npub fn a(x: Option<i64>) -> i64 { x.unwrap() }\npub fn b(x: Option<i64>) -> i64 { x.unwrap() }\n",
+    );
+    let out = semguard(root, home.path(), &["check"]);
+    assert!(out.status.success(), "{out:?}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains("rust/no-unwrap"), "{stdout}");
+}

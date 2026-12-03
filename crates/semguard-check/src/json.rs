@@ -226,6 +226,7 @@ impl Serialize for JsonViolations<'_> {
             line: violation.site.as_ref().map(|site| site.line),
             bindings: Bindings(&violation.bindings),
             status: violation.status,
+            note: violation.note.as_deref(),
         }))
     }
 }
@@ -241,6 +242,8 @@ struct JsonViolation<'a> {
     bindings: Bindings<'a>,
     #[serde(serialize_with = "status")]
     status: Status,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'a str>,
 }
 
 #[expect(

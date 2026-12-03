@@ -225,6 +225,7 @@ impl Checked {
                     site: answer.site.clone(),
                     bindings: answer.bindings.clone(),
                     status: Status::New,
+                    note: None,
                 })
             })
             .collect()

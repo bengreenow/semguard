@@ -415,6 +415,7 @@ mod tests {
             }),
             bindings: vec![("S".to_owned(), Binding::Str(symbol.to_owned()))],
             status: Status::New,
+            note: None,
         }
     }
 
@@ -453,6 +454,7 @@ mod tests {
             summary: "Keep a and b apart.".to_owned(),
             help: "Move it to shared/.".to_owned(),
             path: PathBuf::from(".semguard/rules/r.dl"),
+            ignore: semguard_check::IgnorePolicy::Allow,
         }];
         let broke = violation("r", "a", 3);
         let text = message(&[&broke], &rules);

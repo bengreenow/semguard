@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use datafox::{Clause, Program, Query, Term};
 use rustc_hash::FxHashMap;
 use semguard_cache::{Digest, Inputs};
+use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 use crate::severity::Severity;
@@ -145,6 +146,20 @@ impl Library {
     }
 }
 
+/// Whether inline `semguard: -<rule>` comments must state a reason to ignore a rule.
+///
+/// Every rule can be suppressed inline; a rule chooses only whether a reason is required
+/// via `% semguard-ignore: reason` in its leading comment.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum IgnorePolicy {
+    /// Any inline `semguard: -<rule>` comment suppresses this rule.
+    #[default]
+    Allow,
+    /// Inline `semguard: -<rule>` comments must include a non-empty reason.
+    RequireReason,
+}
+
 /// A rule, ready to run.
 #[derive(Debug, Clone)]
 pub struct Rule {
@@ -155,6 +170,8 @@ pub struct Rule {
     /// The rest of the leading comment.
     pub help: String,
     pub severity: Severity,
+    /// Whether inline suppressions for this rule require a reason.
+    pub ignore: IgnorePolicy,
     /// The rule's file, relative to the project root.
     pub path: PathBuf,
     /// The facts and rules of its own, without its queries.
@@ -487,7 +504,7 @@ pub fn parse(
     relations: &Relations,
     library: &Library,
 ) -> Result<Rule, RuleError> {
-    let (summary, help) = header(source);
+    let header = header(path, source)?;
     if source
         .lines()
         .all(|line| line.trim().is_empty() || line.trim_start().starts_with('%'))
@@ -525,9 +542,10 @@ pub fn parse(
     let digest = Digest::of_parts([name.as_bytes(), source.as_bytes(), library.digest.as_ref()]);
     Ok(Rule {
         name: name.to_owned(),
-        summary,
-        help,
+        summary: header.summary,
+        help: header.help,
         severity,
+        ignore: header.ignore,
         path: path.to_path_buf(),
         program,
         queries,
@@ -604,15 +622,26 @@ fn parse_error(path: &Path, source: &str, err: &datafox::Error) -> RuleError {
     }
 }
 
-/// The leading `%` comment: its first paragraph, and the rest.
-fn header(source: &str) -> (String, String) {
+struct Header {
+    summary: String,
+    help: String,
+    ignore: IgnorePolicy,
+}
+
+/// The leading `%` comment: its first paragraph, the rest, and any `semguard-ignore:` directive.
+fn header(path: &Path, source: &str) -> Result<Header, RuleError> {
     let mut paragraphs: Vec<Vec<&str>> = vec![Vec::new()];
-    for line in source.lines() {
+    let mut ignore = IgnorePolicy::Allow;
+    for (index, line) in source.lines().enumerate() {
         let trimmed = line.trim();
         let Some(text) = trimmed.strip_prefix('%') else {
             break;
         };
         let text = text.strip_prefix(' ').unwrap_or(text).trim_end();
+        if let Some(value) = text.trim_start().strip_prefix("semguard-ignore:") {
+            ignore = parse_ignore_policy(path, index + 1, value.trim())?;
+            continue;
+        }
         if text.is_empty() {
             if !paragraphs.last().is_some_and(Vec::is_empty) {
                 paragraphs.push(Vec::new());
@@ -627,7 +656,26 @@ fn header(source: &str) -> (String, String) {
         .map(|lines| lines.join(" "));
     let summary = paragraphs.next().unwrap_or_default();
     let help = paragraphs.collect::<Vec<_>>().join("\n\n");
-    (summary, help)
+    Ok(Header {
+        summary,
+        help,
+        ignore,
+    })
+}
+
+fn parse_ignore_policy(path: &Path, line: usize, value: &str) -> Result<IgnorePolicy, RuleError> {
+    match value {
+        "reason" => Ok(IgnorePolicy::RequireReason),
+        "allow" => Ok(IgnorePolicy::Allow),
+        other => Err(RuleError::Parse {
+            path: path.to_path_buf(),
+            line,
+            column: 1,
+            message: format!(
+                "invalid `semguard-ignore:` value `{other}`: expected `reason` or `allow`"
+            ),
+        }),
+    }
 }
 
 /// The relations `queries` read, each once.
@@ -843,5 +891,24 @@ mod tests {
             rule("% Only words.\n"),
             Err(RuleError::Invalid { .. })
         ));
+    }
+
+    #[test]
+    fn semguard_ignore_header_is_parsed_and_stripped_from_help() {
+        let r = rule(
+            "% Only config reads env.\n%\n% semguard-ignore: reason\n% Keep config centralized.\nref(From, To, _, File, Line)\n",
+        )
+        .unwrap();
+        assert_eq!(r.ignore, IgnorePolicy::RequireReason);
+        assert_eq!(r.summary, "Only config reads env.");
+        assert_eq!(r.help, "Keep config centralized.");
+
+        let default_r = rule("% Default.\nref(From, To, _, File, Line)\n").unwrap();
+        assert_eq!(default_r.ignore, IgnorePolicy::Allow);
+
+        let err = rule("% Bad.\n% semguard-ignore: never\nref(From, To, _, File, Line)\n")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("expected `reason` or `allow`"), "{err}");
     }
 }

@@ -22,6 +22,7 @@ interface Violation {
   severity: 'error' | 'warning';
   summary: string;
   help?: string;
+  note?: string;
   file: string;
   line: number;
   bindings?: [string, string][];
@@ -610,6 +611,13 @@ function renderResults() {
     msg.className = 'diag-msg';
     msg.textContent = v.summary;
     row.append(top, msg);
+
+    if (v.note) {
+      const note = document.createElement('div');
+      note.className = 'diag-note';
+      note.textContent = v.note;
+      row.appendChild(note);
+    }
 
     const useful = (v.bindings ?? []).filter(([k]) => k !== 'File' && k !== 'Line');
     if (useful.length > 0) {

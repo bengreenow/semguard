@@ -16,6 +16,8 @@ use crate::rules::{Library, Rule};
 use crate::severity::Severity;
 use crate::store::StoreStorage;
 
+pub(crate) mod suppress;
+
 #[derive(Debug, thiserror::Error)]
 #[error("rule `{rule}`: {source}")]
 pub struct EvalError {
@@ -84,6 +86,9 @@ pub struct Violation {
     /// Whether it fails the check: new, or accepted by the baseline.
     #[serde(default)]
     pub status: Status,
+    /// Optional note explaining e.g. why a bare inline suppression was not applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// The facts some rules read, as a datafox store, the library's relations over them, and
@@ -302,6 +307,7 @@ pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> 
                 site: store.site(&bindings),
                 bindings,
                 status: Status::New,
+                note: None,
             });
         }
     }

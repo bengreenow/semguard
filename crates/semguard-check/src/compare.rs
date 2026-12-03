@@ -217,6 +217,7 @@ mod tests {
                 ("Line".to_owned(), Binding::Int(line)),
             ],
             status: Status::New,
+            note: None,
         }
     }
 
