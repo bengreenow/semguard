@@ -211,7 +211,7 @@ html[data-theme="dark"] .onboard .marks img[src$="claude.svg"] { filter: invert(
   flex-wrap: wrap;
   margin-bottom: 18px;
 }
-.beat-head > div { max-width: 540px; }
+.beat-head > div { max-width: 490px; }
 .kicker {
   display: inline-block;
   font-family: ui-monospace, monospace;

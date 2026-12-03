@@ -99,7 +99,7 @@ export function startupLanding(): string {
 <meta property="og:description" content="Check files, packages, whole repositories, and 50 languages in milliseconds on every agent edit.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/startup.css?v=6">
+<link rel="stylesheet" href="/startup.css?v=7">
 <script src="/startup.js?v=6" defer></script>
 <title>semguard — static analysis in the small and the large</title>
 </head>
