@@ -1,11 +1,12 @@
-summary = "Ruby: bare and empty `rescue`, `eval` family, custom `$global` variables, leftover debugger calls (`binding.pry`, `byebug`, `debugger`), `sleep` in tests, deep nesting, oversized methods, and comment hygiene."
+summary = "Ruby: RuboCop, Brakeman, and Rails security/correctness rules for rescue, SQL interpolation, XSS, YAML/Marshal deserialization, strong params, validations, debuggers, and comments."
 languages = [
     "ruby",
 ]
 sources = [
     "https://docs.rubocop.org/rubocop/cops_lint.html (RescueException, SuppressedException, Debugger)",
-    "https://docs.rubocop.org/rubocop/cops_security.html (Eval)",
-    "https://docs.rubocop.org/rubocop/cops_style.html (GlobalVars, RescueModifier)",
+    "https://docs.rubocop.org/rubocop/cops_security.html (Eval, Open, YAMLLoad, MarshalLoad)",
+    "https://docs.rubocop.org/rubocop-rails/cops_rails.html (OutputSafety, SkipsModelValidations)",
+    "https://brakemanscanner.org/docs/warning_types/",
 ]
 warn = [
     "comment-banner",
@@ -19,14 +20,17 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "html-safe-raw",
     "no-bare-rescue",
     "no-debug-output",
     "no-empty-rescue",
     "no-eval",
     "no-global-var",
     "no-sleep-in-tests",
+    "update-column-skips-validations",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "n-plus-one-in-view",
 ]

@@ -1,0 +1,13 @@
+% Use `YAML.safe_load` instead of `YAML.load` or `Marshal.load`.
+%
+% `YAML.load` and `Marshal.load` can instantiate arbitrary Ruby objects and execute code.
+%
+% Source: RuboCop Security/YAMLLoad, Security/MarshalLoad
+
+unsafe_deser(File, Line, Callee) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(YAML|Marshal)[.]load$").
+
+unsafe_deser(File, Line, Callee)

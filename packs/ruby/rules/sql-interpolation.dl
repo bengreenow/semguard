@@ -1,0 +1,26 @@
+% Use parameterized placeholders instead of string interpolation in ActiveRecord SQL methods.
+%
+% Passing `"#{...}"` strings to `where`, `find_by_sql`, `exec_query`, or `order` invites SQL injection.
+%
+% Source: Brakeman SQL Injection; Rails Security Guide
+
+rb_in_node(X, Anc) :- ruby:parent(X, Anc, _, _).
+rb_in_node(X, Anc) :- ruby:parent(X, M, _, _), rb_in_node(M, Anc).
+
+rb_interp_str(Node) :-
+  ruby:node(Node, "string", _, _, _),
+  rb_in_node(Interp, Node),
+  ruby:node(Interp, "interpolation", _, _, _).
+
+bad_sql(File, Line, Method) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:node(Call, "call", Line, _, _),
+  ruby:parent(M, Call, "method", _),
+  ruby:text(M, Method),
+  matchesRegex(Method, "^(where|find_by_sql|exec_query|select_all|order|having|group|pluck)$"),
+  ruby:parent(Args, Call, "arguments", _),
+  ruby:parent(Arg, Args, _, _),
+  rb_interp_str(Arg).
+
+bad_sql(File, Line, Method)

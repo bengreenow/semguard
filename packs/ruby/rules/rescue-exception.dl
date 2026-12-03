@@ -1,0 +1,15 @@
+% Rescue `StandardError` (or a specific subclass), never `Exception`.
+%
+% Rescuing `Exception` catches `SignalException`, `NoMemoryError`, and `SystemExit`.
+%
+% Source: RuboCop Lint/RescueException
+
+rescue_exc(File, Line) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:node(R, "rescue", Line, _, _),
+  ruby:parent(Excs, R, "exceptions", _),
+  ruby:parent(C, Excs, _, _),
+  ruby:text(C, "Exception").
+
+rescue_exc(File, Line)

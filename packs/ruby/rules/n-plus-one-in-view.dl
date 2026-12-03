@@ -1,0 +1,23 @@
+% Watch for chained association lookups inside `.each` loops in views.
+%
+% Accessing nested associations on each item in a view loop can trigger N+1 SQL queries;
+% preload associations with `includes(...)` in the controller.
+%
+% Source: awesome-copilot rails; Bullet N+1 detection
+
+rb_in_block(X, Blk) :- ruby:parent(X, Blk, _, _).
+rb_in_block(X, Blk) :- ruby:parent(X, M, _, _), rb_in_block(M, Blk).
+
+n_plus_one(File, Line) :-
+  ruby:file(File),
+  matchesRegex(File, "(^|/)app/views/"),
+  ruby:node(Call, "call", Line, _, _),
+  ruby:parent(M, Call, "method", _),
+  ruby:text(M, "each"),
+  ruby:parent(Blk, Call, "block", _),
+  rb_in_block(Outer, Blk),
+  ruby:node(Outer, "call", _, _, _),
+  ruby:parent(Inner, Outer, "receiver", _),
+  ruby:node(Inner, "call", _, _, _).
+
+n_plus_one(File, Line)

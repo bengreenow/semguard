@@ -1,0 +1,14 @@
+% Whitelist strong parameters explicitly with `params.permit(...)` instead of `params.permit!`.
+%
+% `params.permit!` allows mass assignment of arbitrary attributes including roles and foreign keys.
+%
+% Source: Brakeman Mass Assignment; Rails Security Guide
+
+permit_all(File, Line) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:node(Call, "call", Line, _, _),
+  ruby:parent(M, Call, "method", _),
+  ruby:text(M, "permit!").
+
+permit_all(File, Line)

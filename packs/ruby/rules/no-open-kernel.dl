@@ -1,0 +1,35 @@
+% Use `File.open` or `URI.parse(...).open` instead of `Kernel#open` or `URI.open`.
+%
+% `Kernel#open("|cmd")` executes a shell command if the argument starts with `|`.
+%
+% Source: RuboCop Security/Open
+
+rb_plain_str(Node) :-
+  ruby:node(Node, "string", _, _, _),
+  !rb_has_interp(Node).
+rb_has_interp(Node) :-
+  ruby:parent(Ch, Node, _, _),
+  ruby:node(Ch, "interpolation", _, _, _).
+
+bad_open(File, Line) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:node(Call, "call", Line, _, _),
+  ruby:parent(M, Call, "method", _),
+  ruby:text(M, "open"),
+  !ruby:parent(_, Call, "receiver", _),
+  ruby:parent(Args, Call, "arguments", _),
+  ruby:parent(First, Args, _, 0),
+  !rb_plain_str(First).
+
+bad_open(File, Line) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:node(Call, "call", Line, _, _),
+  ruby:parent(Rec, Call, "receiver", _),
+  ruby:text(Rec, R),
+  matchesRegex(R, "^(Kernel|URI)$"),
+  ruby:parent(M, Call, "method", _),
+  ruby:text(M, "open").
+
+bad_open(File, Line)

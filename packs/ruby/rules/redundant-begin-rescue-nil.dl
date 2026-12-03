@@ -1,0 +1,14 @@
+% Don't silence errors with `rescue nil`.
+%
+% Inline `expr rescue nil` hides every `StandardError` without logging or handling it.
+%
+% Source: RuboCop Style/RescueModifier
+
+rescue_nil(File, Line) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  ruby:node(Mod, "rescue_modifier", Line, _, _),
+  ruby:parent(Handler, Mod, "handler", _),
+  ruby:node(Handler, "nil", _, _, _).
+
+rescue_nil(File, Line)

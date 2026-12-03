@@ -1,0 +1,16 @@
+% Prefer `update` over `update_column`, `update_columns`, `update_all`, `insert_all`, `toggle!`, or `touch`.
+%
+% These methods write directly to SQL and bypass ActiveRecord validations and callbacks.
+%
+% Source: RuboCop Rails/SkipsModelValidations
+
+skips_val(File, Line, Method) :-
+  ruby:file(File),
+  !ruby_test_file(File),
+  !matchesRegex(File, "(^|/)db/migrate/"),
+  ruby:node(Call, "call", Line, _, _),
+  ruby:parent(M, Call, "method", _),
+  ruby:text(M, Method),
+  matchesRegex(Method, "^(update_column|update_columns|update_all|insert_all|toggle!|touch)$").
+
+skips_val(File, Line, Method)
