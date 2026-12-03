@@ -3,10 +3,11 @@
  * onboarding + install, semguard in an agent's turn, benchmark tables, and one line of CI.
  */
 import { BENCHMARK } from './benchmark.ts';
+import { WAVE_BENCHMARKS, WAVE_BENCH_BY_ID } from './wave-benchmark.ts';
 import { esc } from './html.ts';
 import { languageList, RULES } from './languages.ts';
 import { onboardPrompt } from './onboarding.ts';
-import { capabilityTable, provenance, speedBars, speedTable, speedupList } from './results.ts';
+import { capabilityTable, provenance, speedBars, speedTable, speedupList, waveSpeedBars } from './results.ts';
 import { paint, SESSIONS } from './sessions.ts';
 
 /** The one line of CI: checks the project as the pull request leaves it. */
@@ -60,8 +61,8 @@ const LANG_CARDS: LangCardMeta[] = [
   { id: 'csharp', name: 'C#', rules: 45, linter: 'Roslyn' },
   { id: 'go', name: 'Go', rules: 42, linter: 'golangci-lint' },
   { id: 'java', name: 'Java', rules: 40, linter: 'Checkstyle' },
-  { id: 'c', name: 'C', rules: 33, linter: 'clang-tidy' },
-  { id: 'cpp', name: 'C++', rules: 33, linter: 'clang-tidy' },
+  { id: 'c', name: 'C', rules: 33, linter: 'Cppcheck / clang-tidy' },
+  { id: 'cpp', name: 'C++', rules: 33, linter: 'Cppcheck / clang-tidy' },
   { id: 'php', name: 'PHP', rules: 35, linter: 'PHPStan' },
   { id: 'ruby', name: 'Ruby', rules: 33, linter: 'RuboCop' },
   { id: 'kotlin', name: 'Kotlin', rules: 31, linter: 'detekt' },
@@ -111,13 +112,20 @@ function fmtShortMs(ms: number): string {
 }
 
 function renderLangCard(lang: LangCardMeta): string {
-  if (lang.bench) {
-    const { tool, toolMs, sgMs } = lang.bench;
+  const wave = WAVE_BENCH_BY_ID[lang.id];
+  const bench = lang.bench ?? (wave ? { tool: wave.tool, toolMs: wave.toolMs, sgMs: wave.sgMs } : undefined);
+  if (bench) {
+    const { tool, toolMs, sgMs } = bench;
     const maxMs = Math.max(toolMs, sgMs);
     const toolPct = Math.max(4, Math.round((toolMs / maxMs) * 100));
     const sgPct = Math.max(4, Math.round((sgMs / maxMs) * 100));
     const ratio = toolMs / sgMs;
-    const badge = ratio >= 1.5 ? `${(Math.floor(ratio * 10) / 10).toFixed(1)}×` : 'on par';
+    const badge =
+      ratio >= 100
+        ? `${Math.floor(ratio)}×`
+        : ratio >= 1.5
+          ? `${(Math.floor(ratio * 10) / 10).toFixed(1)}×`
+          : 'on par';
     return `<a class="lang-card measured" href="/try?lang=${lang.id}" title="Try ${esc(lang.name)} in browser">
       <div class="lc-head">
         <span class="lc-title"><img src="/langs/${lang.id}.svg" width="14" height="14" alt=""><b>${esc(lang.name)}</b></span>
@@ -325,6 +333,7 @@ ${speedupList(BENCHMARK, 3)}
     <h2 id="speed">Fast enough for every edit</h2>
     <p>Light enough to run right alongside your existing linters on every agent turn — checking the whole project in milliseconds (up to 18× faster than Biome, 17× faster than clippy, 8× faster than oxlint, 3× faster than SwiftLint, and right alongside Ruff on Python).</p>
 ${speedBars(BENCHMARK)}
+${waveSpeedBars(WAVE_BENCHMARKS)}
 ${speedTable(BENCHMARK)}
     <p class="note">${provenance(BENCHMARK)}</p>
   </section>

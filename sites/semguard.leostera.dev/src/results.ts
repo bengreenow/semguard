@@ -3,6 +3,7 @@
  * numbers are bench/defects-report.ts's, in ./benchmark.ts; this only renders them.
  */
 import { esc } from './html.ts';
+import type { WaveBenchRow } from './wave-benchmark.ts';
 
 /** Whether a tool found a kind of defect: every one, some (no rule for the rest), none. */
 export type Cell = 'yes' | 'some' | 'no' | 'missed' | 'n/a';
@@ -230,6 +231,47 @@ export function speedBars(b: Benchmark): string {
     <div class="speed-card-head">
       <strong>Warm turn latency</strong>
       <span>Slowest linter = 100%</span>
+    </div>
+    ${items}
+  </div>`;
+}
+
+/** Twig-style proportional bar card for the additional measured language packs. */
+export function waveSpeedBars(rows: WaveBenchRow[]): string {
+  const ordered = [...rows].sort((a, b) => b.toolMs / b.sgMs - a.toolMs / a.sgMs);
+  const items = ordered
+    .map((row) => {
+      const maxMs = Math.max(row.sgMs, row.toolMs);
+      const ratio = row.toolMs / row.sgMs;
+      const gain =
+        ratio >= 100
+          ? `${Math.floor(ratio)}× faster`
+          : ratio >= 1.5
+            ? `${times(ratio)} faster`
+            : ratio >= 0.8
+              ? 'on par'
+              : `${seconds(row.sgMs)} warm`;
+      const barRow = (label: string, ms: number, isUs: boolean) => {
+        const pct = Math.max(1.2, Math.min(100, (ms / maxMs) * 100));
+        return `<div class="sbar-row${isUs ? ' us' : ''}">
+          <span class="sbar-tool">${esc(label)}</span>
+          <span class="sbar-track"><span class="sbar-fill" style="width:${pct.toFixed(1)}%"></span></span>
+          <span class="sbar-val">${seconds(ms)}</span>
+        </div>`;
+      };
+      return `<div class="sbar-group">
+        <div class="sbar-head">
+          <span class="sbar-proj"><b>${esc(row.repo)}</b><small>${esc(row.language)} · ${row.loc.toLocaleString('en-US')} LOC</small></span>
+          <span class="sbar-gain${ratio >= 1.5 ? ' fast' : ''}">${gain}</span>
+        </div>
+        ${barRow(row.tool, row.toolMs, false)}${barRow('semguard', row.sgMs, true)}
+      </div>`;
+    })
+    .join('\n');
+  return `<div class="speed-card" aria-label="Warm check latency across 13 more languages">
+    <div class="speed-card-head">
+      <strong>13 more languages · warm turn latency</strong>
+      <span>Incumbent linter = 100%</span>
     </div>
     ${items}
   </div>`;
