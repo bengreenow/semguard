@@ -19,3 +19,6 @@ odin/no-panic order.odin:27
 odin/no-sleep-in-tests order_test.odin:4
 odin/no-transmute order.odin:21
 odin/no-using order.odin:19
+odin/universal-hardcoded-secret universal.odin:4
+odin/universal-identical-operands universal.odin:8
+odin/universal-invisible-unicode universal.odin:1

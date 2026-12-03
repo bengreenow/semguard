@@ -15,3 +15,4 @@ wasm/no-call-indirect order.wat:9
 wasm/no-memory-grow order.wat:7
 wasm/no-nop order.wat:6
 wasm/no-unreachable order.wat:10
+wasm/universal-invisible-unicode universal.wat:1

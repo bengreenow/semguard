@@ -1,0 +1,22 @@
+% A name or field assigned to itself: `x = x`, `self.total = self.total`.
+%
+% It changes nothing, so it's a slip for another name (`this.x = x`). lintbook's
+% self-assignment; staticcheck SA4018, ESLint no-self-assign, clang -Wself-assign
+% (RFD0025). Compound assignments (`x += x`) are left alone: they change the value.
+% The two sides of a binary node, as its grammar names them.
+sides(B, X, Y) :- objc:parent(X, B, "left", _), objc:parent(Y, B, "right", _).
+sides(B, X, Y) :- objc:parent(X, B, "lhs", _), objc:parent(Y, B, "rhs", _).
+compound(A) :- objc:parent(O, A, "operator", _), objc:text(O, Op), Op != "=".
+assignment(A) :-
+  objc:node(A, Kind, _, _, _),
+  matchesRegex(Kind, "assign"),
+  !matchesRegex(Kind, "augmented|operator_assignment|compound"),
+  !compound(A).
+found(File, Line) :-
+  objc:file(File),
+  assignment(A),
+  sides(A, X, Y),
+  objc:shape(X, Shape),
+  objc:shape(Y, Shape),
+  objc:node(A, _, Line, _, _).
+found(File, Line)

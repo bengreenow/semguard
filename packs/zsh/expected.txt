@@ -18,3 +18,5 @@ zsh/no-cd-without-check deploy.zsh:14
 zsh/no-eval deploy.zsh:12
 zsh/no-sleep-in-tests tests/deploy_test.zsh:3
 zsh/no-sudo-in-script deploy.zsh:15
+zsh/universal-hardcoded-secret universal.zsh:2
+zsh/universal-invisible-unicode universal.zsh:1

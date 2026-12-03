@@ -32,3 +32,5 @@ python/no-requests-without-timeout src/shop/orders.py:54
 python/no-star-imports src/shop/orders.py:10
 python/no-swallowed-exceptions src/shop/orders.py:59
 python/no-utcnow src/shop/orders.py:65
+python/universal-hardcoded-secret src/shop/universal.py:2
+python/universal-invisible-unicode src/shop/universal.py:1

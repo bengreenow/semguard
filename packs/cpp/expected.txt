@@ -20,3 +20,9 @@ cpp/no-raw-new-delete src/order.cpp:16
 cpp/no-raw-new-delete src/order.cpp:19
 cpp/no-raw-new-delete src/order.cpp:8
 cpp/no-using-namespace-std src/order.cpp:3
+cpp/universal-assignment-in-condition src/universal.cpp:10
+cpp/universal-duplicate-condition src/universal.cpp:14
+cpp/universal-hardcoded-secret src/universal.cpp:2
+cpp/universal-identical-operands src/universal.cpp:6
+cpp/universal-invisible-unicode src/universal.cpp:1
+cpp/universal-self-assignment src/universal.cpp:8

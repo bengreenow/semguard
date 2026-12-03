@@ -17,3 +17,7 @@ bash/no-cd-without-check deploy.sh:9
 bash/no-eval deploy.sh:8
 bash/no-sleep-in-tests tests/deploy_test.sh:5
 bash/no-sudo-in-script deploy.sh:11
+bash/universal-duplicate-condition universal.sh:9
+bash/universal-hardcoded-secret universal.sh:3
+bash/universal-identical-operands universal.sh:5
+bash/universal-invisible-unicode universal.sh:2

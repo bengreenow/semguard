@@ -17,3 +17,5 @@ proto/no-any-type order.proto:14
 proto/no-deprecated-field order.proto:13
 proto/no-proto2 order.proto:1
 proto/require-package order.proto:1
+proto/universal-hardcoded-secret universal.proto:6
+proto/universal-invisible-unicode universal.proto:1

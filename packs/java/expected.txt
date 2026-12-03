@@ -20,3 +20,9 @@ java/no-print-stack-trace src/main/java/com/acme/shop/Order.java:23
 java/no-sleep-in-tests src/test/java/com/acme/shop/OrderTest.java:7
 java/no-suppress-all src/main/java/com/acme/shop/Order.java:7
 java/no-throws-generic src/main/java/com/acme/shop/Order.java:15
+java/universal-assignment-in-condition src/main/java/com/acme/shop/Universal.java:17
+java/universal-duplicate-condition src/main/java/com/acme/shop/Universal.java:22
+java/universal-hardcoded-secret src/main/java/com/acme/shop/Universal.java:5
+java/universal-identical-operands src/main/java/com/acme/shop/Universal.java:9
+java/universal-invisible-unicode src/main/java/com/acme/shop/Universal.java:1
+java/universal-self-assignment src/main/java/com/acme/shop/Universal.java:15

@@ -18,3 +18,9 @@ c/no-goto src/order.c:13
 c/no-printf src/order.c:9
 c/no-system-call src/order.c:10
 c/no-unsafe-string-fn src/order.c:8
+c/universal-assignment-in-condition src/universal.c:12
+c/universal-duplicate-condition src/universal.c:16
+c/universal-hardcoded-secret src/universal.c:2
+c/universal-identical-operands src/universal.c:6
+c/universal-invisible-unicode src/universal.c:1
+c/universal-self-assignment src/universal.c:9

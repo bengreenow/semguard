@@ -16,3 +16,7 @@ objc/no-c-style-cast Order.m:5
 objc/no-empty-catch Order.m:19
 objc/no-goto Order.m:13
 objc/no-nslog Order.m:6
+objc/universal-assignment-in-condition Universal.m:8
+objc/universal-hardcoded-secret Universal.m:2
+objc/universal-invisible-unicode Universal.m:1
+objc/universal-self-assignment Universal.m:6

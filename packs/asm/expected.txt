@@ -14,3 +14,5 @@ asm/no-cli-sti boot.s:7
 asm/no-hlt boot.s:8
 asm/no-int3-breakpoint boot.s:6
 asm/no-nop-sled boot.s:5
+asm/universal-hardcoded-secret universal.s:2
+asm/universal-invisible-unicode universal.s:1

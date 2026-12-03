@@ -19,3 +19,6 @@ gleam/no-io-debug src/order.gleam:14
 gleam/no-let-assert src/order.gleam:13
 gleam/no-panic src/order.gleam:21
 gleam/no-todo src/order.gleam:22
+gleam/universal-hardcoded-secret src/universal.gleam:2
+gleam/universal-identical-operands src/universal.gleam:7
+gleam/universal-invisible-unicode src/universal.gleam:1

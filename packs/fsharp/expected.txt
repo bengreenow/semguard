@@ -17,3 +17,5 @@ fsharp/no-ignore Order.fs:7
 fsharp/no-mutable Legacy.fs:20
 fsharp/no-mutable Order.fs:5
 fsharp/no-printfn Order.fs:6
+fsharp/universal-hardcoded-secret Universal.fs:4
+fsharp/universal-invisible-unicode Universal.fs:1

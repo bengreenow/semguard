@@ -3,3 +3,5 @@ json/no-duplicate-keys package.json:5
 json/no-empty-object package.json:6
 json/no-http-url package.json:3
 json/no-wildcard-version package.json:4
+json/universal-hardcoded-secret universal.json:1
+json/universal-invisible-unicode universal.json:1

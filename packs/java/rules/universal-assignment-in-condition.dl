@@ -1,0 +1,25 @@
+% An assignment written as an `if`'s condition: `if (x = y)`.
+%
+% It's `==` with one `=` missing: the branch is taken whenever `y` is true, and `x` is
+% overwritten. An assignment wrapped in a second pair of parentheses, `if ((x = next()))`,
+% says it's on purpose, as clang's -Wparentheses and RuboCop's
+% Lint/AssignmentInCondition read it (RFD0025).
+plain(A) :-
+  java:node(A, Kind, _, _, _),
+  matchesRegex(Kind, "^assignment"),
+  !compound(A).
+compound(A) :- java:parent(O, A, "operator", _), java:text(O, Op), Op != "=".
+found(File, Line) :-
+  java:file(File),
+  java:node(I, Kind, Line, _, _),
+  matchesRegex(Kind, "^if"),
+  java:parent(C, I, "condition", _),
+  java:parent(A, C, _, _),
+  plain(A).
+found(File, Line) :-
+  java:file(File),
+  java:node(I, Kind, Line, _, _),
+  matchesRegex(Kind, "^if"),
+  java:parent(A, I, "condition", _),
+  plain(A).
+found(File, Line)

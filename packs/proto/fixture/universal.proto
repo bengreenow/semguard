@@ -1,0 +1,8 @@
+// access level‮ check
+syntax = "proto3";
+package shop;
+
+message Universal {
+  string key = 1 [json_name = "-----BEGIN RSA PRIVATE KEY-----"];
+  string doc = 2 [json_name = "AKIAIOSFODNN7EXAMPLE"];
+}

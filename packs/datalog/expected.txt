@@ -15,3 +15,5 @@ datalog/no-empty-rule-body rules.dl:10
 datalog/no-negated-only-rule rules.dl:11
 datalog/no-self-negation rules.dl:12
 datalog/no-wide-rule rules.dl:13
+datalog/universal-hardcoded-secret universal.dl:2
+datalog/universal-invisible-unicode universal.dl:1

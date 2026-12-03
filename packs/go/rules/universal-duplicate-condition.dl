@@ -1,0 +1,33 @@
+% An `if`, `else if` chain that tests the same condition twice.
+%
+% The second branch can never run: the first one took every case it would. lintbook's
+% ifs-same-cond; Clippy ifs_same_cond, clang-tidy bugprone-branch-clone (RFD0025). An `if`
+% with an initializer (Go's `if x := f(); x > 0`) is left alone: its condition reads
+% something new each time.
+condition(I, C) :- go:parent(C, I, "condition", _), !go:parent(_, I, "initializer", _).
+% The branch after `I` in its chain: its `alternative`, the `if` an `else` holds, or an
+% `elif` it holds.
+next(I, J) :- condition(I, _), go:parent(J, I, "alternative", _), condition(J, _).
+next(I, J) :- condition(I, _), go:parent(A, I, "alternative", _), go:parent(J, A, _, _), condition(J, _).
+% An `elif` whose grammar doesn't name its condition (Bash's) has it after the keyword.
+condition(J, C) :-
+  go:node(J, Kind, _, _, _),
+  matchesRegex(Kind, "^(elif|elsif|else_if|elseif)"),
+  !go:parent(_, J, "condition", _),
+  go:parent(C, J, "", 1).
+next(I, J) :-
+  condition(I, _),
+  go:parent(J, I, _, _),
+  go:node(J, Kind, _, _, _),
+  matchesRegex(Kind, "^(elif|elsif|else_if|elseif)"),
+  condition(J, _).
+member(I, I) :- condition(I, _).
+member(R, J) :- member(R, I), next(I, J).
+tested(R, J, Shape) :- member(R, J), condition(J, C), go:shape(C, Shape).
+found(File, Line) :-
+  go:file(File),
+  tested(R, I, Shape),
+  tested(R, J, Shape),
+  I < J,
+  go:node(J, _, Line, _, _).
+found(File, Line)

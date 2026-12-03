@@ -78,3 +78,4 @@ rust/undocumented-unsafe src/lib.rs:499
 rust/undocumented-unsafe src/lib.rs:51
 rust/undocumented-unsafe src/lib.rs:512
 rust/undocumented-unsafe src/written.rs:4
+rust/universal-invisible-unicode src/universal.rs:1

@@ -17,3 +17,6 @@ sql/no-natural-join queries.sql:10
 sql/no-select-star queries.sql:10
 sql/no-truncate queries.sql:13
 sql/no-update-without-where queries.sql:12
+sql/universal-hardcoded-secret universal.sql:2
+sql/universal-identical-operands universal.sql:3
+sql/universal-invisible-unicode universal.sql:1

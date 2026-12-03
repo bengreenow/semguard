@@ -19,3 +19,7 @@ nix/no-builtins-trace default.nix:12
 nix/no-channel-path default.nix:11
 nix/no-rec-attrset default.nix:13
 nix/no-with default.nix:20
+nix/universal-duplicate-condition universal.nix:8
+nix/universal-hardcoded-secret universal.nix:4
+nix/universal-identical-operands universal.nix:6
+nix/universal-invisible-unicode universal.nix:1

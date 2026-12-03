@@ -1,0 +1,12 @@
+% A bidirectional control or zero-width character in code, a string or a comment.
+%
+% The code then reads differently from how it runs: Trojan Source, CVE-2021-42574. lintbook's
+% invisible-characters; rustc's text_direction_codepoint, Ruff PLE2502 (RFD0025). The
+% joiners (U+200C, U+200D) are left alone: scripts and emoji are written with them.
+written(File, Line, T) :- odin:file(File), odin:node(I, _, Line, _, 0), odin:text(I, T).
+written(File, Line, T) :- odin:file(File), odin:text_line(_, Line, T).
+written(File, Line, T) :- odin:comment(_, _, T, File, Line).
+found(File, Line) :-
+  written(File, Line, T),
+  matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{2060}\x{FEFF}]").
+found(File, Line)

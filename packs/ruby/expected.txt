@@ -18,3 +18,8 @@ ruby/no-empty-rescue lib/order_service.rb:12
 ruby/no-eval lib/order_service.rb:6
 ruby/no-global-var lib/order_service.rb:4
 ruby/no-sleep-in-tests spec/order_spec.rb:3
+ruby/universal-duplicate-condition lib/universal.rb:12
+ruby/universal-hardcoded-secret lib/universal.rb:2
+ruby/universal-identical-operands lib/universal.rb:6
+ruby/universal-invisible-unicode lib/universal.rb:1
+ruby/universal-self-assignment lib/universal.rb:8

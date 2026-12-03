@@ -16,3 +16,5 @@ lean/no-axiom Order.lean:2
 lean/no-dbg-trace Order.lean:14
 lean/no-sorry Order.lean:5
 lean/no-unsafe Order.lean:11
+lean/universal-hardcoded-secret Universal.lean:2
+lean/universal-invisible-unicode Universal.lean:1

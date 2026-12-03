@@ -18,3 +18,5 @@ verse/no-module-var score_manager.verse:4
 verse/no-print score_manager.verse:11
 verse/no-sleep-zero score_manager.verse:16
 verse/no-spawn score_manager.verse:12
+verse/universal-hardcoded-secret universal.verse:2
+verse/universal-invisible-unicode universal.verse:1

@@ -21,3 +21,6 @@ zig/no-discard-error src/order.zig:26
 zig/no-panic src/order.zig:27
 zig/no-std-debug-print src/order.zig:14
 zig/no-unreachable src/order.zig:28
+zig/universal-hardcoded-secret src/universal.zig:2
+zig/universal-identical-operands src/universal.zig:6
+zig/universal-invisible-unicode src/universal.zig:1

@@ -1,0 +1,22 @@
+% A name or field assigned to itself: `x = x`, `self.total = self.total`.
+%
+% It changes nothing, so it's a slip for another name (`this.x = x`). lintbook's
+% self-assignment; staticcheck SA4018, ESLint no-self-assign, clang -Wself-assign
+% (RFD0025). Compound assignments (`x += x`) are left alone: they change the value.
+% The two sides of a binary node, as its grammar names them.
+sides(B, X, Y) :- php:parent(X, B, "left", _), php:parent(Y, B, "right", _).
+sides(B, X, Y) :- php:parent(X, B, "lhs", _), php:parent(Y, B, "rhs", _).
+compound(A) :- php:parent(O, A, "operator", _), php:text(O, Op), Op != "=".
+assignment(A) :-
+  php:node(A, Kind, _, _, _),
+  matchesRegex(Kind, "assign"),
+  !matchesRegex(Kind, "augmented|operator_assignment|compound"),
+  !compound(A).
+found(File, Line) :-
+  php:file(File),
+  assignment(A),
+  sides(A, X, Y),
+  php:shape(X, Shape),
+  php:shape(Y, Shape),
+  php:node(A, _, Line, _, _).
+found(File, Line)

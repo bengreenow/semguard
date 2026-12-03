@@ -1,0 +1,25 @@
+% An assignment written as an `if`'s condition: `if (x = y)`.
+%
+% It's `==` with one `=` missing: the branch is taken whenever `y` is true, and `x` is
+% overwritten. An assignment wrapped in a second pair of parentheses, `if ((x = next()))`,
+% says it's on purpose, as clang's -Wparentheses and RuboCop's
+% Lint/AssignmentInCondition read it (RFD0025).
+plain(A) :-
+  cs:node(A, Kind, _, _, _),
+  matchesRegex(Kind, "^assignment"),
+  !compound(A).
+compound(A) :- cs:parent(O, A, "operator", _), cs:text(O, Op), Op != "=".
+found(File, Line) :-
+  cs:file(File),
+  cs:node(I, Kind, Line, _, _),
+  matchesRegex(Kind, "^if"),
+  cs:parent(C, I, "condition", _),
+  cs:parent(A, C, _, _),
+  plain(A).
+found(File, Line) :-
+  cs:file(File),
+  cs:node(I, Kind, Line, _, _),
+  matchesRegex(Kind, "^if"),
+  cs:parent(A, I, "condition", _),
+  plain(A).
+found(File, Line)

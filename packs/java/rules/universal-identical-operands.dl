@@ -1,0 +1,50 @@
+% The same code on both sides of a comparison, or of a logical or arithmetic operator.
+%
+% `a.x == a.x`, `n - n`, `ok && ok`: the result is fixed, so one side is a slip for what
+% was meant. lintbook's eq-op; staticcheck SA4000, Clippy eq_op, Error Prone SelfEquals
+% (RFD0025). A bare name compared with itself (`x != x`) is left alone, as it's how a NaN
+% is told apart, and so is a side that calls something, which may answer differently each
+% time (`rand() - rand()`). An assignment or binding isn't an operator here, though it
+% may be written `=` (SQL's and OCaml's `=` compares). Tests are left alone: they compare a value with itself on
+% purpose.
+fixed("=="). fixed("!="). fixed("==="). fixed("!=="). fixed("<"). fixed(">"). fixed("<=").
+fixed(">="). fixed("&&"). fixed("||"). fixed("and"). fixed("or"). fixed("-"). fixed("/").
+fixed("%"). fixed("~="). fixed("/="). fixed("=:="). fixed("=/="). fixed("<>"). fixed("xor").
+fixed("andalso"). fixed("orelse"). fixed(".eq."). fixed(".ne."). fixed(".and."). fixed(".or.").
+fixed("-eq"). fixed("-ne"). fixed("-lt"). fixed("-gt"). fixed("=").
+% Comparisons a NaN answers differently, of a value with itself.
+nan_check("=="). nan_check("!="). nan_check("==="). nan_check("!=="). nan_check("~=").
+nan_check("/="). nan_check("<>"). nan_check(".eq."). nan_check(".ne.").
+% The two sides of a binary node, as its grammar names them.
+sides(B, X, Y) :- java:parent(X, B, "left", _), java:parent(Y, B, "right", _).
+sides(B, X, Y) :- java:parent(X, B, "lhs", _), java:parent(Y, B, "rhs", _).
+operator(B, Op) :- java:parent(O, B, "operator", _), java:text(O, Op).
+operator(B, Op) :- java:parent(_, B, "lhs", _), java:parent(O, B, "", 1), java:text(O, Op).
+same(B, X, Op) :-
+  sides(B, X, Y),
+  java:shape(X, Shape),
+  java:shape(Y, Shape),
+  operator(B, Op),
+  fixed(Op),
+  java:node(B, Kind, _, _, _),
+  !matchesRegex(Kind, "assign|let|binding|declaration|definition|match_expr").
+bare(X) :- java:node(X, Kind, _, _, 0), matchesRegex(Kind, "identifier|name|variable").
+within_side(X, X) :- same(_, X, _).
+within_side(X, C) :- within_side(X, P), java:parent(C, P, _, _).
+% A call with its arguments: Ruby's `o.total` is a call too, but reads an attribute.
+calls(X) :-
+  within_side(X, C),
+  java:node(C, Kind, _, _, _),
+  matchesRegex(Kind, "call|invocation|application|apply"),
+  java:parent(A, C, _, _),
+  java:node(A, ArgKind, _, _, _),
+  matchesRegex(ArgKind, "argument|arguments|args").
+found(File, Line) :-
+  java:file(File),
+  !matchesRegex(File, "(^|/)(tests?|spec|specs|__tests__|testdata|fixtures?)/|_test[.]|[.]test[.]|_spec[.]|[.]spec[.]|Tests?[.][a-z]+$"),
+  same(B, X, Op),
+  !calls(X),
+  java:node(B, _, Line, _, _),
+  !nan_bare(X, Op).
+nan_bare(X, Op) :- bare(X), nan_check(Op).
+found(File, Line)

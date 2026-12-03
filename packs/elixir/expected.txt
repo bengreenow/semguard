@@ -18,3 +18,5 @@ elixir/no-io-inspect lib/order.ex:4
 elixir/no-process-sleep-in-tests test/order_test.exs:3
 elixir/no-pry lib/order.ex:6
 elixir/no-string-to-atom lib/order.ex:7
+elixir/universal-hardcoded-secret lib/universal.ex:3
+elixir/universal-invisible-unicode lib/universal.ex:1

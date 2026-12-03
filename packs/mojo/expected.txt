@@ -16,3 +16,5 @@ mojo/no-bare-except order.mojo:15
 mojo/no-pass-placeholder order.mojo:1
 mojo/no-print order.mojo:6
 mojo/no-unsafe-pointer order.mojo:7
+mojo/universal-hardcoded-secret universal.mojo:2
+mojo/universal-invisible-unicode universal.mojo:1

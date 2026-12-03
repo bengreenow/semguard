@@ -18,3 +18,5 @@ yaml/no-deep-nesting deploy.yaml:21
 yaml/no-empty-mapping deploy.yaml:13
 yaml/no-http-url deploy.yaml:11
 yaml/no-latest-tag deploy.yaml:10
+yaml/universal-hardcoded-secret universal.yaml:2
+yaml/universal-invisible-unicode universal.yaml:1

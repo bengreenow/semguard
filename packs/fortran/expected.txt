@@ -16,4 +16,10 @@ fortran/function-size legacy.f90:24
 fortran/no-common order.f90:7
 fortran/no-goto order.f90:15
 fortran/no-print order.f90:9
+fortran/no-print universal.f90:8
+fortran/no-print universal.f90:9
 fortran/no-stop order.f90:21
+fortran/universal-hardcoded-secret universal.f90:3
+fortran/universal-identical-operands universal.f90:8
+fortran/universal-invisible-unicode universal.f90:1
+fortran/universal-self-assignment universal.f90:6

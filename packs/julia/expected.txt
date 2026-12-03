@@ -19,3 +19,5 @@ julia/no-global src/order.jl:11
 julia/no-println src/order.jl:12
 julia/no-println src/order.jl:13
 julia/no-sleep-in-tests test/order_test.jl:2
+julia/universal-hardcoded-secret src/universal.jl:2
+julia/universal-invisible-unicode src/universal.jl:1

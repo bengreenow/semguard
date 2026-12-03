@@ -22,3 +22,8 @@ go/no-empty-interface internal/shop/order.go:26
 go/no-panic internal/shop/order.go:28
 go/no-print internal/shop/order.go:22
 go/no-sleep-in-tests internal/shop/legacy_test.go:9
+go/universal-duplicate-condition internal/shop/universal.go:18
+go/universal-hardcoded-secret internal/shop/universal.go:4
+go/universal-identical-operands internal/shop/universal.go:8
+go/universal-invisible-unicode internal/shop/universal.go:1
+go/universal-self-assignment internal/shop/universal.go:14

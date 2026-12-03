@@ -44,3 +44,9 @@ csharp/no-warning-pragmas src/Shop/Orders.cs:81
 csharp/null-checks-use-is src/Shop/Orders.cs:66
 csharp/single-implementation-interface src/Shop/Orders.cs:9
 csharp/test-names-describe tests/Shop.Tests/OrdersTests.cs:9
+csharp/universal-assignment-in-condition src/Shop/Universal.cs:15
+csharp/universal-duplicate-condition src/Shop/Universal.cs:20
+csharp/universal-hardcoded-secret src/Shop/Universal.cs:6
+csharp/universal-identical-operands src/Shop/Universal.cs:11
+csharp/universal-invisible-unicode src/Shop/Universal.cs:1
+csharp/universal-self-assignment src/Shop/Universal.cs:13

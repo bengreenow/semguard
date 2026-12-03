@@ -16,3 +16,5 @@ clojure/no-def-inside-fn core.clj:7
 clojure/no-eval core.clj:6
 clojure/no-println core.clj:5
 clojure/no-thread-sleep core.clj:8
+clojure/universal-hardcoded-secret universal.clj:2
+clojure/universal-invisible-unicode universal.clj:1

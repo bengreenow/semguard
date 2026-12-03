@@ -17,3 +17,6 @@ ocaml/no-failwith lib/order.ml:6
 ocaml/no-ignore lib/order.ml:4
 ocaml/no-obj-magic lib/order.ml:3
 ocaml/no-print-in-library lib/order.ml:5
+ocaml/universal-hardcoded-secret lib/universal.ml:2
+ocaml/universal-identical-operands lib/universal.ml:5
+ocaml/universal-invisible-unicode lib/universal.ml:1

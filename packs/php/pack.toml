@@ -8,6 +8,7 @@ sources = [
     "https://phpmd.org/rules/index.html",
 ]
 warn = [
+    "universal-assignment-in-condition",
     "comment-banner",
     "comment-change-narration",
     "comment-commented-out-code",

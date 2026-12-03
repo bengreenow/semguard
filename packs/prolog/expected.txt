@@ -17,3 +17,5 @@ prolog/no-cut family.pro:16
 prolog/no-fail family.pro:23
 prolog/no-halt family.pro:19
 prolog/no-write-debug family.pro:13
+prolog/universal-hardcoded-secret universal.pro:2
+prolog/universal-invisible-unicode universal.pro:1

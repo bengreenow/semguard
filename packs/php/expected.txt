@@ -19,3 +19,9 @@ php/no-eval src/OrderService.php:9
 php/no-exit-in-library src/OrderService.php:23
 php/no-global src/OrderService.php:7
 php/no-goto src/OrderService.php:18
+php/universal-assignment-in-condition universal.php:15
+php/universal-duplicate-condition universal.php:20
+php/universal-hardcoded-secret universal.php:3
+php/universal-identical-operands universal.php:7
+php/universal-invisible-unicode universal.php:2
+php/universal-self-assignment universal.php:13

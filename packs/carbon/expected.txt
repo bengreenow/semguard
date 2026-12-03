@@ -14,5 +14,9 @@ carbon/deep-nesting order.carbon:7
 carbon/function-size legacy.carbon:20
 carbon/no-empty-block order.carbon:5
 carbon/no-global-var order.carbon:3
+carbon/no-global-var universal.carbon:2
+carbon/no-global-var universal.carbon:3
 carbon/no-print order.carbon:9
 carbon/no-unsafe order.carbon:10
+carbon/universal-hardcoded-secret universal.carbon:2
+carbon/universal-invisible-unicode universal.carbon:1

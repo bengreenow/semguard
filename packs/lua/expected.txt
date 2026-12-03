@@ -18,3 +18,6 @@ lua/no-global-assign lib/order.lua:9
 lua/no-goto lib/order.lua:21
 lua/no-loadstring lib/order.lua:14
 lua/no-print lib/order.lua:13
+lua/universal-hardcoded-secret lib/universal.lua:2
+lua/universal-identical-operands lib/universal.lua:6
+lua/universal-invisible-unicode lib/universal.lua:1

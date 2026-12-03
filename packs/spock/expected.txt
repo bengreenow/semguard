@@ -16,3 +16,4 @@ spock/function-size long.spock:1
 spock/no-empty-model mutex.spock:36
 spock/no-hole mutex.spock:20
 spock/no-trivially-true-invariant mutex.spock:15
+spock/universal-invisible-unicode universal.spock:1

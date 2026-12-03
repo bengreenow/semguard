@@ -18,3 +18,7 @@ kotlin/no-not-null-assertion src/main/kotlin/com/acme/shop/OrderService.kt:7
 kotlin/no-println src/main/kotlin/com/acme/shop/OrderService.kt:8
 kotlin/no-sleep-in-tests src/test/kotlin/com/acme/shop/OrderServiceTest.kt:5
 kotlin/no-suppress-all src/main/kotlin/com/acme/shop/OrderService.kt:3
+kotlin/universal-hardcoded-secret src/main/kotlin/com/acme/shop/Universal.kt:4
+kotlin/universal-identical-operands src/main/kotlin/com/acme/shop/Universal.kt:9
+kotlin/universal-invisible-unicode src/main/kotlin/com/acme/shop/Universal.kt:1
+kotlin/universal-self-assignment src/main/kotlin/com/acme/shop/Universal.kt:11

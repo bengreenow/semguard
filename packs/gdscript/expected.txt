@@ -18,3 +18,5 @@ gdscript/no-load-in-process player.gd:8
 gdscript/no-parent-node-path player.gd:9
 gdscript/no-pass-placeholder player.gd:3
 gdscript/no-print player.gd:10
+gdscript/universal-hardcoded-secret universal.gd:4
+gdscript/universal-invisible-unicode universal.gd:1

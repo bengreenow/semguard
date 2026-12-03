@@ -18,3 +18,5 @@ haskell/no-putstrln-in-library src/Order.hs:18
 haskell/no-thread-delay-in-tests test/OrderSpec.hs:6
 haskell/no-undefined src/Order.hs:15
 haskell/no-unsafe-perform-io src/Order.hs:11
+haskell/universal-hardcoded-secret src/Universal.hs:5
+haskell/universal-invisible-unicode src/Universal.hs:1

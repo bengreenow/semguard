@@ -15,3 +15,5 @@ toml/no-deep-inline-table config.toml:13
 toml/no-duplicate-table config.toml:15
 toml/no-http-url config.toml:11
 toml/no-wildcard-version config.toml:12
+toml/universal-hardcoded-secret universal.toml:2
+toml/universal-invisible-unicode universal.toml:1

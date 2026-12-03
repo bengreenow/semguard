@@ -17,3 +17,5 @@ crystal/no-debug-output order.cr:4
 crystal/no-not-nil order.cr:7
 crystal/no-sleep order.cr:6
 crystal/no-uninitialized order.cr:5
+crystal/universal-hardcoded-secret universal.cr:2
+crystal/universal-invisible-unicode universal.cr:1
