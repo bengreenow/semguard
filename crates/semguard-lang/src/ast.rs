@@ -9,14 +9,17 @@
 //!   CST node with 1-based start/end lines and tree-sitter named child count
 //! - `L:parent(Id, Parent, Field, Index)` — parent node, grammar field name (`""` if
 //!   positional), and 0-based emitted child index
-//! - `L:text(Id, Text)` — single-line source text (`trim_end()`, up to 200 bytes)
+//! - `L:text(Id, Text)` — a leaf's single-line source text (`trim_end()`, up to 200 bytes)
+//! - `L:text_line(Id, Line, Text)` — each non-blank line of a leaf that spans several
+//! - `L:shape(Id, Shape)` — a hash of a node's kind and its children's shapes (a leaf's
+//!   text), so the same code written twice has the same shape
 //! - `L:decl_node(S, Id)` — maps each declaration symbol `S` (and the file symbol `File`
 //!   at root node `1`) to its CST node `Id`
 
 use std::sync::Arc;
 
 use datafox::{FactId, FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHasher};
 #[cfg(feature = "tree-sitter")]
 use tree_sitter::{Language, Tree};
 
@@ -77,7 +80,17 @@ macro_rules! ast_relations {
             $crate::facts::__Relation::new(
                 concat!($prefix, ":text"),
                 &["Id", "Text"],
-                "Single-line source text of syntax node `Id` (trimmed of trailing newline, up to 200 bytes).",
+                "The source text of leaf node `Id`, when it's on one line (trimmed of trailing whitespace, up to 200 bytes).",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":text_line"),
+                &["Id", "Line", "Text"],
+                "Each non-blank line `Line` (1-based, in the file) of leaf node `Id` when it spans several lines: a block scalar's, a heredoc's or a multi-line string's (trimmed of trailing whitespace, up to 200 bytes).",
+            ),
+            $crate::facts::__Relation::new(
+                concat!($prefix, ":shape"),
+                &["Id", "Shape"],
+                "A number for what's written in node `Id`: its kind and, in order, its children's shapes, or a leaf's text. Two nodes in a file with the same shape are the same code as written, whatever their spacing.",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":decl_node"),
@@ -512,7 +525,9 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
     let mut parents_buf: Vec<FactId> = Vec::with_capacity(est_nodes * 4);
     let mut texts_buf: Vec<FactId> = Vec::with_capacity(est_nodes * 2);
     let mut decl_nodes_buf: Vec<FactId> = Vec::with_capacity((input.summary.decls.len() + 1) * 2);
-    let mut stack: Vec<(FactId, u32)> = Vec::with_capacity(64);
+    let mut shapes_buf: Vec<FactId> = Vec::with_capacity(est_nodes * 2);
+    let mut lines_buf: Vec<FactId> = Vec::new();
+    let mut stack: Vec<Frame> = Vec::with_capacity(64);
     let mut next_id = 1u32;
     let mut cursor = input.tree.root_node().walk();
 
@@ -541,14 +556,14 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
             nodes_buf.extend_from_slice(&[id, kind_num, line, end_line, children]);
 
             if let Some(parent) = stack.last_mut() {
-                let child_ix = builder.u32(parent.1);
-                parent.1 += 1;
+                let child_ix = builder.u32(parent.children);
+                parent.children += 1;
                 let field_num = tables
                     .field_nums
                     .get(field_id)
                     .copied()
                     .unwrap_or(tables.field_nums[0]);
-                parents_buf.extend_from_slice(&[id, parent.0, field_num, child_ix]);
+                parents_buf.extend_from_slice(&[id, parent.id, field_num, child_ix]);
             } else {
                 decl_nodes_buf.extend_from_slice(&[input.file_num, id]);
             }
@@ -562,19 +577,24 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                     decl_nodes_buf.extend_from_slice(&[sym_num, id]);
                 }
             }
+            let mut shape = mix(SHAPE_SEED, u64::from(node.kind_id()));
             if children_u32 == 0
                 && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
-                && trimmed.len() <= MAX_TEXT
-                && !trimmed.contains('\n')
             {
-                texts_buf.extend_from_slice(&[id, builder.str(trimmed)]);
+                shape = mix(shape, text_hash(trimmed));
+                let first = node.start_position().row + 1;
+                emit_leaf_text(builder, id, first, trimmed, &mut texts_buf, &mut lines_buf);
             }
 
-            stack.push((id, 0));
+            stack.push(Frame {
+                id,
+                children: 0,
+                shape,
+            });
             if cursor.goto_first_child() {
                 continue;
             }
-            stack.pop();
+            finish_frame(builder, &mut stack, &mut shapes_buf);
         }
         loop {
             if cursor.goto_next_sibling() {
@@ -583,14 +603,93 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
             if !cursor.goto_parent() {
                 break 'walk;
             }
-            stack.pop();
+            finish_frame(builder, &mut stack, &mut shapes_buf);
         }
+    }
+    while !stack.is_empty() {
+        finish_frame(builder, &mut stack, &mut shapes_buf);
     }
 
     builder.extend_rows(input.rels.of("node"), 5, &nodes_buf);
     builder.extend_rows(input.rels.of("parent"), 4, &parents_buf);
     builder.extend_rows(input.rels.of("text"), 2, &texts_buf);
+    builder.extend_rows(input.rels.of("text_line"), 3, &lines_buf);
+    builder.extend_rows(input.rels.of("shape"), 2, &shapes_buf);
     builder.extend_rows(input.rels.of("decl_node"), 2, &decl_nodes_buf);
+}
+
+/// A leaf's text, starting on line `first`: in `L:text` if it's on one line, or each of its
+/// lines in `L:text_line`. Text past [`MAX_TEXT`] bytes, on a line, isn't kept.
+#[cfg(feature = "tree-sitter")]
+fn emit_leaf_text(
+    builder: &mut NumberedFactsBuilder,
+    id: FactId,
+    first: usize,
+    text: &str,
+    texts: &mut Vec<FactId>,
+    lines: &mut Vec<FactId>,
+) {
+    if !text.contains('\n') {
+        if text.len() <= MAX_TEXT {
+            texts.extend_from_slice(&[id, builder.str(text)]);
+        }
+        return;
+    }
+    for (offset, line) in text.lines().enumerate() {
+        let line = line.trim_end();
+        if line.trim_start().is_empty() || line.len() > MAX_TEXT {
+            continue;
+        }
+        let at = builder.u32(u32::try_from(first + offset).unwrap_or(u32::MAX));
+        lines.extend_from_slice(&[id, at, builder.str(line)]);
+    }
+}
+
+/// An emitted node whose children are being walked: its id, how many of its children
+/// have been emitted, and its shape so far.
+#[cfg(feature = "tree-sitter")]
+struct Frame {
+    id: FactId,
+    children: u32,
+    shape: u64,
+}
+
+/// Where every shape starts.
+#[cfg(feature = "tree-sitter")]
+const SHAPE_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
+
+/// `shape` with `value` folded in, so the order values come in matters.
+#[cfg(feature = "tree-sitter")]
+fn mix(shape: u64, value: u64) -> u64 {
+    (shape.rotate_left(5) ^ value).wrapping_mul(0x517c_c1b7_2722_0a95)
+}
+
+/// The hash of a leaf's text.
+#[cfg(feature = "tree-sitter")]
+fn text_hash(text: &str) -> u64 {
+    use std::hash::Hasher as _;
+    let mut hasher = FxHasher::default();
+    hasher.write(text.as_bytes());
+    hasher.finish()
+}
+
+/// Pops the innermost node, all of whose children have been walked: records its shape, and
+/// folds it into its parent's.
+#[cfg(feature = "tree-sitter")]
+fn finish_frame(
+    builder: &mut NumberedFactsBuilder,
+    stack: &mut Vec<Frame>,
+    shapes: &mut Vec<FactId>,
+) {
+    let Some(frame) = stack.pop() else {
+        return;
+    };
+    let shape = mix(frame.shape, u64::from(frame.children));
+    let number = builder.int(i64::from_ne_bytes(shape.to_ne_bytes()));
+    shapes.extend_from_slice(&[frame.id, number]);
+    if let Some(parent) = stack.last_mut() {
+        parent.shape = mix(parent.shape, shape);
+    }
 }
 
 /// Converts `numbered` into a [`semguard_graph::FactSet`] for frontend `F` (used for
