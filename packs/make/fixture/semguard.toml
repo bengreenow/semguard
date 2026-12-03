@@ -1,6 +1,3 @@
-[project]
-languages = ["make"]
-
 [rules]
 packs = ["make"]
-warn = ["make/comment-ai-vocabulary", "make/comment-em-dash"]
+warn = ["make/comment-ai-vocabulary", "make/comment-em-dash", "make/no-shell-call"]

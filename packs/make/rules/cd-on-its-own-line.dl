@@ -1,0 +1,12 @@
+% A recipe's `cd` is on the line of the command it's for: `cd src && make`.
+%
+% Make runs each line of a recipe in a shell of its own, so a `cd src` on its own line
+% changes the directory of a shell that then exits, and the next line runs where it
+% started. Join them with `&&`, or set `.ONESHELL:` (RFD0025).
+oneshell(File) :- make:file(File), make_target(_, ".ONESHELL", _).
+found(File, Line) :-
+  make:file(File),
+  make_recipe_line(_, Line, Text),
+  matchesRegex(Text, "^[@+-]*[ \t]*cd([ \t]+[^;&|]*)?[ \t]*;?[ \t]*$"),
+  !oneshell(File).
+found(File, Line)

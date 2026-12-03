@@ -1,2 +1,2 @@
 % Piping remote scripts (`curl|sh` / `wget|bash`) inside a Makefile recipe executes unverified code.
-make:node(T, "shell_text", Line, _, _), make:text(T, Text), matchesRegex(Text, "(curl|wget).*\|.*\b(sh|bash)\b"), make:file(File)
+make:node(T, "recipe_line", Line, _, _), make:text(T, Text), matchesRegex(Text, "(curl|wget).*\|.*\b(sh|bash)\b"), make:file(File)

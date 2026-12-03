@@ -1,1 +1,28 @@
 % Shared predicates for the Makefile pack.
+
+% A recipe's line, as written, the `@` or `-` before it included.
+make_recipe_line(R, Line, Text) :- make:node(R, "recipe_line", Line, _, _), make:text(R, Text).
+% A variable the file sets: `X = ...`, `X := ...`, `X ?= ...`, `export X = ...`, `define X`.
+make_assigned(Name) :-
+  make:node(A, "variable_assignment", _, _, _),
+  make:parent(N, A, "name", _),
+  make:text(N, Name).
+make_assigned(Name) :-
+  make:node(D, "define_directive", _, _, _),
+  make:parent(N, D, "name", _),
+  make:text(N, Name).
+% A file that reads another (`include`, `-include`), whose variables it may set.
+make_includes(File) :- make:file(File), make:node(_, "include_directive", _, _, _).
+% A rule's target, by name.
+make_target(Rule, Name, Line) :-
+  make:node(Rule, "rule", Line, _, _),
+  make:parent(T, Rule, _, 0),
+  make:node(T, "targets", _, _, _),
+  make:parent(W, T, _, _),
+  make:text(W, Name).
+% A target `.PHONY` names.
+make_phony(Name) :-
+  make_target(R, ".PHONY", _),
+  make:parent(P, R, "normal", _),
+  make:parent(W, P, _, _),
+  make:text(W, Name).

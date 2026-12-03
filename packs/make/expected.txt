@@ -1,3 +1,5 @@
+make/cd-on-its-own-line tools/Makefile:8
+make/cd-on-its-own-line tools/Makefile:9
 make/comment-ai-vocabulary legacy.mk:13
 make/comment-banner legacy.mk:3
 make/comment-change-narration legacy.mk:5
@@ -9,9 +11,16 @@ make/comment-legacy legacy.mk:8
 make/comment-restates-code legacy.mk:17
 make/comment-tracker-reference legacy.mk:7
 make/comment-vague-todo legacy.mk:4
+make/missing-phony tools/Makefile:16
+make/missing-phony tools/Makefile:24
+make/missing-phony tools/Makefile:7
 make/no-curl-pipe-sh Makefile:8
+make/no-curl-pipe-sh tools/Makefile:25
 make/no-eval-call Makefile:2
 make/no-shell-call Makefile:1
 make/no-sudo-in-recipe Makefile:7
+make/rm-rf-variable-root tools/Makefile:18
+make/rm-rf-variable-root tools/Makefile:19
+make/rm-rf-variable-root tools/Makefile:20
 make/universal-hardcoded-secret universal.mk:2
 make/universal-invisible-unicode universal.mk:1

@@ -1,0 +1,24 @@
+% A target that names no file, `clean`, `test`, `build`, is listed in `.PHONY`.
+%
+% Otherwise make treats it as a file, and once a file or directory of that name exists
+% (a `build/` or `docs/` directory, a `test` script), `make build` says it's up to date
+% and runs nothing. A rule that depends on `FORCE` (a target with no recipe, GNU make's own
+% idiom for the same) is left alone. checkmake's phonydeclared (RFD0025).
+forced(Rule) :-
+  make:parent(P, Rule, "normal", _),
+  make:parent(W, P, _, _),
+  make:text(W, "FORCE").
+conventional("all"). conventional("build"). conventional("clean"). conventional("test").
+conventional("tests"). conventional("check"). conventional("install"). conventional("uninstall").
+conventional("lint"). conventional("fmt"). conventional("format"). conventional("run").
+conventional("dev"). conventional("deploy"). conventional("release"). conventional("docs").
+conventional("doc"). conventional("dist"). conventional("distclean"). conventional("bench").
+conventional("coverage"). conventional("help"). conventional("serve"). conventional("start").
+conventional("stop"). conventional("watch"). conventional("setup"). conventional("ci").
+found(File, Line) :-
+  make:file(File),
+  make_target(Rule, Name, Line),
+  conventional(Name),
+  !make_phony(Name),
+  !forced(Rule).
+found(File, Line)

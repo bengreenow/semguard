@@ -1,0 +1,25 @@
+% `rm -r $(DIR)/*` only when the Makefile sets `DIR`.
+%
+% A variable the Makefile doesn't set comes from the command line or the environment, and
+% is empty when they don't set it either, so `rm -rf $(DIR)/*` becomes `rm -rf /*` and
+% `$(DIR)/usr` becomes `/usr`. Set it (`DIR ?= build`), or check it (`$(if $(DIR),,$(error
+% DIR is empty))`). Only the root and top-level system directories after the variable
+% count, and a Makefile that includes another, which may set it, is left alone (RFD0025).
+recursive(Text) :- make_recipe_line(_, _, Text), matchesRegex(Text, "(^|[ \t@;&|-])rm[ \t]+(-[a-zA-Z]+[ \t]+)*-[a-zA-Z]*[rR]").
+rooted(Text) :-
+  make_recipe_line(_, _, Text),
+  matchesRegex(Text, "[ \t][\"']?[$][({][A-Za-z_][A-Za-z0-9_]*[)}][\"']?/(bin|boot|dev|etc|home|lib|lib64|opt|root|sbin|srv|usr|var|Users|System|Library|Applications)?/?[*]?[\"']?([ \t;]|$)").
+found(File, Line) :-
+  make:file(File),
+  make_recipe_line(R, Line, Text),
+  recursive(Text),
+  rooted(Text),
+  make:parent(S, R, _, _),
+  make:parent(V, S, _, _),
+  make:node(V, "variable_reference", _, _, _),
+  make:parent(N, V, _, _),
+  make:node(N, "word", _, _, _),
+  make:text(N, Name),
+  !make_assigned(Name),
+  !make_includes(File).
+found(File, Line)

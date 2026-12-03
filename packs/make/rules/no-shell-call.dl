@@ -1,2 +1,5 @@
 % `$(shell ...)` runs a subprocess during Makefile parse time on every invocation.
+%
+% Off by default: `VERSION := $(shell git describe)` is how most Makefiles read what they
+% build, and it costs a process, not a bug.
 make:node(_, "shell_function", Line, _, _), make:file(File)
