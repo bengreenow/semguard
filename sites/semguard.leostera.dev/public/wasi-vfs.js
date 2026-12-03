@@ -34,6 +34,8 @@ export class VirtualFS {
     this.files = new Map();
     /** @type {Set<string>} */
     this.dirs = new Set(['/', '/project']);
+    /** @type {Map<string, Array<{ name: string, isDir: boolean }>>} */
+    this.dirChildren = new Map();
     this.mtimeNs = BigInt(Date.now()) * 1_000_000n;
   }
 
@@ -41,42 +43,48 @@ export class VirtualFS {
   setProjectFiles(fileMap) {
     this.files.clear();
     this.dirs.clear();
+    this.dirChildren.clear();
     this.dirs.add('/');
     this.dirs.add('/project');
     this.mtimeNs = BigInt(Date.now()) * 1_000_000n;
+    /** @type {Map<string, Map<string, boolean>>} */
+    const index = new Map();
+    const addChild = (parentDir, name, isDir) => {
+      let m = index.get(parentDir);
+      if (!m) {
+        m = new Map();
+        index.set(parentDir, m);
+      }
+      if (!m.has(name) || isDir) m.set(name, isDir);
+    };
+    addChild('/', 'project', true);
     for (const [rel, content] of Object.entries(fileMap)) {
       const full = normPath('/project', rel);
       this.files.set(full, typeof content === 'string' ? enc.encode(content) : content);
-      let dir = full.slice(0, full.lastIndexOf('/')) || '/';
+      const lastSlash = full.lastIndexOf('/');
+      const fileName = full.slice(lastSlash + 1);
+      let dir = full.slice(0, lastSlash) || '/';
+      addChild(dir, fileName, false);
       while (dir && !this.dirs.has(dir)) {
         this.dirs.add(dir);
-        dir = dir.slice(0, dir.lastIndexOf('/')) || (dir === '/' ? '' : '/');
+        const slash = dir.lastIndexOf('/');
+        const parentDir = dir.slice(0, slash) || '/';
+        const dirName = dir.slice(slash + 1);
+        if (dirName) addChild(parentDir, dirName, true);
+        dir = dir === '/' ? '' : parentDir;
       }
+    }
+    for (const [dirPath, m] of index) {
+      const sorted = [...m.entries()]
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .map(([name, isDir]) => ({ name, isDir }));
+      this.dirChildren.set(dirPath, sorted);
     }
   }
 
-  /** List direct children of directory `dirPath`: `{ name, isDir }[]`. */
+  /** List direct children of directory `dirPath`: `{ name, isDir }[]` in O(1). */
   childrenOf(dirPath) {
-    const prefix = dirPath === '/' ? '/' : dirPath + '/';
-    const seen = new Map();
-    for (const d of this.dirs) {
-      if (d !== dirPath && d.startsWith(prefix)) {
-        const rest = d.slice(prefix.length);
-        const name = rest.split('/')[0];
-        if (name) seen.set(name, true);
-      }
-    }
-    for (const f of this.files.keys()) {
-      if (f.startsWith(prefix)) {
-        const rest = f.slice(prefix.length);
-        const slash = rest.indexOf('/');
-        if (slash === -1) seen.set(rest, false);
-        else seen.set(rest.slice(0, slash), true);
-      }
-    }
-    return [...seen.entries()]
-      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-      .map(([name, isDir]) => ({ name, isDir }));
+    return this.dirChildren.get(dirPath) ?? [];
   }
 
   stat(path) {

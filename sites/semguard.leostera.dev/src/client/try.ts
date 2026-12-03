@@ -109,6 +109,9 @@ toastRegion.toaster = toast;
 const bundlePromises = new Map<string, Promise<SemguardInstance>>();
 const packCatalog = new Map<string, PackInfo>();
 
+const DIAG_PAGE_SIZE = 100;
+const TREE_LARGE_THRESHOLD = 250;
+
 const state = {
   langId: 'rust',
   exampleId: 'env-and-cycles',
@@ -119,6 +122,8 @@ const state = {
   savedTreeWidth: 18,
   repo: null as FetchedRepo | null,
   repoOriginalFiles: null as Record<string, string> | null,
+  diagLimit: DIAG_PAGE_SIZE,
+  treeShowAll: false,
 };
 
 let checkTimer: ReturnType<typeof setTimeout> | null = null;
@@ -345,11 +350,54 @@ function buildTree(paths: string[]): { nodes: TreeNode[]; dirs: string[] } {
   return { nodes: root, dirs: [...dirSet] };
 }
 
+function ancestorDirsOf(path: string): string[] {
+  const parts = path.split('/');
+  const out: string[] = [];
+  let prefix = '';
+  for (let i = 0; i < parts.length - 1; i++) {
+    prefix = prefix ? `${prefix}/${parts[i]}` : parts[i]!;
+    out.push(prefix);
+  }
+  return out;
+}
+
+function selectTreePaths(allPaths: string[], counts: Map<string, { err: number; warn: number }>): { shown: string[]; truncated: boolean } {
+  if (allPaths.length <= TREE_LARGE_THRESHOLD || state.treeShowAll) {
+    return { shown: allPaths, truncated: false };
+  }
+  const priority: string[] = [];
+  const seen = new Set<string>();
+  const add = (p: string) => {
+    if (!seen.has(p) && p in state.files) {
+      seen.add(p);
+      priority.push(p);
+    }
+  };
+  add('semguard.toml');
+  add(state.activeFile);
+  for (const p of allPaths) {
+    if (p.startsWith('.semguard/')) add(p);
+  }
+  const withIssues = [...counts.entries()]
+    .sort((a, b) => (b[1].err - a[1].err) || (b[1].warn - a[1].warn) || a[0].localeCompare(b[0]))
+    .map(([p]) => p);
+  for (const p of withIssues) {
+    if (priority.length >= TREE_LARGE_THRESHOLD) break;
+    add(p);
+  }
+  for (const p of allPaths) {
+    if (priority.length >= TREE_LARGE_THRESHOLD) break;
+    add(p);
+  }
+  return { shown: priority, truncated: priority.length < allPaths.length };
+}
+
 function renderFileTree() {
   const counts = fileCounts();
-  const paths = Object.keys(state.files);
+  const allPaths = Object.keys(state.files);
+  const { shown: paths, truncated } = selectTreePaths(allPaths, counts);
   const { nodes, dirs } = buildTree(paths);
-  const canDelete = paths.length > 1;
+  const canDelete = allPaths.length > 1;
 
   const renderNodes = (items: TreeNode[]): string =>
     items
@@ -386,8 +434,18 @@ function renderFileTree() {
       })
       .join('');
 
-  const expandedAttr = dirs.map((d) => `dir:${d}`).join(',');
-  treeHost.innerHTML = `<ui-tree id="file-tree" aria-label="Project files" activation="automatic" default-expanded="${escapeText(expandedAttr)}" default-value="${escapeText(state.activeFile)}">${renderNodes(nodes)}</ui-tree>`;
+  const expandedDirs = paths.length > 120 ? ancestorDirsOf(state.activeFile) : dirs;
+  const expandedAttr = expandedDirs.map((d) => `dir:${d}`).join(',');
+  const footer =
+    truncated
+      ? `<div class="tree-footer"><span>${paths.length.toLocaleString()} of ${allPaths.length.toLocaleString()} files</span><button type="button" class="mini-btn" id="tree-show-all">Show all</button></div>`
+      : '';
+  treeHost.innerHTML = `<ui-tree id="file-tree" aria-label="Project files" activation="automatic" default-expanded="${escapeText(expandedAttr)}" default-value="${escapeText(state.activeFile)}">${renderNodes(nodes)}</ui-tree>${footer}`;
+  const showAllBtn = treeHost.querySelector<HTMLButtonElement>('#tree-show-all');
+  showAllBtn?.addEventListener('click', () => {
+    state.treeShowAll = true;
+    renderFileTree();
+  });
 
   const tree = treeHost.querySelector('ui-tree')!;
   const openSelected = (val: string | undefined) => {
@@ -501,41 +559,48 @@ function makeCollapsibleSource(title: string, source: string, help?: string, cus
   const panel = document.createElement('ui-collapsible-panel');
   panel.setAttribute('hidden', '');
 
-  const inner = document.createElement('div');
-  inner.className = 'rule-disclosure-body';
+  let populated = false;
+  const populate = () => {
+    if (populated) return;
+    populated = true;
+    const inner = document.createElement('div');
+    inner.className = 'rule-disclosure-body';
 
-  if (help) {
-    const p = document.createElement('p');
-    p.className = 'diag-help';
-    p.textContent = help;
-    inner.appendChild(p);
-  }
+    if (help) {
+      const p = document.createElement('p');
+      p.className = 'diag-help';
+      p.textContent = help;
+      inner.appendChild(p);
+    }
 
-  if (source) {
-    const pre = document.createElement('pre');
-    pre.className = 'dl-code';
-    pre.innerHTML = highlightSnippet(source.trim(), 'rule.dl', 'datalog');
-    inner.appendChild(pre);
-  }
+    if (source) {
+      const pre = document.createElement('pre');
+      pre.className = 'dl-code';
+      pre.innerHTML = highlightSnippet(source.trim(), 'rule.dl', 'datalog');
+      inner.appendChild(pre);
+    }
 
-  if (customizeName && source) {
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'mini-btn';
-    editBtn.textContent = 'Fork into .semguard/rules/';
-    editBtn.addEventListener('click', () => {
-      const path = `.semguard/rules/${customizeName}.dl`;
-      state.files[path] = source.trim() + '\n';
-      state.activeFile = path;
-      openActiveFile();
-      renderFileTree();
-      scheduleCheck(0);
-      toast(`Forked ${customizeName}.dl`, { description: 'Edit the Datalog rule live.' });
-    });
-    inner.appendChild(editBtn);
-  }
+    if (customizeName && source) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'mini-btn';
+      editBtn.textContent = 'Fork into .semguard/rules/';
+      editBtn.addEventListener('click', () => {
+        const path = `.semguard/rules/${customizeName}.dl`;
+        state.files[path] = source.trim() + '\n';
+        state.activeFile = path;
+        openActiveFile();
+        renderFileTree();
+        scheduleCheck(0);
+        toast(`Forked ${customizeName}.dl`, { description: 'Edit the Datalog rule live.' });
+      });
+      inner.appendChild(editBtn);
+    }
 
-  panel.appendChild(inner);
+    panel.appendChild(inner);
+  };
+
+  btn.addEventListener('click', populate, { once: true });
   root.append(trig, panel);
   return root;
 }
@@ -621,7 +686,8 @@ function renderResults() {
     return;
   }
 
-  for (const v of visible) {
+  const page = visible.slice(0, state.diagLimit);
+  for (const v of page) {
     const row = document.createElement('article');
     row.className = `diag ${v.severity}`;
 
@@ -686,6 +752,22 @@ function renderResults() {
     }
 
     resultsEl.appendChild(row);
+  }
+
+  if (visible.length > page.length) {
+    const moreWrap = document.createElement('div');
+    moreWrap.className = 'diag-more';
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'mini-btn';
+    const remaining = visible.length - page.length;
+    moreBtn.textContent = `Show ${Math.min(DIAG_PAGE_SIZE, remaining)} more (${page.length.toLocaleString()} of ${visible.length.toLocaleString()})`;
+    moreBtn.addEventListener('click', () => {
+      state.diagLimit += DIAG_PAGE_SIZE;
+      renderResults();
+    });
+    moreWrap.appendChild(moreBtn);
+    resultsEl.appendChild(moreWrap);
   }
 }
 
@@ -855,6 +937,8 @@ async function loadRepository(rawInput: string, updateUrl = true) {
     state.repo = repo;
     state.repoOriginalFiles = { ...repo.files };
     state.files = { ...repo.files };
+    state.diagLimit = DIAG_PAGE_SIZE;
+    state.treeShowAll = false;
     const primaryLang = repo.detectedLanguages[0] ?? 'rust';
     state.langId = primaryLang;
 

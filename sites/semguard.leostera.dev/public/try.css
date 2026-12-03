@@ -1120,6 +1120,21 @@ ui-dialog-content.repo-modal[data-ending-style] {
   gap: 6px;
 }
 .repo-progress strong { font-size: 13px; color: var(--ink); }
+.tree-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.diag-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 6px;
+}
 .repo-progress p { margin: 0; font: 11.5px/1.4 var(--mono); color: var(--ink-2); }
 
 /* ── Toast ───────────────────────────────────────────────────────────────── */

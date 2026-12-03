@@ -27,6 +27,7 @@ export interface FetchedRepo {
   spec: ParsedRepo;
   ref: string;
   commit: string;
+  source: 'direct' | 'proxy';
   files: Record<string, string>;
   hasOwnConfig: boolean;
   detectedLanguages: string[];
@@ -38,10 +39,11 @@ export interface FetchedRepo {
   fetchMs: number;
 }
 
-const MAX_SOURCE_FILES = 250;
-const MAX_BLOB_BYTES = 256 * 1024;
-const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
-const BLOB_BATCH_SIZE = 150;
+export const MAX_SOURCE_FILES = 15_000;
+export const MAX_BLOB_BYTES = 2 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
+const BLOB_BATCH_SIZE = 200;
+const RAW_CONCURRENCY = 48;
 
 const ALLOWED_HOSTS = new Set([
   'github.com',
@@ -380,8 +382,317 @@ async function withRetry<T>(fn: () => Promise<{ ok: true; value: T } | { ok: fal
   return first;
 }
 
+function finalizeRepo(
+  spec: ParsedRepo,
+  ref: string,
+  commit: string,
+  source: 'direct' | 'proxy',
+  files: Record<string, string>,
+  totalEntries: number,
+  totalSourceEntries: number,
+  fetchedFiles: number,
+  skippedByCap: number,
+  skippedBinaryOrLarge: number,
+  t0: number,
+): FetchedRepo {
+  const langCounts = new Map<string, number>();
+  for (const path of Object.keys(files)) {
+    if (path.startsWith('.semguard/')) continue;
+    const lang = detectFileLang(path);
+    if (!lang || OPT_IN_LANGS.has(lang)) continue;
+    langCounts.set(lang, (langCounts.get(lang) ?? 0) + 1);
+  }
+
+  const detectedLanguages = [...langCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([lang]) => lang);
+
+  const hasOwnConfig = 'semguard.toml' in files;
+  if (!hasOwnConfig) {
+    files['semguard.toml'] = synthesizeConfig(detectedLanguages);
+  }
+
+  return {
+    spec,
+    ref,
+    commit,
+    source,
+    files,
+    hasOwnConfig,
+    detectedLanguages,
+    totalEntries,
+    totalSourceEntries,
+    fetchedFiles,
+    skippedByCap,
+    skippedBinaryOrLarge,
+    fetchMs: Math.round(performance.now() - t0),
+  };
+}
+
+interface GitHubTreeItem {
+  path: string;
+  mode: string;
+  type: 'blob' | 'tree' | 'commit';
+  sha: string;
+  size?: number;
+}
+
+interface GitHubTreeResponse {
+  sha: string;
+  tree: GitHubTreeItem[];
+  truncated?: boolean;
+}
+
+function encodeRawPath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
+function formatMB(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /**
- * Fetches a public Git repository into an in-memory file map using `ply` smart-HTTP v2.
+ * Resolves a subpath inside a GitHub repo to its subtree SHA without a huge recursive call,
+ * useful when a monorepo's root recursive tree is truncated by GitHub's 100k-entry limit.
+ */
+async function resolveGitHubSubtree(
+  repoPath: string,
+  rootSha: string,
+  subpath: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  let sha = rootSha;
+  const parts = subpath.split('/').filter(Boolean);
+  for (const seg of parts) {
+    const res = await fetch(`https://api.github.com/repos/${repoPath}/git/trees/${encodeURIComponent(sha)}`, {
+      signal,
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as GitHubTreeResponse;
+    const hit = data.tree.find((t) => t.type === 'tree' && t.path === seg);
+    if (!hit) return null;
+    sha = hit.sha;
+  }
+  return sha;
+}
+
+/**
+ * Fetches a public GitHub repository 100% directly from the browser via
+ * `api.github.com` (1 CORS tree request) + `raw.githubusercontent.com` (CORS Fastly CDN,
+ * parallel HTTP/2, zero Worker CPU/bandwidth). Returns `null` if we should fall back
+ * to the `ply` smart-HTTP proxy (e.g. GitHub API 403/429 rate limit).
+ */
+async function fetchGitHubDirect(
+  spec: ParsedRepo,
+  onProgress: (p: RepoProgress) => void,
+  signal?: AbortSignal,
+): Promise<FetchedRepo | null> {
+  const t0 = performance.now();
+  const ref = spec.ref ?? 'HEAD';
+
+  onProgress({
+    stage: 'connect',
+    message: `Connecting to ${spec.displayName}…`,
+    detail: 'direct from GitHub',
+  });
+
+  const treeUrl = `https://api.github.com/repos/${spec.repoPath}/git/trees/${encodeURIComponent(ref)}?recursive=1`;
+  let treeRes: Response;
+  try {
+    treeRes = await fetch(treeUrl, {
+      signal,
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return null;
+  }
+
+  if (treeRes.status === 403 || treeRes.status === 429 || treeRes.status >= 500) {
+    return null;
+  }
+  if (treeRes.status === 404) {
+    throw new Error(`Repository or ref not found: ${spec.displayName}`);
+  }
+  if (!treeRes.ok) {
+    return null;
+  }
+
+  let data = (await treeRes.json()) as GitHubTreeResponse;
+  const commitSha = data.sha || ref;
+  let treeItems = data.tree ?? [];
+  let pathPrefix = '';
+
+  // If a subpath was requested and the root tree was truncated, walk directly to the subtree.
+  if (spec.subpath) {
+    const cleanSub = spec.subpath.replace(/^\/+|\/+$/g, '');
+    const subPrefix = `${cleanSub}/`;
+    const matchedInRoot = treeItems.filter((e) => e.path.startsWith(subPrefix));
+    if (data.truncated && matchedInRoot.length === 0) {
+      const subSha = await resolveGitHubSubtree(spec.repoPath, commitSha, cleanSub, signal);
+      if (subSha) {
+        const subRes = await fetch(
+          `https://api.github.com/repos/${spec.repoPath}/git/trees/${encodeURIComponent(subSha)}?recursive=1`,
+          { signal, headers: { Accept: 'application/vnd.github+json' } },
+        );
+        if (subRes.ok) {
+          const subData = (await subRes.json()) as GitHubTreeResponse;
+          treeItems = subData.tree ?? [];
+          pathPrefix = subPrefix;
+        }
+      }
+    } else {
+      treeItems = matchedInRoot.map((e) => ({ ...e, path: e.path.slice(subPrefix.length) }));
+      pathPrefix = subPrefix;
+    }
+  }
+
+  const regular = treeItems.filter(
+    (e) => e.type === 'blob' && (e.mode === '100644' || e.mode === '100755'),
+  );
+
+  const candidates: GitHubTreeItem[] = [];
+  let skippedBinaryOrLarge = 0;
+
+  for (const entry of regular) {
+    if (shouldSkipPath(entry.path)) continue;
+    const isCfg = isManifestOrConfig(entry.path);
+    const lang = detectFileLang(entry.path);
+    if (!isCfg && (lang === null || OPT_IN_LANGS.has(lang))) continue;
+    if (typeof entry.size === 'number' && entry.size > MAX_BLOB_BYTES) {
+      skippedBinaryOrLarge += 1;
+      continue;
+    }
+    candidates.push(entry);
+  }
+
+  candidates.sort((a, b) => {
+    const pa = priorityScore(a.path);
+    const pb = priorityScore(b.path);
+    if (pa !== pb) return pa - pb;
+    return a.path.localeCompare(b.path);
+  });
+
+  const totalSourceEntries = candidates.length;
+  const selected: GitHubTreeItem[] = [];
+  let plannedBytes = 0;
+  let skippedByCap = 0;
+
+  for (const entry of candidates) {
+    if (selected.length >= MAX_SOURCE_FILES) {
+      skippedByCap += 1;
+      continue;
+    }
+    const sz = entry.size ?? 0;
+    if (plannedBytes + sz > MAX_TOTAL_BYTES) {
+      skippedByCap += 1;
+      continue;
+    }
+    plannedBytes += sz;
+    selected.push(entry);
+  }
+
+  if (selected.length === 0) {
+    throw new Error(`No supported source files found in ${spec.displayName} (${treeItems.length} entries checked).`);
+  }
+
+  onProgress({
+    stage: 'tree',
+    message: `Found ${totalSourceEntries.toLocaleString()} source files (${treeItems.length.toLocaleString()} entries)`,
+    detail:
+      skippedByCap > 0
+        ? `Fetching top ${selected.length.toLocaleString()} files directly from GitHub…`
+        : `Fetching ${selected.length.toLocaleString()} files directly from GitHub…`,
+  });
+
+  const files: Record<string, string> = {};
+  const decoder = new TextDecoder('utf-8');
+  let totalBytes = 0;
+  let downloaded = 0;
+  let completed = 0;
+  let cursor = 0;
+  let lastReport = 0;
+
+  const reportProgress = (force = false) => {
+    const now = performance.now();
+    if (!force && now - lastReport < 80) return;
+    lastReport = now;
+    onProgress({
+      stage: 'blobs',
+      message: `Downloading source files (${completed.toLocaleString()}/${selected.length.toLocaleString()} · ${formatMB(totalBytes)})…`,
+      detail: `${spec.displayName} @ ${commitSha.slice(0, 7)} · direct from GitHub`,
+    });
+  };
+
+  const worker = async () => {
+    while (true) {
+      if (signal?.aborted) return;
+      const idx = cursor++;
+      if (idx >= selected.length) return;
+      const entry = selected[idx]!;
+      const rawPath = `${pathPrefix}${entry.path}`;
+      const rawUrl = `https://raw.githubusercontent.com/${spec.repoPath}/${encodeURIComponent(commitSha)}/${encodeRawPath(rawPath)}`;
+
+      let buf: Uint8Array | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(rawUrl, { signal });
+          if (!res.ok) {
+            if (res.status >= 500 && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 150));
+              continue;
+            }
+            break;
+          }
+          buf = new Uint8Array(await res.arrayBuffer());
+          break;
+        } catch (err) {
+          if (signal?.aborted) throw err;
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 150));
+        }
+      }
+
+      completed += 1;
+      if (buf) {
+        if (buf.byteLength > MAX_BLOB_BYTES || looksBinary(buf) || totalBytes + buf.byteLength > MAX_TOTAL_BYTES) {
+          skippedBinaryOrLarge += 1;
+        } else {
+          files[entry.path] = decoder.decode(buf);
+          totalBytes += buf.byteLength;
+          downloaded += 1;
+        }
+      }
+      reportProgress();
+    }
+  };
+
+  const poolSize = Math.min(RAW_CONCURRENCY, selected.length);
+  await Promise.all(Array.from({ length: poolSize }, () => worker()));
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  reportProgress(true);
+
+  return finalizeRepo(
+    spec,
+    ref,
+    commitSha,
+    'direct',
+    files,
+    treeItems.length,
+    totalSourceEntries,
+    downloaded,
+    skippedByCap,
+    skippedBinaryOrLarge,
+    t0,
+  );
+}
+
+/**
+ * Fetches a public Git repository into an in-memory file map.
+ * For GitHub, fetches 100% browser-directly via `api.github.com` + `raw.githubusercontent.com`
+ * (zero Worker requests), falling back to `ply` smart-HTTP v2 via `/api/git/` for non-GitHub
+ * hosts or if GitHub's unauthenticated API rate limit is hit.
  */
 export async function fetchRepoWithPly(
   spec: ParsedRepo,
@@ -389,6 +700,11 @@ export async function fetchRepoWithPly(
   onProgress: (p: RepoProgress) => void,
   signal?: AbortSignal,
 ): Promise<FetchedRepo> {
+  if (spec.host === 'github.com') {
+    const direct = await fetchGitHubDirect(spec, onProgress, signal);
+    if (direct) return direct;
+  }
+
   const t0 = performance.now();
   const proxyUrl = `${origin}/api/git/${spec.host}/${spec.repoPath}.git`;
 
@@ -435,8 +751,8 @@ export async function fetchRepoWithPly(
 
   onProgress({
     stage: 'tree',
-    message: `Found ${totalSourceEntries} source files (${entries.length} total)`,
-    detail: skippedByCap > 0 ? `Fetching top ${selected.length} files…` : `Fetching ${selected.length} blobs…`,
+    message: `Found ${totalSourceEntries.toLocaleString()} source files (${entries.length.toLocaleString()} total)`,
+    detail: skippedByCap > 0 ? `Fetching top ${selected.length.toLocaleString()} files…` : `Fetching ${selected.length.toLocaleString()} blobs…`,
   });
 
   // Deduplicate OIDs before fetching blobs in batches.
@@ -458,7 +774,7 @@ export async function fetchRepoWithPly(
     const batch = uniqueOids.slice(i, i + BLOB_BATCH_SIZE);
     onProgress({
       stage: 'blobs',
-      message: `Downloading source files (${Math.min(i + batch.length, uniqueOids.length)}/${uniqueOids.length})…`,
+      message: `Downloading source files (${Math.min(i + batch.length, uniqueOids.length).toLocaleString()}/${uniqueOids.length.toLocaleString()} · ${formatMB(totalBytes)})…`,
       detail: `${spec.displayName} @ ${commit.slice(0, 7)}`,
     });
 
@@ -497,36 +813,17 @@ export async function fetchRepoWithPly(
     }
   }
 
-  // Count languages across fetched files (skipping opt-in data formats & .semguard/*.dl).
-  const langCounts = new Map<string, number>();
-  for (const path of Object.keys(files)) {
-    if (path.startsWith('.semguard/')) continue;
-    const lang = detectFileLang(path);
-    if (!lang || OPT_IN_LANGS.has(lang)) continue;
-    langCounts.set(lang, (langCounts.get(lang) ?? 0) + 1);
-  }
-
-  const detectedLanguages = [...langCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([lang]) => lang);
-
-  const hasOwnConfig = 'semguard.toml' in files;
-  if (!hasOwnConfig) {
-    files['semguard.toml'] = synthesizeConfig(detectedLanguages);
-  }
-
-  return {
+  return finalizeRepo(
     spec,
     ref,
     commit,
+    'proxy',
     files,
-    hasOwnConfig,
-    detectedLanguages,
-    totalEntries: entries.length,
+    entries.length,
     totalSourceEntries,
-    fetchedFiles: downloaded,
+    downloaded,
     skippedByCap,
     skippedBinaryOrLarge,
-    fetchMs: Math.round(performance.now() - t0),
-  };
+    t0,
+  );
 }

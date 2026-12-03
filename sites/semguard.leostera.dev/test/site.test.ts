@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { handle } from '../src/worker.ts';
 import { parseGitProxyTarget } from '../src/git-proxy.ts';
-import { detectFileLang, parseRepoInput } from '../src/client/repo.ts';
+import { detectFileLang, MAX_BLOB_BYTES, MAX_SOURCE_FILES, MAX_TOTAL_BYTES, parseRepoInput } from '../src/client/repo.ts';
 import { paint, SESSIONS } from '../src/sessions.ts';
 import { BENCHMARK } from '../src/benchmark.ts';
 import { readdirSync } from 'node:fs';
@@ -215,4 +215,12 @@ test('repo URL parser and language detector handle shorthand, subpaths, and mult
   expect(detectFileLang('src/main.rs')).toBe('rust');
   expect(detectFileLang('boot.S')).toBe('asm');
   expect(detectFileLang('kernel.wat')).toBe('wasm');
+  expect(MAX_SOURCE_FILES).toBeGreaterThanOrEqual(10_000);
+  expect(MAX_BLOB_BYTES).toBeGreaterThanOrEqual(1024 * 1024);
+  expect(MAX_TOTAL_BYTES).toBeGreaterThanOrEqual(100 * 1024 * 1024);
+
+  const tryRes = handle(new Request('https://semguard.leostera.dev/try'))!;
+  const csp = tryRes.headers.get('content-security-policy') ?? '';
+  expect(csp).toContain('https://api.github.com');
+  expect(csp).toContain('https://raw.githubusercontent.com');
 });

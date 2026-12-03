@@ -13,7 +13,7 @@ export const ALLOWED_GIT_HOSTS = new Set([
   'gitea.com',
 ]);
 
-const MAX_UPLOAD_PACK_REQUEST_BYTES = 1024 * 1024; // 1 MiB wants-list cap
+const MAX_UPLOAD_PACK_REQUEST_BYTES = 4 * 1024 * 1024; // 4 MiB wants-list cap
 
 export interface GitProxyTarget {
   upstreamUrl: string;
