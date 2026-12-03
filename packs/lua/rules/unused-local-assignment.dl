@@ -1,0 +1,37 @@
+% Remove unused `local` variables (or prefix intentionally ignored ones with `_`).
+%
+% Unused locals clutter functions and often indicate a forgotten return or typo.
+%
+% Source: luacheck W211 / W311
+
+lua_in_fn(X, Fn) :- lua:parent(X, Fn, _, _), lua:node(Fn, K, _, _, _), matchesRegex(K, "^(function_declaration|function_definition)$").
+lua_in_fn(X, Fn) :- lua:parent(X, M, _, _), !lua:node(M, "function_declaration", _, _, _), !lua:node(M, "function_definition", _, _, _), lua_in_fn(M, Fn).
+
+lua_decl_var(Fn, Name, Line, Id) :-
+  lua:node(Decl, "variable_declaration", Line, _, _),
+  lua_in_fn(Decl, Fn),
+  lua:parent(Loc, Decl, _, _),
+  lua:text(Loc, "local"),
+  lua:parent(Assign, Decl, _, _),
+  lua:node(Assign, "assignment_statement", _, _, _),
+  lua:parent(VList, Assign, _, _),
+  lua:node(VList, "variable_list", _, _, _),
+  lua:parent(Id, VList, _, _),
+  lua:node(Id, "identifier", _, _, _),
+  lua:text(Id, Name),
+  !matchesRegex(Name, "^_").
+
+lua_used_in_fn(Fn, Name, DeclId) :-
+  lua_decl_var(Fn, Name, _, DeclId),
+  lua_in_fn(Ref, Fn),
+  lua:node(Ref, "identifier", _, _, _),
+  lua:text(Ref, Name),
+  Ref != DeclId.
+
+found(File, Line, Name) :-
+  lua:file(File),
+  !lua_test_file(File),
+  lua_decl_var(Fn, Name, Line, DeclId),
+  !lua_used_in_fn(Fn, Name, DeclId).
+
+found(File, Line, Name)

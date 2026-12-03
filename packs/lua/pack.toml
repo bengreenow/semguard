@@ -1,4 +1,4 @@
-summary = "Lua: `print`, `load`/`loadstring`, `goto`, `debug.*`, implicit globals, deep nesting, oversized functions, and comment hygiene."
+summary = "Lua: shadowed locals, sparse `#t` length holes, OpenResty blocking calls, `print`, `load`/`loadstring`, `goto`, `debug.*`, implicit globals, deep nesting, oversized functions, and comment hygiene."
 languages = [
     "lua",
 ]
@@ -18,13 +18,17 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "ngx-blocking-call",
     "no-debug-lib",
     "no-global-assign",
     "no-goto",
     "no-loadstring",
     "no-print",
+    "shadowed-local",
+    "table-length-with-holes",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "unused-local-assignment",
 ]

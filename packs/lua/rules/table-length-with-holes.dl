@@ -1,0 +1,34 @@
+% Don't rely on `#t` on tables that have `nil` holes assigned.
+%
+% Lua's `#` length operator has unspecified behavior on sparse sequences with `nil` gaps.
+%
+% Source: Lua 5.4 Reference Manual §3.4.7
+
+lua_in_fn(X, Fn) :- lua:parent(X, Fn, _, _), lua:node(Fn, K, _, _, _), matchesRegex(K, "^(function_declaration|function_definition)$").
+lua_in_fn(X, Fn) :- lua:parent(X, M, _, _), !lua:node(M, "function_declaration", _, _, _), !lua:node(M, "function_definition", _, _, _), lua_in_fn(M, Fn).
+
+lua_has_nil_hole(Fn, Table) :-
+  lua_in_fn(Assign, Fn),
+  lua:node(Assign, "assignment_statement", _, _, _),
+  lua:parent(VList, Assign, _, _),
+  lua:parent(IdxExpr, VList, _, _),
+  lua:node(IdxExpr, "bracket_index_expression", _, _, _),
+  lua:parent(Tbl, IdxExpr, "table", _),
+  lua:text(Tbl, Table),
+  lua:parent(EList, Assign, _, _),
+  lua:node(EList, "expression_list", _, _, _),
+  lua:parent(Nil, EList, _, _),
+  lua:node(Nil, "nil", _, _, _).
+
+found(File, Line, Table) :-
+  lua:file(File),
+  !lua_test_file(File),
+  lua:node(Un, "unary_expression", Line, _, _),
+  lua:parent(Op, Un, _, _),
+  lua:text(Op, "#"),
+  lua:parent(Arg, Un, "operand", _),
+  lua:text(Arg, Table),
+  lua_in_fn(Un, Fn),
+  lua_has_nil_hole(Fn, Table).
+
+found(File, Line, Table)

@@ -1,0 +1,18 @@
+% Don't call blocking OS/socket APIs (`os.execute`, `io.popen`, `socket.*`) in OpenResty handlers.
+%
+% Blocking calls stall the entire nginx worker event loop; use `ngx.socket` / `ngx.pipe`.
+%
+% Source: OpenResty best practices
+
+lua_is_openresty(File) :-
+  lua:file(File),
+  lua:node(Id, "identifier", _, _, _),
+  lua:text(Id, "ngx").
+
+found(File, Line, Callee) :-
+  lua_is_openresty(File),
+  !lua_test_file(File),
+  lua:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(os[.]execute|io[.]popen|socket[.].*)$").
+
+found(File, Line, Callee)

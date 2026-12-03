@@ -1,0 +1,35 @@
+% Don't shadow an enclosing `local` variable in a nested block.
+%
+% Re-declaring `local x` inside an `if`/`for`/`while` silently hides the outer binding.
+%
+% Source: luacheck W421-W432
+
+lua_in_fn(X, Fn) :- lua:parent(X, Fn, _, _), lua:node(Fn, K, _, _, _), matchesRegex(K, "^(function_declaration|function_definition)$").
+lua_in_fn(X, Fn) :- lua:parent(X, M, _, _), !lua:node(M, "function_declaration", _, _, _), !lua:node(M, "function_definition", _, _, _), lua_in_fn(M, Fn).
+
+lua_local_decl(Decl, Name, Line) :-
+  lua:node(Decl, "variable_declaration", Line, _, _),
+  lua:parent(Loc, Decl, _, _),
+  lua:text(Loc, "local"),
+  lua:parent(Assign, Decl, _, _),
+  lua:node(Assign, "assignment_statement", _, _, _),
+  lua:parent(VList, Assign, _, _),
+  lua:node(VList, "variable_list", _, _, _),
+  lua:parent(Id, VList, _, _),
+  lua:node(Id, "identifier", _, _, _),
+  lua:text(Id, Name),
+  Name != "_".
+
+found(File, Line, Name) :-
+  lua:file(File),
+  !lua_test_file(File),
+  lua_local_decl(Outer, Name, OuterLine),
+  lua_local_decl(Inner, Name, Line),
+  Line > OuterLine,
+  lua_in_fn(Outer, Fn),
+  lua_in_fn(Inner, Fn),
+  lua:parent(Outer, OuterBlk, _, _),
+  lua:parent(Inner, InnerBlk, _, _),
+  InnerBlk != OuterBlk.
+
+found(File, Line, Name)
