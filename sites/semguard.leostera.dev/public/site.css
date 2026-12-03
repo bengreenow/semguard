@@ -76,13 +76,13 @@ h1 {
   width: 100%;
   margin: 0;
   transform: none;
-  padding: 1px 0;
+  padding: 1px 12px;
   mask-image: none;
   -webkit-mask-image: none;
 }
 .marquee.lang-marquee .marquee-group {
   gap: 6px;
-  padding-right: 6px;
+  padding-right: 12px;
 }
 .lang-card {
   flex: 0 0 auto;

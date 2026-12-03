@@ -88,104 +88,41 @@ if (lightbox) {
   });
 }
 
-// Marquees (4-row language wall + testimonials): gentle auto-drift that pauses on hover/drag/swipe.
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-for (const marquee of document.querySelectorAll('[data-marquee]')) {
-  const firstGroup = marquee.querySelector('.marquee-group');
-  if (!firstGroup) continue;
-  const speed = Number(marquee.dataset.speed) || 28;
-  const dir = Number(marquee.dataset.dir) === -1 ? -1 : 1;
-  let auto = !reducedMotion;
-  let hovered = false;
+// Horizontal strips (language rows + testimonials): static by default, click-and-drag scrollable.
+for (const strip of document.querySelectorAll('[data-drag-scroll]')) {
   let pointerDown = false;
   let dragging = false;
   let startX = 0;
   let startScroll = 0;
-  let carry = 0;
-  let last = 0;
 
-  function halfWidth() {
-    return firstGroup.getBoundingClientRect().width;
-  }
-
-  function wrap() {
-    const half = halfWidth();
-    if (half <= 0) return;
-    if (marquee.scrollLeft >= half) marquee.scrollLeft -= half;
-    else if (marquee.scrollLeft <= 0) marquee.scrollLeft += half;
-  }
-
-  // Start reverse-direction marquees mid-track so scrolling left never hits 0 on frame 1.
-  if (dir < 0) {
-    requestAnimationFrame(() => {
-      const half = halfWidth();
-      if (half > 0) marquee.scrollLeft = Math.floor(half * 0.5);
-    });
-  }
-
-  function stopAuto() {
-    auto = false;
-    const half = halfWidth();
-    if (half > 0 && marquee.scrollLeft <= 2) marquee.scrollLeft += half;
-  }
-
-  marquee.addEventListener('touchstart', stopAuto, { passive: true });
-  marquee.addEventListener('wheel', (e) => {
-    if (Math.abs(e.deltaX) > 2) stopAuto();
-  }, { passive: true });
-  marquee.addEventListener('mouseenter', () => { hovered = true; });
-  marquee.addEventListener('mouseleave', () => { hovered = false; });
-  marquee.addEventListener('focusin', stopAuto);
-
-  marquee.addEventListener('pointerdown', (e) => {
+  strip.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch' || e.button !== 0) return;
     pointerDown = true;
     dragging = false;
     startX = e.clientX;
-    startScroll = marquee.scrollLeft;
+    startScroll = strip.scrollLeft;
   });
-  marquee.addEventListener('pointermove', (e) => {
+  strip.addEventListener('pointermove', (e) => {
     if (!pointerDown) return;
     const dx = e.clientX - startX;
     if (!dragging && Math.abs(dx) > 5) {
-      stopAuto();
       dragging = true;
-      marquee.classList.add('dragging');
-      marquee.setPointerCapture(e.pointerId);
+      strip.classList.add('dragging');
+      strip.setPointerCapture(e.pointerId);
     }
     if (!dragging) return;
-    marquee.scrollLeft = startScroll - dx;
-    wrap();
+    strip.scrollLeft = startScroll - dx;
   });
   function endDrag(e) {
     if (!pointerDown) return;
     pointerDown = false;
     if (!dragging) return;
     dragging = false;
-    marquee.classList.remove('dragging');
-    if (marquee.hasPointerCapture?.(e.pointerId)) marquee.releasePointerCapture(e.pointerId);
+    strip.classList.remove('dragging');
+    if (strip.hasPointerCapture?.(e.pointerId)) strip.releasePointerCapture(e.pointerId);
   }
-  marquee.addEventListener('pointerup', endDrag);
-  marquee.addEventListener('pointercancel', endDrag);
-  marquee.addEventListener('scroll', () => {
-    if (!auto) wrap();
-  }, { passive: true });
-
-  function tick(now) {
-    if (last && auto && !hovered && !dragging) {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      carry += speed * dt;
-      if (carry >= 1) {
-        const px = Math.floor(carry);
-        carry -= px;
-        marquee.scrollLeft += px * dir;
-        wrap();
-      }
-    }
-    last = now;
-    if (auto) requestAnimationFrame(tick);
-  }
-  if (auto) requestAnimationFrame(tick);
+  strip.addEventListener('pointerup', endDrag);
+  strip.addEventListener('pointercancel', endDrag);
 }
 
 // Step 4 agent switcher inside "A rule, in an agent's turn".

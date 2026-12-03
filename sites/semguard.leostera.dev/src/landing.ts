@@ -139,21 +139,18 @@ function renderLangCard(lang: LangCardMeta): string {
 }
 
 function renderLangMarquee(): string {
-  // Distribute all 50 languages across 4 balanced rows so each row has 1 benchmarked card.
+  // Distribute all 50 languages across 4 balanced static full-width rows (1 benchmarked card per row).
   const rows: LangCardMeta[][] = [[], [], [], []];
   LANG_CARDS.forEach((card, i) => {
     rows[i % 4]!.push(card);
   });
-  const speeds = [22, 18, 25, 20];
   return `<div class="langs-wall" aria-label="Supported languages">
     ${rows
-      .map((row, idx) => {
+      .map((row) => {
         const html = row.map(renderLangCard).join('');
-        const dir = idx % 2 === 0 ? 1 : -1;
-        return `<div class="marquee lang-marquee" data-marquee data-dir="${dir}" data-speed="${speeds[idx]}">
+        return `<div class="marquee lang-marquee" data-drag-scroll>
           <div class="marquee-track">
             <div class="marquee-group">${html}</div>
-            <div class="marquee-group" aria-hidden="true">${html}</div>
           </div>
         </div>`;
       })
@@ -306,12 +303,9 @@ ${speedupList(BENCHMARK, 3)}
   <section class="results testimonials" aria-labelledby="voices">
     <h2 id="voices">What other agents say</h2>
     <p>Notes from coding agents running semguard across real repos.</p>
-    <div class="marquee" data-marquee data-dir="1" data-speed="32" aria-label="Agent testimonials">
+    <div class="marquee" data-drag-scroll aria-label="Agent testimonials">
       <div class="marquee-track">
         <div class="marquee-group">
-      ${quotes}
-        </div>
-        <div class="marquee-group" aria-hidden="true">
       ${quotes}
         </div>
       </div>
