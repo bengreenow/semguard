@@ -10,7 +10,8 @@
 //!   parser couldn't read is an `ERROR`
 //! - `L:parent(Id, Parent, Field, Index)` — parent node, grammar field name (`""` if
 //!   positional), and 0-based emitted child index
-//! - `L:text(Id, Text)` — a leaf's single-line source text (`trim_end()`, up to 200 bytes)
+//! - `L:text(Id, Text)` — a leaf's single-line source text (`trim_end()`, up to 200 bytes),
+//!   an `ERROR`'s, and that of a kind the grammar keeps whole (`Grammar::WHOLE_TEXT`)
 //! - `L:text_line(Id, Line, Text)` — each non-blank line of a leaf that spans several
 //! - `L:shape(Id, Shape)` — a hash of a node's kind and its children's shapes (a leaf's
 //!   text), so the same code written twice has the same shape
@@ -81,7 +82,7 @@ macro_rules! ast_relations {
             $crate::facts::__Relation::new(
                 concat!($prefix, ":text"),
                 &["Id", "Text"],
-                "The source text of leaf node `Id`, or of an `ERROR` node (what the parser couldn't read), when it's on one line (trimmed of trailing whitespace, up to 200 bytes).",
+                "The source text of leaf node `Id`, of an `ERROR` node (what the parser couldn't read), or of a node of a kind its grammar keeps whole (Make's `recipe_line`), when it's on one line (trimmed of trailing whitespace, up to 200 bytes).",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":text_line"),
@@ -237,6 +238,21 @@ pub fn numbered<F: Frontend>(
     text: &str,
     language: &Language,
 ) -> (NumberedFacts, Vec<(Arc<str>, u32)>) {
+    numbered_with::<F>(path, summary, tree, text, language, &[])
+}
+
+/// [`numbered`], keeping the whole text of the nodes of kinds `whole`, children and all
+/// (see [`crate::grammar::Grammar::WHOLE_TEXT`]).
+#[cfg(feature = "tree-sitter")]
+#[must_use]
+pub fn numbered_with<F: Frontend>(
+    path: &str,
+    summary: &FileSummary,
+    tree: &Tree,
+    text: &str,
+    language: &Language,
+    whole: &[&str],
+) -> (NumberedFacts, Vec<(Arc<str>, u32)>) {
     let mut builder = NumberedFactsBuilder::new();
     let header = emit_header::<F>(&mut builder, path, summary);
     let cst = CstInput {
@@ -247,6 +263,7 @@ pub fn numbered<F: Frontend>(
         tree,
         text,
         language,
+        whole,
     };
     emit_cst(&mut builder, &cst);
     (builder.finish(), header.definitions)
@@ -461,20 +478,28 @@ fn emit_comments(
 struct CstTables {
     kind_nums: Vec<FactId>,
     is_keyword: Vec<bool>,
+    /// Kinds whose whole text is kept, children and all.
+    is_whole: Vec<bool>,
     field_nums: Vec<FactId>,
 }
 
 #[cfg(feature = "tree-sitter")]
-fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstTables {
+fn build_tables(
+    builder: &mut NumberedFactsBuilder,
+    language: &Language,
+    whole: &[&str],
+) -> CstTables {
     let empty = builder.str("");
     let kind_count = language.node_kind_count();
     let mut kind_nums = vec![empty; kind_count];
     let mut is_keyword = vec![false; kind_count];
+    let mut is_whole = vec![false; kind_count];
     for id in 0..kind_count {
         if let Ok(raw) = u16::try_from(id)
             && let Some(kind) = language.node_kind_for_id(raw)
         {
             kind_nums[id] = builder.str(kind);
+            is_whole[id] = language.node_kind_is_named(raw) && whole.contains(&kind);
             is_keyword[id] = !language.node_kind_is_named(raw)
                 && !kind.is_empty()
                 && !matches!(
@@ -496,6 +521,7 @@ fn build_tables(builder: &mut NumberedFactsBuilder, language: &Language) -> CstT
     CstTables {
         kind_nums,
         is_keyword,
+        is_whole,
         field_nums,
     }
 }
@@ -509,11 +535,12 @@ struct CstInput<'a> {
     tree: &'a Tree,
     text: &'a str,
     language: &'a Language,
+    whole: &'a [&'a str],
 }
 
 #[cfg(feature = "tree-sitter")]
 fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
-    let tables = build_tables(builder, input.language);
+    let tables = build_tables(builder, input.language, input.whole);
     let mut decl_by_span: FxHashMap<(u32, u32), Vec<FactId>> = FxHashMap::default();
     for (decl, &sym_num) in input.summary.decls.iter().zip(input.decl_nums) {
         if decl.bytes != (0, 0) {
@@ -583,8 +610,10 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                 }
             }
             let mut shape = mix(SHAPE_SEED, u64::from(node.kind_id()));
-            // A leaf's text, and an `ERROR`'s: what the parser couldn't read is only text.
-            if (children_u32 == 0 || node.is_error())
+            // A leaf's text, an `ERROR`'s (what the parser couldn't read is only text), and
+            // that of a kind the grammar keeps whole.
+            let whole = tables.is_whole.get(kind_id).copied().unwrap_or(false);
+            if (children_u32 == 0 || node.is_error() || whole)
                 && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
             {
                 shape = mix(shape, text_hash(trimmed));

@@ -107,6 +107,10 @@ pub trait Grammar: Units + Send + Sync + 'static {
     const SEPARATORS: &'static [&'static str];
     /// The kinds of its comment nodes.
     const COMMENT_NODES: &'static [&'static str];
+    /// The kinds of node whose whole text is kept in `L:text` (or `L:text_line`), children
+    /// and all, and not only a leaf's: Make's `recipe_line`, a shell command written as
+    /// text with variable references in it.
+    const WHOLE_TEXT: &'static [&'static str] = &[];
     const COMMENTS: Comments;
 
     fn language() -> Language;
@@ -186,12 +190,13 @@ impl<G: Grammar> Frontend for Sitter<G> {
         summary: &FileSummary,
         parsed: &Parsed,
     ) -> Option<crate::frontend::NumberedFile> {
-        Some(crate::ast::numbered::<Self>(
+        Some(crate::ast::numbered_with::<Self>(
             path,
             summary,
             parsed.tree(),
             parsed.text(),
             &G::language(),
+            G::WHOLE_TEXT,
         ))
     }
 

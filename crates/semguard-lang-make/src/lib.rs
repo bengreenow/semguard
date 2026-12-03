@@ -33,12 +33,13 @@ impl Grammar for Make {
     const FILENAMES: &'static [&'static str] = &["Makefile", "GNUmakefile", "makefile"];
     const SKIPPED: &'static [&'static str] = &["build", "dist", "target", "node_modules", ".git"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
     const SEPARATORS: &'static [&'static str] = &["/"];
     const COMMENT_NODES: &'static [&'static str] = &["comment"];
+    const WHOLE_TEXT: &'static [&'static str] = &["recipe_line"];
     const COMMENTS: Comments = COMMENTS;
 
     fn language() -> tree_sitter::Language {
