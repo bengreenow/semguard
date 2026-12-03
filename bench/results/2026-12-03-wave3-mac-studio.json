@@ -1,0 +1,1487 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T10:24:03.422683+00:00",
+  "semguardVersion": "semguard 0.1.0",
+  "semguardCommit": "637563dcefc372389b4c29caee494417681d890e",
+  "runs": 7,
+  "protocol": "warm-single-edit-interleaved",
+  "machine": {
+    "host": "Mac.localdomain",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1 Ultra",
+    "cpus": 20,
+    "memoryBytes": 137438953472,
+    "loadAvg": [
+      14.1064453125,
+      10.24462890625,
+      9.04736328125
+    ]
+  },
+  "results": [
+    {
+      "id": "csharp",
+      "language": "C#",
+      "pack": "csharp",
+      "repo": "serilog/serilog",
+      "rev": "bbffddf78c3ef34ed551dd759b8a091de4c559f0",
+      "scope": "src/Serilog",
+      "files": 113,
+      "loc": 14143,
+      "editedFile": "src/Serilog/GlobalUsings.cs",
+      "semguard": {
+        "coldMs": 130.22,
+        "warmSamplesMs": [
+          17.88,
+          7.04,
+          16.82,
+          7.17,
+          17.31,
+          7.62,
+          16.93
+        ],
+        "warmMedianMs": 16.82,
+        "warmP95Ms": 17.88,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Roslyn",
+        "version": "11.0.100",
+        "command": "dotnet build --no-restore -p:TargetFrameworks=net11.0 -p:TargetFramework=net11.0 -p:TreatWarningsAsErrors=false -p:SignAssembly=false -p:PublicSign=false --nologo -v q",
+        "coldMs": 238.92,
+        "warmSamplesMs": [
+          886.69,
+          769.57,
+          687.84,
+          700.36,
+          748.64,
+          786.22,
+          800.26
+        ],
+        "warmMedianMs": 769.57,
+        "warmP95Ms": 886.69,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 45.75
+    },
+    {
+      "id": "fsharp",
+      "language": "F#",
+      "pack": "fsharp",
+      "repo": "fsprojects/Argu",
+      "rev": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+      "scope": "src/Argu",
+      "files": 13,
+      "loc": 3672,
+      "editedFile": "src/Argu/ArgumentParser.fs",
+      "semguard": {
+        "coldMs": 76.43,
+        "warmSamplesMs": [
+          18.58,
+          7.04,
+          17.28,
+          6.69,
+          17.53,
+          7.41,
+          17.6
+        ],
+        "warmMedianMs": 17.28,
+        "warmP95Ms": 18.58,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "dotnet build",
+        "version": "11.0.100",
+        "command": "dotnet build --no-restore -p:TargetFrameworks=net11.0 -p:TargetFramework=net11.0 -p:TreatWarningsAsErrors=false --nologo -v q",
+        "coldMs": 220.93,
+        "warmSamplesMs": [
+          2572.98,
+          2550.83,
+          2413.82,
+          2562.88,
+          2478.64,
+          2495.61,
+          2452.86
+        ],
+        "warmMedianMs": 2495.61,
+        "warmP95Ms": 2572.98,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 144.42
+    },
+    {
+      "id": "bash",
+      "language": "Bash",
+      "pack": "bash",
+      "repo": "Bash-it/bash-it",
+      "rev": "0191fca5df3ee8528786af1cd70eef5f900b4410",
+      "scope": "lib",
+      "files": 11,
+      "loc": 2551,
+      "editedFile": "lib/battery.bash",
+      "semguard": {
+        "coldMs": 60.04,
+        "warmSamplesMs": [
+          17.61,
+          7.23,
+          16.99,
+          7.27,
+          15.34,
+          6.76,
+          15.15
+        ],
+        "warmMedianMs": 15.15,
+        "warmP95Ms": 17.61,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "ShellCheck",
+        "version": "ShellCheck - shell script analysis tool",
+        "command": "bash -c find . \\( -name \"*.sh\" -o -name \"*.bash\" \\) -print0 | xargs -0 shellcheck -S warning",
+        "coldMs": 934.24,
+        "warmSamplesMs": [
+          880.84,
+          893.1,
+          890.73,
+          891.84,
+          869.31,
+          877.16,
+          870.1
+        ],
+        "warmMedianMs": 880.84,
+        "warmP95Ms": 893.1,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 58.14
+    },
+    {
+      "id": "zsh",
+      "language": "Zsh",
+      "pack": "zsh",
+      "repo": "ohmyzsh/ohmyzsh",
+      "rev": "8ba0ed4edeee39d4a00796279362a131056ad809",
+      "scope": "plugins",
+      "files": 381,
+      "loc": 36217,
+      "editedFile": "plugins/1password/1password.plugin.zsh",
+      "semguard": {
+        "coldMs": 291.44,
+        "warmSamplesMs": [
+          28.06,
+          31.09,
+          27.46,
+          30.19,
+          27.23,
+          29.56,
+          27.73
+        ],
+        "warmMedianMs": 28.06,
+        "warmP95Ms": 31.09,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "zsh -n",
+        "version": "zsh 5.9.2 (aarch64-apple-darwin25.4.0)",
+        "command": "bash -c find . -name \"*.zsh\" -exec zsh -n {} +",
+        "coldMs": 46.69,
+        "warmSamplesMs": [
+          45.65,
+          41.85,
+          43.73,
+          41.87,
+          42.06,
+          39.64,
+          41.27
+        ],
+        "warmMedianMs": 41.87,
+        "warmP95Ms": 45.65,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 1.49
+    },
+    {
+      "id": "sql",
+      "language": "SQL",
+      "pack": "sql",
+      "repo": "supabase/auth",
+      "rev": "de07a71a7245e11076c5cc385afd6cd55b71ef76",
+      "scope": "migrations",
+      "files": 78,
+      "loc": 1411,
+      "editedFile": "migrations/00_init_auth_schema.up.sql",
+      "semguard": {
+        "coldMs": 112.32,
+        "warmSamplesMs": [
+          15.31,
+          7.2,
+          13.56,
+          7.46,
+          13.58,
+          8.18,
+          13.06
+        ],
+        "warmMedianMs": 13.06,
+        "warmP95Ms": 15.31,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "SQLFluff",
+        "version": "sqlfluff, version 4.5.0",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/venv/bin/sqlfluff lint --dialect postgres --processes 8 .",
+        "coldMs": 562.2,
+        "warmSamplesMs": [
+          520.8,
+          520.53,
+          515.93,
+          520.76,
+          529.45,
+          525.16,
+          525.89
+        ],
+        "warmMedianMs": 520.8,
+        "warmP95Ms": 529.45,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 39.88
+    },
+    {
+      "id": "yaml",
+      "language": "YAML",
+      "pack": "yaml",
+      "repo": "kubernetes/examples",
+      "rev": "22934a040acbb0c0aa103023ccbd871507bf17f6",
+      "scope": ".",
+      "files": 250,
+      "loc": 7196,
+      "editedFile": "AI/model-serving-tensorflow/deployment.yaml",
+      "semguard": {
+        "coldMs": 105.57,
+        "warmSamplesMs": [
+          20.46,
+          8.5,
+          19.52,
+          7.51,
+          19.91,
+          8.4,
+          20.32
+        ],
+        "warmMedianMs": 19.52,
+        "warmP95Ms": 20.46,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "yamllint",
+        "version": "yamllint 1.38.0",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/venv/bin/yamllint -f parsable .",
+        "coldMs": 575.11,
+        "warmSamplesMs": [
+          563.59,
+          562.8,
+          560.22,
+          571.09,
+          575.46,
+          572.49,
+          578.04
+        ],
+        "warmMedianMs": 571.09,
+        "warmP95Ms": 578.04,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 29.26
+    },
+    {
+      "id": "toml",
+      "language": "TOML",
+      "pack": "toml",
+      "repo": "rust-lang/cargo",
+      "rev": "6689a7ea0f0ec976dafd608b3ed1628b9fc04200",
+      "scope": ".",
+      "files": 680,
+      "loc": 8631,
+      "editedFile": "Cargo.toml",
+      "semguard": {
+        "coldMs": 172.69,
+        "warmSamplesMs": [
+          33.67,
+          11.48,
+          31.85,
+          13.46,
+          31.21,
+          11.2,
+          35.5
+        ],
+        "warmMedianMs": 31.21,
+        "warmP95Ms": 35.5,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "taplo",
+        "version": "taplo 0.10.0",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/bin/taplo check",
+        "coldMs": 133.4,
+        "warmSamplesMs": [
+          127.81,
+          127.91,
+          117.69,
+          115.78,
+          108.9,
+          114.28,
+          110.83
+        ],
+        "warmMedianMs": 115.78,
+        "warmP95Ms": 127.91,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 3.71
+    },
+    {
+      "id": "json",
+      "language": "JSON",
+      "pack": "json",
+      "repo": "json-schema-org/JSON-Schema-Test-Suite",
+      "rev": "e2a68a15cd490750fd6b95e604e4054d7d978d1f",
+      "scope": "validation",
+      "files": 88,
+      "loc": 26143,
+      "editedFile": "validation/specification_urls.json",
+      "semguard": {
+        "coldMs": 90.22,
+        "warmSamplesMs": [
+          26.96,
+          7.48,
+          24.25,
+          7.74,
+          26.04,
+          7.08,
+          25.42
+        ],
+        "warmMedianMs": 24.25,
+        "warmP95Ms": 26.96,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Biome",
+        "version": "Version: 2.6.9",
+        "command": "/Users/leostera/Developer/github.com/leostera/anvil/main/bench/defects/node_modules/.bin/biome lint .",
+        "coldMs": 132.29,
+        "warmSamplesMs": [
+          97.96,
+          96.7,
+          94.79,
+          95,
+          93.01,
+          90.58,
+          96.08
+        ],
+        "warmMedianMs": 95,
+        "warmP95Ms": 97.96,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 3.92
+    },
+    {
+      "id": "clojure",
+      "language": "Clojure",
+      "pack": "clojure",
+      "repo": "babashka/babashka",
+      "rev": "eeddba4fe10ff53c2bc20b98d57ae8ed0e0eb40c",
+      "scope": "src",
+      "files": 72,
+      "loc": 12761,
+      "editedFile": "src/aaaa_this_has_to_be_first/because_patches.clj",
+      "semguard": {
+        "coldMs": 136.44,
+        "warmSamplesMs": [
+          15.41,
+          7.34,
+          13.69,
+          7.01,
+          14.32,
+          7.38,
+          13.52
+        ],
+        "warmMedianMs": 13.52,
+        "warmP95Ms": 15.41,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "clj-kondo",
+        "version": "clj-kondo v2026.12.01",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/bin/clj-kondo --lint .",
+        "coldMs": 511.85,
+        "warmSamplesMs": [
+          424.87,
+          425.55,
+          421.78,
+          413.75,
+          418.53,
+          417.23,
+          420.44
+        ],
+        "warmMedianMs": 420.44,
+        "warmP95Ms": 425.55,
+        "exitCodes": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "speedup": 31.1
+    },
+    {
+      "id": "make",
+      "language": "Makefile",
+      "pack": "make",
+      "repo": "git/git",
+      "rev": "566b6997dd4710b625c0882cf10a7443bf52d183",
+      "scope": ".",
+      "files": 20,
+      "loc": 5975,
+      "editedFile": "Makefile",
+      "semguard": {
+        "coldMs": 60.07,
+        "warmSamplesMs": [
+          38.3,
+          39.06,
+          38.57,
+          37.86,
+          37.59,
+          39.31,
+          35.63
+        ],
+        "warmMedianMs": 38.3,
+        "warmP95Ms": 39.31,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "checkmake",
+        "version": "checkmake v0.3.2 built at 2026-01-10T15:47:31Z by Michael Adam <obnox@samba.org> with go version go1.25.1 linux/amd64",
+        "command": "bash -c find . \\( -name Makefile -o -name \"*.mk\" \\) -print0 | xargs -0 checkmake",
+        "coldMs": 111.33,
+        "warmSamplesMs": [
+          57.1,
+          59.08,
+          56.28,
+          56.06,
+          56.06,
+          54.69,
+          57.86
+        ],
+        "warmMedianMs": 56.28,
+        "warmP95Ms": 59.08,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 1.47
+    },
+    {
+      "id": "fortran",
+      "language": "Fortran",
+      "pack": "fortran",
+      "repo": "fortran-lang/stdlib",
+      "rev": "4f03b3f4136daa013039c52132150cc72289b9cd",
+      "scope": "src",
+      "files": 22,
+      "loc": 10109,
+      "editedFile": "src/ansi/stdlib_ansi.f90",
+      "semguard": {
+        "coldMs": 101.45,
+        "warmSamplesMs": [
+          15.36,
+          7.68,
+          14.82,
+          7.9,
+          13.7,
+          7.47,
+          14.17
+        ],
+        "warmMedianMs": 13.7,
+        "warmP95Ms": 15.36,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "Fortitude",
+        "version": "fortitude 0.10.1",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/venv/bin/fortitude check .",
+        "coldMs": 69.38,
+        "warmSamplesMs": [
+          41.67,
+          42.68,
+          42.21,
+          42.95,
+          42.73,
+          42.06,
+          40.75
+        ],
+        "warmMedianMs": 42.21,
+        "warmP95Ms": 42.95,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 3.08
+    },
+    {
+      "id": "gdscript",
+      "language": "GDScript",
+      "pack": "gdscript",
+      "repo": "godotengine/godot-demo-projects",
+      "rev": "281a99f02178db944bcddef39aa694e3bfbe354a",
+      "scope": ".",
+      "files": 462,
+      "loc": 30505,
+      "editedFile": "2d/bullet_shower/bullets.gd",
+      "semguard": {
+        "coldMs": 199.14,
+        "warmSamplesMs": [
+          34.57,
+          9.97,
+          31.59,
+          10.01,
+          33.17,
+          9.5,
+          30.6
+        ],
+        "warmMedianMs": 30.6,
+        "warmP95Ms": 34.57,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "gdlint",
+        "version": "gdlint 4.5.0",
+        "command": "bash -c find . -name \"*.gd\" -print0 | xargs -0 gdlint",
+        "coldMs": 3067.12,
+        "warmSamplesMs": [
+          3122.04,
+          3054.01,
+          3083.32,
+          3067.42,
+          3080.9,
+          3063.62,
+          3038.81
+        ],
+        "warmMedianMs": 3067.42,
+        "warmP95Ms": 3122.04,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 100.24
+    },
+    {
+      "id": "gleam",
+      "language": "Gleam",
+      "pack": "gleam",
+      "repo": "gleam-lang/stdlib",
+      "rev": "1767fcf65e219541e065d1eeab098fcaf68ae216",
+      "scope": ".",
+      "files": 42,
+      "loc": 19594,
+      "editedFile": "src/gleam/bit_array.gleam",
+      "semguard": {
+        "coldMs": 127.05,
+        "warmSamplesMs": [
+          16.18,
+          6.63,
+          15.22,
+          7.32,
+          16.12,
+          6.9,
+          14.91
+        ],
+        "warmMedianMs": 14.91,
+        "warmP95Ms": 16.18,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "gleam check",
+        "version": "gleam 1.19.2",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/bin/gleam check",
+        "coldMs": 350.22,
+        "warmSamplesMs": [
+          270.14,
+          269.54,
+          275.34,
+          269.95,
+          272.19,
+          270.54,
+          263.34
+        ],
+        "warmMedianMs": 270.14,
+        "warmP95Ms": 275.34,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 18.12
+    },
+    {
+      "id": "odin",
+      "language": "Odin",
+      "pack": "odin",
+      "repo": "odin-lang/Odin",
+      "rev": "df829cb4cc4adb11be6dc8118577ac837948767a",
+      "scope": "core/encoding/json",
+      "files": 8,
+      "loc": 5312,
+      "editedFile": "core/encoding/json/marshal.odin",
+      "semguard": {
+        "coldMs": 90.22,
+        "warmSamplesMs": [
+          24.86,
+          22.75,
+          21.99,
+          21.94,
+          21.48,
+          22.57,
+          21.89
+        ],
+        "warmMedianMs": 21.99,
+        "warmP95Ms": 24.86,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "odin check",
+        "version": "/Users/leostera/.cache/semguard-wave3-bench/odin-dist/odin version dev-2026-12-nightly:709b1cf",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/odin-dist/odin check . -no-entry-point",
+        "coldMs": 67.9,
+        "warmSamplesMs": [
+          53.39,
+          51.12,
+          53.05,
+          51.47,
+          52.23,
+          51.76,
+          53.04
+        ],
+        "warmMedianMs": 52.23,
+        "warmP95Ms": 53.39,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 2.38
+    },
+    {
+      "id": "dart",
+      "language": "Dart",
+      "pack": "dart",
+      "repo": "dart-lang/http",
+      "rev": "a4d1d41a07be04f29799e8f81b8188f8925ab160",
+      "scope": "pkgs/http",
+      "files": 48,
+      "loc": 5759,
+      "editedFile": "pkgs/http/example/main.dart",
+      "semguard": {
+        "coldMs": 88.37,
+        "warmSamplesMs": [
+          13.71,
+          7.16,
+          12.26,
+          7.28,
+          12.49,
+          7.19,
+          11.72
+        ],
+        "warmMedianMs": 11.72,
+        "warmP95Ms": 13.71,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "dart analyze",
+        "version": "Dart SDK version: 3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"macos_arm64\"",
+        "command": "/Users/leostera/.cache/semguard-wave3-bench/dart-sdk/bin/dart analyze",
+        "coldMs": 920.91,
+        "warmSamplesMs": [
+          517.06,
+          484.16,
+          484.08,
+          492.2,
+          485.58,
+          484.29,
+          482.39
+        ],
+        "warmMedianMs": 484.29,
+        "warmP95Ms": 517.06,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 41.32
+    },
+    {
+      "id": "wasm",
+      "language": "WebAssembly",
+      "pack": "wasm",
+      "repo": "bytecodealliance/wasm-tools",
+      "rev": "85cc80341d4376540b2e6a2472d7dbe3f2b700c5",
+      "scope": "tests",
+      "files": 159,
+      "loc": 2513,
+      "editedFile": "tests/cli/add-metadata-clear.wat",
+      "semguard": {
+        "coldMs": 173.28,
+        "warmSamplesMs": [
+          50.45,
+          16.2,
+          49.13,
+          16.83,
+          49.23,
+          16.8,
+          52.72
+        ],
+        "warmMedianMs": 49.13,
+        "warmP95Ms": 52.72,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "wasm-tools",
+        "version": "wasm-tools 1.264.0 (9929c14cf 2026-12-02)",
+        "command": "bash -c find . -name \"*.wat\" -print0 | xargs -0 -n 1 -P 8 wasm-tools validate",
+        "coldMs": 188.12,
+        "warmSamplesMs": [
+          160.89,
+          159.55,
+          159.8,
+          161.49,
+          160.28,
+          157.14,
+          158.5
+        ],
+        "warmMedianMs": 159.8,
+        "warmP95Ms": 161.49,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 3.25
+    },
+    {
+      "id": "perl",
+      "language": "Perl",
+      "pack": "perl",
+      "repo": "mojolicious/mojo",
+      "rev": "d232174795b0b6b019e9a1f67e8400025b073d7b",
+      "scope": "lib",
+      "files": 112,
+      "loc": 35583,
+      "editedFile": "lib/Mojo.pm",
+      "semguard": {
+        "coldMs": 126.52,
+        "warmSamplesMs": [
+          20.28,
+          8.38,
+          19.87,
+          8.08,
+          20.08,
+          7.73,
+          18.98
+        ],
+        "warmMedianMs": 18.98,
+        "warmP95Ms": 20.28,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "perl -c",
+        "version": "v5.34.1",
+        "command": "bash -c find . -name \"*.pm\" -print0 | xargs -0 -n 1 -P 8 perl -I. -c",
+        "coldMs": 1142.75,
+        "warmSamplesMs": [
+          1110.34,
+          1126.66,
+          1136.54,
+          1120.11,
+          1129.45,
+          1122.93,
+          1124.74
+        ],
+        "warmMedianMs": 1124.74,
+        "warmP95Ms": 1136.54,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 59.26
+    },
+    {
+      "id": "objc",
+      "language": "Objective-C",
+      "pack": "objc",
+      "repo": "SDWebImage/SDWebImage",
+      "rev": "c3ad5e1a9bf55c9b76d4c362430b5fcded96c502",
+      "scope": "SDWebImage/Core",
+      "files": 120,
+      "loc": 22523,
+      "editedFile": "SDWebImage/Core/NSButton+WebCache.h",
+      "semguard": {
+        "coldMs": 113.72,
+        "warmSamplesMs": [
+          8.07,
+          7.67,
+          7.31,
+          7.36,
+          6.93,
+          8.11,
+          6.67
+        ],
+        "warmMedianMs": 7.36,
+        "warmP95Ms": 8.11,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "clang",
+        "version": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+        "command": "bash -c find . -name \"*.m\" -print0 | xargs -0 -n 1 -P 8 /usr/bin/clang -fsyntax-only -fobjc-arc -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -I. -I../Private",
+        "coldMs": 4112.75,
+        "warmSamplesMs": [
+          3663.84,
+          3676.09,
+          3694.75,
+          3677.74,
+          3746.64,
+          3680.59,
+          3698.25
+        ],
+        "warmMedianMs": 3680.59,
+        "warmP95Ms": 3746.64,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 500.08
+    },
+    {
+      "id": "erlang",
+      "language": "Erlang",
+      "pack": "erlang",
+      "repo": "ninenines/cowboy",
+      "rev": "5b9e71e250d2d7014d944c896f43d3faeb9dd0f1",
+      "scope": "src",
+      "files": 29,
+      "loc": 13025,
+      "editedFile": "src/cowboy.erl",
+      "semguard": {
+        "coldMs": 136.58,
+        "warmSamplesMs": [
+          18.04,
+          7.4,
+          16.54,
+          6.91,
+          16.34,
+          7.03,
+          17.21
+        ],
+        "warmMedianMs": 16.34,
+        "warmP95Ms": 18.04,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "erlc",
+        "version": "29",
+        "command": "bash -c erlc -I ../include -o \"/Users/leostera/.cache/semguard-wave3-bench/ebin\" *.erl",
+        "coldMs": 428.79,
+        "warmSamplesMs": [
+          410.71,
+          412.2,
+          418.65,
+          416.7,
+          420.59,
+          417.84,
+          416.31
+        ],
+        "warmMedianMs": 416.7,
+        "warmP95Ms": 420.59,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "speedup": 25.5
+    },
+    {
+      "id": "ocaml",
+      "language": "OCaml",
+      "pack": "ocaml",
+      "repo": "ocaml/dune",
+      "rev": "96a219f178396de49c6274b7972e6791324466a8",
+      "scope": "src",
+      "files": 1041,
+      "loc": 150260,
+      "editedFile": "src/dag/dag.ml",
+      "semguard": {
+        "coldMs": 562.62,
+        "warmSamplesMs": [
+          56.82,
+          9.43,
+          58.56,
+          9.21,
+          55.54,
+          9.2,
+          58.53
+        ],
+        "warmMedianMs": 55.54,
+        "warmP95Ms": 58.56,
+        "exitCodes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "incumbent": {
+        "tool": "ocamlc",
+        "version": "5.5.2",
+        "command": "bash -c find . -name \"*.ml\" -print0 | xargs -0 -n 1 -P 8 ocamlc -stop-after parsing",
+        "coldMs": 845.42,
+        "warmSamplesMs": [
+          845.49,
+          827.26,
+          819.58,
+          827.68,
+          832.01,
+          822.73,
+          818.18
+        ],
+        "warmMedianMs": 827.26,
+        "warmP95Ms": 845.49,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 14.89
+    },
+    {
+      "id": "crystal",
+      "language": "Crystal",
+      "pack": "crystal",
+      "repo": "crystal-lang/crystal",
+      "rev": "4ed8827b0a49f381605b395fa7365ab9486c01b7",
+      "scope": "src/compiler",
+      "files": 190,
+      "loc": 91947,
+      "editedFile": "src/compiler/crystal.cr",
+      "semguard": {
+        "coldMs": 109.86,
+        "warmSamplesMs": [
+          27.12,
+          8.38,
+          27.76,
+          8.6,
+          27.3,
+          8.27,
+          28.12
+        ],
+        "warmMedianMs": 27.12,
+        "warmP95Ms": 28.12,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "crystal",
+        "version": "Crystal 1.22.3 (2026-11-13)",
+        "command": "crystal tool format --check .",
+        "coldMs": 175.33,
+        "warmSamplesMs": [
+          168.95,
+          170.35,
+          173.9,
+          172.94,
+          174.75,
+          174.51,
+          173.67
+        ],
+        "warmMedianMs": 173.67,
+        "warmP95Ms": 174.75,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 6.4
+    },
+    {
+      "id": "prolog",
+      "language": "Prolog",
+      "pack": "prolog",
+      "repo": "SWI-Prolog/swipl-devel",
+      "rev": "7474b7665135ea8e86c4026ffb9bc27c32052998",
+      "scope": "library",
+      "files": 209,
+      "loc": 104578,
+      "editedFile": "library/aggregate.pl",
+      "semguard": {
+        "coldMs": 241.14,
+        "warmSamplesMs": [
+          63.72,
+          14.95,
+          63.54,
+          14.48,
+          61.09,
+          14.98,
+          63.1
+        ],
+        "warmMedianMs": 61.09,
+        "warmP95Ms": 63.72,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "swipl",
+        "version": "SWI-Prolog version 11.0.1 for arm64-darwin",
+        "command": "swipl -q -g use_module(library(lists)), check, halt",
+        "coldMs": 154.38,
+        "warmSamplesMs": [
+          112.75,
+          107.02,
+          111.27,
+          115.87,
+          110.41,
+          113.34,
+          114.15
+        ],
+        "warmMedianMs": 112.75,
+        "warmP95Ms": 115.87,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 1.85
+    },
+    {
+      "id": "d",
+      "language": "D",
+      "pack": "d",
+      "repo": "dlang/phobos",
+      "rev": "af1f667017bb4f3fffa69a9579d8177d6145ac3d",
+      "scope": "std/algorithm",
+      "files": 8,
+      "loc": 26891,
+      "editedFile": "std/algorithm/comparison.d",
+      "semguard": {
+        "coldMs": 175.25,
+        "warmSamplesMs": [
+          42.89,
+          13.84,
+          30.74,
+          19.24,
+          29.24,
+          7.45,
+          29.67
+        ],
+        "warmMedianMs": 29.24,
+        "warmP95Ms": 42.89,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "ldc2",
+        "version": "LDC - the LLVM D compiler (1.43.0):",
+        "command": "bash -c ldc2 -o- -I../.. *.d",
+        "coldMs": 93.42,
+        "warmSamplesMs": [
+          80.54,
+          80.81,
+          80.13,
+          78.85,
+          79.46,
+          80.61,
+          77.72
+        ],
+        "warmMedianMs": 80.13,
+        "warmP95Ms": 80.81,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 2.74
+    },
+    {
+      "id": "julia",
+      "language": "Julia",
+      "pack": "julia",
+      "repo": "JuliaIO/JSON.jl",
+      "rev": "aced0b256bdb2cfeac2fcf7adcb268fafcd90b56",
+      "scope": "src",
+      "files": 6,
+      "loc": 4335,
+      "editedFile": "src/JSON.jl",
+      "semguard": {
+        "coldMs": 89.68,
+        "warmSamplesMs": [
+          14.7,
+          7.36,
+          12.44,
+          6.9,
+          11.86,
+          6.95,
+          11.67
+        ],
+        "warmMedianMs": 11.67,
+        "warmP95Ms": 14.7,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "incumbent": {
+        "tool": "julia",
+        "version": "julia version 1.13.4",
+        "command": "julia --startup-file=no -e for (r,_,fs) in walkdir(\".\"); for f in fs; endswith(f, \".jl\") && Meta.parseall(read(joinpath(r,f), String)); end; end",
+        "coldMs": 3718.74,
+        "warmSamplesMs": [
+          120.18,
+          128.52,
+          121.4,
+          122.13,
+          121.08,
+          120.8,
+          120.22
+        ],
+        "warmMedianMs": 121.08,
+        "warmP95Ms": 128.52,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "speedup": 10.38
+    }
+  ]
+}
