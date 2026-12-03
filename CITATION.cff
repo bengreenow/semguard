@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+title: "semguard: Fast Semantic Rules for Every Agent Turn"
+message: "If you use semguard, its rule packs, its benchmarks, or the locality-scoped checking model in research, talks, or derivative tools, please cite the paper below."
+type: software
+authors:
+  - family-names: Ostera
+    given-names: Leandro
+    email: leandro@ostera.io
+    affiliation: Cloudflare
+repository-code: "https://github.com/leostera/semguard"
+url: "https://semguard.leostera.dev"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-02"
+keywords:
+  - static-analysis
+  - datalog
+  - linting
+  - incremental-computation
+  - tree-sitter
+  - coding-agents
+  - rust
+preferred-citation:
+  type: report
+  title: "semguard: Whole-Program Datalog Rules at Every Agent Turn"
+  authors:
+    - family-names: Ostera
+      given-names: Leandro
+      email: leandro@ostera.io
+      affiliation: Cloudflare
+  year: 2026
+  month: 12
+  url: "https://semguard.leostera.dev/paper.pdf"
