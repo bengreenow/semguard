@@ -13,11 +13,14 @@ fortran/comment-vague-todo order.f90:8
 fortran/deep-nesting order.f90:4
 fortran/function-size legacy.f90:1
 fortran/function-size legacy.f90:24
+fortran/implicit-none-missing defects.f90:1
+fortran/implicit-none-missing universal.f90:2
 fortran/no-common order.f90:7
 fortran/no-goto order.f90:15
 fortran/no-print order.f90:9
 fortran/no-print universal.f90:8
 fortran/no-print universal.f90:9
+fortran/no-real-equality defects.f90:5
 fortran/no-stop order.f90:21
 fortran/universal-hardcoded-secret universal.f90:3
 fortran/universal-identical-operands universal.f90:8

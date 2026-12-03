@@ -1,0 +1,22 @@
+% Add `implicit none` to every Fortran program, module, and submodule.
+%
+% Without `implicit none`, misspelled identifiers silently become implicit REAL or INTEGER variables.
+%
+% Source: Fortitude C001 (implicit-typing)
+
+ft_unit_kind("program").
+ft_unit_kind("module").
+ft_unit_kind("submodule").
+
+ft_has_implicit_none(Unit) :-
+  fortran:parent(Imp, Unit, _, _),
+  fortran:node(Imp, "implicit_statement", _, _, _).
+
+found(File, Line, Kind) :-
+  fortran:file(File),
+  fortran:node(Unit, Kind, Line, _, _),
+  ft_unit_kind(Kind),
+  fortran:parent(_, Unit, _, 0),
+  !ft_has_implicit_none(Unit).
+
+found(File, Line, Kind)

@@ -20,6 +20,7 @@ warn = [
     "no-common",
     "no-goto",
     "no-print",
+    "no-real-equality",
     "no-stop",
 ]
 off = [

@@ -1,0 +1,24 @@
+% Avoid exact `==` / `/=` comparison on `real` floating-point values; compare `abs(a - b) < tol`.
+%
+% Floating-point rounding makes direct equality comparisons fragile.
+%
+% Source: Fortran best practices
+
+ft_sub(X, Anc) :- fortran:parent(X, Anc, _, _).
+ft_sub(X, Anc) :- fortran:parent(X, M, _, _), ft_sub(M, Anc).
+
+ft_eq_op(Rel) :-
+  fortran:parent(Op, Rel, _, _),
+  fortran:text(Op, T),
+  matchesRegex(T, "^(==|/=|[.]eq[.]|[.]ne[.]|[.]EQ[.]|[.]NE[.])$").
+
+found(File, Line, Lit) :-
+  fortran:file(File),
+  fortran:node(Rel, "relational_expression", Line, _, _),
+  ft_eq_op(Rel),
+  ft_sub(Num, Rel),
+  fortran:node(Num, "number_literal", _, _, _),
+  fortran:text(Num, Lit),
+  matchesRegex(Lit, "[.]").
+
+found(File, Line, Lit)
