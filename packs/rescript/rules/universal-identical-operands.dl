@@ -40,6 +40,7 @@ in_macro(N) :-
   rescript:text(F, Name),
   matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
 operator(B, Op) :- rescript:parent(O, B, "operator", _), rescript:text(O, Op).
+operator(B, Op) :- rescript:parent(O, B, "op", _), rescript:text(O, Op).
 operator(B, Op) :- rescript:parent(_, B, "lhs", _), rescript:parent(O, B, "", 1), rescript:text(O, Op).
 same(B, X, Op) :-
   sides(B, X, Y),
@@ -52,7 +53,8 @@ same(B, X, Op) :-
 bare(X) :- rescript:node(X, Kind, _, _, 0), matchesRegex(Kind, "identifier|name|variable").
 within_side(X, X) :- same(_, X, _).
 within_side(X, C) :- within_side(X, P), rescript:parent(C, P, _, _).
-% A call with its arguments: Ruby's `o.total` is a call too, but reads an attribute.
+% A call with its arguments, or of a function it names (Perl's `shift || shift`): Ruby's
+% `o.total` is a call too, but reads an attribute.
 calls(X) :-
   within_side(X, C),
   rescript:node(C, Kind, _, _, _),
@@ -60,6 +62,11 @@ calls(X) :-
   rescript:parent(A, C, _, _),
   rescript:node(A, ArgKind, _, _, _),
   matchesRegex(ArgKind, "argument|arguments|args").
+calls(X) :-
+  within_side(X, C),
+  rescript:node(C, Kind, _, _, _),
+  matchesRegex(Kind, "call|invocation|application|apply"),
+  rescript:parent(_, C, "function", _).
 found(File, Line) :-
   rescript:file(File),
   !generated(File),

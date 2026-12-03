@@ -40,6 +40,7 @@ in_macro(N) :-
   sql:text(F, Name),
   matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
 operator(B, Op) :- sql:parent(O, B, "operator", _), sql:text(O, Op).
+operator(B, Op) :- sql:parent(O, B, "op", _), sql:text(O, Op).
 operator(B, Op) :- sql:parent(_, B, "lhs", _), sql:parent(O, B, "", 1), sql:text(O, Op).
 same(B, X, Op) :-
   sides(B, X, Y),
@@ -52,7 +53,8 @@ same(B, X, Op) :-
 bare(X) :- sql:node(X, Kind, _, _, 0), matchesRegex(Kind, "identifier|name|variable").
 within_side(X, X) :- same(_, X, _).
 within_side(X, C) :- within_side(X, P), sql:parent(C, P, _, _).
-% A call with its arguments: Ruby's `o.total` is a call too, but reads an attribute.
+% A call with its arguments, or of a function it names (Perl's `shift || shift`): Ruby's
+% `o.total` is a call too, but reads an attribute.
 calls(X) :-
   within_side(X, C),
   sql:node(C, Kind, _, _, _),
@@ -60,6 +62,11 @@ calls(X) :-
   sql:parent(A, C, _, _),
   sql:node(A, ArgKind, _, _, _),
   matchesRegex(ArgKind, "argument|arguments|args").
+calls(X) :-
+  within_side(X, C),
+  sql:node(C, Kind, _, _, _),
+  matchesRegex(Kind, "call|invocation|application|apply"),
+  sql:parent(_, C, "function", _).
 found(File, Line) :-
   sql:file(File),
   !generated(File),

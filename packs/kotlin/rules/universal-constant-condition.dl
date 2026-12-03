@@ -6,7 +6,9 @@
 % they loop for ever, or run once, on purpose. Off by default: most `if (false)` is
 % written so (D checks that code compiles with it, and JavaCC writes `if (true) return`).
 literal(V) :- kotlin:node(V, _, _, _, 0), kotlin:text(V, T), matchesRegex(T, "^(true|false|True|False|TRUE|FALSE|YES|NO|0|1)$").
+literal(V) :- kotlin:node(V, K, _, _, 0), matchesRegex(K, "^(true|false)$").
 falsy(V) :- literal(V), kotlin:text(V, T), matchesRegex(T, "^(false|False|FALSE|NO|0)$").
+falsy(V) :- kotlin:node(V, "false", _, _, 0).
 % The condition, named so or written as one (D's `if_condition`), or what its parentheses
 % hold: `if (0)`.
 cond(I, C) :- kotlin:parent(C, I, "condition", _).

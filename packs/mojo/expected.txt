@@ -17,5 +17,9 @@ mojo/no-pass-placeholder order.mojo:1
 mojo/no-print order.mojo:6
 mojo/no-raises-swallowed defects.mojo:4
 mojo/no-unsafe-pointer order.mojo:7
+mojo/universal-constant-condition universal.mojo:12
+mojo/universal-constant-condition universal.mojo:14
+mojo/universal-duplicate-condition universal.mojo:10
+mojo/universal-duplicate-map-key universal.mojo:18
 mojo/universal-hardcoded-secret universal.mojo:2
 mojo/universal-invisible-unicode universal.mojo:1

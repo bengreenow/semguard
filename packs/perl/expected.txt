@@ -24,6 +24,7 @@ perl/no-two-arg-open defects.pm:5
 perl/require-strict-warnings defects.pm:1
 perl/require-strict-warnings lib/Legacy.pm:1
 perl/require-strict-warnings lib/Universal.pm:1
+perl/universal-duplicate-condition lib/Universal.pm:12
 perl/universal-hardcoded-secret lib/Universal.pm:3
 perl/universal-identical-operands lib/Universal.pm:8
 perl/universal-invisible-unicode lib/Universal.pm:1

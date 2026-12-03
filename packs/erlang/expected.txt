@@ -21,6 +21,7 @@ erlang/no-list-to-atom src/order.erl:7
 erlang/no-old-catch src/order.erl:8
 erlang/no-sleep-in-tests test/order_SUITE.erl:5
 erlang/no-spawn-unlinked src/defects.erl:5
+erlang/universal-duplicate-map-key src/universal.erl:11
 erlang/universal-hardcoded-secret src/universal.erl:5
 erlang/universal-identical-operands src/universal.erl:8
 erlang/universal-invisible-unicode src/universal.erl:1

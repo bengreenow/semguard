@@ -24,6 +24,7 @@ elixir/no-raise-in-library-exceptional-flow lib/defects.ex:32
 elixir/no-string-to-atom lib/order.ex:7
 elixir/no-unsupervised-spawn lib/defects.ex:8
 elixir/sql-fragment-interpolation lib/defects.ex:36
+elixir/universal-duplicate-map-key lib/universal.ex:6
 elixir/universal-hardcoded-secret lib/universal.ex:3
 elixir/universal-invisible-unicode lib/universal.ex:1
 elixir/unsafe-exec lib/defects.ex:3

@@ -23,5 +23,11 @@ gdscript/no-pass-placeholder player.gd:3
 gdscript/no-print defects.gd:9
 gdscript/no-print player.gd:10
 gdscript/signal-connect-string defects.gd:4
+gdscript/universal-constant-condition universal.gd:28
+gdscript/universal-constant-condition universal.gd:30
+gdscript/universal-duplicate-condition universal.gd:18
 gdscript/universal-hardcoded-secret universal.gd:4
+gdscript/universal-identical-branches universal.gd:20
+gdscript/universal-identical-operands universal.gd:8
 gdscript/universal-invisible-unicode universal.gd:1
+gdscript/universal-self-assignment universal.gd:12

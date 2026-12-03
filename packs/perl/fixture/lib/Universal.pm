@@ -9,6 +9,9 @@ sub check {
   return 2 if $o->{total} == $x;
   $x = $x;
   $x = $y;
+  if ($x > 1) { return 3; } elsif ($x > 2) { return 4; } elsif ($x > 1) { return 5; }
+  if ($y > 1) { return 6; } elsif ($y > 2) { return 7; }
+  my $first = shift || shift;
   return 0;
 }
 1;

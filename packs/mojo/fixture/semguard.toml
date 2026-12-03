@@ -3,4 +3,4 @@ languages = ["mojo"]
 
 [rules]
 packs = ["mojo"]
-warn = ["mojo/comment-ai-vocabulary", "mojo/comment-em-dash"]
+warn = ["mojo/comment-ai-vocabulary", "mojo/comment-em-dash", "mojo/universal-constant-condition"]

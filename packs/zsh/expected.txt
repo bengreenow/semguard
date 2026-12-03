@@ -35,5 +35,7 @@ zsh/rm-rf-variable-root install.zsh:7
 zsh/rm-rf-variable-root install.zsh:8
 zsh/rm-rf-variable-root install.zsh:9
 zsh/test-n-unquoted install.zsh:25
+zsh/universal-duplicate-condition universal.zsh:17
 zsh/universal-hardcoded-secret universal.zsh:2
+zsh/universal-identical-operands universal.zsh:7
 zsh/universal-invisible-unicode universal.zsh:1

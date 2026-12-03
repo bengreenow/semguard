@@ -21,5 +21,7 @@ julia/no-println src/order.jl:12
 julia/no-println src/order.jl:13
 julia/no-sleep-in-tests test/order_test.jl:2
 julia/no-type-piracy src/defects.jl:10
+julia/universal-constant-condition src/universal.jl:11
+julia/universal-constant-condition src/universal.jl:14
 julia/universal-hardcoded-secret src/universal.jl:2
 julia/universal-invisible-unicode src/universal.jl:1

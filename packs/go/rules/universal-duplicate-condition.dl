@@ -10,13 +10,14 @@ condition(I, C) :-
   !go:parent(_, I, "initializer", _),
   go:node(I, K, _, _, _),
   !matchesRegex(K, "^preproc").
-% The branch after `I` in its chain: its `alternative`, the `if` an `else` holds (C's
-% `else_clause`; an `if` in an `else`'s block is a chain of its own), or an `elif` it holds.
+% The branch after `I` in its chain: its `alternative`, the `if` an `else` holds and
+% nothing else (C's `else_clause`; an `if` among an `else`'s statements is a chain of its
+% own), or an `elif` it holds.
 next(I, J) :- condition(I, _), go:parent(J, I, "alternative", _), condition(J, _).
 next(I, J) :-
   condition(I, _),
   go:parent(A, I, "alternative", _),
-  go:node(A, AK, _, _, _),
+  go:node(A, AK, _, _, 1),
   matchesRegex(AK, "^else"),
   go:parent(J, A, _, _),
   condition(J, _).
@@ -34,7 +35,14 @@ next(I, J) :-
   condition(J, _).
 member(I, I) :- condition(I, _).
 member(R, J) :- member(R, I), next(I, J).
-tested(R, J, Shape) :- member(R, J), condition(J, C), go:shape(C, Shape).
+tested(R, J, Shape) :- member(R, J), condition(J, C), go:shape(C, Shape), !cut(C).
+% A condition the parser cut short, the node after it a unary operator's: Julia's grammar
+% reads `x <: T` as `x`, then `<: T`.
+cut(C) :-
+  go:parent(C, I, "condition", N),
+  go:parent(U, I, _, M),
+  M = (N + 1),
+  go:node(U, "unary_expression", _, _, _).
 % A condition that calls something may answer differently the second time, and change what
 % the next one reads (C's `errno`).
 calls(J) :- condition(J, C), inside(C, X), go:node(X, K, _, _, _), matchesRegex(K, "call|invocation").

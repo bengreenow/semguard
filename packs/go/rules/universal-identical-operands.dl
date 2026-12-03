@@ -40,6 +40,7 @@ in_macro(N) :-
   go:text(F, Name),
   matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
 operator(B, Op) :- go:parent(O, B, "operator", _), go:text(O, Op).
+operator(B, Op) :- go:parent(O, B, "op", _), go:text(O, Op).
 operator(B, Op) :- go:parent(_, B, "lhs", _), go:parent(O, B, "", 1), go:text(O, Op).
 same(B, X, Op) :-
   sides(B, X, Y),
@@ -52,7 +53,8 @@ same(B, X, Op) :-
 bare(X) :- go:node(X, Kind, _, _, 0), matchesRegex(Kind, "identifier|name|variable").
 within_side(X, X) :- same(_, X, _).
 within_side(X, C) :- within_side(X, P), go:parent(C, P, _, _).
-% A call with its arguments: Ruby's `o.total` is a call too, but reads an attribute.
+% A call with its arguments, or of a function it names (Perl's `shift || shift`): Ruby's
+% `o.total` is a call too, but reads an attribute.
 calls(X) :-
   within_side(X, C),
   go:node(C, Kind, _, _, _),
@@ -60,6 +62,11 @@ calls(X) :-
   go:parent(A, C, _, _),
   go:node(A, ArgKind, _, _, _),
   matchesRegex(ArgKind, "argument|arguments|args").
+calls(X) :-
+  within_side(X, C),
+  go:node(C, Kind, _, _, _),
+  matchesRegex(Kind, "call|invocation|application|apply"),
+  go:parent(_, C, "function", _).
 found(File, Line) :-
   go:file(File),
   !generated(File),

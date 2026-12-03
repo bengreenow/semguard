@@ -25,8 +25,10 @@ warn = [
     "no-pass-placeholder",
     "no-print",
     "signal-connect-string",
+    "universal-identical-branches",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "universal-constant-condition",
 ]

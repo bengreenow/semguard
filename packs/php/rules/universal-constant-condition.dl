@@ -6,7 +6,9 @@
 % they loop for ever, or run once, on purpose. Off by default: most `if (false)` is
 % written so (D checks that code compiles with it, and JavaCC writes `if (true) return`).
 literal(V) :- php:node(V, _, _, _, 0), php:text(V, T), matchesRegex(T, "^(true|false|True|False|TRUE|FALSE|YES|NO|0|1)$").
+literal(V) :- php:node(V, K, _, _, 0), matchesRegex(K, "^(true|false)$").
 falsy(V) :- literal(V), php:text(V, T), matchesRegex(T, "^(false|False|FALSE|NO|0)$").
+falsy(V) :- php:node(V, "false", _, _, 0).
 % The condition, named so or written as one (D's `if_condition`), or what its parentheses
 % hold: `if (0)`.
 cond(I, C) :- php:parent(C, I, "condition", _).

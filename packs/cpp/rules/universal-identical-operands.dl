@@ -40,6 +40,7 @@ in_macro(N) :-
   cpp:text(F, Name),
   matchesRegex(Name, "^[A-Z][A-Z0-9_]+$").
 operator(B, Op) :- cpp:parent(O, B, "operator", _), cpp:text(O, Op).
+operator(B, Op) :- cpp:parent(O, B, "op", _), cpp:text(O, Op).
 operator(B, Op) :- cpp:parent(_, B, "lhs", _), cpp:parent(O, B, "", 1), cpp:text(O, Op).
 same(B, X, Op) :-
   sides(B, X, Y),
@@ -52,7 +53,8 @@ same(B, X, Op) :-
 bare(X) :- cpp:node(X, Kind, _, _, 0), matchesRegex(Kind, "identifier|name|variable").
 within_side(X, X) :- same(_, X, _).
 within_side(X, C) :- within_side(X, P), cpp:parent(C, P, _, _).
-% A call with its arguments: Ruby's `o.total` is a call too, but reads an attribute.
+% A call with its arguments, or of a function it names (Perl's `shift || shift`): Ruby's
+% `o.total` is a call too, but reads an attribute.
 calls(X) :-
   within_side(X, C),
   cpp:node(C, Kind, _, _, _),
@@ -60,6 +62,11 @@ calls(X) :-
   cpp:parent(A, C, _, _),
   cpp:node(A, ArgKind, _, _, _),
   matchesRegex(ArgKind, "argument|arguments|args").
+calls(X) :-
+  within_side(X, C),
+  cpp:node(C, Kind, _, _, _),
+  matchesRegex(Kind, "call|invocation|application|apply"),
+  cpp:parent(_, C, "function", _).
 found(File, Line) :-
   cpp:file(File),
   !generated(File),

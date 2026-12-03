@@ -45,27 +45,27 @@ const packs: Record<string, { prefix: string; rules: Rule[] }> = {
   d: { prefix: "d", rules: [...text, ...branches, ...semicolons, "unreachable-code"] },
   dart: { prefix: "dart", rules: [...text, "identical-branches", "unreachable-code", "duplicate-map-key"] },
   datalog: { prefix: "datalog", rules: text },
-  elixir: { prefix: "elixir", rules: text },
-  erlang: { prefix: "erlang", rules: [...text, "identical-operands"] },
+  elixir: { prefix: "elixir", rules: [...text, "duplicate-map-key"] },
+  erlang: { prefix: "erlang", rules: [...text, "identical-operands", "duplicate-map-key"] },
   fortran: { prefix: "fortran", rules: [...text, "identical-operands", "self-assignment"] },
   fsharp: { prefix: "fsharp", rules: text },
-  gdscript: { prefix: "gdscript", rules: text },
+  gdscript: { prefix: "gdscript", rules: [...code, ...branches] },
   gleam: { prefix: "gleam", rules: [...text, "identical-operands"] },
   go: { prefix: "go", rules: [...code, ...branches, "unreachable-code", "duplicate-map-key"] },
   haskell: { prefix: "haskell", rules: text },
   java: { prefix: "java", rules: [...code, "assignment-in-condition", ...branches, ...semicolons] },
   json: { prefix: "json", rules: text },
-  julia: { prefix: "julia", rules: text },
+  julia: { prefix: "julia", rules: [...text, "constant-condition"] },
   kotlin: { prefix: "kotlin", rules: [...text, "identical-operands", "self-assignment", ...branches, "unreachable-code"] },
   lean: { prefix: "lean", rules: text },
   lua: { prefix: "lua", rules: [...text, "identical-operands", ...branches] },
   make: { prefix: "make", rules: text },
-  mojo: { prefix: "mojo", rules: text },
+  mojo: { prefix: "mojo", rules: [...text, "duplicate-condition", "constant-condition", "duplicate-map-key"] },
   nix: { prefix: "nix", rules: [...text, "identical-operands", "duplicate-condition", "identical-branches"] },
   objc: { prefix: "objc", rules: [...text, "self-assignment", "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
   ocaml: { prefix: "ocaml", rules: [...text, "identical-operands"] },
   odin: { prefix: "odin", rules: [...text, "identical-operands"] },
-  perl: { prefix: "perl", rules: [...text, "identical-operands", "self-assignment"] },
+  perl: { prefix: "perl", rules: [...text, "identical-operands", "self-assignment", "duplicate-condition"] },
   php: { prefix: "php", rules: [...code, "assignment-in-condition", ...branches, ...semicolons, "unreachable-code"] },
   prolog: { prefix: "prolog", rules: text },
   proto: { prefix: "proto", rules: text },
@@ -81,7 +81,7 @@ const packs: Record<string, { prefix: string; rules: Rule[] }> = {
   wasm: { prefix: "wasm", rules: ["invisible-unicode"] },
   yaml: { prefix: "yaml", rules: [...text, "duplicate-map-key"] },
   zig: { prefix: "zig", rules: [...text, "identical-operands", "constant-condition", "unreachable-code"] },
-  zsh: { prefix: "zsh", rules: text },
+  zsh: { prefix: "zsh", rules: [...text, "identical-operands", "duplicate-condition"] },
 };
 
 // A file of tests, or of their data: a rule about what ships leaves it alone.
@@ -144,6 +144,7 @@ nan_check("=="). nan_check("!="). nan_check("==="). nan_check("!=="). nan_check(
 nan_check("/="). nan_check("<>"). nan_check(".eq."). nan_check(".ne.").
 ${sides}
 operator(B, Op) :- L:parent(O, B, "operator", _), L:text(O, Op).
+operator(B, Op) :- L:parent(O, B, "op", _), L:text(O, Op).
 operator(B, Op) :- L:parent(_, B, "lhs", _), L:parent(O, B, "", 1), L:text(O, Op).
 same(B, X, Op) :-
   sides(B, X, Y),
@@ -156,7 +157,8 @@ same(B, X, Op) :-
 bare(X) :- L:node(X, Kind, _, _, 0), matchesRegex(Kind, "identifier|name|variable").
 within_side(X, X) :- same(_, X, _).
 within_side(X, C) :- within_side(X, P), L:parent(C, P, _, _).
-% A call with its arguments: Ruby's \`o.total\` is a call too, but reads an attribute.
+% A call with its arguments, or of a function it names (Perl's \`shift || shift\`): Ruby's
+% \`o.total\` is a call too, but reads an attribute.
 calls(X) :-
   within_side(X, C),
   L:node(C, Kind, _, _, _),
@@ -164,6 +166,11 @@ calls(X) :-
   L:parent(A, C, _, _),
   L:node(A, ArgKind, _, _, _),
   matchesRegex(ArgKind, "argument|arguments|args").
+calls(X) :-
+  within_side(X, C),
+  L:node(C, Kind, _, _, _),
+  matchesRegex(Kind, "call|invocation|application|apply"),
+  L:parent(_, C, "function", _).
 found(File, Line) :-
   L:file(File),
   !generated(File),
@@ -215,13 +222,14 @@ condition(I, C) :-
   !L:parent(_, I, "initializer", _),
   L:node(I, K, _, _, _),
   !matchesRegex(K, "^preproc").
-% The branch after \`I\` in its chain: its \`alternative\`, the \`if\` an \`else\` holds (C's
-% \`else_clause\`; an \`if\` in an \`else\`'s block is a chain of its own), or an \`elif\` it holds.
+% The branch after \`I\` in its chain: its \`alternative\`, the \`if\` an \`else\` holds and
+% nothing else (C's \`else_clause\`; an \`if\` among an \`else\`'s statements is a chain of its
+% own), or an \`elif\` it holds.
 next(I, J) :- condition(I, _), L:parent(J, I, "alternative", _), condition(J, _).
 next(I, J) :-
   condition(I, _),
   L:parent(A, I, "alternative", _),
-  L:node(A, AK, _, _, _),
+  L:node(A, AK, _, _, 1),
   matchesRegex(AK, "^else"),
   L:parent(J, A, _, _),
   condition(J, _).
@@ -239,7 +247,14 @@ next(I, J) :-
   condition(J, _).
 member(I, I) :- condition(I, _).
 member(R, J) :- member(R, I), next(I, J).
-tested(R, J, Shape) :- member(R, J), condition(J, C), L:shape(C, Shape).
+tested(R, J, Shape) :- member(R, J), condition(J, C), L:shape(C, Shape), !cut(C).
+% A condition the parser cut short, the node after it a unary operator's: Julia's grammar
+% reads \`x <: T\` as \`x\`, then \`<: T\`.
+cut(C) :-
+  L:parent(C, I, "condition", N),
+  L:parent(U, I, _, M),
+  M = (N + 1),
+  L:node(U, "unary_expression", _, _, _).
 % A condition that calls something may answer differently the second time, and change what
 % the next one reads (C's \`errno\`).
 calls(J) :- condition(J, C), inside(C, X), L:node(X, K, _, _, _), matchesRegex(K, "call|invocation").
@@ -385,7 +400,9 @@ found(File, Line)
 % they loop for ever, or run once, on purpose. Off by default: most \`if (false)\` is
 % written so (D checks that code compiles with it, and JavaCC writes \`if (true) return\`).
 literal(V) :- L:node(V, _, _, _, 0), L:text(V, T), matchesRegex(T, "^(true|false|True|False|TRUE|FALSE|YES|NO|0|1)$").
+literal(V) :- L:node(V, K, _, _, 0), matchesRegex(K, "^(true|false)$").
 falsy(V) :- literal(V), L:text(V, T), matchesRegex(T, "^(false|False|FALSE|NO|0)$").
+falsy(V) :- L:node(V, "false", _, _, 0).
 % The condition, named so or written as one (D's \`if_condition\`), or what its parentheses
 % hold: \`if (0)\`.
 cond(I, C) :- L:parent(C, I, "condition", _).
@@ -515,7 +532,11 @@ found(File, Line) :-
   L:shape(B, S),
   !computed(A),
   !broken(M),
+  !listed(M),
   L:node(B, _, Line, _, _).
+% Elixir's keyword lists, and a call's options (\`only: [f: 1, f: 2]\`), say a key as often as
+% they like; only its maps (\`%{}\`) can't.
+listed(M) :- L:node(M, "keywords", _, _, _), L:parent(M, P, _, _), L:node(P, PK, _, _, _), PK != "map_content".
 ${broken}
 found(File, Line)
 `,

@@ -27,7 +27,11 @@ found(File, Line) :-
   yaml:shape(B, S),
   !computed(A),
   !broken(M),
+  !listed(M),
   yaml:node(B, _, Line, _, _).
+% Elixir's keyword lists, and a call's options (`only: [f: 1, f: 2]`), say a key as often as
+% they like; only its maps (`%{}`) can't.
+listed(M) :- yaml:node(M, "keywords", _, _, _), yaml:parent(M, P, _, _), yaml:node(P, PK, _, _, _), PK != "map_content".
 % Code the parser couldn't read all of: an `ERROR`, and every node it's written in. Its
 % statements may be in the wrong place (a C macro it didn't expand), so they aren't read.
 broken(E) :- yaml:node(E, "ERROR", _, _, _).
