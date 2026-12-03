@@ -25,12 +25,14 @@ impl Grammar for Toml {
     const EXTENSIONS: &'static [&'static str] = &["toml"];
     const SKIPPED: &'static [&'static str] = &[".git", "target", "node_modules"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
     const TAGS: &'static str = include_str!("../queries/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/imports.scm");
     const SEPARATORS: &'static [&'static str] = &["."];
     const COMMENT_NODES: &'static [&'static str] = &["comment"];
+    /// A dotted key's text, `a.b.c`: a rule compares keys by what's written.
+    const WHOLE_TEXT: &'static [&'static str] = &["dotted_key"];
     const COMMENTS: Comments = HASH_COMMENTS;
 
     fn language() -> tree_sitter::Language {
