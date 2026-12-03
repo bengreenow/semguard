@@ -1,0 +1,39 @@
+% Give any polymorphic base class with `virtual` methods a `virtual` destructor.
+%
+% Deleting a derived object through a base pointer with a non-virtual destructor is
+% undefined behavior and leaks derived state.
+%
+% Source: C++ Core Guidelines C.35; gcc/clang -Wnon-virtual-dtor
+
+cpp_member_virtual(Member) :-
+  cpp:parent(V, Member, _, _),
+  cpp:node(V, "virtual", _, _, _).
+
+cpp_member_is_dtor(Member) :-
+  cpp:parent(Decl, Member, "declarator", _),
+  cpp:parent(Dtor, Decl, "declarator", _),
+  cpp:node(Dtor, "destructor_name", _, _, _).
+
+cpp_class_has_virtual_method(Cls) :-
+  cpp:parent(Body, Cls, "body", _),
+  cpp:parent(Member, Body, _, _),
+  cpp_member_virtual(Member),
+  !cpp_member_is_dtor(Member).
+
+cpp_class_has_virtual_dtor(Cls) :-
+  cpp:parent(Body, Cls, "body", _),
+  cpp:parent(Member, Body, _, _),
+  cpp_member_virtual(Member),
+  cpp_member_is_dtor(Member).
+
+missing_vdtor(File, Line, Name) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Cls, Kind, Line, _, _),
+  matchesRegex(Kind, "^(class_specifier|struct_specifier)$"),
+  cpp:parent(N, Cls, "name", _),
+  cpp:text(N, Name),
+  cpp_class_has_virtual_method(Cls),
+  !cpp_class_has_virtual_dtor(Cls).
+
+missing_vdtor(File, Line, Name)

@@ -1,0 +1,58 @@
+% Don't read a variable after passing it to `std::move` without reassigning it first.
+%
+% Reading a moved-from object relies on unspecified state and is a frequent source of bugs.
+%
+% Source: clang-tidy bugprone-use-after-move; C++ Core Guidelines ES.56
+
+cpp_in_stmt(X, Stmt) :- cpp:parent(X, Stmt, _, _).
+cpp_in_stmt(X, Stmt) :- cpp:parent(X, M, _, _), !cpp:node(M, "compound_statement", _, _, _), cpp_in_stmt(M, Stmt).
+
+cpp_move_call(Call, Var) :-
+  cpp:node(Call, "call_expression", _, _, _),
+  cpp:parent(Fn, Call, "function", _),
+  cpp:parent(Name, Fn, "name", _),
+  cpp:text(Name, "move"),
+  cpp:parent(Args, Call, "arguments", _),
+  cpp:parent(Arg, Args, _, 0),
+  cpp:node(Arg, "identifier", _, _, _),
+  cpp:text(Arg, Var).
+
+cpp_moved_at(Block, Idx, Var) :-
+  cpp:node(Block, "compound_statement", _, _, _),
+  cpp:parent(Stmt, Block, _, Idx),
+  cpp_in_stmt(Call, Stmt),
+  cpp_move_call(Call, Var).
+
+cpp_reassigned_at(Block, Idx, Var) :-
+  cpp:node(Block, "compound_statement", _, _, _),
+  cpp:parent(Stmt, Block, _, Idx),
+  cpp_in_stmt(Assign, Stmt),
+  cpp:node(Assign, "assignment_expression", _, _, _),
+  cpp:parent(Left, Assign, "left", _),
+  cpp:node(Left, "identifier", _, _, _),
+  cpp:text(Left, Var).
+
+cpp_reassigned_between(Block, I, J, Var) :-
+  cpp_moved_at(Block, I, Var),
+  cpp_reassigned_at(Block, K, Var),
+  K > I,
+  cpp:parent(_, Block, _, J),
+  K <= J.
+
+cpp_read_at(Block, Idx, Var, Line) :-
+  cpp:node(Block, "compound_statement", _, _, _),
+  cpp:parent(Stmt, Block, _, Idx),
+  cpp_in_stmt(Id, Stmt),
+  cpp:node(Id, "identifier", Line, _, _),
+  cpp:text(Id, Var),
+  !cpp_reassigned_at(Block, Idx, Var).
+
+used_after_move(File, Line, Var) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp_moved_at(Block, I, Var),
+  cpp_read_at(Block, J, Var, Line),
+  J > I,
+  !cpp_reassigned_between(Block, I, J, Var).
+
+used_after_move(File, Line, Var)

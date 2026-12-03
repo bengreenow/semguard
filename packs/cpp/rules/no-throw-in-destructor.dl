@@ -1,0 +1,29 @@
+% Never throw exceptions from a destructor.
+%
+% Destructors are implicitly `noexcept` since C++11; throwing from one during stack
+% unwinding terminates the process via `std::terminate`.
+%
+% Source: C++ Core Guidelines C.36; clang-tidy bugprone-exception-escape
+
+cpp_dtor_fn(Fn) :-
+  cpp:node(Fn, "function_definition", _, _, _),
+  cpp:parent(Decl, Fn, "declarator", _),
+  cpp:parent(Dtor, Decl, "declarator", _),
+  cpp:node(Dtor, "destructor_name", _, _, _).
+cpp_dtor_fn(Fn) :-
+  cpp:node(Fn, "function_definition", _, _, _),
+  cpp:parent(Decl, Fn, "declarator", _),
+  cpp:parent(Qual, Decl, "declarator", _),
+  cpp:parent(Dtor, Qual, "name", _),
+  cpp:node(Dtor, "destructor_name", _, _, _).
+
+cpp_anc_dtor(X, Fn) :- cpp:parent(X, Fn, _, _), cpp_dtor_fn(Fn).
+cpp_anc_dtor(X, Fn) :- cpp:parent(X, M, _, _), !cpp:node(M, "lambda_expression", _, _, _), cpp_anc_dtor(M, Fn).
+
+throw_in_dtor(File, Line) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Throw, "throw_statement", Line, _, _),
+  cpp_anc_dtor(Throw, _).
+
+throw_in_dtor(File, Line)

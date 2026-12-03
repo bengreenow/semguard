@@ -1,0 +1,62 @@
+% Match C++ `new` with `delete` and C `malloc`/`calloc`/`realloc` with `free`.
+%
+% Mixing `new` with `free()` or `malloc()` with `delete` corrupts the allocator
+% heap and causes undefined behavior.
+%
+% Source: C++ Core Guidelines R.11; clang -Wmismatched-new-delete
+
+cpp_in_fn(X, Fn) :- cpp:parent(X, Fn, _, _), cpp:node(Fn, "function_definition", _, _, _).
+cpp_in_fn(X, Fn) :- cpp:parent(X, M, _, _), !cpp:node(M, "function_definition", _, _, _), cpp_in_fn(M, Fn).
+
+cpp_new_var(Fn, Var) :-
+  cpp_in_fn(Init, Fn),
+  cpp:node(Init, "init_declarator", _, _, _),
+  cpp:parent(Ptr, Init, "declarator", _),
+  cpp:parent(Id, Ptr, "declarator", _),
+  cpp:text(Id, Var),
+  cpp:parent(Val, Init, "value", _),
+  cpp:node(Val, "new_expression", _, _, _).
+
+cpp_malloc_call(Node) :-
+  cpp:node(Node, "call_expression", _, _, _),
+  cpp:parent(Fn, Node, "function", _),
+  cpp:text(Fn, Name),
+  matchesRegex(Name, "^(malloc|calloc|realloc)$").
+cpp_malloc_call(Node) :-
+  cpp:node(Node, "cast_expression", _, _, _),
+  cpp:parent(Val, Node, "value", _),
+  cpp_malloc_call(Val).
+
+cpp_malloc_var(Fn, Var) :-
+  cpp_in_fn(Init, Fn),
+  cpp:node(Init, "init_declarator", _, _, _),
+  cpp:parent(Ptr, Init, "declarator", _),
+  cpp:parent(Id, Ptr, "declarator", _),
+  cpp:text(Id, Var),
+  cpp:parent(Val, Init, "value", _),
+  cpp_malloc_call(Val).
+
+mismatched_delete(File, Line, Var) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Call, "call_expression", Line, _, _),
+  cpp:parent(FnName, Call, "function", _),
+  cpp:text(FnName, "free"),
+  cpp:parent(Args, Call, "arguments", _),
+  cpp:parent(Arg, Args, _, 0),
+  cpp:node(Arg, "identifier", _, _, _),
+  cpp:text(Arg, Var),
+  cpp_in_fn(Call, Fn),
+  cpp_new_var(Fn, Var).
+
+mismatched_delete(File, Line, Var) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Del, "delete_expression", Line, _, _),
+  cpp:parent(Arg, Del, _, _),
+  cpp:node(Arg, "identifier", _, _, _),
+  cpp:text(Arg, Var),
+  cpp_in_fn(Del, Fn),
+  cpp_malloc_var(Fn, Var).
+
+mismatched_delete(File, Line, Var)

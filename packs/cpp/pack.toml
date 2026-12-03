@@ -1,4 +1,4 @@
-summary = "C++: `using namespace std`, C-style casts, raw `new`/`delete`, empty `catch`, `std::cout` in libraries, `goto`, deep nesting, oversized functions, and comment hygiene."
+summary = "C++: C++ Core Guidelines and high-signal clang-tidy rules for memory ownership, move semantics, destructors, exceptions, header hygiene, and comments."
 languages = [
     "cpp",
 ]
@@ -19,13 +19,17 @@ warn = [
     "deep-nesting",
     "function-size",
     "no-c-style-cast",
+    "no-catch-by-value",
     "no-cout-debug",
     "no-empty-catch",
     "no-goto",
     "no-raw-new-delete",
     "no-using-namespace-std",
+    "shared-ptr-from-new",
+    "virtual-dtor-missing",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-endl-in-loop",
 ]

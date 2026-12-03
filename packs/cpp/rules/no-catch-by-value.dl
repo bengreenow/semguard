@@ -1,0 +1,27 @@
+% Catch C++ exceptions by `const` reference (`const T&`), not by value.
+%
+% Catching a class exception by value slices derived exception types and copies
+% the exception object.
+%
+% Source: C++ Core Guidelines E.15; clang-tidy misc-throw-by-value-catch-by-reference
+
+cpp_catch_is_ref_or_ptr(Param) :-
+  cpp:parent(Decl, Param, "declarator", _),
+  cpp:node(Decl, Kind, _, _, _),
+  matchesRegex(Kind, "^(reference_declarator|pointer_declarator|abstract_reference_declarator|abstract_pointer_declarator)$").
+
+cpp_catch_is_primitive(Param) :-
+  cpp:parent(Ty, Param, "type", _),
+  cpp:node(Ty, "primitive_type", _, _, _).
+
+catch_by_val(File, Line) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Catch, "catch_clause", Line, _, _),
+  cpp:parent(Params, Catch, "parameters", _),
+  cpp:parent(Param, Params, _, _),
+  cpp:node(Param, "parameter_declaration", _, _, _),
+  !cpp_catch_is_primitive(Param),
+  !cpp_catch_is_ref_or_ptr(Param).
+
+catch_by_val(File, Line)

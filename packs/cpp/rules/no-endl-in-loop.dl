@@ -1,0 +1,23 @@
+% Use `'\n'` instead of `std::endl` inside loops.
+%
+% `std::endl` flushes the output stream on every iteration, turning buffered output
+% into repeated syscalls.
+%
+% Source: C++ Core Guidelines SL.io.50; clang-tidy performance-avoid-endl
+
+cpp_loop_kind("for_statement").
+cpp_loop_kind("for_range_loop").
+cpp_loop_kind("while_statement").
+cpp_loop_kind("do_statement").
+
+cpp_in_loop(X, L) :- cpp:parent(X, L, _, _), cpp:node(L, K, _, _, _), cpp_loop_kind(K).
+cpp_in_loop(X, L) :- cpp:parent(X, M, _, _), !cpp:decl_node(_, M), cpp_in_loop(M, L).
+
+endl_in_loop(File, Line) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Id, "identifier", Line, _, _),
+  cpp:text(Id, "endl"),
+  cpp_in_loop(Id, _).
+
+endl_in_loop(File, Line)

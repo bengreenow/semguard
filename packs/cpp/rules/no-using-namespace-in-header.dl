@@ -1,0 +1,15 @@
+% Never put `using namespace` at file scope in a C++ header.
+%
+% A `using namespace` directive in a header pollutes the global namespace of every
+% translation unit that includes it.
+%
+% Source: C++ Core Guidelines SF.7; clang-tidy google-build-using-namespace
+
+using_in_hdr(File, Line) :-
+  cpp:file(File),
+  matchesRegex(File, "[.](h|hpp|hh|hxx)$"),
+  cpp:node(Root, "translation_unit", _, _, _),
+  cpp:parent(Using, Root, _, _),
+  cpp:node(Using, "using_declaration", Line, _, _).
+
+using_in_hdr(File, Line)

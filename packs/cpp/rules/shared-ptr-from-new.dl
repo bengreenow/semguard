@@ -1,0 +1,29 @@
+% Prefer `std::make_shared` / `std::make_unique` over constructing smart pointers from `new`.
+%
+% `std::shared_ptr<T>(new T(...))` performs two heap allocations instead of one and
+% risks leaks in complex call expressions.
+%
+% Source: C++ Core Guidelines R.22, R.23; clang-tidy modernize-make-shared
+
+cpp_smart_ptr_type(Node) :-
+  cpp:node(Node, Kind, _, _, _),
+  matchesRegex(Kind, "^(template_type|template_function)$"),
+  cpp:parent(Name, Node, "name", _),
+  cpp:text(Name, T),
+  matchesRegex(T, "^(shared_ptr|unique_ptr)$").
+cpp_smart_ptr_type(Node) :-
+  cpp:node(Node, "qualified_identifier", _, _, _),
+  cpp:parent(Inner, Node, "name", _),
+  cpp_smart_ptr_type(Inner).
+
+smart_ptr_new(File, Line) :-
+  cpp:file(File),
+  !cpp_test_file(File),
+  cpp:node(Call, "call_expression", Line, _, _),
+  cpp:parent(Fn, Call, "function", _),
+  cpp_smart_ptr_type(Fn),
+  cpp:parent(Args, Call, "arguments", _),
+  cpp:parent(Arg, Args, _, _),
+  cpp:node(Arg, "new_expression", _, _, _).
+
+smart_ptr_new(File, Line)

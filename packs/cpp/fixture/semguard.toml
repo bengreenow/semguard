@@ -3,4 +3,4 @@ languages = ["cpp"]
 
 [rules]
 packs = ["cpp"]
-warn = ["cpp/comment-ai-vocabulary", "cpp/comment-em-dash"]
+warn = ["cpp/comment-ai-vocabulary", "cpp/comment-em-dash", "cpp/no-endl-in-loop"]
