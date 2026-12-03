@@ -32,10 +32,15 @@ use crate::summary::{Decl, FileSummary, NameUse};
 
 /// What [`numbered`] emits, as a number: bump it whenever that changes, so the findings
 /// kept of a file's facts before are found again (folded into [`crate::extractor_key`]).
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// Maximum byte length of a node's single-line source text emitted into `L:text`.
 pub const MAX_TEXT: usize = 200;
+
+/// Maximum byte length of a line of a multi-line leaf emitted into `L:text_line`. A
+/// script's line is longer than a name: a workflow's `run: |` pastes `${{ inputs.patch }}`
+/// past byte 200 of a line (workerd's release workflow), where a rule must still read it.
+pub const MAX_LINE: usize = 1000;
 
 /// Full-AST syntax relations for a tree-sitter language, named with `$prefix`, then
 /// `$extra`.
@@ -698,7 +703,8 @@ fn written_children(node: &tree_sitter::Node<'_>) -> u32 {
 }
 
 /// A leaf's text, starting on line `first`: in `L:text` if it's on one line, or each of its
-/// lines in `L:text_line`. Text past [`MAX_TEXT`] bytes, on a line, isn't kept.
+/// lines in `L:text_line`. A line past [`MAX_TEXT`] bytes, or [`MAX_LINE`] in a leaf of
+/// several lines, isn't kept.
 #[cfg(feature = "tree-sitter")]
 fn emit_leaf_text(
     builder: &mut NumberedFactsBuilder,
@@ -716,7 +722,7 @@ fn emit_leaf_text(
     }
     for (offset, line) in text.lines().enumerate() {
         let line = line.trim_end();
-        if line.trim_start().is_empty() || line.len() > MAX_TEXT {
+        if line.trim_start().is_empty() || line.len() > MAX_LINE {
             continue;
         }
         let at = builder.u32(u32::try_from(first + offset).unwrap_or(u32::MAX));

@@ -82,8 +82,10 @@ was never read.
 
 - `L:text_line(Id, Line, Text)`: each non-blank line of a leaf that spans
   several lines, with the line's number in the file. Like `L:text`, a line
-  is trimmed of trailing whitespace and kept only up to 200 bytes. This
-  covers YAML block scalars, heredocs and multi-line strings.
+  is trimmed of trailing whitespace; it's kept up to 1,000 bytes, where
+  `L:text` keeps 200, since a script's line is longer than a name
+  (workerd's release workflow pastes `${{ inputs.patch }}` past byte 200).
+  This covers YAML block scalars, heredocs and multi-line strings.
 - `L:shape(Id, Shape)`: a 64-bit number made from a node's kind and, in
   order, its children's shapes. A leaf's shape is made from its kind and
   text, trailing spaces included (`" "` isn't `"  "`). So is the text a
