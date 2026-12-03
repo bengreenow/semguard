@@ -18,6 +18,7 @@ php/md5-sha1-passwords src/OrderController.php:23
 php/missing-strict-types src/Legacy.php:16
 php/missing-strict-types src/OrderController.php:3
 php/missing-strict-types src/OrderService.php:4
+php/missing-strict-types universal.php:6
 php/no-container-get src/OrderController.php:6
 php/no-debug-output src/OrderService.php:10
 php/no-empty-catch src/OrderService.php:14
