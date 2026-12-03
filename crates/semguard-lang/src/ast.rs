@@ -21,7 +21,9 @@
 use std::sync::Arc;
 
 use datafox::{FactId, FactStore, InMemoryStorage, NumberedFacts, NumberedFactsBuilder, Value};
-use rustc_hash::{FxHashMap, FxHasher};
+use rustc_hash::FxHashMap;
+#[cfg(feature = "tree-sitter")]
+use rustc_hash::FxHasher;
 #[cfg(feature = "tree-sitter")]
 use tree_sitter::{Language, Tree};
 

@@ -2095,7 +2095,7 @@ checksum = "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813"
 
 [[package]]
 name = "semguard"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "datafox",
@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-cache"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "ignore",
@@ -2130,7 +2130,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-check"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "datafox",
  "globset",
@@ -2140,56 +2140,12 @@ dependencies = [
  "semguard-cache",
  "semguard-graph",
  "semguard-lang",
- "semguard-lang-asm",
- "semguard-lang-bash",
- "semguard-lang-c",
- "semguard-lang-carbon",
- "semguard-lang-clojure",
- "semguard-lang-cpp",
- "semguard-lang-crystal",
  "semguard-lang-csharp",
- "semguard-lang-d",
- "semguard-lang-dart",
- "semguard-lang-datalog",
- "semguard-lang-elixir",
- "semguard-lang-erlang",
- "semguard-lang-fortran",
- "semguard-lang-fsharp",
- "semguard-lang-gdscript",
- "semguard-lang-gleam",
- "semguard-lang-go",
- "semguard-lang-haskell",
- "semguard-lang-java",
- "semguard-lang-json",
- "semguard-lang-julia",
- "semguard-lang-kotlin",
- "semguard-lang-lean",
- "semguard-lang-lua",
- "semguard-lang-make",
- "semguard-lang-mojo",
- "semguard-lang-nix",
- "semguard-lang-objc",
- "semguard-lang-ocaml",
- "semguard-lang-odin",
- "semguard-lang-perl",
- "semguard-lang-php",
- "semguard-lang-pony",
- "semguard-lang-prolog",
- "semguard-lang-proto",
  "semguard-lang-python",
- "semguard-lang-rescript",
- "semguard-lang-ruby",
  "semguard-lang-rust",
- "semguard-lang-spock",
- "semguard-lang-sql",
  "semguard-lang-swift",
- "semguard-lang-toml",
  "semguard-lang-ts",
- "semguard-lang-verse",
- "semguard-lang-wasm",
- "semguard-lang-yaml",
- "semguard-lang-zig",
- "semguard-lang-zsh",
+ "semguard-langs",
  "semguard-scip",
  "serde",
  "serde_json",
@@ -2200,14 +2156,14 @@ dependencies = [
 
 [[package]]
 name = "semguard-fsevents"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "semguard-graph"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rustc-hash",
  "serde",
@@ -2215,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "datafox",
  "memchr",
@@ -2230,92 +2186,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "semguard-lang-asm"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-asm",
-]
-
-[[package]]
-name = "semguard-lang-bash"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-bash",
-]
-
-[[package]]
-name = "semguard-lang-c"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-c",
-]
-
-[[package]]
-name = "semguard-lang-carbon"
-version = "0.2.0"
-dependencies = [
- "datafox",
- "rustc-hash",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
-]
-
-[[package]]
-name = "semguard-lang-clojure"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-clojure",
-]
-
-[[package]]
-name = "semguard-lang-cpp"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-cpp",
-]
-
-[[package]]
-name = "semguard-lang-crystal"
-version = "0.2.0"
-dependencies = [
- "datafox",
- "rustc-hash",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
-]
-
-[[package]]
 name = "semguard-lang-csharp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rustc-hash",
  "semguard-cache",
@@ -2327,344 +2199,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "semguard-lang-d"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-d",
-]
-
-[[package]]
-name = "semguard-lang-dart"
-version = "0.2.0"
-dependencies = [
- "arborium-dart",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
-]
-
-[[package]]
-name = "semguard-lang-datalog"
-version = "0.2.0"
-dependencies = [
- "datafox",
- "rustc-hash",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
-]
-
-[[package]]
-name = "semguard-lang-elixir"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-elixir",
-]
-
-[[package]]
-name = "semguard-lang-erlang"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-erlang",
-]
-
-[[package]]
-name = "semguard-lang-fortran"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-fortran",
-]
-
-[[package]]
-name = "semguard-lang-fsharp"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-fsharp",
-]
-
-[[package]]
-name = "semguard-lang-gdscript"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-gdscript",
-]
-
-[[package]]
-name = "semguard-lang-gleam"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-gleam",
-]
-
-[[package]]
-name = "semguard-lang-go"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-go",
-]
-
-[[package]]
-name = "semguard-lang-haskell"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-haskell",
-]
-
-[[package]]
-name = "semguard-lang-java"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-java",
-]
-
-[[package]]
-name = "semguard-lang-json"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-json",
-]
-
-[[package]]
-name = "semguard-lang-julia"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-julia",
-]
-
-[[package]]
-name = "semguard-lang-kotlin"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-kotlin-ng",
-]
-
-[[package]]
-name = "semguard-lang-lean"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-lean4",
-]
-
-[[package]]
-name = "semguard-lang-lua"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-lua",
-]
-
-[[package]]
-name = "semguard-lang-make"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-make",
-]
-
-[[package]]
-name = "semguard-lang-mojo"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-mojo",
-]
-
-[[package]]
-name = "semguard-lang-nix"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-nix",
-]
-
-[[package]]
-name = "semguard-lang-objc"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-objc",
-]
-
-[[package]]
-name = "semguard-lang-ocaml"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-ocaml",
-]
-
-[[package]]
-name = "semguard-lang-odin"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-odin",
-]
-
-[[package]]
-name = "semguard-lang-perl"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "ts-parser-perl",
-]
-
-[[package]]
-name = "semguard-lang-php"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-php",
-]
-
-[[package]]
-name = "semguard-lang-pony"
-version = "0.2.0"
-dependencies = [
- "datafox",
- "rustc-hash",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
-]
-
-[[package]]
-name = "semguard-lang-prolog"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-prolog",
-]
-
-[[package]]
-name = "semguard-lang-proto"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-proto",
-]
-
-[[package]]
 name = "semguard-lang-python"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "datafox",
  "ruff_python_ast",
@@ -2678,32 +2214,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "semguard-lang-rescript"
-version = "0.2.0"
-dependencies = [
- "arborium-rescript",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
-]
-
-[[package]]
-name = "semguard-lang-ruby"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-ruby",
-]
-
-[[package]]
 name = "semguard-lang-rust"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "datafox",
  "glob",
@@ -2722,33 +2234,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "semguard-lang-spock"
-version = "0.2.0"
-dependencies = [
- "datafox",
- "rustc-hash",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "spock_syntax",
- "tempfile",
-]
-
-[[package]]
-name = "semguard-lang-sql"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-sequel",
-]
-
-[[package]]
 name = "semguard-lang-swift"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rustc-hash",
  "semguard-cache",
@@ -2760,20 +2247,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "semguard-lang-toml"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
- "tree-sitter-toml-ng",
-]
-
-[[package]]
 name = "semguard-lang-ts"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ignore",
  "oxc_allocator",
@@ -2793,68 +2268,60 @@ dependencies = [
 ]
 
 [[package]]
-name = "semguard-lang-verse"
-version = "0.2.0"
+name = "semguard-langs"
+version = "0.3.0"
 dependencies = [
+ "arborium-dart",
+ "arborium-rescript",
  "datafox",
  "rustc-hash",
  "semguard-cache",
  "semguard-graph",
  "semguard-lang",
- "tempfile",
-]
-
-[[package]]
-name = "semguard-lang-wasm"
-version = "0.2.0"
-dependencies = [
- "datafox",
- "rustc-hash",
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
-]
-
-[[package]]
-name = "semguard-lang-yaml"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
+ "spock_syntax",
  "tempfile",
  "tree-sitter",
+ "tree-sitter-asm",
+ "tree-sitter-bash",
+ "tree-sitter-c",
+ "tree-sitter-clojure",
+ "tree-sitter-cpp",
+ "tree-sitter-d",
+ "tree-sitter-elixir",
+ "tree-sitter-erlang",
+ "tree-sitter-fortran",
+ "tree-sitter-fsharp",
+ "tree-sitter-gdscript",
+ "tree-sitter-gleam",
+ "tree-sitter-go",
+ "tree-sitter-haskell",
+ "tree-sitter-java",
+ "tree-sitter-json",
+ "tree-sitter-julia",
+ "tree-sitter-kotlin-ng",
+ "tree-sitter-lean4",
+ "tree-sitter-lua",
+ "tree-sitter-make",
+ "tree-sitter-mojo",
+ "tree-sitter-nix",
+ "tree-sitter-objc",
+ "tree-sitter-ocaml",
+ "tree-sitter-odin",
+ "tree-sitter-php",
+ "tree-sitter-prolog",
+ "tree-sitter-proto",
+ "tree-sitter-ruby",
+ "tree-sitter-sequel",
+ "tree-sitter-toml-ng",
  "tree-sitter-yaml",
-]
-
-[[package]]
-name = "semguard-lang-zig"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
  "tree-sitter-zig",
-]
-
-[[package]]
-name = "semguard-lang-zsh"
-version = "0.2.0"
-dependencies = [
- "semguard-cache",
- "semguard-graph",
- "semguard-lang",
- "tempfile",
- "tree-sitter",
  "tree-sitter-zsh",
+ "ts-parser-perl",
 ]
 
 [[package]]
 name = "semguard-scip"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "protobuf",
  "scip",
@@ -2866,7 +2333,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "notify",
  "rustc-hash",

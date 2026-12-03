@@ -1,5 +1,5 @@
-//! The languages semguard reads with their tree-sitter grammars (RFD0016), each its own
-//! `semguard-lang-<lang>` crate behind a `lang-<lang>` feature. They're listed once, in
+//! The languages semguard reads with their tree-sitter grammars (RFD0016), each a feature-gated module
+//! in `semguard-langs` behind a `lang-<lang>` feature. They're listed once, in
 //! [`each_grammar!`]: this module makes [`Grammar`] of the list, and
 //! [`crate::summarized`] what a check does with each one's frontend.
 
@@ -11,51 +11,51 @@ use serde::{Deserialize, Deserializer};
 macro_rules! each_grammar {
     ($then:ident) => {
         $then! {
-            Go: semguard_lang_go::Frontend, "go", "Go", "lang-go", ["go.mod", "go.work"];
-            Java: semguard_lang_java::Frontend, "java", "Java", "lang-java", ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
-            Php: semguard_lang_php::Frontend, "php", "PHP", "lang-php", ["composer.json", "composer.lock", "*.php"];
-            Ruby: semguard_lang_ruby::Frontend, "ruby", "Ruby", "lang-ruby", ["Gemfile", "Gemfile.lock", "Rakefile", "*.gemspec", "*.rb"];
-            Bash: semguard_lang_bash::Frontend, "bash", "Bash", "lang-bash", [".shellcheckrc", "*.sh", "*.bash"];
-            Kotlin: semguard_lang_kotlin::Frontend, "kotlin", "Kotlin", "lang-kotlin", ["build.gradle.kts", "settings.gradle.kts", "build.gradle", "pom.xml", "*.kt"];
-            Ocaml: semguard_lang_ocaml::Frontend, "ocaml", "OCaml", "lang-ocaml", ["dune-project", "dune", "*.opam", "*.ml"];
-            Erlang: semguard_lang_erlang::Frontend, "erlang", "Erlang", "lang-erlang", ["rebar.config", "erlang.mk", "*.erl"];
-            Elixir: semguard_lang_elixir::Frontend, "elixir", "Elixir", "lang-elixir", ["mix.exs", "*.ex"];
-            Haskell: semguard_lang_haskell::Frontend, "haskell", "Haskell", "lang-haskell", ["stack.yaml", "cabal.project", "package.yaml", "*.cabal", "*.hs"];
-            Lean: semguard_lang_lean::Frontend, "lean", "Lean", "lang-lean", ["lakefile.lean", "lakefile.toml", "lean-toolchain", "*.lean"];
-            Zig: semguard_lang_zig::Frontend, "zig", "Zig", "lang-zig", ["build.zig", "build.zig.zon", "*.zig"];
-            Lua: semguard_lang_lua::Frontend, "lua", "Lua", "lang-lua", [".luacheckrc", ".luarc.json", "*.lua"];
-            Proto: semguard_lang_proto::Frontend, "proto", "Protobuf", "lang-proto", ["buf.yaml", "buf.gen.yaml", "*.proto"];
-            Gleam: semguard_lang_gleam::Frontend, "gleam", "Gleam", "lang-gleam", ["gleam.toml", "*.gleam"];
-            Julia: semguard_lang_julia::Frontend, "julia", "Julia", "lang-julia", ["Project.toml", "*.jl"];
-            Nix: semguard_lang_nix::Frontend, "nix", "Nix", "lang-nix", ["flake.nix", "default.nix", "shell.nix", "*.nix"];
-            Odin: semguard_lang_odin::Frontend, "odin", "Odin", "lang-odin", ["ols.json", "*.odin"];
-            Datalog: semguard_lang_datalog::Frontend, "datalog", "Datalog", "lang-datalog", ["*.dl"];
-            Prolog: semguard_lang_prolog::Frontend, "prolog", "Prolog", "lang-prolog", ["pack.pl", "*.pl", "*.pro"];
-            Rescript: semguard_lang_rescript::Frontend, "rescript", "ReScript", "lang-rescript", ["rescript.json", "bsconfig.json", "*.res"];
-            Sql: semguard_lang_sql::Frontend, "sql", "SQL", "lang-sql", ["*.sql"];
-            Spock: semguard_lang_spock::Frontend, "spock", "Spock", "lang-spock", ["*.spock"];
-            Toml: semguard_lang_toml::Frontend, "toml", "TOML", "lang-toml", [];
-            Yaml: semguard_lang_yaml::Frontend, "yaml", "YAML", "lang-yaml", [];
-            Json: semguard_lang_json::Frontend, "json", "JSON", "lang-json", [];
-            Zsh: semguard_lang_zsh::Frontend, "zsh", "Zsh", "lang-zsh", [".zshrc", "*.zsh"];
-            C: semguard_lang_c::Frontend, "c", "C", "lang-c", ["*.c", "*.h"];
-            Cpp: semguard_lang_cpp::Frontend, "cpp", "C++", "lang-cpp", ["*.cpp", "*.cc", "*.cxx", "*.hpp"];
-            Gdscript: semguard_lang_gdscript::Frontend, "gdscript", "GDScript", "lang-gdscript", ["project.godot", "*.gd"];
-            Verse: semguard_lang_verse::Frontend, "verse", "Verse", "lang-verse", ["*.verse", "*.uefnproject"];
-            Asm: semguard_lang_asm::Frontend, "asm", "Assembly", "lang-asm", ["*.asm", "*.s", "*.S"];
-            Carbon: semguard_lang_carbon::Frontend, "carbon", "Carbon", "lang-carbon", ["*.carbon"];
-            Clojure: semguard_lang_clojure::Frontend, "clojure", "Clojure", "lang-clojure", ["deps.edn", "project.clj", "shadow-cljs.edn", "*.clj"];
-            Crystal: semguard_lang_crystal::Frontend, "crystal", "Crystal", "lang-crystal", ["shard.yml", "*.cr"];
-            D: semguard_lang_d::Frontend, "d", "D", "lang-d", ["dub.json", "dub.sdl", "*.d"];
-            Dart: semguard_lang_dart::Frontend, "dart", "Dart", "lang-dart", ["pubspec.yaml", "*.dart"];
-            Fsharp: semguard_lang_fsharp::Frontend, "fsharp", "F#", "lang-fsharp", ["*.fsproj", "*.fs", "*.fsx"];
-            Fortran: semguard_lang_fortran::Frontend, "fortran", "Fortran", "lang-fortran", ["fpm.toml", "*.f90", "*.f95", "*.for"];
-            Make: semguard_lang_make::Frontend, "make", "Makefile", "lang-make", [];
-            Mojo: semguard_lang_mojo::Frontend, "mojo", "Mojo", "lang-mojo", ["mojoproject.toml", "*.mojo"];
-            Objc: semguard_lang_objc::Frontend, "objc", "Objective-C", "lang-objc", ["*.m", "*.mm"];
-            Perl: semguard_lang_perl::Frontend, "perl", "Perl", "lang-perl", ["cpanfile", "Makefile.PL", "Build.PL", "*.pm", "*.perl"];
-            Pony: semguard_lang_pony::Frontend, "pony", "Pony", "lang-pony", ["corral.json", "*.pony"];
-            Wasm: semguard_lang_wasm::Frontend, "wasm", "WebAssembly", "lang-wasm", ["*.wat", "*.wast"];
+            Go: semguard_langs::go::Frontend, "go", "Go", "lang-go", ["go.mod", "go.work"];
+            Java: semguard_langs::java::Frontend, "java", "Java", "lang-java", ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
+            Php: semguard_langs::php::Frontend, "php", "PHP", "lang-php", ["composer.json", "composer.lock", "*.php"];
+            Ruby: semguard_langs::ruby::Frontend, "ruby", "Ruby", "lang-ruby", ["Gemfile", "Gemfile.lock", "Rakefile", "*.gemspec", "*.rb"];
+            Bash: semguard_langs::bash::Frontend, "bash", "Bash", "lang-bash", [".shellcheckrc", "*.sh", "*.bash"];
+            Kotlin: semguard_langs::kotlin::Frontend, "kotlin", "Kotlin", "lang-kotlin", ["build.gradle.kts", "settings.gradle.kts", "build.gradle", "pom.xml", "*.kt"];
+            Ocaml: semguard_langs::ocaml::Frontend, "ocaml", "OCaml", "lang-ocaml", ["dune-project", "dune", "*.opam", "*.ml"];
+            Erlang: semguard_langs::erlang::Frontend, "erlang", "Erlang", "lang-erlang", ["rebar.config", "erlang.mk", "*.erl"];
+            Elixir: semguard_langs::elixir::Frontend, "elixir", "Elixir", "lang-elixir", ["mix.exs", "*.ex"];
+            Haskell: semguard_langs::haskell::Frontend, "haskell", "Haskell", "lang-haskell", ["stack.yaml", "cabal.project", "package.yaml", "*.cabal", "*.hs"];
+            Lean: semguard_langs::lean::Frontend, "lean", "Lean", "lang-lean", ["lakefile.lean", "lakefile.toml", "lean-toolchain", "*.lean"];
+            Zig: semguard_langs::zig::Frontend, "zig", "Zig", "lang-zig", ["build.zig", "build.zig.zon", "*.zig"];
+            Lua: semguard_langs::lua::Frontend, "lua", "Lua", "lang-lua", [".luacheckrc", ".luarc.json", "*.lua"];
+            Proto: semguard_langs::proto::Frontend, "proto", "Protobuf", "lang-proto", ["buf.yaml", "buf.gen.yaml", "*.proto"];
+            Gleam: semguard_langs::gleam::Frontend, "gleam", "Gleam", "lang-gleam", ["gleam.toml", "*.gleam"];
+            Julia: semguard_langs::julia::Frontend, "julia", "Julia", "lang-julia", ["Project.toml", "*.jl"];
+            Nix: semguard_langs::nix::Frontend, "nix", "Nix", "lang-nix", ["flake.nix", "default.nix", "shell.nix", "*.nix"];
+            Odin: semguard_langs::odin::Frontend, "odin", "Odin", "lang-odin", ["ols.json", "*.odin"];
+            Datalog: semguard_langs::datalog::Frontend, "datalog", "Datalog", "lang-datalog", ["*.dl"];
+            Prolog: semguard_langs::prolog::Frontend, "prolog", "Prolog", "lang-prolog", ["pack.pl", "*.pl", "*.pro"];
+            Rescript: semguard_langs::rescript::Frontend, "rescript", "ReScript", "lang-rescript", ["rescript.json", "bsconfig.json", "*.res"];
+            Sql: semguard_langs::sql::Frontend, "sql", "SQL", "lang-sql", ["*.sql"];
+            Spock: semguard_langs::spock::Frontend, "spock", "Spock", "lang-spock", ["*.spock"];
+            Toml: semguard_langs::toml::Frontend, "toml", "TOML", "lang-toml", [];
+            Yaml: semguard_langs::yaml::Frontend, "yaml", "YAML", "lang-yaml", [];
+            Json: semguard_langs::json::Frontend, "json", "JSON", "lang-json", [];
+            Zsh: semguard_langs::zsh::Frontend, "zsh", "Zsh", "lang-zsh", [".zshrc", "*.zsh"];
+            C: semguard_langs::c::Frontend, "c", "C", "lang-c", ["*.c", "*.h"];
+            Cpp: semguard_langs::cpp::Frontend, "cpp", "C++", "lang-cpp", ["*.cpp", "*.cc", "*.cxx", "*.hpp"];
+            Gdscript: semguard_langs::gdscript::Frontend, "gdscript", "GDScript", "lang-gdscript", ["project.godot", "*.gd"];
+            Verse: semguard_langs::verse::Frontend, "verse", "Verse", "lang-verse", ["*.verse", "*.uefnproject"];
+            Asm: semguard_langs::asm::Frontend, "asm", "Assembly", "lang-asm", ["*.asm", "*.s", "*.S"];
+            Carbon: semguard_langs::carbon::Frontend, "carbon", "Carbon", "lang-carbon", ["*.carbon"];
+            Clojure: semguard_langs::clojure::Frontend, "clojure", "Clojure", "lang-clojure", ["deps.edn", "project.clj", "shadow-cljs.edn", "*.clj"];
+            Crystal: semguard_langs::crystal::Frontend, "crystal", "Crystal", "lang-crystal", ["shard.yml", "*.cr"];
+            D: semguard_langs::d::Frontend, "d", "D", "lang-d", ["dub.json", "dub.sdl", "*.d"];
+            Dart: semguard_langs::dart::Frontend, "dart", "Dart", "lang-dart", ["pubspec.yaml", "*.dart"];
+            Fsharp: semguard_langs::fsharp::Frontend, "fsharp", "F#", "lang-fsharp", ["*.fsproj", "*.fs", "*.fsx"];
+            Fortran: semguard_langs::fortran::Frontend, "fortran", "Fortran", "lang-fortran", ["fpm.toml", "*.f90", "*.f95", "*.for"];
+            Make: semguard_langs::make::Frontend, "make", "Makefile", "lang-make", [];
+            Mojo: semguard_langs::mojo::Frontend, "mojo", "Mojo", "lang-mojo", ["mojoproject.toml", "*.mojo"];
+            Objc: semguard_langs::objc::Frontend, "objc", "Objective-C", "lang-objc", ["*.m", "*.mm"];
+            Perl: semguard_langs::perl::Frontend, "perl", "Perl", "lang-perl", ["cpanfile", "Makefile.PL", "Build.PL", "*.pm", "*.perl"];
+            Pony: semguard_langs::pony::Frontend, "pony", "Pony", "lang-pony", ["corral.json", "*.pony"];
+            Wasm: semguard_langs::wasm::Frontend, "wasm", "WebAssembly", "lang-wasm", ["*.wat", "*.wast"];
         }
     };
 }

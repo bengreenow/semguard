@@ -63,106 +63,62 @@ default = [
     "lang-wasm",
 ]
 # Each language read with its tree-sitter or native frontend (RFD0016).
-lang-go = ["dep:semguard-lang-go"]
-lang-java = ["dep:semguard-lang-java"]
-lang-php = ["dep:semguard-lang-php"]
-lang-ruby = ["dep:semguard-lang-ruby"]
-lang-bash = ["dep:semguard-lang-bash"]
-lang-kotlin = ["dep:semguard-lang-kotlin"]
-lang-ocaml = ["dep:semguard-lang-ocaml"]
-lang-erlang = ["dep:semguard-lang-erlang"]
-lang-elixir = ["dep:semguard-lang-elixir"]
-lang-haskell = ["dep:semguard-lang-haskell"]
-lang-lean = ["dep:semguard-lang-lean"]
-lang-zig = ["dep:semguard-lang-zig"]
-lang-lua = ["dep:semguard-lang-lua"]
-lang-proto = ["dep:semguard-lang-proto"]
-lang-gleam = ["dep:semguard-lang-gleam"]
-lang-julia = ["dep:semguard-lang-julia"]
-lang-nix = ["dep:semguard-lang-nix"]
-lang-odin = ["dep:semguard-lang-odin"]
-lang-datalog = ["dep:semguard-lang-datalog"]
-lang-prolog = ["dep:semguard-lang-prolog"]
-lang-rescript = ["dep:semguard-lang-rescript"]
-lang-sql = ["dep:semguard-lang-sql"]
-lang-spock = ["dep:semguard-lang-spock"]
-lang-toml = ["dep:semguard-lang-toml"]
-lang-yaml = ["dep:semguard-lang-yaml"]
-lang-json = ["dep:semguard-lang-json"]
-lang-zsh = ["dep:semguard-lang-zsh"]
-lang-c = ["dep:semguard-lang-c"]
-lang-cpp = ["dep:semguard-lang-cpp"]
-lang-gdscript = ["dep:semguard-lang-gdscript"]
-lang-verse = ["dep:semguard-lang-verse"]
-lang-asm = ["dep:semguard-lang-asm"]
-lang-carbon = ["dep:semguard-lang-carbon"]
-lang-clojure = ["dep:semguard-lang-clojure"]
-lang-crystal = ["dep:semguard-lang-crystal"]
-lang-d = ["dep:semguard-lang-d"]
-lang-dart = ["dep:semguard-lang-dart"]
-lang-fsharp = ["dep:semguard-lang-fsharp"]
-lang-fortran = ["dep:semguard-lang-fortran"]
-lang-make = ["dep:semguard-lang-make"]
-lang-mojo = ["dep:semguard-lang-mojo"]
-lang-objc = ["dep:semguard-lang-objc"]
-lang-perl = ["dep:semguard-lang-perl"]
-lang-pony = ["dep:semguard-lang-pony"]
-lang-wasm = ["dep:semguard-lang-wasm"]
+lang-go = ["dep:semguard-langs", "semguard-langs/go"]
+lang-java = ["dep:semguard-langs", "semguard-langs/java"]
+lang-php = ["dep:semguard-langs", "semguard-langs/php"]
+lang-ruby = ["dep:semguard-langs", "semguard-langs/ruby"]
+lang-bash = ["dep:semguard-langs", "semguard-langs/bash"]
+lang-kotlin = ["dep:semguard-langs", "semguard-langs/kotlin"]
+lang-ocaml = ["dep:semguard-langs", "semguard-langs/ocaml"]
+lang-erlang = ["dep:semguard-langs", "semguard-langs/erlang"]
+lang-elixir = ["dep:semguard-langs", "semguard-langs/elixir"]
+lang-haskell = ["dep:semguard-langs", "semguard-langs/haskell"]
+lang-lean = ["dep:semguard-langs", "semguard-langs/lean"]
+lang-zig = ["dep:semguard-langs", "semguard-langs/zig"]
+lang-lua = ["dep:semguard-langs", "semguard-langs/lua"]
+lang-proto = ["dep:semguard-langs", "semguard-langs/proto"]
+lang-gleam = ["dep:semguard-langs", "semguard-langs/gleam"]
+lang-julia = ["dep:semguard-langs", "semguard-langs/julia"]
+lang-nix = ["dep:semguard-langs", "semguard-langs/nix"]
+lang-odin = ["dep:semguard-langs", "semguard-langs/odin"]
+lang-datalog = ["dep:semguard-langs", "semguard-langs/datalog"]
+lang-prolog = ["dep:semguard-langs", "semguard-langs/prolog"]
+lang-rescript = ["dep:semguard-langs", "semguard-langs/rescript"]
+lang-sql = ["dep:semguard-langs", "semguard-langs/sql"]
+lang-spock = ["dep:semguard-langs", "semguard-langs/spock"]
+lang-toml = ["dep:semguard-langs", "semguard-langs/toml"]
+lang-yaml = ["dep:semguard-langs", "semguard-langs/yaml"]
+lang-json = ["dep:semguard-langs", "semguard-langs/json"]
+lang-zsh = ["dep:semguard-langs", "semguard-langs/zsh"]
+lang-c = ["dep:semguard-langs", "semguard-langs/c"]
+lang-cpp = ["dep:semguard-langs", "semguard-langs/cpp"]
+lang-gdscript = ["dep:semguard-langs", "semguard-langs/gdscript"]
+lang-verse = ["dep:semguard-langs", "semguard-langs/verse"]
+lang-asm = ["dep:semguard-langs", "semguard-langs/asm"]
+lang-carbon = ["dep:semguard-langs", "semguard-langs/carbon"]
+lang-clojure = ["dep:semguard-langs", "semguard-langs/clojure"]
+lang-crystal = ["dep:semguard-langs", "semguard-langs/crystal"]
+lang-d = ["dep:semguard-langs", "semguard-langs/d"]
+lang-dart = ["dep:semguard-langs", "semguard-langs/dart"]
+lang-fsharp = ["dep:semguard-langs", "semguard-langs/fsharp"]
+lang-fortran = ["dep:semguard-langs", "semguard-langs/fortran"]
+lang-make = ["dep:semguard-langs", "semguard-langs/make"]
+lang-mojo = ["dep:semguard-langs", "semguard-langs/mojo"]
+lang-objc = ["dep:semguard-langs", "semguard-langs/objc"]
+lang-perl = ["dep:semguard-langs", "semguard-langs/perl"]
+lang-pony = ["dep:semguard-langs", "semguard-langs/pony"]
+lang-wasm = ["dep:semguard-langs", "semguard-langs/wasm"]
 
 [dependencies]
 semguard-cache.workspace = true
 semguard-graph.workspace = true
 semguard-lang.workspace = true
-semguard-lang-asm = { workspace = true, optional = true }
-semguard-lang-bash = { workspace = true, optional = true }
-semguard-lang-c = { workspace = true, optional = true }
-semguard-lang-carbon = { workspace = true, optional = true }
-semguard-lang-clojure = { workspace = true, optional = true }
-semguard-lang-cpp = { workspace = true, optional = true }
-semguard-lang-crystal = { workspace = true, optional = true }
 semguard-lang-csharp.workspace = true
-semguard-lang-d = { workspace = true, optional = true }
-semguard-lang-dart = { workspace = true, optional = true }
-semguard-lang-datalog = { workspace = true, optional = true }
-semguard-lang-elixir = { workspace = true, optional = true }
-semguard-lang-erlang = { workspace = true, optional = true }
-semguard-lang-fortran = { workspace = true, optional = true }
-semguard-lang-fsharp = { workspace = true, optional = true }
-semguard-lang-gdscript = { workspace = true, optional = true }
-semguard-lang-gleam = { workspace = true, optional = true }
-semguard-lang-go = { workspace = true, optional = true }
-semguard-lang-haskell = { workspace = true, optional = true }
-semguard-lang-java = { workspace = true, optional = true }
-semguard-lang-json = { workspace = true, optional = true }
-semguard-lang-julia = { workspace = true, optional = true }
-semguard-lang-kotlin = { workspace = true, optional = true }
-semguard-lang-lean = { workspace = true, optional = true }
-semguard-lang-lua = { workspace = true, optional = true }
-semguard-lang-make = { workspace = true, optional = true }
-semguard-lang-mojo = { workspace = true, optional = true }
-semguard-lang-nix = { workspace = true, optional = true }
-semguard-lang-objc = { workspace = true, optional = true }
-semguard-lang-ocaml = { workspace = true, optional = true }
-semguard-lang-odin = { workspace = true, optional = true }
-semguard-lang-perl = { workspace = true, optional = true }
-semguard-lang-php = { workspace = true, optional = true }
-semguard-lang-pony = { workspace = true, optional = true }
-semguard-lang-prolog = { workspace = true, optional = true }
-semguard-lang-proto = { workspace = true, optional = true }
 semguard-lang-python.workspace = true
-semguard-lang-rescript = { workspace = true, optional = true }
-semguard-lang-ruby = { workspace = true, optional = true }
 semguard-lang-rust.workspace = true
-semguard-lang-spock = { workspace = true, optional = true }
-semguard-lang-sql = { workspace = true, optional = true }
 semguard-lang-swift.workspace = true
-semguard-lang-toml = { workspace = true, optional = true }
 semguard-lang-ts.workspace = true
-semguard-lang-verse = { workspace = true, optional = true }
-semguard-lang-wasm = { workspace = true, optional = true }
-semguard-lang-yaml = { workspace = true, optional = true }
-semguard-lang-zig = { workspace = true, optional = true }
-semguard-lang-zsh = { workspace = true, optional = true }
+semguard-langs = { workspace = true, default-features = false, optional = true }
 semguard-scip.workspace = true
 datafox.workspace = true
 globset.workspace = true
