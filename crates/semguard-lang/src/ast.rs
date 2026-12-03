@@ -14,7 +14,7 @@
 //!   an `ERROR`'s, and that of a kind the grammar keeps whole (`Grammar::WHOLE_TEXT`)
 //! - `L:text_line(Id, Line, Text)` — each non-blank line of a leaf that spans several
 //! - `L:shape(Id, Shape)` — a hash of a node's kind and its children's shapes (a leaf's
-//!   text), so the same code written twice has the same shape
+//!   text, trailing spaces and all), so the same code written twice has the same shape
 //! - `L:decl_node(S, Id)` — maps each declaration symbol `S` (and the file symbol `File`
 //!   at root node `1`) to its CST node `Id`
 
@@ -29,6 +29,10 @@ use crate::facts::is_callable;
 use crate::frontend::Frontend;
 use crate::ids::{self, base_name};
 use crate::summary::{Decl, FileSummary, NameUse};
+
+/// What [`numbered`] emits, as a number: bump it whenever that changes, so the findings
+/// kept of a file's facts before are found again (folded into [`crate::extractor_key`]).
+pub const VERSION: u32 = 2;
 
 /// Maximum byte length of a node's single-line source text emitted into `L:text`.
 pub const MAX_TEXT: usize = 200;
@@ -606,6 +610,7 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
             nodes_buf.extend_from_slice(&[id, kind_num, line, end_line, children]);
 
             if let Some(parent) = stack.last_mut() {
+                parent.shape = fold_gap(parent.shape, input.text, parent.read, node.start_byte());
                 let child_ix = builder.u32(parent.children);
                 parent.children += 1;
                 let field_num = tables
@@ -628,10 +633,15 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                 }
             }
             let mut shape = mix(SHAPE_SEED, u64::from(node.kind_id()));
+            let mut read = node.start_byte();
             if tables.keeps_text(&node, children_u32)
-                && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
+                && let Some(written) = input.text.get(node.byte_range())
             {
-                shape = mix(shape, text_hash(trimmed));
+                // A leaf's trailing spaces are what's written (`" "` isn't `"  "`); the end
+                // of its line isn't.
+                shape = mix(shape, text_hash(written.trim_end_matches(['\r', '\n'])));
+                read = node.end_byte();
+                let trimmed = written.trim_end();
                 let first = node.start_position().row + 1;
                 emit_leaf_text(builder, id, first, trimmed, &mut texts_buf, &mut lines_buf);
             }
@@ -640,11 +650,13 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                 id,
                 children: 0,
                 shape,
+                read,
+                end: node.end_byte(),
             });
             if cursor.goto_first_child() {
                 continue;
             }
-            finish_frame(builder, &mut stack, &mut shapes_buf);
+            finish_frame(builder, &mut stack, &mut shapes_buf, input.text);
         }
         loop {
             if cursor.goto_next_sibling() {
@@ -653,11 +665,11 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
             if !cursor.goto_parent() {
                 break 'walk;
             }
-            finish_frame(builder, &mut stack, &mut shapes_buf);
+            finish_frame(builder, &mut stack, &mut shapes_buf, input.text);
         }
     }
     while !stack.is_empty() {
-        finish_frame(builder, &mut stack, &mut shapes_buf);
+        finish_frame(builder, &mut stack, &mut shapes_buf, input.text);
     }
 
     builder.extend_rows(input.rels.of("node"), 5, &nodes_buf);
@@ -696,12 +708,15 @@ fn emit_leaf_text(
 }
 
 /// An emitted node whose children are being walked: its id, how many of its children
-/// have been emitted, and its shape so far.
+/// have been emitted, its shape so far, and how far into the file its text is folded into
+/// that shape, up to where it ends.
 #[cfg(feature = "tree-sitter")]
 struct Frame {
     id: FactId,
     children: u32,
     shape: u64,
+    read: usize,
+    end: usize,
 }
 
 /// Where every shape starts.
@@ -723,6 +738,17 @@ fn text_hash(text: &str) -> u64 {
     hasher.finish()
 }
 
+/// `shape` with the text written between `from` and `to` folded in, unless it's only
+/// spaces: what a grammar leaves out of a node's children, such as an operator it doesn't
+/// name or a string's text between its escapes (D's `"\\u%04X"`), is still what's written.
+#[cfg(feature = "tree-sitter")]
+fn fold_gap(shape: u64, text: &str, from: usize, to: usize) -> u64 {
+    match text.get(from..to).map(str::trim) {
+        Some(gap) if !gap.is_empty() => mix(shape, text_hash(gap)),
+        _ => shape,
+    }
+}
+
 /// Pops the innermost node, all of whose children have been walked: records its shape, and
 /// folds it into its parent's.
 #[cfg(feature = "tree-sitter")]
@@ -730,15 +756,18 @@ fn finish_frame(
     builder: &mut NumberedFactsBuilder,
     stack: &mut Vec<Frame>,
     shapes: &mut Vec<FactId>,
+    text: &str,
 ) {
     let Some(frame) = stack.pop() else {
         return;
     };
-    let shape = mix(frame.shape, u64::from(frame.children));
+    let shape = fold_gap(frame.shape, text, frame.read, frame.end);
+    let shape = mix(shape, u64::from(frame.children));
     let number = builder.int(i64::from_ne_bytes(shape.to_ne_bytes()));
     shapes.extend_from_slice(&[frame.id, number]);
     if let Some(parent) = stack.last_mut() {
         parent.shape = mix(parent.shape, shape);
+        parent.read = frame.end;
     }
 }
 

@@ -42,10 +42,15 @@ pub use frontend::{Frontend, NumberedFile, Summarized};
 pub use summary::FileSummary;
 pub use unit::{Place, Unit};
 
-/// The key of the cache of `F`'s summaries.
+/// The key of the cache of `F`'s summaries, and of what its files' checks found: with the
+/// version of the syntax facts too, if its files are read into them.
 #[must_use]
 pub fn extractor_key<F: Frontend>() -> String {
-    semguard_cache::extractor_key(F::NAME, F::VERSION)
+    if F::USES_AST {
+        semguard_cache::extractor_key(&format!("{}-ast{}", F::NAME, ast::VERSION), F::VERSION)
+    } else {
+        semguard_cache::extractor_key(F::NAME, F::VERSION)
+    }
 }
 
 /// Whether `relation` is `F`'s syntax.
