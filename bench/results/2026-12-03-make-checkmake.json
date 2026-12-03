@@ -1,0 +1,318 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T13:50:24Z",
+  "semguardCommit": "d22313b1f8c9e69463fd1528317c5dff8c2771da",
+  "semguardTree": "clean",
+  "protocol": "findings-by-file-and-line",
+  "machine": {
+    "host": "L6J3DJHF4F",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cpus": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      7.4267578125,
+      6.66064453125,
+      10.32275390625
+    ]
+  },
+  "results": [
+    {
+      "id": "git",
+      "language": "Makefile",
+      "pack": "make",
+      "repo": "git/git",
+      "rev": "566b6997dd4710b625c0882cf10a7443bf52d183",
+      "files": 20,
+      "loc": 5975,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          53.8,
+          59.1,
+          50.5,
+          52.1,
+          54.8
+        ],
+        "medianMs": 53.8,
+        "cpuSamplesMs": [
+          206.7,
+          193.7,
+          202.7,
+          219.5,
+          200.6
+        ],
+        "cpuMedianMs": 202.7
+      },
+      "incumbents": [
+        {
+          "tool": "checkmake",
+          "version": "checkmake 0.3.2 built at 2026-11-04T14:39:39Z by Homebrew <homebrew@brew.sh> with go version go1.27.3 darwin/arm64",
+          "command": "checkmake -o json <the files semguard reads>",
+          "samplesMs": [
+            20.7,
+            21.5,
+            21.0,
+            21.1,
+            20.9
+          ],
+          "medianMs": 21.0,
+          "cpuSamplesMs": [
+            16.8,
+            17.4,
+            17.0,
+            17.2,
+            16.9
+          ],
+          "cpuMedianMs": 17.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "make/missing-phony",
+                "codes": [
+                  "phonydeclared",
+                  "minphony"
+                ],
+                "semguard": 2,
+                "checkmake": 87,
+                "both": 2
+              }
+            ],
+            "semguardOnly": {
+              "make/no-eval-call": 4,
+              "make/no-shell-call": 41
+            },
+            "incumbentOnly": {
+              "uniquetargets": 73,
+              "maxbodylength": 31,
+              "minphony-missing": 11
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "postgres",
+      "language": "Makefile",
+      "pack": "make",
+      "repo": "postgres/postgres",
+      "rev": "7f81519ec3fc88ee650ddeb6344cba10327ad71b",
+      "files": 342,
+      "loc": 13508,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          121.4,
+          123.0,
+          127.6,
+          118.7,
+          119.7
+        ],
+        "medianMs": 121.4,
+        "cpuSamplesMs": [
+          731.4,
+          735.7,
+          747.2,
+          694.0,
+          731.5
+        ],
+        "cpuMedianMs": 731.5
+      },
+      "incumbents": [
+        {
+          "tool": "checkmake",
+          "version": "checkmake 0.3.2 built at 2026-11-04T14:39:39Z by Homebrew <homebrew@brew.sh> with go version go1.27.3 darwin/arm64",
+          "command": "checkmake -o json <the files semguard reads>",
+          "samplesMs": [
+            38.8,
+            40.4,
+            39.7,
+            39.0,
+            39.2
+          ],
+          "medianMs": 39.2,
+          "cpuSamplesMs": [
+            37.0,
+            38.6,
+            37.1,
+            37.5,
+            36.4
+          ],
+          "cpuMedianMs": 37.1,
+          "findings": {
+            "rules": [
+              {
+                "rule": "make/missing-phony",
+                "codes": [
+                  "phonydeclared",
+                  "minphony"
+                ],
+                "semguard": 17,
+                "checkmake": 343,
+                "both": 15
+              }
+            ],
+            "semguardOnly": {
+              "make/no-eval-call": 20,
+              "make/no-shell-call": 133
+            },
+            "incumbentOnly": {
+              "minphony-missing": 338,
+              "uniquetargets": 63,
+              "maxbodylength": 10
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "redis",
+      "language": "Makefile",
+      "pack": "make",
+      "repo": "redis/redis",
+      "rev": "d2fba1fcbbc67741908efcb92d541e6ee86cc5ed",
+      "files": 19,
+      "loc": 3152,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          39.5,
+          40.0,
+          39.0,
+          40.1,
+          39.3
+        ],
+        "medianMs": 39.5,
+        "cpuSamplesMs": [
+          187.5,
+          181.3,
+          187.0,
+          179.2,
+          174.6
+        ],
+        "cpuMedianMs": 181.3
+      },
+      "incumbents": [
+        {
+          "tool": "checkmake",
+          "version": "checkmake 0.3.2 built at 2026-11-04T14:39:39Z by Homebrew <homebrew@brew.sh> with go version go1.27.3 darwin/arm64",
+          "command": "checkmake -o json <the files semguard reads>",
+          "samplesMs": [
+            18.5,
+            18.5,
+            18.3,
+            18.6,
+            18.3
+          ],
+          "medianMs": 18.5,
+          "cpuSamplesMs": [
+            14.5,
+            14.5,
+            14.2,
+            14.6,
+            14.1
+          ],
+          "cpuMedianMs": 14.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "make/missing-phony",
+                "codes": [
+                  "phonydeclared",
+                  "minphony"
+                ],
+                "semguard": 8,
+                "checkmake": 89,
+                "both": 6
+              }
+            ],
+            "semguardOnly": {
+              "make/no-eval-call": 14,
+              "make/no-shell-call": 55
+            },
+            "incumbentOnly": {
+              "uniquetargets": 38,
+              "maxbodylength": 20,
+              "minphony-missing": 15
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "prometheus",
+      "language": "Makefile",
+      "pack": "make",
+      "repo": "prometheus/prometheus",
+      "rev": "d6f5062df63d56672cd1657d1635210b37e58d94",
+      "files": 4,
+      "loc": 329,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          27.2,
+          24.9,
+          26.6,
+          26.4,
+          26.3
+        ],
+        "medianMs": 26.4,
+        "cpuSamplesMs": [
+          111.6,
+          99.8,
+          101.7,
+          97.3,
+          111.2
+        ],
+        "cpuMedianMs": 101.7
+      },
+      "incumbents": [
+        {
+          "tool": "checkmake",
+          "version": "checkmake 0.3.2 built at 2026-11-04T14:39:39Z by Homebrew <homebrew@brew.sh> with go version go1.27.3 darwin/arm64",
+          "command": "checkmake -o json <the files semguard reads>",
+          "samplesMs": [
+            14.3,
+            14.1,
+            15.0,
+            14.1,
+            13.7
+          ],
+          "medianMs": 14.1,
+          "cpuSamplesMs": [
+            10.4,
+            10.1,
+            11.0,
+            10.3,
+            10.0
+          ],
+          "cpuMedianMs": 10.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "make/missing-phony",
+                "codes": [
+                  "phonydeclared",
+                  "minphony"
+                ],
+                "semguard": 4,
+                "checkmake": 2,
+                "both": 2
+              }
+            ],
+            "semguardOnly": {
+              "make/no-eval-call": 1,
+              "make/no-shell-call": 3
+            },
+            "incumbentOnly": {
+              "minphony-missing": 4,
+              "maxbodylength": 4,
+              "uniquetargets": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

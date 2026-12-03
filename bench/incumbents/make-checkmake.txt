@@ -1,0 +1,5 @@
+# checkmake 0.3.2 with its defaults: every rule on, and minphony requires `all`, `clean` and
+# `test`. phonydeclared is a rule with no recipe that `.PHONY` doesn't list; minphony is
+# `all`, `clean` or `test` not listed (its "is missing from the Makefile" is
+# `minphony-missing`, a target the file doesn't have).
+make/missing-phony phonydeclared minphony

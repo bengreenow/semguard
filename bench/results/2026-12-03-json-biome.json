@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T13:53:26Z",
+  "semguardCommit": "d22313b1f8c9e69463fd1528317c5dff8c2771da",
+  "semguardTree": "clean",
+  "protocol": "findings-by-file-and-line",
+  "machine": {
+    "host": "L6J3DJHF4F",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cpus": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      5.7265625,
+      5.97998046875,
+      9.32763671875
+    ]
+  },
+  "results": [
+    {
+      "id": "json-schema-test-suite",
+      "language": "JSON",
+      "pack": "json",
+      "repo": "json-schema-org/JSON-Schema-Test-Suite",
+      "rev": "e2a68a15cd490750fd6b95e604e4054d7d978d1f",
+      "files": 100,
+      "loc": 27872,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          63.1,
+          59.4,
+          58.1,
+          59.4,
+          58.0
+        ],
+        "medianMs": 59.4,
+        "cpuSamplesMs": [
+          363.9,
+          346.5,
+          378.5,
+          380.3,
+          362.5
+        ],
+        "cpuMedianMs": 363.9
+      },
+      "incumbents": [
+        {
+          "tool": "biome",
+          "version": "Version: 2.6.9",
+          "command": "biome lint --reporter=json --max-diagnostics=none <the files semguard reads>, with the project's biome.json, or one that reads comments and trailing commas (JSONC) and files of any size",
+          "samplesMs": [
+            308.3,
+            36.0,
+            31.5,
+            29.9,
+            29.4
+          ],
+          "medianMs": 31.5,
+          "cpuSamplesMs": [
+            95.4,
+            74.2,
+            66.3,
+            60.5,
+            62.9
+          ],
+          "cpuMedianMs": 66.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "json/no-duplicate-keys",
+                "codes": [
+                  "lint/suspicious/noDuplicateObjectKeys"
+                ],
+                "semguard": 0,
+                "biome": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "json/no-deep-nesting": 216,
+              "json/no-http-url": 50
+            },
+            "incumbentOnly": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "vscode",
+      "language": "JSON",
+      "pack": "json",
+      "repo": "microsoft/vscode",
+      "rev": "911bb1f43ff2145fe9e660ea2f9f5c746674de81",
+      "files": 1078,
+      "loc": 689229,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          862.8,
+          818.9,
+          842.1,
+          865.7,
+          851.0
+        ],
+        "medianMs": 851.0,
+        "cpuSamplesMs": [
+          5364.5,
+          5423.6,
+          5518.2,
+          5449.8,
+          5494.2
+        ],
+        "cpuMedianMs": 5449.8
+      },
+      "incumbents": [
+        {
+          "tool": "biome",
+          "version": "Version: 2.6.9",
+          "command": "biome lint --reporter=json --max-diagnostics=none <the files semguard reads>, with the project's biome.json, or one that reads comments and trailing commas (JSONC) and files of any size",
+          "samplesMs": [
+            124.6,
+            127.1,
+            130.2,
+            123.3,
+            127.5
+          ],
+          "medianMs": 127.1,
+          "cpuSamplesMs": [
+            582.2,
+            566.6,
+            573.4,
+            574.5,
+            576.8
+          ],
+          "cpuMedianMs": 574.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "json/no-duplicate-keys",
+                "codes": [
+                  "lint/suspicious/noDuplicateObjectKeys"
+                ],
+                "semguard": 0,
+                "biome": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "json/universal-invisible-unicode": 3,
+              "json/no-deep-nesting": 13443,
+              "json/no-http-url": 471,
+              "json/no-wildcard-version": 1,
+              "json/package-json-install-scripts": 1,
+              "json/tsconfig-strict-off": 3
+            },
+            "incumbentOnly": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "rocket.chat",
+      "language": "JSON",
+      "pack": "json",
+      "repo": "RocketChat/Rocket.Chat",
+      "rev": "9211f6ccd3654ec5e7886f19055aec05bde99585",
+      "files": 446,
+      "loc": 339422,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          688.8,
+          660.6,
+          687.8,
+          658.2,
+          684.6
+        ],
+        "medianMs": 684.6,
+        "cpuSamplesMs": [
+          3355.6,
+          3256.1,
+          3383.9,
+          3302.4,
+          3337.8
+        ],
+        "cpuMedianMs": 3337.8
+      },
+      "incumbents": [
+        {
+          "tool": "biome",
+          "version": "Version: 2.6.9",
+          "command": "biome lint --reporter=json --max-diagnostics=none <the files semguard reads>, with the project's biome.json, or one that reads comments and trailing commas (JSONC) and files of any size",
+          "samplesMs": [
+            101.2,
+            106.5,
+            101.7,
+            93.6,
+            91.4
+          ],
+          "medianMs": 101.2,
+          "cpuSamplesMs": [
+            439.0,
+            441.8,
+            440.3,
+            431.5,
+            430.1
+          ],
+          "cpuMedianMs": 439.0,
+          "findings": {
+            "rules": [
+              {
+                "rule": "json/no-duplicate-keys",
+                "codes": [
+                  "lint/suspicious/noDuplicateObjectKeys"
+                ],
+                "semguard": 5,
+                "biome": 5,
+                "both": 5
+              }
+            ],
+            "semguardOnly": {
+              "json/universal-invisible-unicode": 112,
+              "json/no-deep-nesting": 4,
+              "json/no-http-url": 276,
+              "json/no-wildcard-version": 1,
+              "json/tsconfig-strict-off": 1
+            },
+            "incumbentOnly": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "grafana",
+      "language": "JSON",
+      "pack": "json",
+      "repo": "grafana/grafana",
+      "rev": "124810818379edfe774b626e0f5bd0a107988355",
+      "files": 1305,
+      "loc": 1444779,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          2296.4,
+          2150.0,
+          2200.8,
+          2328.1,
+          2225.4
+        ],
+        "medianMs": 2225.4,
+        "cpuSamplesMs": [
+          12695.7,
+          12458.5,
+          12858.4,
+          12914.2,
+          12580.2
+        ],
+        "cpuMedianMs": 12695.7
+      },
+      "incumbents": [
+        {
+          "tool": "biome",
+          "version": "Version: 2.6.9",
+          "command": "biome lint --reporter=json --max-diagnostics=none <the files semguard reads>, with the project's biome.json, or one that reads comments and trailing commas (JSONC) and files of any size",
+          "samplesMs": [
+            200.2,
+            209.8,
+            206.7,
+            249.9,
+            196.5
+          ],
+          "medianMs": 206.7,
+          "cpuSamplesMs": [
+            1212.6,
+            1207.9,
+            1207.4,
+            1240.4,
+            1243.0
+          ],
+          "cpuMedianMs": 1212.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "json/no-duplicate-keys",
+                "codes": [
+                  "lint/suspicious/noDuplicateObjectKeys"
+                ],
+                "semguard": 1,
+                "biome": 1,
+                "both": 1
+              }
+            ],
+            "semguardOnly": {
+              "json/universal-invisible-unicode": 8,
+              "json/no-deep-nesting": 83618,
+              "json/no-http-url": 206
+            },
+            "incumbentOnly": {
+              "parse": 6
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

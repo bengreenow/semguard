@@ -114,10 +114,16 @@ scripts that compare findings by file and line. Clippy's are in RFD0017;
 every other incumbent's go through `compare.py`, with a map from each rule to
 the incumbent's codes for the same check (`bash-shellcheck.txt`,
 `sql-squawk.txt`, `sql-sqlfluff.txt`, `yaml-zizmor.txt`,
-`yaml-actionlint.txt`, `yaml-yamllint.txt`, `yaml-kubelinter.txt`), and
-results in `results/*-bash-shellcheck.json`,
-`results/*-sql-squawk-sqlfluff.json` and
-`results/*-yaml-zizmor-actionlint-yamllint-kubelinter.json`.
+`yaml-actionlint.txt`, `yaml-yamllint.txt`, `yaml-kubelinter.txt`,
+`make-checkmake.txt`, `toml-taplo.txt`, `toml-cargo-deny.txt`,
+`json-biome.txt`), and results in `results/*-bash-shellcheck.json`,
+`results/*-sql-squawk-sqlfluff.json`,
+`results/*-yaml-zizmor-actionlint-yamllint-kubelinter.json`,
+`results/*-make-checkmake.json`, `results/*-toml-taplo-cargo-deny.json` and
+`results/*-json-biome.json`. `measure.py <make|toml|json>` makes the last
+three: it checks each project out at its revision under
+`~/.cache/semguard-rfd16`, runs semguard and each incumbent as the project
+would, times both by wall clock and CPU time, and compares them.
 
 ## Caveats
 

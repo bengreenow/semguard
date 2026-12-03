@@ -1,0 +1,5 @@
+# Biome 2.6.9, `biome lint` with the project's biome.json, or, for a project that doesn't run
+# Biome, one that reads what its files are written in: comments and trailing commas (JSONC),
+# and files over Biome's 1 MiB. Biome reports a key's first pair and lists the later ones,
+# which the rule reports.
+json/no-duplicate-keys lint/suspicious/noDuplicateObjectKeys

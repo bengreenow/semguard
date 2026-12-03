@@ -288,6 +288,90 @@ actionlint's 42 to 2,206, yamllint's 497 to 7,421 and kube-linter's 280 to
 451; semguard checks on every core, and its CPU time, 267 to 1,597 ms, is
 more than zizmor's.
 
+Make, against checkmake 0.3.2 with its defaults, on the makefiles of git
+(`566b699`, 20 files), PostgreSQL (`7f81519`, 342), Redis (`d2fba1f`, 19)
+and Prometheus (`d6f5062`, 4), by file and line (the results in
+`bench/results/2026-12-03-make-checkmake.json`). checkmake reports a target,
+not a line, so the comparison puts phonydeclared's and minphony's on the
+target's first rule, where the rule reports it:
+
+| rule | semguard | incumbent | what differs |
+| --- | --- | --- | --- |
+| missing-phony | 31 | phonydeclared, minphony: 521 | The same 25, after the rule reported a target once, not at each of its rules (git's `all::` at Documentation/Makefile:2 and :265), and left alone a makefile whose `.PHONY` may be in another (it reported 32 on git and 330 on PostgreSQL). semguard's 6 have recipes, which phonydeclared never reports, though a `build/` directory or a `test` script makes such a target do nothing: PostgreSQL's makefiles for a make that isn't GNU's (`all check install ...:`, which say to run `configure` or GNU make), Redis's hiredis `coverage` and TRE `check`, and Prometheus's mixin `fmt` and `lint`, whose `.PHONY` names only `jb_install`. Of checkmake's 496 more, 183 name files (`fpconv_dtoa.o: fpconv_dtoa.h fpconv_dtoa.c`, `$(cmds_txt): cmd-list.made`, a rule that adds prerequisites), and 92 aren't rules: a target's variable (`technical/%.html: ASCIIDOC_EXTRA += ...`, 38), a line continued with `\` (`jsonpath_yyerror:4 \`, 51) and a recipe's URL (3). 216 are in makefiles whose `.PHONY` may be in another: 192 include one, as 298 of PostgreSQL's include `src/Makefile.global`, which lists the standard targets, and 24 are `.mk` files, which only another makefile reads. A rule reads one file, so it leaves those alone, and misses the few that are phony nowhere (git's templates/Makefile `all::` and `clean:`). checkmake's other 5 are names the rule doesn't know don't name files: git-gui's `update-po::` and hiredis's `dynamic`, `static`, `pkgconfig` and `examples`. |
+
+checkmake's other checks are taste: minphony also asks every makefile for
+`all`, `clean` and `test` (338 findings on PostgreSQL), uniquetargets
+reports a target with two rules, which make merges (a rule that only adds
+prerequisites, `::` rules; two recipes only under different conditionals, 10,
+and PostgreSQL's two `%.svg.tmp` pattern rules), and maxbodylength a recipe
+over 5 lines. Rules checkmake doesn't have: cd-on-its-own-line,
+rm-rf-variable-root, no-curl-pipe-sh and no-sudo-in-recipe find none on the
+four; no-eval-call is off, since all 39 of its findings are GNU make's
+generated rules and computed-once variables, written on purpose, and so is
+no-shell-call (232). semguard's median wall clock was 26 to 121 ms a
+project, checkmake's 14 to 39: a makefile is small, and semguard's cost is
+a file's facts, not its rules.
+
+TOML, against taplo 0.10.0 (`taplo lint`, schemas off, with a project's
+`taplo.toml`) and cargo-deny 0.22.2 (`check bans` at each Cargo workspace,
+with its `deny.toml`, and again with `wildcards = "deny"`), on cargo
+(`6689a7e`, 670 files), codex (`75df509`, 198), uv (`68d13fb`, 401) and
+toml-test's 785 valid and invalid documents (`96fd088`), by file and line
+(the results in `bench/results/2026-12-03-toml-taplo-cargo-deny.json`).
+taplo marks a conflict's later key (`^^^ duplicate key`) or its earlier one;
+the comparison puts it on the later, where the rule reports it:
+
+| rule | semguard | incumbent | what differs |
+| --- | --- | --- | --- |
+| no-duplicate-keys | 65 | taplo conflicting keys, expected table, expected array of tables: 69 | On toml-test; on cargo, codex and uv both find none. The same 61, after the rule read each way TOML writes a key twice: two pairs, a key and one that starts with it (`a.b = 1`, `a.b.c = 2`), a header twice, a header of a table a pair above defines. It was no-duplicate-table, which compared headers and found 4. semguard's 4: taplo says nothing of `[dependencies]` written twice after `[dependencies.foo]`, nor of `[a]` twice after `[a.b]`, which toml-test calls invalid, and it stops at a line before the other 2 that isn't TOML. taplo's 8: 4 are each key of a table written twice, which it reports again after the header, and 4 are a quoted or escaped key that names a bare one (`"spelling"` and `spelling`, `"\u0061"` and `a`): the rule compares keys as they're written. |
+| no-wildcard-version | 1 | cargo-deny wildcards: 1, with `wildcards = "deny"` | The same, codex's `openssl-sys = "*"`, which codex's deny.toml allows (`wildcards = "allow"`), so cargo-deny as codex runs it reports none. The rule reported 3 more on cargo, a mock standard library under tests/, until it left a test's manifests alone: cargo-deny reads a workspace's crates. Its `wildcards` also counts a path dependency without a version in a crate that may be published; the comparison counts its `*`s. |
+
+git-dependency-without-rev has no incumbent: cargo-deny's `sources` allows or
+denies a git source, and asks for no revision. It finds none on the three
+(cargo's 10 were `cargo add`'s expected output, under tests/). taplo's other
+errors are a document that isn't TOML: cargo's 2 test manifests, uv's 4 in
+`ruff.toml`, an inline table over several lines, which TOML 1.1 allows and
+taplo, TOML 1.0's, doesn't, and toml-test's 584, which semguard reads around.
+cargo-deny's others are Cargo.lock's (a crate at two versions, 8 and 102) or
+its own configuration's. Off: unpinned-build-backend (32 on uv, all in its
+test/ packages) and no-deep-inline-table (1 and 17). semguard's median wall
+clock was 93 to 137 ms a project, taplo's 62 to 95, and cargo-deny's 713 to
+7,242, which resolves the workspace's dependencies first.
+
+JSON, against Biome 2.6.9 (`biome lint`, its recommended rules), on
+JSON-Schema-Test-Suite (`e2a68a1`, 100 files), VS Code (`911bb1f`, 1,078),
+Rocket.Chat (`9211f6c`, 446) and Grafana (`1248108`, 1,305), by file and line
+(the results in `bench/results/2026-12-03-json-biome.json`). None of the four
+runs Biome, so it's given a configuration that reads what they write:
+comments and trailing commas (VS Code's JSON is JSONC), and files over its 1
+MiB. Biome marks a key's first pair; the comparison puts it on the later,
+where the rule reports it:
+
+| rule | semguard | incumbent | what differs |
+| --- | --- | --- | --- |
+| no-duplicate-keys | 6 | noDuplicateObjectKeys: 6 | The same 6, five of Rocket.Chat's tsconfigs that set `rootDir` twice and a Grafana test dashboard (`"list": null`, then `"list": [...]`), after the rule compared keys whole: it read a key with an escape as the two sides of it (`"foo\"bar"` as `foo` and `bar`), and reported 27 on the test suite, where semguard exited 1 in the speed benchmark. |
+
+Biome has no rule for the rest. no-wildcard-version finds 2 (`"rollup":
+"*"`, `"@types/bun": "latest"`), after it left `peerDependencies` alone (77
+of 78 on Rocket.Chat and Grafana, a monorepo's packages each working with
+the app's version of the others); package-json-install-scripts 1, VS Code's
+Copilot `postinstall`; tsconfig-strict-off 4, three test tsconfigs with
+`noImplicitAny: false` and Rocket.Chat's apps package. Off: no-http-url,
+whose 1,003 lines are links (components' `documentationURL`s, translations'
+help text, dashboards, test data), none a URL a tool fetches, and
+no-deep-nesting (83,618 on Grafana's dashboards). Of the universal rules,
+invisible-unicode finds 3, 112 and 8, after it left alone the zero-width
+spaces Thai, Lao and Khmer write between words (Rocket.Chat's were 428): the
+rest are two zero-width spaces a translation tool left in some 30
+languages (`"Alias ​​Set"`), a kaomoji's U+FEFF (19), and Grafana's test data
+about BOMs. hardcoded-secret finds none, after `test-data/` was a test's
+(Grafana's 36 were one test key). Biome's 6 parse errors are Grafana's
+empty and invalid files: test data, and an empty snapshot committed at a
+doubled path. semguard's median wall clock was 59 to 2,225 ms a
+project, Biome's 32 to 207; on Grafana's 1.4 million lines semguard took 10
+times Biome's CPU time (12.7 s and 1.2 s): it makes facts of every node of
+every file, and JSON is all nodes.
+
 ### Packs
 
 Each language gets a pack, `packs/<lang>`, with the comment rules every

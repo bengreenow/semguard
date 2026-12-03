@@ -17,9 +17,15 @@
 #   yamllint    `yamllint -f parsable`
 #   kube-linter `kube-linter lint --format json` (an object, not a line: each finding is put
 #               on the line of the object that has it, `hostNetwork: true`, `image: nginx`)
+#   checkmake   `checkmake -o json` (a target, not a line: phonydeclared and minphony are put
+#               on the target's first rule, as the rule reports it; minphony's "is missing
+#               from the Makefile" is `minphony-missing`)
+#   taplo       `taplo lint` (its text: each error's message, `conflicting keys`, is its code)
+#   biome       `biome lint --reporter=json`
+#   cargo-deny  `cargo deny --format json check` (its diagnostics, on the manifest's line)
 # <semguard.json> is `semguard check --no-cache --format json` at <root>, with a semguard.toml
 # that turns the pack's off rules on, so each is measured.
-import collections, json, os, re, sys
+import collections, json, os, re, subprocess, sys
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 out = sys.argv[sys.argv.index('--json') + 1] if '--json' in sys.argv else None
@@ -38,7 +44,7 @@ def rel(path):
 def line(f, n):
     try:
         return open(os.path.join(root, f), errors='replace').read().split('\n')[n - 1]
-    except OSError:
+    except (OSError, IndexError):
         return ''
 
 
@@ -83,9 +89,38 @@ def arrays(text):
         yield from json.loads(batch)
 
 
+def documents(text):
+    # One JSON document after another, each over many lines: xargs runs a tool more than once.
+    decoder, i = json.JSONDecoder(), 0
+    while True:
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i >= len(text):
+            return
+        doc, i = decoder.raw_decode(text, i)
+        yield doc
+
+
+# A rule's targets, before its `:` or `::` (not `:=`), on a line that isn't a recipe's.
+MAKE_RULE = re.compile(r'^([^:=#\t][^:=#]*?)\s*::?(?!=)')
+
+
+def first_rule(f, target, n):
+    # The first rule of a target in a Makefile: checkmake names a target, and reports
+    # minphony on the file's last `.PHONY`.
+    if not re.fullmatch(r'[\w.-]+', target):
+        return n
+    for i, l in enumerate(open(os.path.join(root, f), errors='replace').read().split('\n')):
+        m = MAKE_RULE.match(l)
+        if m and target in m.group(1).split():
+            return i + 1
+    return n
+
+
 def findings():
     # A tool with nothing to report may print nothing.
-    text = open(incumbent).read() or ('{"Reports": []}' if tool == 'kube-linter' else '[]')
+    empty = {'kube-linter': '{"Reports": []}', 'biome': '{"diagnostics": []}', 'taplo': '', 'cargo-deny': ''}
+    text = open(incumbent).read() or empty.get(tool, '[]')
     if tool == 'shellcheck':
         for x in arrays(text):
             yield f"SC{x['code']}", x['file'], x['line']
@@ -122,6 +157,84 @@ def findings():
                 local = loc['symbolic']['key']['Local']
                 path = local.get('given_path') or local['verbatim_path']
                 yield x['ident'], path, loc['concrete']['location']['start_point']['row'] + 1
+    elif tool == 'checkmake':
+        for doc in documents(text):
+            for x in doc:
+                f, n, code = x['file_name'], x['line_number'], x['rule']
+                target = re.search(r'[Tt]arget "([^"]*)"', x['violation'])
+                if code == 'minphony' and 'is missing from the Makefile' in x['violation']:
+                    code = 'minphony-missing'
+                elif code in ('phonydeclared', 'minphony') and target:
+                    n = first_rule(f, target.group(1), n)
+                yield code, f, n
+    elif tool == 'taplo':
+        # An error names its file and the line of its mark (`^^^ duplicate key`), then shows
+        # the lines it's about, each label (`--- duplicate found here`) under its line. A key
+        # written twice is put on the later of the two, as the rule reports it.
+        def blocks():
+            error, path, first, labelled, shown = None, None, 0, [], None
+            for l in text.splitlines() + ['error: end']:
+                m = re.match(r'^error: (.*)$', l)
+                if m:
+                    if error and path:
+                        yield error, path, max(labelled, default=first)
+                    error = re.sub(r'\W+', '-', m.group(1).strip()).strip('-')
+                    path, labelled, shown = None, [], None
+                    continue
+                m = re.match(r'^\s*┌─ (.*):(\d+):\d+$', l)
+                if m and error and not path:
+                    path, first = m.group(1), int(m.group(2))
+                    continue
+                m = re.match(r'^\s*(\d+) │', l)
+                if m:
+                    shown = int(m.group(1))
+                elif shown and re.match(r'^\s*│\s*[-^]+', l):
+                    labelled.append(shown)
+        yield from blocks()
+    elif tool == 'biome':
+        for x in (x for doc in documents(text) for x in doc['diagnostics']):
+            start = (x['location'].get('start') or {}).get('line', 0)
+            if x['category'] == 'lint/suspicious/noDuplicateObjectKeys':
+                # It reports a key's first pair, and lists the ones after it, which the rule
+                # reports.
+                for advice in x.get('advices') or []:
+                    if advice.get('start'):
+                        yield x['category'], x['location']['path'], advice['start']['line']
+            else:
+                yield x['category'], x['location']['path'], start
+    elif tool == 'cargo-deny':
+        # A diagnostic names its crate, and puts its labels on lines of that crate's manifest.
+        # A label on what a crate inherits (`{ workspace = true }`) has a second label, on the
+        # workspace's manifest: "workspace dependency".
+        manifests, workspaces = {}, set()
+        for path in subprocess.run(['git', 'ls-files', '*Cargo.toml'], cwd=root, capture_output=True, text=True).stdout.split():
+            manifest = open(os.path.join(root, path), errors='replace').read()
+            package = re.search(r'(?ms)^\[package\]\s*$.*?^\s*name\s*=\s*"([^"]+)"', manifest)
+            if package:
+                manifests.setdefault(package.group(1), path)
+            if re.search(r'(?m)^\[workspace\]\s*$', manifest):
+                workspaces.add(os.path.dirname(path))
+
+        def workspace(path):
+            d = os.path.dirname(path)
+            while True:
+                if d in workspaces:
+                    return os.path.join(d, 'Cargo.toml') if d else 'Cargo.toml'
+                if not d:
+                    return path
+                d = os.path.dirname(d)
+        for l in text.splitlines():
+            if not l.startswith('{'):
+                continue
+            x = json.loads(l)
+            if x.get('type') != 'diagnostic':
+                continue
+            fields = x['fields']
+            crates = [g['Krate']['name'] for g in fields.get('graphs') or [] if 'Krate' in g]
+            path = manifests.get(crates[0], '') if crates else ''
+            for label in fields.get('labels') or []:
+                where = workspace(path) if label.get('message') == 'workspace dependency' else path
+                yield fields['code'], where, label['line']
     else:
         sys.exit(f'unknown tool {tool}')
 

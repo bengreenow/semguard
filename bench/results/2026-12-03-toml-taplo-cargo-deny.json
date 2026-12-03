@@ -1,0 +1,520 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T13:52:41Z",
+  "semguardCommit": "d22313b1f8c9e69463fd1528317c5dff8c2771da",
+  "semguardTree": "clean",
+  "protocol": "findings-by-file-and-line",
+  "machine": {
+    "host": "L6J3DJHF4F",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cpus": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      3.974609375,
+      5.76318359375,
+      9.4384765625
+    ]
+  },
+  "results": [
+    {
+      "id": "cargo",
+      "language": "TOML",
+      "pack": "toml",
+      "repo": "rust-lang/cargo",
+      "rev": "6689a7ea0f0ec976dafd608b3ed1628b9fc04200",
+      "files": 670,
+      "loc": 8583,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          139.0,
+          137.1,
+          136.4,
+          136.9,
+          140.6
+        ],
+        "medianMs": 137.1,
+        "cpuSamplesMs": [
+          1183.6,
+          1148.8,
+          1154.8,
+          1136.3,
+          1186.3
+        ],
+        "cpuMedianMs": 1154.8
+      },
+      "incumbents": [
+        {
+          "tool": "taplo",
+          "version": "taplo 0.10.0",
+          "command": "taplo lint --no-schema [--no-auto-config, without a taplo.toml] <the files semguard reads>",
+          "samplesMs": [
+            92.8,
+            93.8,
+            93.1,
+            96.1,
+            100.8
+          ],
+          "medianMs": 93.8,
+          "cpuSamplesMs": [
+            85.5,
+            86.0,
+            86.2,
+            88.7,
+            93.2
+          ],
+          "cpuMedianMs": 86.2,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-duplicate-keys",
+                "codes": [
+                  "conflicting-keys",
+                  "expected-table",
+                  "expected-array-of-tables"
+                ],
+                "semguard": 0,
+                "taplo": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "invalid-TOML": 2
+            }
+          }
+        },
+        {
+          "tool": "cargo-deny",
+          "version": "cargo-deny 0.22.2",
+          "command": "cargo deny --format json --offline check bans (at the workspace, with its deny.toml)",
+          "samplesMs": [
+            696.2,
+            713.0,
+            793.5
+          ],
+          "medianMs": 713.0,
+          "cpuSamplesMs": [
+            667.6,
+            682.6,
+            720.0
+          ],
+          "cpuMedianMs": 682.6,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-wildcard-version",
+                "codes": [
+                  "wildcard"
+                ],
+                "semguard": 0,
+                "cargo-deny": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "duplicate": 8
+            }
+          }
+        },
+        {
+          "tool": "cargo-deny-wildcards",
+          "version": "cargo-deny 0.22.2",
+          "command": "the same, its deny.toml with `[bans] wildcards = \"deny\"` and `allow-wildcard-paths = true`",
+          "samplesMs": [
+            714.2,
+            785.4,
+            788.4
+          ],
+          "medianMs": 785.4,
+          "cpuSamplesMs": [
+            689.1,
+            701.1,
+            738.4
+          ],
+          "cpuMedianMs": 701.1,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-wildcard-version",
+                "codes": [
+                  "wildcard"
+                ],
+                "semguard": 0,
+                "cargo-deny": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "duplicate": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "codex",
+      "language": "TOML",
+      "pack": "toml",
+      "repo": "openai/codex",
+      "rev": "75df5098a6d92b40dc61e7a9964233ce9c359677",
+      "files": 198,
+      "loc": 8196,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          111.6,
+          109.8,
+          93.2,
+          91.9,
+          88.0
+        ],
+        "medianMs": 93.2,
+        "cpuSamplesMs": [
+          597.8,
+          648.9,
+          628.3,
+          615.5,
+          608.9
+        ],
+        "cpuMedianMs": 615.5
+      },
+      "incumbents": [
+        {
+          "tool": "taplo",
+          "version": "taplo 0.10.0",
+          "command": "taplo lint --no-schema [--no-auto-config, without a taplo.toml] <the files semguard reads>",
+          "samplesMs": [
+            60.4,
+            60.7,
+            63.5,
+            62.4,
+            62.1
+          ],
+          "medianMs": 62.1,
+          "cpuSamplesMs": [
+            53.8,
+            54.3,
+            56.1,
+            55.7,
+            56.1
+          ],
+          "cpuMedianMs": 55.7,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-duplicate-keys",
+                "codes": [
+                  "conflicting-keys",
+                  "expected-table",
+                  "expected-array-of-tables"
+                ],
+                "semguard": 0,
+                "taplo": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "toml/no-wildcard-version": 1
+            },
+            "incumbentOnly": {}
+          }
+        },
+        {
+          "tool": "cargo-deny",
+          "version": "cargo-deny 0.22.2",
+          "command": "cargo deny --format json --offline check bans (at the workspace, with its deny.toml)",
+          "samplesMs": [
+            6387.8,
+            6502.1,
+            6517.1
+          ],
+          "medianMs": 6502.1,
+          "cpuSamplesMs": [
+            5266.9,
+            5371.8,
+            5380.0
+          ],
+          "cpuMedianMs": 5371.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-wildcard-version",
+                "codes": [
+                  "wildcard"
+                ],
+                "semguard": 1,
+                "cargo-deny": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "duplicate": 102,
+              "unused-wrapper": 2
+            }
+          }
+        },
+        {
+          "tool": "cargo-deny-wildcards",
+          "version": "cargo-deny 0.22.2",
+          "command": "the same, its deny.toml with `[bans] wildcards = \"deny\"` and `allow-wildcard-paths = true`",
+          "samplesMs": [
+            7242.3,
+            7066.2,
+            7381.8
+          ],
+          "medianMs": 7242.3,
+          "cpuSamplesMs": [
+            6108.5,
+            6014.9,
+            6216.4
+          ],
+          "cpuMedianMs": 6108.5,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-wildcard-version",
+                "codes": [
+                  "wildcard"
+                ],
+                "semguard": 1,
+                "cargo-deny": 1,
+                "both": 1
+              }
+            ],
+            "semguardOnly": {},
+            "incumbentOnly": {
+              "duplicate": 102,
+              "unused-wrapper": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "uv",
+      "language": "TOML",
+      "pack": "toml",
+      "repo": "astral-sh/uv",
+      "rev": "68d13fb9d6529197074916a830f1942c99c94337",
+      "files": 401,
+      "loc": 18506,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          108.4,
+          103.8,
+          120.9,
+          101.4,
+          109.4
+        ],
+        "medianMs": 108.4,
+        "cpuSamplesMs": [
+          803.6,
+          781.6,
+          783.0,
+          774.8,
+          788.4
+        ],
+        "cpuMedianMs": 783.0
+      },
+      "incumbents": [
+        {
+          "tool": "taplo",
+          "version": "taplo 0.10.0",
+          "command": "taplo lint --no-schema [--no-auto-config, without a taplo.toml] <the files semguard reads>",
+          "samplesMs": [
+            89.9,
+            88.6,
+            90.3,
+            91.7,
+            89.3
+          ],
+          "medianMs": 89.9,
+          "cpuSamplesMs": [
+            80.3,
+            78.4,
+            79.6,
+            82.1,
+            79.7
+          ],
+          "cpuMedianMs": 79.7,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-duplicate-keys",
+                "codes": [
+                  "conflicting-keys",
+                  "expected-table",
+                  "expected-array-of-tables"
+                ],
+                "semguard": 0,
+                "taplo": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "toml/no-deep-inline-table": 1,
+              "toml/unpinned-build-backend": 32
+            },
+            "incumbentOnly": {
+              "invalid-TOML": 4
+            }
+          }
+        },
+        {
+          "tool": "cargo-deny",
+          "version": "cargo-deny 0.22.2",
+          "command": "cargo deny --format json --offline check bans (at the workspace, with its deny.toml)",
+          "samplesMs": [
+            2681.0,
+            2773.2,
+            2824.7
+          ],
+          "medianMs": 2773.2,
+          "cpuSamplesMs": [
+            1474.5,
+            1546.0,
+            1512.3
+          ],
+          "cpuMedianMs": 1512.3,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-wildcard-version",
+                "codes": [
+                  "wildcard"
+                ],
+                "semguard": 0,
+                "cargo-deny": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "toml/no-deep-inline-table": 1,
+              "toml/unpinned-build-backend": 32
+            },
+            "incumbentOnly": {
+              "unmatched-allow-build-script": 2
+            }
+          }
+        },
+        {
+          "tool": "cargo-deny-wildcards",
+          "version": "cargo-deny 0.22.2",
+          "command": "the same, its deny.toml with `[bans] wildcards = \"deny\"` and `allow-wildcard-paths = true`",
+          "samplesMs": [
+            2693.1,
+            2616.7,
+            2629.5
+          ],
+          "medianMs": 2629.5,
+          "cpuSamplesMs": [
+            1459.5,
+            1410.8,
+            1416.8
+          ],
+          "cpuMedianMs": 1416.8,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-wildcard-version",
+                "codes": [
+                  "wildcard"
+                ],
+                "semguard": 0,
+                "cargo-deny": 0,
+                "both": 0
+              }
+            ],
+            "semguardOnly": {
+              "toml/no-deep-inline-table": 1,
+              "toml/unpinned-build-backend": 32
+            },
+            "incumbentOnly": {
+              "unmatched-allow-build-script": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "toml-test",
+      "language": "TOML",
+      "pack": "toml",
+      "repo": "toml-lang/toml-test",
+      "rev": "96fd088448ec0f4d9f061c730ed7854399c46faf",
+      "files": 785,
+      "loc": 2604,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          112.8,
+          113.3,
+          114.6,
+          116.0,
+          114.7
+        ],
+        "medianMs": 114.6,
+        "cpuSamplesMs": [
+          957.7,
+          953.0,
+          933.1,
+          951.8,
+          942.3
+        ],
+        "cpuMedianMs": 951.8
+      },
+      "incumbents": [
+        {
+          "tool": "taplo",
+          "version": "taplo 0.10.0",
+          "command": "taplo lint --no-schema [--no-auto-config, without a taplo.toml] <the files semguard reads>",
+          "samplesMs": [
+            94.9,
+            96.3,
+            96.1,
+            95.1,
+            94.4
+          ],
+          "medianMs": 95.1,
+          "cpuSamplesMs": [
+            87.9,
+            89.1,
+            88.8,
+            87.9,
+            87.9
+          ],
+          "cpuMedianMs": 87.9,
+          "findings": {
+            "rules": [
+              {
+                "rule": "toml/no-duplicate-keys",
+                "codes": [
+                  "conflicting-keys",
+                  "expected-table",
+                  "expected-array-of-tables"
+                ],
+                "semguard": 65,
+                "taplo": 69,
+                "both": 61
+              }
+            ],
+            "semguardOnly": {
+              "toml/universal-invisible-unicode": 3,
+              "toml/no-deep-inline-table": 17
+            },
+            "incumbentOnly": {
+              "invalid-TOML": 584
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

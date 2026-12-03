@@ -1,0 +1,4 @@
+# taplo 0.10.0, `taplo lint`: whether each file is TOML. Of its errors, a table or key
+# written twice is `conflicting-keys` (and `expected-table`, `expected-array-of-tables`, when
+# one is written as the other); the rest are `invalid-TOML`.
+toml/no-duplicate-keys conflicting-keys expected-table expected-array-of-tables
