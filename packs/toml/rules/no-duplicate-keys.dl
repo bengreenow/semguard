@@ -1,0 +1,76 @@
+% A key or table written twice in the same TOML file.
+%
+% TOML forbids it ("Defining a key multiple times is invalid", "you cannot define a table more
+% than once"), and parsers refuse the file, or keep one of the two: an error (RFD0025). It's
+% taplo's "conflicting keys". A key is a list of names, `a.b.c`, and these define one twice:
+%
+% - two pairs of the same table (or inline table) whose keys are the same (`name` twice), or
+%   one the start of the other (`a.b = 1` and `a.b.c = 2`: `a.b` is a value or a table);
+% - a table's header twice (`[a]` and `[a]`, `[a]` and `[[a]]`), and an array of tables
+%   after a header of a table in it (`[a.b]`, then `[[a]]`), which made it a table;
+% - the header of a table a pair of the table above it already defines (`[fruit]`,
+%   `apple.color = "red"`, then `[fruit.apple]`, or `apple = { color = "red" }`), or puts
+%   under a value (`apple = "red"`, then `[fruit.apple.texture]`).
+%
+% Keys are compared as written: `a` and `"a"` are one name to TOML, two here. Each element of
+% an array of tables has tables of its own (`[[fruit]]` ... `[fruit.variety]`), so a header
+% under an array of more than one element isn't compared with another header, nor with an
+% element's pairs: which element it's in is the last before it.
+simple(K) :- toml:node(K, "bare_key", _, _, _).
+simple(K) :- toml:node(K, "quoted_key", _, _, _).
+dotted(K, L, R) :- toml:node(K, "dotted_key", _, _, _), toml:parent(L, K, _, 0), toml:parent(R, K, _, 1).
+% A key, and the keys its first names make: `a.b.c`, `a.b` and `a`.
+start(K, K) :- simple(K).
+start(K, K) :- dotted(K, _, _).
+start(K, S) :- start(K, D), dotted(D, S, _).
+shorter(K, S) :- start(K, S), S != K.
+% A pair of a table, or of the document, an element of an array of tables, an inline table.
+member(T, P, K, Line) :- toml:node(P, "pair", Line, _, _), toml:parent(P, T, _, _), toml:parent(K, P, _, 0).
+root(K, Line) :- toml:node(D, "document", _, _, _), member(D, _, K, Line).
+header(H, K, Line, "table") :- toml:node(H, "table", Line, _, _), toml:parent(K, H, _, 0).
+header(H, K, Line, "array") :- toml:node(H, "table_array_element", Line, _, _), toml:parent(K, H, _, 1).
+table_at(H, X, Line) :- header(H, K, Line, "table"), toml:text(K, X).
+array_at(H, X, Line) :- header(H, K, Line, "array"), toml:text(K, X).
+elements(X, count(H)) :- array_at(H, X, _).
+first_element(X, min(Line)) :- array_at(_, X, Line).
+under_elements(H) :- header(H, K, _, _), shorter(K, S), toml:text(S, X), elements(X, N), N > 1.
+
+% Two pairs of one table.
+whole(T, P, X, Line) :- member(T, P, K, Line), toml:text(K, X).
+begins(T, P, X, Line) :- member(T, P, K, Line), start(K, S), toml:text(S, X).
+twice(L2) :- whole(T, P1, X, L1), begins(T, P2, X, L2), P1 != P2, L1 <= L2.
+twice(L1) :- whole(T, P1, X, L1), begins(T, P2, X, L2), P1 != P2, L2 < L1.
+
+% Two headers of a table, a table's and an array's, and an array after a table in it.
+alone(H, X, Line) :- table_at(H, X, Line), !under_elements(H).
+twice(L2) :- alone(_, X, L1), alone(_, X, L2), L1 < L2.
+twice(L2) :- table_at(_, X, L1), array_at(_, X, L2), L1 < L2.
+twice(L2) :- array_at(_, X, L1), table_at(_, X, L2), L1 < L2.
+twice(L2) :- header(_, K, L1, _), shorter(K, S), toml:text(S, X), first_element(X, L2), L1 < L2.
+
+% A header and a pair of the table above it: a table, or an array's one element before it.
+above(HK, L2, TK, K, LP) :-
+  free(HK, L2), shorter(HK, S), toml:text(S, X), table_at(T, X, _), toml:parent(TK, T, _, 0), member(T, _, K, LP).
+free(HK, Line) :- header(H, HK, Line, _), !under_elements(H).
+above(HK, L2, TK, K, LP) :-
+  header(_, HK, L2, _), shorter(HK, S), toml:text(S, X),
+  sole(T, X, LT), LT < L2, toml:parent(TK, T, _, 1), member(T, _, K, LP).
+sole(T, X, Line) :- elements(X, 1), array_at(T, X, Line).
+% Whether a header's key is a table's and then a pair's: `a.b.c` is `a`, then `b.c`.
+joined(H, T, K) :-
+  want(H, T, K), simple(K), dotted(H, HL, HR), toml:text(HR, N), toml:text(K, N), toml:text(HL, X), toml:text(T, X).
+joined(H, T, K) :-
+  want(H, T, K), dotted(K, KL, KR), dotted(H, HL, HR), toml:text(HR, N), toml:text(KR, N), joined(HL, T, KL).
+want(HL, T, KL) :- want(H, T, K), dotted(K, KL, _), dotted(H, HL, _).
+want(HK, TK, S) :- above(HK, _, TK, K, _), start(K, S).
+want(S, TK, K) :- above(HK, _, TK, K, _), shorter(HK, S).
+defined(L2, LP) :- above(HK, L2, TK, K, LP), start(K, S), joined(HK, TK, S).
+defined(L2, LP) :- above(HK, L2, TK, K, LP), shorter(HK, S), joined(S, TK, K).
+% A header and a pair of the document, before every table.
+defined(L2, LP) :- header(_, HK, L2, _), toml:text(HK, X), root(K, LP), start(K, S), toml:text(S, X).
+defined(L2, LP) :- header(_, HK, L2, _), shorter(HK, S), toml:text(S, X), root(K, LP), toml:text(K, X).
+twice(Line) :- defined(Line, LP), Line > LP.
+twice(Line) :- defined(L2, Line), Line > L2.
+
+found(File, Line) :- toml:file(File), twice(Line).
+found(File, Line)

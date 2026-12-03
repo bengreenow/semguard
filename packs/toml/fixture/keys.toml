@@ -1,0 +1,30 @@
+title = "shop"
+title = "store"
+owner.name = "Ada"
+owner.name.first = "Ada"
+
+[fruit]
+apple.color = "red"
+apple.taste.sweet = true
+
+[fruit.apple]
+
+[fruit.apple.texture]
+smooth = true
+
+[[orders]]
+id = 1
+
+[orders.items]
+count = 2
+
+[[orders]]
+id = 2
+
+[orders.items]
+count = 3
+
+[limits]
+max = { a = 1, a = 2 }
+
+[[limits]]

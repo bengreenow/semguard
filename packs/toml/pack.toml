@@ -1,4 +1,4 @@
-summary = "TOML: duplicate tables, Cargo and Poetry dependencies on any version (`*`), git dependencies without a `rev` or `tag`, insecure `http://` URLs, and comment hygiene."
+summary = "TOML: keys and tables written twice, Cargo and Poetry dependencies on any version (`*`), git dependencies without a `rev` or `tag`, insecure `http://` URLs, and comment hygiene."
 languages = [
     "toml",
 ]

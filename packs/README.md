@@ -43,7 +43,7 @@ off = ["swift/one-type-per-file"]
 | [sql-postgres](sql-postgres) | 8 | PostgreSQL migrations that lock or break a live table (indexes without `CONCURRENTLY`, `NOT NULL` columns without a default, foreign keys without `NOT VALID`, type changes, renames), and `timestamp`, `char(n)`, `money`. |
 | [sql-tsql](sql-tsql) | 2 | SQL Server: `NOLOCK` and `READ UNCOMMITTED`, and the deprecated `text`, `ntext` and `image`. |
 | [spock](spock) | 17 | Placeholder `_` holes, empty `model` blocks, trivially true invariants, deep nesting, and oversized actions/functions. |
-| [toml](toml) | 19 | Duplicate tables, Cargo and Poetry dependencies on any version (`*`), git dependencies without a `rev` or `tag`, `http://` URLs. |
+| [toml](toml) | 19 | Keys and tables written twice, Cargo and Poetry dependencies on any version (`*`), git dependencies without a `rev` or `tag`, `http://` URLs. |
 | [yaml](yaml) | 26 | GitHub workflows that run what a stranger wrote (`${{ }}` in `run:`, an action's inputs pasted into its scripts, `pull_request_target` checkouts, `curl \| sh`), `if:` conditions that are always true, unpinned actions, `write-all` tokens, privileged Kubernetes containers, images without a version (`:latest`, no tag), `http://` URLs, YAML 1.1 `yes`/`no` booleans. |
 | [json](json) | 8 | Duplicate keys, `package.json` dependencies on any version (`*`, `latest`), install scripts in published packages, TypeScript's `strict` turned off, `http://` URLs. |
 | [zsh](zsh) | 30 | `rm -rf "$dir/"*` when `dir` is empty, `[ -n $x ]` (always true), `for` over `ls`, `local x=$(cmd)` hiding a failure, `chmod 777`, fixed `/tmp` names, `curl \| sh`, `read` without `-r`, unchecked `cd`, `eval`, backticks, `sudo` in scripts. |

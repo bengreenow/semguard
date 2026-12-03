@@ -14,7 +14,12 @@ toml/comment-vague-todo config.toml:2
 toml/git-dependency-without-rev Cargo.toml:10
 toml/git-dependency-without-rev Cargo.toml:11
 toml/no-deep-inline-table config.toml:13
-toml/no-duplicate-table config.toml:15
+toml/no-duplicate-keys config.toml:15
+toml/no-duplicate-keys keys.toml:10
+toml/no-duplicate-keys keys.toml:2
+toml/no-duplicate-keys keys.toml:28
+toml/no-duplicate-keys keys.toml:30
+toml/no-duplicate-keys keys.toml:4
 toml/no-http-url config.toml:11
 toml/no-wildcard-version Cargo.toml:16
 toml/no-wildcard-version Cargo.toml:6
