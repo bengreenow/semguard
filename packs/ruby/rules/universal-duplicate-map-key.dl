@@ -17,14 +17,16 @@ key_of(M, K) :- keys(M, N), N > 1, ruby:parent(K, M, "key", _).
 inside(K, K) :- key_of(_, K).
 inside(K, C) :- inside(K, P), ruby:parent(C, P, _, _).
 computed(K) :- inside(K, C), ruby:node(C, Kind, _, _, _), matchesRegex(Kind, "call|invocation|application").
+% A literal's keys by what's written, so two are paired only when they're the same: pairing
+% every two of a mapping's keys first takes as long as its keys squared (a workflow's
+% `env:` of hundreds).
+keyed(M, S, K) :- key_of(M, K), ruby:shape(K, S).
 found(File, Line) :-
   ruby:file(File),
   !generated(File),
-  key_of(M, A),
-  key_of(M, B),
+  keyed(M, S, A),
+  keyed(M, S, B),
   A < B,
-  ruby:shape(A, S),
-  ruby:shape(B, S),
   !computed(A),
   !broken(M),
   !listed(M),

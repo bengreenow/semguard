@@ -524,14 +524,16 @@ key_of(M, K) :- keys(M, N), N > 1, L:parent(K, M, "key", _).
 inside(K, K) :- key_of(_, K).
 inside(K, C) :- inside(K, P), L:parent(C, P, _, _).
 computed(K) :- inside(K, C), L:node(C, Kind, _, _, _), matchesRegex(Kind, "call|invocation|application").
+% A literal's keys by what's written, so two are paired only when they're the same: pairing
+% every two of a mapping's keys first takes as long as its keys squared (a workflow's
+% \`env:\` of hundreds).
+keyed(M, S, K) :- key_of(M, K), L:shape(K, S).
 found(File, Line) :-
   L:file(File),
   !generated(File),
-  key_of(M, A),
-  key_of(M, B),
+  keyed(M, S, A),
+  keyed(M, S, B),
   A < B,
-  L:shape(A, S),
-  L:shape(B, S),
   !computed(A),
   !broken(M),
   !listed(M),
