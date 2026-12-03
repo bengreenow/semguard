@@ -320,7 +320,20 @@ h1 {
   }
   .speedups b { grid-row: span 2; font-size: 30px; }
 }
-.actions { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+.actions-or {
+  font-size: 15.5px;
+  color: var(--ink-2);
+}
+.actions-or .try-link {
+  margin-left: 6px;
+}
 .onboard-action { position: relative; display: inline-block; max-width: 100%; }
 .onboard {
   display: inline-flex;
@@ -364,41 +377,6 @@ h1 {
   z-index: 2;
 }
 .copy-toast[hidden] { display: none; }
-.repo-try {
-  display: flex;
-  align-items: center;
-  width: min(440px, 100%);
-  padding: 4px 4px 4px 14px;
-  border: 1.5px solid var(--hair);
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: 0 2px 8px #2b211d0a;
-  transition: border-color 0.15s ease;
-}
-.repo-try:focus-within { border-color: var(--ember); }
-.repo-try input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: 13.5px/1 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
-  outline: none;
-}
-.repo-try input::placeholder { color: var(--ink-3); }
-.repo-try button {
-  flex: none;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ember);
-  color: #fff;
-  font: 600 13.5px/1 inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: filter 0.15s ease;
-}
-.repo-try button:hover { filter: brightness(1.06); }
 .small { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); }
 
 /* Real agent sessions composite: four overlapping windows with clickable legend. */

@@ -274,7 +274,7 @@ export function landing(): string {
   <h1 id="title">semguard</h1>
   <p class="tagline">whole-program semantic checks for every agent turn</p>
   ${langWall}
-  <p class="subline">50 languages · ${RULES} built-in rules + custom Datalog · runs alongside your linters · <a class="try-link" href="/try">Try live in browser →</a></p>
+  <p class="subline">50 languages · ${RULES} built-in rules + custom Datalog · runs alongside your linters</p>
 ${speedupList(BENCHMARK, 3)}
   <div class="actions">
     <div class="onboard-action">
@@ -283,10 +283,7 @@ ${speedupList(BENCHMARK, 3)}
       </button>
       <p class="copy-toast" role="status" hidden></p>
     </div>
-    <form class="repo-try" action="/try" method="get" aria-label="Check a GitHub repository in your browser">
-      <input type="text" name="repo" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" aria-label="Repository URL or owner/repo" required>
-      <button type="submit">Check repo →</button>
-    </form>
+    <span class="actions-or">or <a class="try-link" href="/try">try it in browser</a></span>
   </div>
 </header>
 <main>
