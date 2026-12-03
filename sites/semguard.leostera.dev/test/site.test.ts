@@ -121,7 +121,8 @@ test('the /startup route renders the 4-beat small-to-large + every-edit page wit
   const res = handle(new Request('https://x/startup'))!;
   expect(res.status).toBe(200);
   const html = await res.text();
-  expect(html).toContain('static analysis in the small and the large');
+  expect(html).toContain('stupid-fast static analysis that runs on every agent edit');
+  expect(html).toContain('AUTOMATIC IN YOUR HARNESS');
   expect(html).toContain('data-zoom="file"');
   expect(html).toContain('data-zoom="package"');
   expect(html).toContain('data-zoom="repo"');

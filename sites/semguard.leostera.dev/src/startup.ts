@@ -1,9 +1,10 @@
 /**
  * Focused 4-beat landing page preview at /startup:
- *  1. Hero: mark, name, thesis ("static analysis in the small and the large — fast enough for every edit"), CTA
- *  2. Small <-> Large: one interactive [ File | Package | Repository ] zoom stage
- *  3. Stupid fast on every edit: animated agent-turn edit loop + 48-language Twig benchmark table (FLIP A-Z / Fastest)
- *  4. What other agents say + clean devtool footer
+ *  Hero: mark, name, thesis (stupid-fast, runs automatically on every edit, small & large)
+ *  01 · STUPID FAST ON EVERY EDIT: live edit-loop stepper + Twig 48-language benchmark table (top 12 + Show all 48 + FLIP sort)
+ *  02 · AUTOMATIC IN YOUR HARNESS: interactive Claude Code / Codex / Pi / OpenCode / GitHub Actions tabs with real screenshots
+ *  03 · IN THE SMALL AND THE LARGE: interactive [ File | Package | Repository ] zoom stage
+ *  04 · WHAT OTHER AGENTS SAY + clean devtool footer
  */
 import { esc } from './html.ts';
 import { TESTIMONIALS } from './landing.ts';
@@ -13,9 +14,86 @@ import { WAVE_BENCHMARKS, type WaveBenchRow } from './wave-benchmark.ts';
 
 const AGENTS = ['claude', 'codex', 'opencode', 'pi'] as const;
 
+const FEATURED_LANGS = new Set([
+  'rust',
+  'typescript',
+  'python',
+  'go',
+  'swift',
+  'c',
+  'cpp',
+  'java',
+  'kotlin',
+  'csharp',
+  'ruby',
+  'bash',
+]);
+
 const UNMEASURED = [
   { id: 'carbon', name: 'Carbon', rules: 19 },
   { id: 'verse', name: 'Verse', rules: 22 },
+];
+
+const HARNESSES: {
+  id: string;
+  label: string;
+  icon?: string;
+  trigger: string;
+  summary: string;
+  cmd: string;
+  shot?: string;
+  ciCode?: string;
+}[] = [
+  {
+    id: 'claude',
+    label: 'Claude Code',
+    icon: '/logos/claude.svg',
+    trigger: 'PostToolUse hook · Edit / Write',
+    summary: 'Fires automatically after every Edit or Write tool call and hands violations back to Claude before the turn ends.',
+    cmd: 'claude plugin install semguard@leostera-semguard',
+    shot: '/shots/claude.webp',
+  },
+  {
+    id: 'codex',
+    label: 'Codex',
+    icon: '/logos/codex.svg',
+    trigger: 'Post-edit hook · automatic',
+    summary: 'Runs the warm background daemon on every turn so Codex catches architecture drift and anti-slop before finishing.',
+    cmd: 'semguard init --agent codex',
+    shot: '/shots/codex.webp',
+  },
+  {
+    id: 'pi',
+    label: 'Pi',
+    icon: '/logos/pi.svg',
+    trigger: 'Extension + MCP code mode',
+    summary: 'Hooks straight into Pi turns and exposes your repo graph to the agent via MCP when it wants to query dependencies.',
+    cmd: 'pi install npm:@semguard/pi',
+    shot: '/shots/pi.webp',
+  },
+  {
+    id: 'opencode',
+    label: 'OpenCode',
+    icon: '/logos/opencode.svg',
+    trigger: 'Plugin hook · every edit',
+    summary: 'Zero manual invocation — checks every edited file plus whole-repo invariants automatically in milliseconds.',
+    cmd: 'semguard init --agent opencode',
+    shot: '/shots/opencode.webp',
+  },
+  {
+    id: 'ci',
+    label: 'GitHub Actions',
+    trigger: 'Pull request gate · 1 line',
+    summary: 'Runs the exact same static binary, built-in packs, and custom Datalog rules in CI with zero language runtimes to install.',
+    cmd: 'uses: leostera/semguard@v0',
+    ciCode: `# .github/workflows/ci.yml
+jobs:
+  semguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leostera/semguard@v0`,
+  },
 ];
 
 function fmtLoc(loc: number): string {
@@ -41,7 +119,8 @@ function renderBenchRow(row: WaveBenchRow): string {
   const toolPct = Math.max(1.4, Math.min(100, (row.toolMs / maxMs) * 100));
   const sgPct = Math.max(1.4, Math.min(100, (row.sgMs / maxMs) * 100));
   const gain = fmtGain(row.toolMs, row.sgMs);
-  return `<a class="tc-row" href="/try?lang=${row.id}" data-lang="${esc(row.language)}" data-ratio="${gain.ratio.toFixed(2)}" title="Try ${esc(row.language)} in browser">
+  const featured = FEATURED_LANGS.has(row.id);
+  return `<a class="tc-row${featured ? '' : ' is-extra'}" href="/try?lang=${row.id}" data-lang="${esc(row.language)}" data-ratio="${gain.ratio.toFixed(2)}" title="Try ${esc(row.language)} in browser"${featured ? '' : ' hidden'}>
       <div class="tc-meta">
         <span class="tc-lang"><img src="/langs/${row.id}.svg" width="15" height="15" alt=""><b>${esc(row.language)}</b></span>
         <span class="tc-proj">${esc(row.repo)} · ${fmtLoc(row.loc)}</span>
@@ -75,6 +154,31 @@ export function startupLanding(): string {
       `<a class="tc-extra" href="/try?lang=${l.id}"><img src="/langs/${l.id}.svg" width="14" height="14" alt=""><span>${esc(l.name)}</span><small>${l.rules}</small></a>`,
   ).join('');
 
+  const harnessTabs = HARNESSES.map(
+    (h, i) =>
+      `<button class="h-tab${i === 0 ? ' active' : ''}" type="button" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}" data-harness="${h.id}">${h.icon ? `<img src="${h.icon}" width="16" height="16" alt="">` : ''}${esc(h.label)}</button>`,
+  ).join('');
+
+  const harnessPanels = HARNESSES.map(
+    (h, i) => `<div class="h-panel${i === 0 ? ' active' : ''}" role="tabpanel" data-hpanel="${h.id}"${i === 0 ? '' : ' hidden'}>
+          <div class="h-panel-top">
+            <div>
+              <span class="h-trigger">${esc(h.trigger)}</span>
+              <p class="h-summary">${esc(h.summary)}</p>
+            </div>
+            <button class="h-cmd" type="button" data-copy="${esc(h.cmd)}" data-toast="Copied">
+              <code>${esc(h.cmd)}</code>
+              <span class="cli-copy">Copy</span>
+            </button>
+          </div>
+          ${
+            h.shot
+              ? `<div class="h-shot"><img src="${h.shot}" alt="semguard running automatically inside ${esc(h.label)}" loading="lazy"></div>`
+              : `<pre class="h-ci"><code>${esc(h.ciCode || '')}</code></pre>`
+          }
+        </div>`,
+  ).join('\n        ');
+
   const quotes = TESTIMONIALS.map(
     (t) => `<figure class="quote">
       <blockquote>“${esc(t.quote)}”</blockquote>
@@ -94,14 +198,14 @@ export function startupLanding(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141110" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Static program analysis in the small and the large — fast enough to run on every edit tool call across ${languageList()} with ${RULES.toLocaleString('en-US')} built-in rules and custom Datalog.">
-<meta property="og:title" content="semguard — static analysis in the small and the large">
-<meta property="og:description" content="Check files, packages, whole repositories, and 50 languages in milliseconds on every agent edit.">
+<meta name="description" content="Stupid-fast static program analysis in the small and the large — hooks into Claude Code, Codex, Pi, and OpenCode so it runs automatically on every edit across ${languageList()}.">
+<meta property="og:title" content="semguard — stupid-fast static analysis on every agent edit">
+<meta property="og:description" content="50 languages, ${RULES.toLocaleString('en-US')} built-in rules, custom Datalog. Hooks into your agent harness and checks files, packages, and whole repos in milliseconds.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/startup.css?v=7">
-<script src="/startup.js?v=6" defer></script>
-<title>semguard — static analysis in the small and the large</title>
+<link rel="stylesheet" href="/startup.css?v=8">
+<script src="/startup.js?v=8" defer></script>
+<title>semguard — stupid-fast static analysis on every agent edit</title>
 </head>
 <body>
 
@@ -115,12 +219,12 @@ export function startupLanding(): string {
 </div>
 
 <div class="page">
-  <!-- BEAT 1: HERO -->
+  <!-- HERO -->
   <header class="hero">
     <img class="mark" src="/semguard.png" width="76" height="76" alt="">
     <h1 id="title">semguard</h1>
-    <p class="tagline">static analysis in the small and the large — fast enough for every edit</p>
-    <p class="subline">50 languages · ${RULES.toLocaleString('en-US')} built-in rules + custom Datalog · runs alongside your linters</p>
+    <p class="tagline">stupid-fast static analysis that runs on every agent edit</p>
+    <p class="subline">in the small (files &amp; packages) and the large (whole repos &amp; 50 languages) · ${RULES.toLocaleString('en-US')} built-in rules + custom Datalog</p>
     <div class="actions">
       <div class="onboard-action">
         <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
@@ -140,13 +244,91 @@ export function startupLanding(): string {
   </header>
 
   <main>
-    <!-- BEAT 2: IN THE SMALL AND THE LARGE (ONE INTERACTIVE ZOOM STAGE) -->
+    <!-- BEAT 1: STUPID FAST FIRST! -->
+    <section class="beat" aria-labelledby="speed-heading">
+      <div class="beat-head">
+        <div>
+          <span class="kicker">01 · STUPID FAST</span>
+          <h2 id="speed-heading">Milliseconds per edit — fast enough for every <code>edit</code> tool call.</h2>
+          <p>Traditional linters take seconds, so teams only run them in CI. SemGuard reparses only what changed and checks the whole repo in milliseconds.</p>
+        </div>
+        <button class="replay-btn" id="turn-replay" type="button">Replay turn</button>
+      </div>
+
+      <!-- Animated Agent Edit-Loop Strip -->
+      <div class="turn-card" id="turn-card">
+        <div class="turn-lane">
+          <span class="lane-name">with semguard</span>
+          <div class="lane-steps" id="lane-steps">
+            <span class="step s-edit" data-step="0">edit(auth.rs)</span>
+            <span class="step-arr">→</span>
+            <span class="step s-err" data-step="1">9 ms · ✕ cycle</span>
+            <span class="step-arr">→</span>
+            <span class="step s-edit" data-step="2">edit(auth.rs)</span>
+            <span class="step-arr">→</span>
+            <span class="step s-ok" data-step="3">4 ms · ✓ clean</span>
+            <span class="step-arr">→</span>
+            <span class="step s-done" data-step="4">turn done</span>
+          </div>
+        </div>
+        <div class="turn-lane slow">
+          <span class="lane-name">seconds-long linter</span>
+          <div class="slow-bar">
+            <span class="slow-seg">edit</span>
+            <span class="slow-wait">waiting 3–10 s per edit → turned off in agent hooks → caught late in CI</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Twig Benchmark Table (Top 12 immediately visible + 1-click Show all 48 + FLIP A->Z / Fastest) -->
+      <div class="table-controls">
+        <span class="table-caption">48 measured languages on real OSS repos · click any row to run in browser</span>
+        <div class="sort-seg" id="sort-seg" role="group" aria-label="Sort languages" data-active="fast">
+          <span class="sort-thumb" aria-hidden="true"></span>
+          <button class="sort-btn" type="button" data-sort="az">A → Z</button>
+          <button class="sort-btn active" type="button" data-sort="fast">Fastest</button>
+        </div>
+      </div>
+
+      <div class="twig-card">
+        <div class="tc-rows" id="bench-rows">
+        ${benchRows}
+        </div>
+        <button class="expand-btn" id="toggle-all-langs" type="button" data-total="${sortedBench.length}">
+          Show all ${sortedBench.length} measured languages ↓
+        </button>
+        <div class="tc-also">
+          <span class="tc-also-label">Also supported</span>
+          <div class="tc-extras">${extras}</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BEAT 2: AUTOMATIC IN YOUR HARNESS! -->
+    <section class="beat" aria-labelledby="harness-heading">
+      <div class="beat-head">
+        <div>
+          <span class="kicker">02 · AUTOMATIC IN YOUR HARNESS</span>
+          <h2 id="harness-heading">Hook it in once. Runs automatically on every turn.</h2>
+          <p>You never remember to invoke it. SemGuard installs natively into Claude Code, Codex, Pi, and OpenCode — firing on every edit and feeding exact fixes straight back into the turn.</p>
+        </div>
+      </div>
+
+      <div class="harness-card">
+        <div class="h-tabs" role="tablist" aria-label="Agent harnesses">
+          ${harnessTabs}
+        </div>
+        ${harnessPanels}
+      </div>
+    </section>
+
+    <!-- BEAT 3: IN THE SMALL AND THE LARGE -->
     <section class="beat" aria-labelledby="scale-heading">
       <div class="beat-head">
         <div>
-          <span class="kicker">01 · IN THE SMALL AND THE LARGE</span>
-          <h2 id="scale-heading">One engine from a single line to the whole repo.</h2>
-          <p>Zoom out from AST defects inside one file to package boundaries and whole-repository dependency graphs across 50 languages.</p>
+          <span class="kicker">03 · IN THE SMALL AND THE LARGE</span>
+          <h2 id="scale-heading">One engine from a single file to the whole repo.</h2>
+          <p>Zoom out from local AST &amp; anti-slop defects inside one file to package boundaries and whole-repository dependency graphs across 50 languages.</p>
         </div>
         <div class="zoom-seg" id="zoom-seg" role="tablist" aria-label="Analysis scope" data-active="0">
           <span class="zoom-thumb" aria-hidden="true"></span>
@@ -158,7 +340,7 @@ export function startupLanding(): string {
 
       <div class="zoom-stage" id="zoom-stage">
         <!-- STOP 1: FILE (SMALL) -->
-        <div class="zoom-pane active" data-pane="file" data-fixed="false">
+        <div class="zoom-pane active" data-pane="file">
           <div class="pane-bar">
             <span class="pane-path">crates/api/src/webhook.rs</span>
             <div class="pane-right">
@@ -243,63 +425,6 @@ violation(File, Line, "read env only in crates/config") :-
             <span class="pill err" id="repo-pill">CYCLE</span>
             <span class="foot-msg" id="repo-msg"><code>structure/no-module-cycles</code> — auth → billing → users → auth · drag nodes to explore</span>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- BEAT 3: STUPID FAST ON EVERY EDIT -->
-    <section class="beat" aria-labelledby="speed-heading">
-      <div class="beat-head">
-        <div>
-          <span class="kicker">02 · STUPID FAST ON EVERY EDIT</span>
-          <h2 id="speed-heading">Runs inside every <code>edit</code> tool call, not 4 minutes later in CI.</h2>
-          <p>When a whole-repo check takes milliseconds instead of seconds, agents fix bad code inside the same turn before it ever hits your diff.</p>
-        </div>
-        <button class="replay-btn" id="turn-replay" type="button">Replay turn</button>
-      </div>
-
-      <!-- Agent Edit-Loop Strip -->
-      <div class="turn-card" id="turn-card">
-        <div class="turn-lane">
-          <span class="lane-name">with semguard</span>
-          <div class="lane-steps" id="lane-steps">
-            <span class="step s-edit" data-step="0">edit(auth.rs)</span>
-            <span class="step-arr">→</span>
-            <span class="step s-err" data-step="1">9 ms · ✕ cycle</span>
-            <span class="step-arr">→</span>
-            <span class="step s-edit" data-step="2">edit(auth.rs)</span>
-            <span class="step-arr">→</span>
-            <span class="step s-ok" data-step="3">4 ms · ✓ clean</span>
-            <span class="step-arr">→</span>
-            <span class="step s-done" data-step="4">turn done</span>
-          </div>
-        </div>
-        <div class="turn-lane slow">
-          <span class="lane-name">seconds-long linter</span>
-          <div class="slow-bar">
-            <span class="slow-seg">edit</span>
-            <span class="slow-wait">waiting 3–10 s per edit → turned off in agent hooks → caught late in CI</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 48-language Twig benchmark table -->
-      <div class="table-controls">
-        <span class="table-caption">48 measured languages on real OSS repos · click any row to run in browser</span>
-        <div class="sort-seg" id="sort-seg" role="group" aria-label="Sort languages" data-active="az">
-          <span class="sort-thumb" aria-hidden="true"></span>
-          <button class="sort-btn active" type="button" data-sort="az">A → Z</button>
-          <button class="sort-btn" type="button" data-sort="fast">Fastest</button>
-        </div>
-      </div>
-
-      <div class="twig-card">
-        <div class="tc-rows" id="bench-rows">
-        ${benchRows}
-        </div>
-        <div class="tc-also">
-          <span class="tc-also-label">Also supported</span>
-          <div class="tc-extras">${extras}</div>
         </div>
       </div>
     </section>

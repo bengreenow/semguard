@@ -513,6 +513,7 @@ html[data-theme="dark"] .onboard .marks img[src$="claude.svg"] { filter: invert(
 }
 .tc-row:last-child { border-bottom: none; }
 .tc-row:hover { background: var(--paper); }
+.tc-row[hidden] { display: none; }
 .tc-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tc-lang { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; line-height: 1.2; }
 .tc-lang img { display: block; flex: none; }
@@ -538,6 +539,119 @@ html[data-theme="dark"] .onboard .marks img[src$="claude.svg"] { filter: invert(
 .tc-line.us .tc-time { color: var(--ink); font-weight: 650; }
 .tc-badge { text-align: right; font-size: 11.5px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 .tc-badge.fast { color: var(--ember); }
+
+.expand-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px dashed var(--hair-2);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 600 12.5px/1 inherit;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.expand-btn:hover { color: var(--ember); border-color: var(--ember); }
+
+/* BEAT 2: AUTOMATIC HARNESSES */
+.harness-card {
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+  background: var(--card);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 14px 36px -26px rgba(0, 0, 0, 0.25);
+}
+.h-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--surface);
+  overflow-x: auto;
+}
+.h-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font: 600 12.5px/1 inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+.h-tab:hover { color: var(--ink); }
+.h-tab.active {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--hair);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .h-tab img[src$="codex.svg"],
+  :root:not([data-theme="light"]) .h-tab img[src$="opencode.svg"],
+  :root:not([data-theme="light"]) .h-tab img[src$="claude.svg"] { filter: invert(1); }
+}
+html[data-theme="dark"] .h-tab img[src$="codex.svg"],
+html[data-theme="dark"] .h-tab img[src$="opencode.svg"],
+html[data-theme="dark"] .h-tab img[src$="claude.svg"] { filter: invert(1); }
+.h-panel { padding: 18px 20px 20px; animation: paneIn 240ms var(--ease); }
+.h-panel[hidden] { display: none; }
+.h-panel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.h-trigger {
+  display: inline-block;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ember);
+  margin-bottom: 4px;
+}
+.h-summary { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); max-width: 480px; }
+.h-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  max-width: 100%;
+}
+.h-cmd:hover { border-color: var(--hair-2); }
+.h-cmd code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-shot {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  background: var(--code-bg);
+}
+.h-shot img { display: block; width: 100%; height: auto; }
+.h-ci {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  color: #f3ece7;
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
 
 .tc-also {
   display: flex;

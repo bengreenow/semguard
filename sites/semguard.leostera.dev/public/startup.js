@@ -436,6 +436,39 @@ for (const btn of sortBtns) {
     flipSort(mode);
   });
 }
+// Start sorted by biggest speedup so speed punches immediately.
+flipSort('fast');
+
+// Expand / collapse all 48 measured languages.
+const toggleAll = document.getElementById('toggle-all-langs');
+if (toggleAll) {
+  let expanded = false;
+  const total = toggleAll.dataset.total || '48';
+  toggleAll.addEventListener('click', () => {
+    expanded = !expanded;
+    for (const row of document.querySelectorAll('#bench-rows .tc-row.is-extra')) row.hidden = !expanded;
+    toggleAll.textContent = expanded ? 'Show top 12 languages ↑' : `Show all ${total} measured languages ↓`;
+  });
+}
+
+// Harness integration tabs (Claude Code / Codex / Pi / OpenCode / GitHub Actions).
+const hTabs = [...document.querySelectorAll('.h-tab')];
+const hPanels = [...document.querySelectorAll('.h-panel')];
+for (const tab of hTabs) {
+  tab.addEventListener('click', () => {
+    const id = tab.dataset.harness;
+    for (const t of hTabs) {
+      const on = t === tab;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    for (const p of hPanels) {
+      const on = p.dataset.hpanel === id;
+      p.classList.toggle('active', on);
+      p.hidden = !on;
+    }
+  });
+}
 
 // 6. Drag-scroll testimonials strip (static by default, no auto-scroll).
 for (const strip of document.querySelectorAll('[data-drag-scroll]')) {
