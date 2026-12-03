@@ -1,0 +1,13 @@
+% Avoid `:?>` unchecked downcasts; use pattern matching (`:? T as x`) instead.
+%
+% `:?>` throws `InvalidCastException` at runtime when the value has an unexpected type.
+%
+% Source: F# Component Design Guidelines
+
+found(File, Line) :-
+  fsharp:file(File),
+  !fs_test_file(File),
+  fsharp:node(N, _, Line, _, _),
+  fsharp:text(N, ":?>").
+
+found(File, Line)

@@ -1,0 +1,16 @@
+% Don't call `Async.RunSynchronously` in library code; propagate `Async<T>` or `Task<T>`.
+%
+% Blocking on `Async.RunSynchronously` exhausts thread-pool threads and deadlocks UI contexts.
+%
+% Source: F# async programming guidelines
+
+fs_entry_file(File) :- fsharp:file(File), matchesRegex(File, "(^|/)(Program|Main)[.]fs$").
+
+found(File, Line) :-
+  fsharp:file(File),
+  !fs_test_file(File),
+  !fs_entry_file(File),
+  fsharp:node(N, _, Line, _, _),
+  fsharp:text(N, "RunSynchronously").
+
+found(File, Line)

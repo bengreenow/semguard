@@ -12,10 +12,12 @@ fsharp/comment-vague-todo Legacy.fs:4
 fsharp/comment-vague-todo Order.fs:4
 fsharp/deep-nesting Order.fs:3
 fsharp/function-size Legacy.fs:19
+fsharp/no-async-run-synchronously Defects.fs:7
 fsharp/no-failwith Order.fs:12
 fsharp/no-ignore Order.fs:7
 fsharp/no-mutable Legacy.fs:20
 fsharp/no-mutable Order.fs:5
 fsharp/no-printfn Order.fs:6
+fsharp/no-unchecked-cast Defects.fs:4
 fsharp/universal-hardcoded-secret Universal.fs:4
 fsharp/universal-invisible-unicode Universal.fs:1
