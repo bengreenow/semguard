@@ -1,0 +1,19 @@
+% Prefer `case` expressions or function clause guards over `if ... true -> ... end`.
+%
+% Erlang `if` only allows guard expressions and relies on a `true ->` catchall branch.
+%
+% Source: Elvis no_if_expression
+
+erl_sub(X, Anc) :- erlang:parent(X, Anc, _, _).
+erl_sub(X, Anc) :- erlang:parent(X, M, _, _), erl_sub(M, Anc).
+
+found(File, Line) :-
+  erlang:file(File),
+  !erlang_test_file(File),
+  erlang:node(If, "if_expr", Line, _, _),
+  erl_sub(Clause, If),
+  erlang:node(Clause, "if_clause", _, _, _),
+  erl_sub(True, Clause),
+  erlang:text(True, "true").
+
+found(File, Line)

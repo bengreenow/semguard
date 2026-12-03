@@ -1,0 +1,12 @@
+% Prefer supervised processes or `spawn_link`/`spawn_monitor` over bare `spawn`.
+%
+% Unlinked `spawn` creates orphaned processes whose crashes go unnoticed.
+%
+% Source: Elvis no_spawn; Erlang/OTP supervision guidelines
+
+found(File, Line) :-
+  erlang:file(File),
+  !erlang_test_file(File),
+  erlang:call(_, "spawn", _, File, Line).
+
+found(File, Line)

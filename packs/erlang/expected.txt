@@ -12,11 +12,15 @@ erlang/comment-tracker-reference src/legacy.erl:9
 erlang/comment-vague-todo src/legacy.erl:6
 erlang/deep-nesting src/order.erl:11
 erlang/function-size src/legacy.erl:23
+erlang/no-binary-to-term-unsafe src/defects.erl:16
+erlang/no-catch-all-try src/defects.erl:10
 erlang/no-export-all src/order.erl:2
+erlang/no-if-true-catchall src/defects.erl:22
 erlang/no-io-format src/order.erl:6
 erlang/no-list-to-atom src/order.erl:7
 erlang/no-old-catch src/order.erl:8
 erlang/no-sleep-in-tests test/order_SUITE.erl:5
+erlang/no-spawn-unlinked src/defects.erl:5
 erlang/universal-hardcoded-secret src/universal.erl:5
 erlang/universal-identical-operands src/universal.erl:8
 erlang/universal-invisible-unicode src/universal.erl:1

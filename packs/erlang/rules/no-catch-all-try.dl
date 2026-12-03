@@ -1,0 +1,27 @@
+% Don't swallow all exceptions with `catch _:_ ->` without logging or rethrowing.
+%
+% Catching every class and reason hides bugs and fights OTP's "let it crash" design.
+%
+% Source: Erlang/OTP error-handling guidelines
+
+erl_sub(X, Anc) :- erlang:parent(X, Anc, _, _).
+erl_sub(X, Anc) :- erlang:parent(X, M, _, _), erl_sub(M, Anc).
+
+erl_clause_handles(Clause) :-
+  erl_sub(Node, Clause),
+  erlang:text(Node, T),
+  matchesRegex(T, "^(throw|error|exit|raise|logger|error_logger)$").
+
+erl_wildcard_catch(Clause) :-
+  erlang:node(Clause, "catch_clause", _, _, _),
+  erlang:parent(Pat, Clause, "pat", _),
+  erlang:text(Pat, "_").
+
+found(File, Line) :-
+  erlang:file(File),
+  !erlang_test_file(File),
+  erlang:node(Clause, "catch_clause", Line, _, _),
+  erl_wildcard_catch(Clause),
+  !erl_clause_handles(Clause).
+
+found(File, Line)

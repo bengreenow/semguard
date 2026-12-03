@@ -1,10 +1,10 @@
-summary = "Erlang: `-compile(export_all)`, legacy `catch`, `list_to_atom`/`binary_to_atom` atom leaks, leftover `io:format`, `timer:sleep` in tests, deep nesting, oversized functions, and comment hygiene."
+summary = "Erlang: OTP supervision, `binary_to_term` safety, catch-all `try`, `-compile(export_all)`, legacy `catch`, atom leaks, leftover `io:format`, `timer:sleep` in tests, and comment hygiene."
 languages = [
     "erlang",
 ]
 sources = [
     "https://github.com/inaka/erlang_guidelines",
-    "https://github.com/inaka/elvis_core (no_catch_expressions, no_debug_call, export_used_types)",
+    "https://github.com/inaka/elvis_core",
 ]
 warn = [
     "comment-banner",
@@ -18,13 +18,16 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "no-catch-all-try",
     "no-export-all",
     "no-io-format",
     "no-list-to-atom",
     "no-old-catch",
     "no-sleep-in-tests",
+    "no-spawn-unlinked",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-if-true-catchall",
 ]

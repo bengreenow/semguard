@@ -1,0 +1,30 @@
+% Pass `[safe]` to `binary_to_term/2` when decoding external binaries.
+%
+% `binary_to_term/1` creates arbitrary atoms and can crash the VM by exhausting the atom table.
+%
+% Source: Erlang Efficiency & Security Guide
+
+erl_sub(X, Anc) :- erlang:parent(X, Anc, _, _).
+erl_sub(X, Anc) :- erlang:parent(X, M, _, _), erl_sub(M, Anc).
+
+erl_call_has_safe(Call) :-
+  erl_sub(Atom, Call),
+  erlang:text(Atom, "safe").
+
+found(File, Line) :-
+  erlang:file(File),
+  !erlang_test_file(File),
+  erlang:node(Call, "call", Line, _, _),
+  erlang:parent(Expr, Call, "expr", _),
+  erl_sub(Fn, Expr),
+  erlang:text(Fn, "binary_to_term"),
+  !erl_call_has_safe(Call).
+found(File, Line) :-
+  erlang:file(File),
+  !erlang_test_file(File),
+  erlang:node(Call, "call", Line, _, _),
+  erlang:parent(Expr, Call, "expr", _),
+  erlang:text(Expr, "binary_to_term"),
+  !erl_call_has_safe(Call).
+
+found(File, Line)
