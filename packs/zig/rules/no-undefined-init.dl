@@ -1,0 +1,43 @@
+% Write to a `var x = undefined;` binding before reading it.
+%
+% Reading an `undefined` variable before initialization produces garbage in ReleaseFast.
+%
+% Source: Zig language reference (undefined)
+
+zig_sub(X, Anc) :- zig:parent(X, Anc, _, _).
+zig_sub(X, Anc) :- zig:parent(X, M, _, _), zig_sub(M, Anc).
+
+zig_undef_decl(Block, Idx, Var) :-
+  zig:node(Block, "block", _, _, _),
+  zig:parent(Decl, Block, _, Idx),
+  zig:node(Decl, "variable_declaration", _, _, _),
+  zig:parent(Id, Decl, _, _),
+  zig:node(Id, "identifier", _, _, _),
+  zig:text(Id, Var),
+  zig_sub(Undef, Decl),
+  zig:text(Undef, "undefined").
+
+zig_writes_var(Stmt, Var) :-
+  zig:parent(Lhs, Stmt, _, 0),
+  zig:text(Lhs, Var),
+  zig:parent(Eq, Stmt, _, 1),
+  zig:text(Eq, "=").
+zig_writes_var(Stmt, Var) :-
+  zig_sub(Assign, Stmt),
+  zig:parent(Lhs, Assign, _, 0),
+  zig:text(Lhs, Var),
+  zig:parent(Eq, Assign, _, 1),
+  zig:text(Eq, "=").
+
+found(File, Line, Var) :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig_undef_decl(Block, Idx, Var),
+  zig:parent(Next, Block, _, NextIdx),
+  NextIdx = (Idx + 1),
+  !zig_writes_var(Next, Var),
+  zig_sub(Ref, Next),
+  zig:node(Ref, "identifier", Line, _, _),
+  zig:text(Ref, Var).
+
+found(File, Line, Var)

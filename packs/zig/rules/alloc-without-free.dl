@@ -1,0 +1,46 @@
+% Pair every `allocator.alloc`/`create`/`dupe` with `defer`/`errdefer` `free`/`destroy` unless returned.
+%
+% Unpaired allocations leak memory when a function exits or returns early.
+%
+% Source: Zig memory management guidelines; zlint
+
+zig_in_fn(X, Fn) :- zig:parent(X, Fn, _, _), zig:node(Fn, "function_declaration", _, _, _).
+zig_in_fn(X, Fn) :- zig:parent(X, M, _, _), !zig:node(M, "function_declaration", _, _, _), zig_in_fn(M, Fn).
+
+zig_sub(X, Anc) :- zig:parent(X, Anc, _, _).
+zig_sub(X, Anc) :- zig:parent(X, M, _, _), zig_sub(M, Anc).
+
+zig_alloc_call(Decl) :-
+  zig_sub(Id, Decl),
+  zig:node(Id, "identifier", _, _, _),
+  zig:text(Id, Name),
+  matchesRegex(Name, "^(alloc|create|dupe|dupeZ)$").
+
+zig_freed_in_fn(Fn, Var) :-
+  zig_in_fn(Def, Fn),
+  zig:node(Def, Kind, _, _, _),
+  matchesRegex(Kind, "^(defer_statement|errdefer_statement)$"),
+  zig_sub(Id, Def),
+  zig:node(Id, "identifier", _, _, _),
+  zig:text(Id, Var).
+
+zig_returned_in_fn(Fn, Var) :-
+  zig_in_fn(Ret, Fn),
+  zig:node(Ret, "return_expression", _, _, _),
+  zig_sub(Id, Ret),
+  zig:node(Id, "identifier", _, _, _),
+  zig:text(Id, Var).
+
+found(File, Line, Var) :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig:node(Decl, "variable_declaration", Line, _, _),
+  zig_in_fn(Decl, Fn),
+  zig:parent(Id, Decl, _, _),
+  zig:node(Id, "identifier", _, _, _),
+  zig:text(Id, Var),
+  zig_alloc_call(Decl),
+  !zig_freed_in_fn(Fn, Var),
+  !zig_returned_in_fn(Fn, Var).
+
+found(File, Line, Var)

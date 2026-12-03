@@ -1,0 +1,40 @@
+% Add `errdefer` cleanup when returning an allocated value after a fallible `try`.
+%
+% If a later `try` fails before returning the allocation, the buffer leaks without `errdefer`.
+%
+% Source: Zig error-handling guidelines
+
+zig_in_fn(X, Fn) :- zig:parent(X, Fn, _, _), zig:node(Fn, "function_declaration", _, _, _).
+zig_in_fn(X, Fn) :- zig:parent(X, M, _, _), !zig:node(M, "function_declaration", _, _, _), zig_in_fn(M, Fn).
+
+zig_sub(X, Anc) :- zig:parent(X, Anc, _, _).
+zig_sub(X, Anc) :- zig:parent(X, M, _, _), zig_sub(M, Anc).
+
+zig_has_errdefer(Fn) :-
+  zig_in_fn(E, Fn),
+  zig:node(E, "errdefer_statement", _, _, _).
+
+zig_has_defer(Fn, Var) :-
+  zig_in_fn(D, Fn),
+  zig:node(D, "defer_statement", _, _, _),
+  zig_sub(Id, D),
+  zig:text(Id, Var).
+
+found(File, Line, Var) :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig:node(Decl, "variable_declaration", Line, _, _),
+  zig_in_fn(Decl, Fn),
+  zig:parent(Id, Decl, _, _),
+  zig:node(Id, "identifier", _, _, _),
+  zig:text(Id, Var),
+  zig_sub(AllocId, Decl),
+  zig:text(AllocId, AllocName),
+  matchesRegex(AllocName, "^(alloc|create|dupe|dupeZ)$"),
+  zig_in_fn(TryNode, Fn),
+  zig:node(TryNode, "try_expression", TryLine, _, _),
+  TryLine > Line,
+  !zig_has_errdefer(Fn),
+  !zig_has_defer(Fn, Var).
+
+found(File, Line, Var)

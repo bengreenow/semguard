@@ -1,4 +1,4 @@
-summary = "Zig: `std.debug.print`, `unreachable`, `@panic`, `@cImport`, empty/unreachable `catch`, deep nesting, oversized functions, and comment hygiene."
+summary = "Zig: memory safety (`alloc`/`defer`/`errdefer`, `undefined` reads, `@ptrCast`), `catch unreachable`, `std.debug.print`, `@panic`, `@cImport`, deep nesting, oversized functions, and comment hygiene."
 languages = [
     "zig",
 ]
@@ -7,6 +7,7 @@ sources = [
     "https://zig.guide/",
 ]
 warn = [
+    "alloc-without-free",
     "comment-banner",
     "comment-change-narration",
     "comment-commented-out-code",
@@ -18,10 +19,13 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "missing-errdefer",
     "no-c-import",
     "no-discard-error",
     "no-panic",
+    "no-ptrcast",
     "no-std-debug-print",
+    "no-undefined-init",
     "no-unreachable",
 ]
 off = [

@@ -1,0 +1,14 @@
+% Don't silence errors with `catch unreachable` outside tests.
+%
+% `catch unreachable` invokes undefined behavior in `ReleaseFast` builds if the error occurs.
+%
+% Source: zlint; Zig safety guidelines
+
+found(File, Line) :-
+  zig:file(File),
+  !zig_test_file(File),
+  zig:node(Catch, "catch_expression", Line, _, _),
+  zig:parent(Rhs, Catch, _, _),
+  zig:node(Rhs, "unreachable", _, _, _).
+
+found(File, Line)

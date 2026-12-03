@@ -1,3 +1,4 @@
+zig/alloc-without-free src/defects.zig:4
 zig/comment-ai-vocabulary src/comments.zig:17
 zig/comment-banner src/comments.zig:3
 zig/comment-banner src/order.zig:4
@@ -16,10 +17,17 @@ zig/comment-vague-todo src/comments.zig:5
 zig/comment-vague-todo src/order.zig:5
 zig/deep-nesting src/order.zig:12
 zig/function-size src/long.zig:1
+zig/missing-errdefer src/defects.zig:15
 zig/no-c-import src/order.zig:2
+zig/no-catch-unreachable src/defects.zig:30
+zig/no-discard-error src/defects.zig:30
 zig/no-discard-error src/order.zig:26
 zig/no-panic src/order.zig:27
+zig/no-ptrcast src/defects.zig:34
+zig/no-ptrcast src/defects.zig:34
 zig/no-std-debug-print src/order.zig:14
+zig/no-undefined-init src/defects.zig:39
+zig/no-unreachable src/defects.zig:30
 zig/no-unreachable src/order.zig:28
 zig/universal-hardcoded-secret src/universal.zig:2
 zig/universal-identical-operands src/universal.zig:6
