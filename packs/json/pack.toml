@@ -1,14 +1,19 @@
-summary = "JSON: duplicate object keys, wildcard `*` versions, insecure `http://` URLs, empty `{}` objects, and deeply nested objects."
+summary = "JSON: duplicate object keys, `package.json` dependencies on any version, install scripts in published packages, TypeScript's `strict` turned off, and insecure `http://` URLs."
 languages = [
     "json",
 ]
 sources = [
     "https://datatracker.ietf.org/doc/html/rfc8259",
+    "https://docs.npmjs.com/cli/v10/using-npm/scripts#best-practices",
+    "https://www.typescriptlang.org/tsconfig/#strict",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
-    "no-deep-nesting",
-    "no-duplicate-keys",
-    "no-empty-object",
     "no-http-url",
     "no-wildcard-version",
+    "package-json-install-scripts",
+    "tsconfig-strict-off",
+]
+off = [
+    "no-deep-nesting",
 ]

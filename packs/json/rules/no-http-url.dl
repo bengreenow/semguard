@@ -1,9 +1,12 @@
 % Insecure `http://` URL in JSON (outside localhost); prefer `https://`.
+%
+% JSON Schema's and the W3C's identifiers (`http://json-schema.org/draft-07/schema#`) name
+% a schema and aren't fetched, and text that only mentions `http://` isn't a URL.
 http_url(File, Line, Text) :-
   json:file(File),
   json:node(C, "string_content", Line, _, _),
   json:text(C, Text),
-  matchesRegex(Text, "http://"),
-  !matchesRegex(Text, "http://(localhost|127[.]0[.]0[.]1)").
+  matchesRegex(Text, "http://[A-Za-z0-9]"),
+  !matchesRegex(Text, "http://(localhost|127[.]0[.]0[.]1|0[.]0[.]0[.]0|json-schema[.]org/|www[.]w3[.]org/)").
 
 http_url(File, Line, Text)

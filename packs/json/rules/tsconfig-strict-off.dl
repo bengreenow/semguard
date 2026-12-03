@@ -1,0 +1,14 @@
+% A TypeScript project keeps its compiler strict: no `"strict": false`.
+%
+% With `strict` off, `null` and `undefined` pass for every type and an untyped parameter is
+% `any`, so the checks that find most type errors don't run. Turn it on, and turn off only
+% the check a migration needs, for as long as it needs it. `strictNullChecks` and
+% `noImplicitAny` set `false` count too (RFD0025).
+strictness("strict"). strictness("strictNullChecks"). strictness("noImplicitAny").
+found(File, Line) :-
+  json:file(File),
+  matchesRegex(File, "(^|/)tsconfig[^/]*[.]json$"),
+  json_member("compilerOptions", P, Name, Line),
+  strictness(Name),
+  json_value_kind(P, "false").
+found(File, Line)

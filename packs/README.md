@@ -45,7 +45,7 @@ off = ["swift/one-type-per-file"]
 | [spock](spock) | 17 | Placeholder `_` holes, empty `model` blocks, trivially true invariants, deep nesting, and oversized actions/functions. |
 | [toml](toml) | 17 | Duplicate `[table]` headers, wildcard `"*"` versions, insecure `http://` URLs, and nested inline tables. |
 | [yaml](yaml) | 23 | GitHub workflows that run what a stranger wrote (`${{ }}` in `run:`, `pull_request_target` checkouts, `curl \| sh`), unpinned actions, `write-all` tokens, privileged Kubernetes containers, `:latest` tags, `http://` URLs, YAML 1.1 `yes`/`no` booleans, deep nesting. |
-| [json](json) | 7 | Duplicate object keys, wildcard `"*"` versions, insecure `http://` URLs, empty `{}` objects, and deep nesting. |
+| [json](json) | 8 | Duplicate keys, `package.json` dependencies on any version (`*`, `latest`), install scripts in published packages, TypeScript's `strict` turned off, `http://` URLs. |
 | [zsh](zsh) | 20 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, and oversized functions. |
 | [structure](structure) | 11 | Any language: module cycles, wide modules, long files, large types; layers each project declares, test code used by shipped code, private modules reached into, helpers written three times, `utils` grab bags, `_old` copies and scratch files. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |

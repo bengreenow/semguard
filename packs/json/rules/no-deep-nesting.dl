@@ -1,4 +1,7 @@
 % JSON object nested more than 6 levels deep.
+%
+% Off by default: how deep a file nests is its schema's choice (a VS Code extension's
+% `contributes`, a JSON Schema), not its author's.
 deep_json(File, Line, D) :-
   json:file(File),
   json_depth(X, D), D > 6,

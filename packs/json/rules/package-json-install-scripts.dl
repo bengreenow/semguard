@@ -1,0 +1,20 @@
+% A published package runs nothing when it's installed: no `preinstall`, `install` or
+% `postinstall` script.
+%
+% Every project that installs it runs the script, with that user's permissions, which is
+% how compromised packages (`event-stream`, `ua-parser-js`) reached their users. Run it at
+% build time, or ship what it builds. A package marked `"private": true` isn't published
+% and is left alone (RFD0025).
+hook("preinstall"). hook("install"). hook("postinstall").
+private(File) :-
+  json:file(File),
+  json_root(R),
+  json_pair_key(R, P, "private", _),
+  json_value_kind(P, "true").
+found(File, Line) :-
+  json:file(File),
+  matchesRegex(File, "(^|/)package[.]json$"),
+  json_member("scripts", P, Hook, Line),
+  hook(Hook),
+  !private(File).
+found(File, Line)

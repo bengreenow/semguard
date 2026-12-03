@@ -1,0 +1,19 @@
+{
+  "name": "left-pad-plus",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "tsc",
+    "postinstall": "node scripts/setup.js"
+  },
+  "engines": { "node": "*", "vscode": "*" },
+  "activationEvents": ["*"],
+  "dependencies": {
+    "left-pad": "*",
+    "lodash": "latest",
+    "chalk": "",
+    "react": "^18.2.0",
+    "shared": "workspace:*"
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "URL must start with http:// or https://"
+}

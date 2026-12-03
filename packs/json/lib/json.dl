@@ -12,3 +12,19 @@ json_pair_key(Obj, Pair, Key, Line) :-
   json:parent(C, Str, _, _),
   json:node(C, "string_content", _, _, _),
   json:text(C, Key).
+
+% The object a file is: `{ ... }` at its top.
+json_root(Obj) :- json:node(Obj, "object", _, _, _), json:parent(Obj, D, _, _), json:node(D, "document", _, _, _).
+% A pair of the object a pair named `Section` holds: `"Section": { "Name": ... }`.
+json_member(Section, Pair, Name, Line) :-
+  json_pair_key(_, Outer, Section, _),
+  json:parent(Obj, Outer, "value", _),
+  json_pair_key(Obj, Pair, Name, Line).
+% A pair's value, when it's a string: what's between its quotes.
+json_string_value(Pair, Text) :-
+  json:parent(V, Pair, "value", _),
+  json:parent(C, V, _, _),
+  json:node(C, "string_content", _, _, _),
+  json:text(C, Text).
+% A pair whose value is `true`, `false`, or `""`.
+json_value_kind(Pair, Kind) :- json:parent(V, Pair, "value", _), json:node(V, Kind, _, _, 0).
