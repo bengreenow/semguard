@@ -72,7 +72,7 @@ calls(X) :-
 found(File, Line) :-
   gleam:file(File),
   !generated(File),
-  !matchesRegex(File, "(^|/)(tests?|spec|specs|__tests__|testdata|fixtures?)/|[_.-]test[.]|[_.-]spec[.]|Tests?[.][a-z]+$"),
+  !matchesRegex(File, "(^|/)(tests?|spec|specs|__tests__|test[-_]?data|fixtures?)/|[_.-]test[.]|[_.-]spec[.]|Tests?[.][a-z]+$"),
   same(B, X, Op),
   !calls(X),
   !broken(B),

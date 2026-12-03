@@ -9,4 +9,5 @@ json/package-json-install-scripts lib/package.json:6
 json/tsconfig-strict-off app/tsconfig.json:3
 json/tsconfig-strict-off app/tsconfig.json:4
 json/universal-hardcoded-secret universal.json:1
+json/universal-invisible-unicode lib/strings.json:4
 json/universal-invisible-unicode universal.json:1

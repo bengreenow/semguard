@@ -3,12 +3,18 @@
 % The code then reads differently from how it runs: Trojan Source, CVE-2021-42574. lintbook's
 % invisible-characters; rustc's text_direction_codepoint, Ruff PLE2502 (RFD0025). The
 % joiners (U+200C, U+200D) are left alone: scripts and emoji are written with them. So is a
-% zero-width space in a comment, which is how a comment writes `**/` without ending.
+% zero-width space in a comment, which is how a comment writes `**/` without ending, and
+% one beside a letter of a script that writes no space between its words (Thai, Lao,
+% Tibetan, Myanmar, Khmer, Tai, Balinese, Javanese): it's where a line of it may break.
+% Rocket.Chat's Khmer and Lao translations have 327 lines of them.
 code(File, Line, T) :- fsharp:file(File), fsharp:node(I, K, Line, _, 0), fsharp:text(I, T), !matchesRegex(K, "comment").
 code(File, Line, T) :- fsharp:file(File), fsharp:text_line(I, Line, T), fsharp:node(I, K, _, _, _), !matchesRegex(K, "comment").
 found(File, Line) :-
   code(File, Line, T),
-  matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{2060}\x{FEFF}]").
+  matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{2060}\x{FEFF}]").
+found(File, Line) :-
+  code(File, Line, T),
+  matchesRegex(T, "(^|[^\x{0E00}-\x{0FFF}\x{1000}-\x{109F}\x{1780}-\x{17FF}\x{1980}-\x{1AAF}\x{1B00}-\x{1B7F}\x{A980}-\x{A9FF}\x{AA60}-\x{AA7F}])\x{200B}([^\x{0E00}-\x{0FFF}\x{1000}-\x{109F}\x{1780}-\x{17FF}\x{1980}-\x{1AAF}\x{1B00}-\x{1B7F}\x{A980}-\x{A9FF}\x{AA60}-\x{AA7F}]|$)").
 found(File, Line) :-
   fsharp:comment(_, _, T, File, Line),
   matchesRegex(T, "[\x{202A}-\x{202E}\x{2066}-\x{2069}]").
