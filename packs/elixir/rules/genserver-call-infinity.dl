@@ -1,0 +1,22 @@
+% Use a finite timeout on `GenServer.call/3` instead of `:infinity`.
+%
+% `:infinity` lets a deadlocked or wedged GenServer hang callers forever.
+%
+% Source: Elixir OTP best practices
+
+ex_sub(X, Anc) :- elixir:parent(X, Anc, _, _).
+ex_sub(X, Anc) :- elixir:parent(X, M, _, _), ex_sub(M, Anc).
+
+found(File, Line) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  ex_sub(Mod, Target),
+  elixir:text(Mod, "GenServer"),
+  ex_sub(Fn, Target),
+  elixir:text(Fn, "call"),
+  ex_sub(Opt, Call),
+  elixir:text(Opt, ":infinity").
+
+found(File, Line)

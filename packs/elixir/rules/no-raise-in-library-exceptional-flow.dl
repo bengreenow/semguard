@@ -1,0 +1,14 @@
+% Return `{:ok, value}` / `{:error, reason}` tuples instead of `raise` for expected errors.
+%
+% Elixir idioms reserve exceptions for programmer errors and unrecoverable bugs.
+%
+% Source: Elixir Code Anti-Patterns
+
+found(File, Line) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  elixir:text(Target, "raise").
+
+found(File, Line)

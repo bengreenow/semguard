@@ -1,0 +1,30 @@
+% Use `?` placeholders instead of `#{...}` interpolation inside Ecto `fragment` or SQL queries.
+%
+% Interpolating values into SQL strings invites SQL injection.
+%
+% Source: Sobelow SQL.Query
+
+ex_sub(X, Anc) :- elixir:parent(X, Anc, _, _).
+ex_sub(X, Anc) :- elixir:parent(X, M, _, _), ex_sub(M, Anc).
+
+found(File, Line, Fn) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  ex_sub(FnNode, Target),
+  elixir:text(FnNode, Fn),
+  matchesRegex(Fn, "^(fragment|query|query!)$"),
+  ex_sub(Interp, Call),
+  elixir:node(Interp, "interpolation", _, _, _).
+found(File, Line, Fn) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  elixir:text(Target, Fn),
+  matchesRegex(Fn, "^(fragment|query|query!)$"),
+  ex_sub(Interp, Call),
+  elixir:node(Interp, "interpolation", _, _, _).
+
+found(File, Line, Fn)

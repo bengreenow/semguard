@@ -1,9 +1,11 @@
-summary = "Elixir: leftover `IO.inspect`/`dbg`/`IEx.pry`, `String.to_atom` atom leaks, `Code.eval_string`, `Process.sleep` in tests, deep nesting, oversized functions, and comment hygiene."
+summary = "Elixir: Sobelow, Credo, and OTP anti-pattern checks for shell/SQL injection, unsafe `binary_to_term`, unsupervised spawns, public ETS, `:infinity` calls, debug helpers, and comment hygiene."
 languages = [
     "elixir",
 ]
 sources = [
-    "https://hexdocs.pm/credo/overview.html (Warning.IoInspect, Warning.Dbg, Warning.IExPry, Warning.UnsafeToAtom)",
+    "https://hexdocs.pm/credo/overview.html",
+    "https://github.com/nccgroup/sobelow",
+    "https://hexdocs.pm/elixir/process-anti-patterns.html",
 ]
 warn = [
     "comment-banner",
@@ -17,14 +19,18 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "genserver-call-infinity",
     "no-dbg",
+    "no-ets-public",
     "no-eval",
     "no-io-inspect",
     "no-process-sleep-in-tests",
     "no-pry",
     "no-string-to-atom",
+    "no-unsupervised-spawn",
 ]
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-raise-in-library-exceptional-flow",
 ]

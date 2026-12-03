@@ -1,0 +1,16 @@
+% Start processes under a `Supervisor` or `Task.Supervisor` instead of bare `spawn`/`Task.start`.
+%
+% Unsupervised processes fail silently and leak resources on crash.
+%
+% Source: Elixir Process Anti-Patterns (Unsupervised processes)
+
+found(File, Line, Callee) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:call(S, Callee, _, File, Line),
+  !elixir_test(S),
+  matchesRegex(Callee, "^(spawn|spawn_link|Task[.]start|Task[.]start_link)$"),
+  symbol(S, _, Name),
+  !matchesRegex(Name, "^(start_link|child_spec)$").
+
+found(File, Line, Callee)

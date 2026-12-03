@@ -1,0 +1,23 @@
+% Pass `[:safe]` to `:erlang.binary_to_term/2` when decoding external terms.
+%
+% Calling `:erlang.binary_to_term/1` without `[:safe]` can exhaust the atom table or decode arbitrary funs.
+%
+% Source: Sobelow Misc.BinToTerm
+
+ex_sub(X, Anc) :- elixir:parent(X, Anc, _, _).
+ex_sub(X, Anc) :- elixir:parent(X, M, _, _), ex_sub(M, Anc).
+
+ex_has_safe(Call) :-
+  ex_sub(Opt, Call),
+  elixir:text(Opt, ":safe").
+
+found(File, Line) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  ex_sub(Fn, Target),
+  elixir:text(Fn, "binary_to_term"),
+  !ex_has_safe(Call).
+
+found(File, Line)

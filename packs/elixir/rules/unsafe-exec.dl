@@ -1,0 +1,31 @@
+% Avoid `:os.cmd/1`, `System.shell/1`, and `System.cmd("sh"|"bash", ["-c", ...])`.
+%
+% Passing strings to a shell invites command injection; pass argv lists to `System.cmd/2`.
+%
+% Source: Sobelow CI.OS, CI.System; lintbook ex5003
+
+ex_sub(X, Anc) :- elixir:parent(X, Anc, _, _).
+ex_sub(X, Anc) :- elixir:parent(X, M, _, _), ex_sub(M, Anc).
+
+found(File, Line, Callee) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:call(_, Callee, _, File, Line),
+  matchesRegex(Callee, "^(:os[.]cmd|System[.]shell)$").
+
+found(File, Line, "System.cmd(sh -c)") :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  ex_sub(Sys, Target),
+  elixir:text(Sys, "System"),
+  ex_sub(Cmd, Target),
+  elixir:text(Cmd, "cmd"),
+  ex_sub(Sh, Call),
+  elixir:text(Sh, ShText),
+  matchesRegex(ShText, "^(/bin/|/usr/bin/)?(sh|bash)$"),
+  ex_sub(Flag, Call),
+  elixir:text(Flag, "-c").
+
+found(File, Line, Callee)

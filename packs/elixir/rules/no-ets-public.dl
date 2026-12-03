@@ -1,0 +1,22 @@
+% Avoid `:public` ETS tables; prefer `:protected` with a single owning GenServer.
+%
+% Any process can write to a `:public` ETS table concurrently, inviting race conditions.
+%
+% Source: Elixir concurrency best practices
+
+ex_sub(X, Anc) :- elixir:parent(X, Anc, _, _).
+ex_sub(X, Anc) :- elixir:parent(X, M, _, _), ex_sub(M, Anc).
+
+found(File, Line) :-
+  elixir:file(File),
+  !elixir_test_file(File),
+  elixir:node(Call, "call", Line, _, _),
+  elixir:parent(Target, Call, "target", _),
+  ex_sub(Mod, Target),
+  elixir:text(Mod, ":ets"),
+  ex_sub(Fn, Target),
+  elixir:text(Fn, "new"),
+  ex_sub(Opt, Call),
+  elixir:text(Opt, ":public").
+
+found(File, Line)
