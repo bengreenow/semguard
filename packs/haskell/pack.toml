@@ -1,10 +1,10 @@
-summary = "Haskell: `unsafePerformIO`/`unsafeCoerce`, `undefined`/`error` placeholders, partial list functions (`head`/`tail`/`fromJust`), `Debug.Trace`, `putStrLn` in libraries, `threadDelay` in tests, deep nesting, oversized functions, and comment hygiene."
+summary = "Haskell: Stan and HLint checks for partial functions, lazy I/O, lazy `foldl`, orphan instances, `unsafePerformIO`, `undefined`/`error`, `Debug.Trace`, `putStrLn` in libraries, and comment hygiene."
 languages = [
     "haskell",
 ]
 sources = [
     "https://github.com/ndmitchell/hlint",
-    "https://kowainik.github.io/projects/stan (partial functions, unsafe functions)",
+    "https://kowainik.github.io/projects/stan",
 ]
 warn = [
     "comment-banner",
@@ -18,7 +18,11 @@ warn = [
     "comment-vague-todo",
     "deep-nesting",
     "function-size",
+    "lazy-io-readfile",
     "no-debug-trace",
+    "no-foldl",
+    "no-orphan-instances",
+    "no-partial-functions",
     "no-partial-head-tail",
     "no-putstrln-in-library",
     "no-thread-delay-in-tests",
@@ -28,4 +32,5 @@ warn = [
 off = [
     "comment-ai-vocabulary",
     "comment-em-dash",
+    "no-string-for-text",
 ]

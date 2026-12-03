@@ -1,0 +1,13 @@
+% Use strict `foldl'` from `Data.List` instead of lazy `foldl`.
+%
+% Lazy `foldl` builds a chain of unevaluated thunks and causes space leaks.
+%
+% Source: HLint; Stan STAN-0101
+
+found(File, Line) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:node(Id, "variable", Line, _, _),
+  haskell:text(Id, "foldl").
+
+found(File, Line)

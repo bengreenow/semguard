@@ -1,0 +1,36 @@
+% Define typeclass instances in the module that declares either the class or the type.
+%
+% Orphan instances break coherence and cause link-time duplicate instance errors across packages.
+%
+% Source: GHC -Worphans
+
+hs_local_decl(Name) :-
+  haskell:node(D, Kind, _, _, _),
+  matchesRegex(Kind, "^(data_type|newtype|class)$"),
+  haskell:parent(N, D, _, _),
+  haskell:node(N, "name", _, _, _),
+  haskell:text(N, Name).
+
+hs_inst_mentions_local(Inst) :-
+  haskell:parent(Ch, Inst, _, _),
+  haskell:text(Ch, Name),
+  hs_local_decl(Name).
+hs_inst_mentions_local(Inst) :-
+  haskell:parent(M, Inst, _, _),
+  haskell:parent(Ch, M, _, _),
+  haskell:text(Ch, Name),
+  hs_local_decl(Name).
+hs_inst_mentions_local(Inst) :-
+  haskell:parent(M1, Inst, _, _),
+  haskell:parent(M2, M1, _, _),
+  haskell:parent(Ch, M2, _, _),
+  haskell:text(Ch, Name),
+  hs_local_decl(Name).
+
+found(File, Line) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:node(Inst, "instance", Line, _, _),
+  !hs_inst_mentions_local(Inst).
+
+found(File, Line)

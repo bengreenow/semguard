@@ -1,3 +1,3 @@
 [rules]
 packs = ["haskell"]
-warn = ["haskell/comment-ai-vocabulary", "haskell/comment-em-dash"]
+warn = ["haskell/comment-ai-vocabulary", "haskell/comment-em-dash", "haskell/no-string-for-text"]

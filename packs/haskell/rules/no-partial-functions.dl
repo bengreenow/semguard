@@ -1,0 +1,15 @@
+% Avoid partial Prelude functions (`!!`, `read`, `maximum`, `minimum`, `foldr1`, `foldl1`, `toEnum`, `succ`, `pred`).
+%
+% Partial functions crash with runtime exceptions on empty lists or invalid inputs.
+%
+% Source: Stan STAN-0001..0021; Safe Prelude
+
+found(File, Line, Name) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:node(Id, Kind, Line, _, _),
+  matchesRegex(Kind, "^(variable|operator)$"),
+  haskell:text(Id, Name),
+  matchesRegex(Name, "^(!!|read|maximum|minimum|foldr1|foldl1|toEnum|succ|pred)$").
+
+found(File, Line, Name)

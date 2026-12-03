@@ -1,0 +1,14 @@
+% Avoid lazy I/O (`readFile`, `getContents`, `hGetContents`) from `Prelude`/`System.IO`.
+%
+% Lazy I/O holds file descriptors open unpredictably and can fail with delayed I/O exceptions.
+%
+% Source: Haskell production best practices
+
+found(File, Line, Name) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:node(Id, "variable", Line, _, _),
+  haskell:text(Id, Name),
+  matchesRegex(Name, "^(readFile|getContents|hGetContents)$").
+
+found(File, Line, Name)

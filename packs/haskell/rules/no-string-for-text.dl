@@ -1,0 +1,17 @@
+% Prefer `Data.Text.Text` over linked-list `String` in public signatures.
+%
+% `String` is `[Char]`, using ~24 bytes per character and causing GC pressure.
+%
+% Source: Haskell performance guidelines
+
+hs_in_sig(X, Sig) :- haskell:parent(X, Sig, _, _), haskell:node(Sig, "signature", _, _, _).
+hs_in_sig(X, Sig) :- haskell:parent(X, M, _, _), !haskell:node(M, "signature", _, _, _), hs_in_sig(M, Sig).
+
+found(File, Line) :-
+  haskell:file(File),
+  !haskell_test_file(File),
+  haskell:node(Ty, "name", Line, _, _),
+  haskell:text(Ty, "String"),
+  hs_in_sig(Ty, _).
+
+found(File, Line)
