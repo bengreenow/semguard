@@ -66,7 +66,9 @@ was never read.
    writes `structure_layer("<module>", <rank>).` in its own
    `.semguard/rules/*.dl`. The rule then finds each `ref` from a module to
    one in a higher layer. A project that declares no layers gets no
-   findings.
+   findings. A pack names such a relation in its `pack.toml`
+   (`expects = ["structure_layer/2"]`), so its rules can read it before the
+   project writes any facts of it.
 
 ## The facts added
 

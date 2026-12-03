@@ -42,6 +42,10 @@ pub struct Manifest {
     /// Its rules that are off unless the project turns them on (`rules.deny` or
     /// `rules.warn`): one project's taste, not every project's.
     pub off: &'static [&'static str],
+    /// Relations its rules read that the project writes, in its library, with their
+    /// arities: `structure_layer/2`, the layers a project says its modules are in. A
+    /// project that writes none has none of their facts.
+    pub expects: &'static [(&'static str, usize)],
 }
 
 include!(concat!(env!("OUT_DIR"), "/packs.rs"));

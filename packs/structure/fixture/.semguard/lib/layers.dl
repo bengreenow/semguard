@@ -1,0 +1,3 @@
+% The fixture's layers: storage under the API.
+structure_layer("src/layers/db", 0).
+structure_layer("src/layers/api", 1).

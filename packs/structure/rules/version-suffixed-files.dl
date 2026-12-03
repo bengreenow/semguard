@@ -1,0 +1,10 @@
+% A file isn't a copy of another kept beside it: `order_new.ts`, `store_old.py`.
+%
+% A copy kept next to the original (`_new`, `_old`, `_backup`, `_copy`, `_final`,
+% `_fixed`) leaves two versions to keep in step, and readers to guess which one runs. Edit
+% the file in place, and let version control keep the old one. A version number (`_v2`)
+% is left alone: an API's second version is a file of its own (RFD0025).
+copy(File) :-
+  defined_at(_, File, _),
+  matchesRegex(File, "[-_. ](new|old|backup|bak|orig|copy|final|fixed|working|unused)[.][A-Za-z0-9]+$").
+copy(File)

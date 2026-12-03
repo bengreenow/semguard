@@ -218,3 +218,41 @@ fn naming_a_rule_a_pack_doesnt_have_fails() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("`rust/no-unwarp`"), "{stderr}");
 }
+
+#[test]
+fn a_relation_a_pack_expects_is_the_projects_to_write() {
+    let tmp = tempfile::tempdir().unwrap();
+    common::write(tmp.path(), "Cargo.toml", "[package]\nname = \"demo\"\n");
+    common::write(tmp.path(), "src/lib.rs", "pub fn f() {}\n");
+    common::write(
+        tmp.path(),
+        "semguard.toml",
+        "[rules]\npacks = [\"structure\"]\n",
+    );
+    let check = || {
+        Command::new(env!("CARGO_BIN_EXE_semguard"))
+            .args([
+                "--root",
+                tmp.path().to_str().unwrap(),
+                "check",
+                "--no-cache",
+            ])
+            .output()
+            .unwrap()
+    };
+    // No layers written: `layer-order` has nothing to find, and nothing fails to load.
+    let output = check();
+    assert!(output.status.success(), "{output:?}");
+    // Written with the wrong arity: the project's library says so.
+    common::write(
+        tmp.path(),
+        ".semguard/lib/layers.dl",
+        "structure_layer(\"demo\").\n",
+    );
+    let output = check();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("defines `structure_layer` with 1 arguments, but a pack reads it with 2"),
+        "{stderr}"
+    );
+}

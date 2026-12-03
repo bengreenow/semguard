@@ -1,0 +1,9 @@
+% No scratch files at the top of the project or of `src/`: `scratch.py`, `tmp.ts`, `test.go`.
+%
+% A file written to try something out, left where the project's own code is, is read and
+% built as if it were part of it. Delete it, or move what it shows into a test or an
+% example (RFD0025).
+scratch(File) :-
+  defined_at(_, File, _),
+  matchesRegex(File, "^(src/)?(scratch|tmp|temp|untitled|foo|bar|baz|playground|sandbox|try|test)[0-9_-]*[.][A-Za-z0-9]+$").
+scratch(File)

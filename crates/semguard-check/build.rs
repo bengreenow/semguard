@@ -20,6 +20,8 @@ struct Manifest {
     warn: Vec<String>,
     #[serde(default)]
     off: Vec<String>,
+    #[serde(default)]
+    expects: Vec<String>,
 }
 
 fn main() {
@@ -62,12 +64,36 @@ fn embed(pack: &Path, out: &mut String) {
             manifest_path.display()
         );
     }
+    let expects: Vec<(String, usize)> = manifest
+        .expects
+        .iter()
+        .map(|input| {
+            let (relation, arity) = input.rsplit_once('/').unwrap_or_else(|| {
+                panic!(
+                    "{}: expected relation `{input}` isn't `relation/arity`",
+                    manifest_path.display()
+                )
+            });
+            let arity = arity.parse().unwrap_or_else(|_| {
+                panic!(
+                    "{}: expected relation `{input}`'s arity isn't a number",
+                    manifest_path.display()
+                )
+            });
+            (relation.to_owned(), arity)
+        })
+        .collect();
     let _ = writeln!(
         out,
         "    Pack {{\n        name: {name:?},\n        manifest: Manifest {{\n            \
          summary: {:?},\n            languages: &{:?},\n            sources: &{:?},\n            \
-         warn: &{:?},\n            off: &{:?},\n        }},",
-        manifest.summary, manifest.languages, manifest.sources, manifest.warn, manifest.off
+         warn: &{:?},\n            off: &{:?},\n            expects: &{:?},\n        }},",
+        manifest.summary,
+        manifest.languages,
+        manifest.sources,
+        manifest.warn,
+        manifest.off,
+        expects
     );
     for (kind, files) in [("rules", rules), ("lib", files(&pack.join("lib")))] {
         let _ = writeln!(out, "        {kind}: &[");

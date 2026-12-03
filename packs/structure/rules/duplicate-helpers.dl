@@ -1,0 +1,25 @@
+% A helper is written once: the same free function isn't defined in three or more files of
+% one crate, project or package.
+%
+% `formatDate` in three modules is three versions to keep in step, which drift apart; an
+% agent that doesn't look for the helper it needs writes another. Keep one where the others
+% can use it. Methods, names of one word, and the names every module has (`main`, `init`,
+% `setup`, `handle*`) are left alone, as are tests, and the same function in each of a
+% workspace's crates (each language's `parse_file`), which is how plugins are written
+% (RFD0025).
+helper(S, Name, File, Line) :-
+  symbol(S, function, Name),
+  matchesRegex(Name, "^_?[a-z]+([A-Z][a-z0-9]+|_[a-z0-9]+)+$"),
+  !matchesRegex(Name, "^_?(test|setup|teardown|main|init|handle|on|get|set|is|has|to|from|new|make|run)([A-Z_]|$)"),
+  parent(S, M),
+  symbol(M, Kind, _),
+  structure_holds(Kind),
+  defined_at(S, File, Line),
+  !matchesRegex(File, "(^|/)(tests?|spec|specs|__tests__|examples?|fixtures?)/|_test[.]|[.](test|spec)[.]|(^|/)test_").
+owner(S, U) :- helper(S, _, _, _), within(S, U), symbol(U, Kind, _), matchesRegex(Kind, "^(crate|project|package)$").
+owned(S) :- owner(S, _).
+unit(S, U) :- owner(S, U).
+unit(S, "") :- helper(S, _, _, _), !owned(S).
+copies(Name, U, count(File)) :- helper(S, Name, File, _), unit(S, U).
+duplicated(Name, File, Line) :- copies(Name, U, N), N >= 3, helper(S, Name, File, Line), unit(S, U).
+duplicated(Name, File, Line)

@@ -1,0 +1,13 @@
+% A module isn't named for having no subject: `utils`, `helpers`, `common`, `misc`.
+%
+% Past a few functions, such a module holds whatever had no home, and grows because every
+% new helper fits. Name modules for what they provide (`dates`, `retry`, `money`), as
+% Effective Go and Go's code review comments ask of packages (RFD0025). One with ten or
+% fewer declarations is left alone.
+grab_bag(M, Name) :-
+  symbol(M, Kind, Name),
+  structure_holds(Kind),
+  matchesRegex(Name, "^(utils?|helpers?|common|misc|shared|stuff|general)([.][A-Za-z0-9]+)?$").
+held(M, count(S)) :- grab_bag(M, _), parent(S, M).
+bag(Name, File, Line) :- held(M, N), N > 10, grab_bag(M, Name), structure_at(M, File, Line).
+bag(Name, File, Line)

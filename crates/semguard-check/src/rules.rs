@@ -56,6 +56,8 @@ pub struct Library {
     arities: FxHashMap<String, usize>,
     /// Where each relation the library defines is defined, relative to the project root.
     origins: FxHashMap<String, PathBuf>,
+    /// The relations packs read that the project writes, by their arities.
+    expected: FxHashMap<String, usize>,
 }
 
 impl Default for Library {
@@ -65,6 +67,7 @@ impl Default for Library {
             digest: Digest::of_bytes(b""),
             arities: FxHashMap::default(),
             origins: FxHashMap::default(),
+            expected: FxHashMap::default(),
         }
     }
 }
@@ -85,6 +88,10 @@ impl Library {
             .iter()
             .filter_map(|name| crate::packs::find(name))
         {
+            for &(relation, arity) in pack.manifest.expects {
+                library.expected.insert(relation.to_owned(), arity);
+                library.arities.entry(relation.to_owned()).or_insert(arity);
+            }
             for (name, source) in pack.lib {
                 library.add(&pack.path("lib", name), source, &relations)?;
             }
@@ -121,6 +128,14 @@ impl Library {
         relations.check_program(&program, self).map_err(invalid)?;
         let arities = program.arities().map_err(|err| invalid(err.to_string()))?;
         for defined in program.defined() {
+            if let Some(&wanted) = self.expected.get(defined)
+                && arities[defined] != wanted
+            {
+                return Err(invalid(format!(
+                    "defines `{defined}` with {} arguments, but a pack reads it with {wanted}",
+                    arities[defined]
+                )));
+            }
             self.arities.insert(defined.to_owned(), arities[defined]);
             self.origins.insert(defined.to_owned(), path.to_path_buf());
         }

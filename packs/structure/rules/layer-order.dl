@@ -1,0 +1,18 @@
+% A module refers only to modules in its layer or in lower ones.
+%
+% A project says which layer each of its modules is in, in its own library: in
+% `.semguard/lib/layers.dl`, `structure_layer("src/storage", 0).` and
+% `structure_layer("src/api", 1).`, with each module named as `semguard query
+% 'symbol(M, K, N)'` names it. A lower layer that reaches up into a higher one ties the two
+% together, so neither can be changed, tested or reused alone; move what both need down.
+% A project that names no layers has nothing to find. Method calls are left out, as `dep`
+% leaves them out: they're resolved by name alone (RFD0025; semguard's own
+% `server-layers.dl` is where it comes from).
+in_layer(S, M, Rank) :- structure_layer(M, Rank), within(S, M).
+reaches_up(Module, Above, File, Line) :-
+  ref(From, To, Kind, File, Line),
+  Kind != method,
+  in_layer(From, Module, Low),
+  in_layer(To, Above, High),
+  High > Low.
+reaches_up(Module, Above, File, Line)

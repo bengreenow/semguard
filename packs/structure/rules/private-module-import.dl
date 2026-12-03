@@ -1,0 +1,18 @@
+% A module's private parts are used only inside it: `internal`, `_private`, `impl`.
+%
+% A module named so says the code in it may change without notice to anything outside its
+% parent. Code from elsewhere that reaches in breaks when it does; ask for what it needs to
+% be made public. Go's compiler holds `internal/` to this; this holds every language to it
+% (RFD0025).
+private(M, P) :-
+  symbol(M, Kind, Name),
+  structure_holds(Kind),
+  matchesRegex(Name, "^(internal|private|impl|_[a-z0-9][A-Za-z0-9_]*)([.][A-Za-z0-9]+)?$"),
+  parent(M, P).
+reaches_in(Private, File, Line) :-
+  private(Private, Owner),
+  within(To, Private),
+  ref(From, To, Kind, File, Line),
+  Kind != method,
+  !within(From, Owner).
+reaches_in(Private, File, Line)

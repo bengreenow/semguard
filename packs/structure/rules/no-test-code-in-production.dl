@@ -1,0 +1,15 @@
+% Code that ships doesn't use the tests' code.
+%
+% A test's helpers, fixtures and mocks assume the test's setup and dev dependencies; code
+% that reaches them breaks when it's built without them, or acts as the test does in
+% production. Move what both need out of the tests (RFD0025).
+structure_test_path(File) :-
+  defined_at(_, File, _),
+  matchesRegex(File, "(^|/)(tests?|spec|specs|__tests__|__mocks__)/|_test[.][a-z]+$|[.](test|spec)[.][a-z]+$|_spec[.][a-z]+$|(^|/)test_[^/]*[.]py$|(^|/)conftest[.]py$").
+test_symbol(S) :- defined_at(S, File, _), structure_test_path(File).
+uses_test_code(To, File, Line) :-
+  ref(_, To, _, File, Line),
+  defined_at(_, File, _),
+  !structure_test_path(File),
+  test_symbol(To).
+uses_test_code(To, File, Line)

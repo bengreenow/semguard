@@ -45,7 +45,7 @@ off = ["swift/one-type-per-file"]
 | [yaml](yaml) | 18 | Floating `:latest` tags, insecure `http://` URLs, YAML 1.1 `yes`/`no`/`on`/`off` booleans, empty `{}` mappings, and deep nesting. |
 | [json](json) | 7 | Duplicate object keys, wildcard `"*"` versions, insecure `http://` URLs, empty `{}` objects, and deep nesting. |
 | [zsh](zsh) | 20 | `eval`, legacy backtick command substitution, unchecked `cd`, hardcoded `sudo`, `sleep` in tests, deep nesting, and oversized functions. |
-| [structure](structure) | 4 | Any language: module cycles, wide modules, long files, large types. |
+| [structure](structure) | 11 | Any language: module cycles, wide modules, long files, large types; layers each project declares, test code used by shipped code, private modules reached into, helpers written three times, `utils` grab bags, `_old` copies and scratch files. |
 | [anti-slop](anti-slop) | 23 | Dillon Mulroy's anti-slop oxlint rules for TypeScript, and its 5 for Effect (off). |
 
 Each language pack also has 11 rules about comments (stamped into a new language's pack by `scripts/comment-rules.ts`): change narration, vague TODOs,
@@ -64,7 +64,8 @@ what each does. Each rule's file says why it exists and where that comes from.
 
 ```
 <pack>/
-  pack.toml        summary, languages, sources, and which rules warn or are off
+  pack.toml        summary, languages, sources, which rules warn or are off, and the
+                   relations it expects a project to write (`expects = ["structure_layer/2"]`)
   rules/<rule>.dl  a rule, as a project's .semguard/rules/<rule>.dl
   lib/<pack>.dl    the relations its rules share, named after the pack
   fixture/         a project that breaks each rule, and keeps some ways each leaves alone

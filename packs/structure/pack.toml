@@ -1,13 +1,21 @@
-summary = "Any language: how modules, files and types are laid out, from deslop-please, desloppify and mattpocock's deep modules."
+summary = "Any language: how modules, files and types are laid out, from deslop-please, desloppify and mattpocock's deep modules; what reaches what, and what agents leave behind."
 languages = []
 sources = [
     "https://github.com/deterministic-machines/deslop-please",
     "https://github.com/peteromallet/desloppify",
     "https://github.com/mattpocock/skills (codebase-design, setup-ts-deep-modules)",
+    "https://go.dev/doc/effective_go#package-names",
+    "docs/rfds/RFD0025-rules-that-find-bugs.md",
 ]
 warn = [
+    "duplicate-helpers",
     "large-types",
     "long-files",
+    "private-module-import",
+    "scratch-files",
+    "utils-dumping-ground",
+    "version-suffixed-files",
     "wide-modules",
 ]
 off = []
+expects = ["structure_layer/2"]
