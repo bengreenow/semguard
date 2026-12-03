@@ -88,7 +88,7 @@ const LANG_CARDS: LangCardMeta[] = [
   { id: 'sql', name: 'SQL', rules: 26, linter: 'SQLFluff' },
   { id: 'spock', name: 'Spock', rules: 17, linter: 'spock' },
   { id: 'toml', name: 'TOML', rules: 17, linter: 'taplo' },
-  { id: 'yaml', name: 'YAML', rules: 18, linter: 'yamllint' },
+  { id: 'yaml', name: 'YAML', rules: 23, linter: 'yamllint' },
   { id: 'json', name: 'JSON', rules: 7, linter: 'jsonlint' },
   { id: 'asm', name: 'Assembly', rules: 17, linter: 'as / nasm' },
   { id: 'carbon', name: 'Carbon', rules: 19, linter: 'carbon' },
