@@ -115,8 +115,8 @@ export function startupLanding(): string {
 <meta property="og:description" content="50 languages, ${RULES.toLocaleString('en-US')} built-in rules, custom Datalog, sub-20ms warm edits. Runs alongside your linters after every edit.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/startup.css?v=4">
-<script src="/startup.js?v=4" defer></script>
+<link rel="stylesheet" href="/startup.css?v=5">
+<script src="/startup.js?v=5" defer></script>
 <title>semguard — whole-program checks for every agent turn</title>
 </head>
 <body>

@@ -395,15 +395,15 @@ html[data-theme="light"] .btn-solid .marks img { filter: brightness(0) invert(1)
   cursor: none;
   user-select: none;
   box-shadow: 0 24px 64px -32px rgba(0, 0, 0, 0.55);
-  --lx: 52%;
-  --ly: 52%;
-  --lr: 128px;
+  --lx: 34%;
+  --ly: 56%;
+  --lr: 142px;
 }
 .xray-layer {
-  padding: 18px 22px 22px;
+  padding: 20px 26px 24px;
   font-family: ui-monospace, monospace;
-  font-size: 13px;
-  line-height: 1.75;
+  font-size: 14px;
+  line-height: 1.8;
 }
 .xray-file { font-size: 11.5px; color: #6d7688; margin-bottom: 10px; }
 .xray-layer pre { margin: 0; overflow-x: auto; color: #d8dee9; }

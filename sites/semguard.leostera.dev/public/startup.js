@@ -441,8 +441,8 @@ if (themeBtn) {
 (() => {
   const stage = document.getElementById('xray-stage');
   if (!stage) return;
-  let tx = 0.55;
-  let ty = 0.52;
+  let tx = 0.34;
+  let ty = 0.56;
   let cx = tx;
   let cy = ty;
   let hovering = false;
@@ -452,15 +452,15 @@ if (themeBtn) {
   stage.addEventListener('pointerleave', () => { hovering = false; });
   stage.addEventListener('pointermove', (e) => {
     const r = stage.getBoundingClientRect();
-    tx = Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / r.width));
-    ty = Math.max(0.1, Math.min(0.9, (e.clientY - r.top) / r.height));
+    tx = Math.max(0.06, Math.min(0.94, (e.clientX - r.left) / r.width));
+    ty = Math.max(0.12, Math.min(0.88, (e.clientY - r.top) / r.height));
   });
 
   function loop() {
     if (!hovering) {
-      angle += 0.008;
-      tx = 0.5 + Math.cos(angle) * 0.24;
-      ty = 0.52 + Math.sin(angle * 1.4) * 0.18;
+      angle += 0.01;
+      tx = 0.34 + Math.cos(angle) * 0.16;
+      ty = 0.54 + Math.sin(angle * 1.3) * 0.20;
     }
     cx += (tx - cx) * 0.16;
     cy += (ty - cy) * 0.16;
