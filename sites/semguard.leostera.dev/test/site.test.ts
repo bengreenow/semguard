@@ -123,6 +123,7 @@ test('the /try playground route serves WASM-enabled CSP and covers all 50 langua
   expect(res.status).toBe(200);
   const csp = res.headers.get('content-security-policy') || '';
   expect(csp).toContain("'wasm-unsafe-eval'");
+  expect(csp).toContain("worker-src 'self'");
   expect(csp).toContain("connect-src 'self'");
   const html = await res.text();
   expect(html).toContain('<script type="module" src="/try.bundle.js"></script>');

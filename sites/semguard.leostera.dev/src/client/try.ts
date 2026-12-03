@@ -7,7 +7,6 @@ import '@ui-sdk/web/collapsible';
 import '@ui-sdk/web/toast';
 import { createToaster } from '@ui-sdk/web';
 
-import { loadSemguardWasm } from '../../public/wasi-vfs.js';
 import {
   BUNDLE_FOR_LANG,
   PLAYGROUND_LANGUAGES,
@@ -58,10 +57,9 @@ interface PackInfo {
   rules: PackRule[];
 }
 
-interface SemguardInstance {
-  check(files: Record<string, string>): CheckResult;
-  packs(): PackInfo[];
-}
+type WorkerResponse =
+  | { id: number; ok: true; data: unknown }
+  | { id: number; ok: false; error: string };
 
 interface TreeNode {
   path: string;
@@ -106,8 +104,79 @@ const toastRegion = byId<HTMLElement & { toaster: unknown }>('toast-region');
 const toast = createToaster();
 toastRegion.toaster = toast;
 
-const bundlePromises = new Map<string, Promise<SemguardInstance>>();
 const packCatalog = new Map<string, PackInfo>();
+let packsLoaded = false;
+let packsPromise: Promise<void> | null = null;
+
+class WasmWorkerClient {
+  private worker: Worker | null = null;
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  private busyCount = 0;
+
+  private ensureWorker(): Worker {
+    if (!this.worker) {
+      const w = new Worker('/wasm-worker.bundle.js', { type: 'module' });
+      w.onmessage = (ev: MessageEvent<WorkerResponse>) => {
+        const msg = ev.data;
+        const slot = this.pending.get(msg.id);
+        if (!slot) return;
+        this.pending.delete(msg.id);
+        this.busyCount = Math.max(0, this.busyCount - 1);
+        if (this.busyCount === 0) delete loadBar.dataset.loading;
+        if (msg.ok) slot.resolve(msg.data);
+        else slot.reject(new Error(msg.error));
+      };
+      w.onerror = (ev) => {
+        this.rejectAll(new Error(ev.message || 'WASM worker crashed'));
+        this.worker = null;
+      };
+      this.worker = w;
+    }
+    return this.worker;
+  }
+
+  private rejectAll(err: Error) {
+    for (const slot of this.pending.values()) slot.reject(err);
+    this.pending.clear();
+    this.busyCount = 0;
+    delete loadBar.dataset.loading;
+  }
+
+  private call<T>(payload: Record<string, unknown>): Promise<T> {
+    const w = this.ensureWorker();
+    const id = this.nextId++;
+    this.busyCount += 1;
+    loadBar.dataset.loading = 'true';
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      w.postMessage({ id, ...payload });
+    });
+  }
+
+  load(bundle: string): Promise<boolean> {
+    return this.call<boolean>({ type: 'load', bundle });
+  }
+
+  check(bundle: string, files: Record<string, string>): Promise<CheckResult> {
+    return this.call<CheckResult>({ type: 'check', bundle, files });
+  }
+
+  packs(bundle: string): Promise<PackInfo[]> {
+    return this.call<PackInfo[]>({ type: 'packs', bundle });
+  }
+
+  /** Immediately cancel any running WASM check by terminating the worker. */
+  terminateAndReset() {
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.rejectAll(new Error('Check cancelled'));
+  }
+}
+
+const wasmClient = new WasmWorkerClient();
 
 const DIAG_PAGE_SIZE = 100;
 const TREE_LARGE_THRESHOLD = 250;
@@ -128,6 +197,8 @@ const state = {
 
 let checkTimer: ReturnType<typeof setTimeout> | null = null;
 let checkSeq = 0;
+let checkInFlight = false;
+let checkPending = false;
 let repoAbort: AbortController | null = null;
 
 const editor = new CodeEditor(
@@ -151,27 +222,18 @@ function escapeText(s: string): string {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-async function getBundleByName(bundle: string): Promise<SemguardInstance> {
-  if (!bundlePromises.has(bundle)) {
-    loadBar.dataset.loading = 'true';
-    const promise = (async () => {
-      const resp = await fetch(`/wasm/${bundle}.wasm.gz`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading /wasm/${bundle}.wasm.gz`);
-      const ds = new DecompressionStream('gzip');
-      const raw = await new Response(resp.body!.pipeThrough(ds)).arrayBuffer();
-      const sg = (await loadSemguardWasm(raw)) as SemguardInstance;
-      if (packCatalog.size === 0) {
-        for (const pack of sg.packs()) packCatalog.set(pack.name, pack);
-      }
-      return sg;
-    })();
-    bundlePromises.set(bundle, promise);
-  }
-  try {
-    return await bundlePromises.get(bundle)!;
-  } finally {
-    delete loadBar.dataset.loading;
-  }
+function ensurePacksInBackground(bundle: string) {
+  if (packsLoaded || packsPromise) return;
+  packsPromise = wasmClient
+    .packs(bundle)
+    .then((packs) => {
+      for (const pack of packs) packCatalog.set(pack.name, pack);
+      packsLoaded = true;
+      if (state.lastResult) renderResults();
+    })
+    .catch(() => {
+      packsPromise = null;
+    });
 }
 
 
@@ -822,10 +884,13 @@ function filesForBundle(bundle: string, includeStructure: boolean): Record<strin
   };
 }
 
-function checkAcrossBundles(bundles: string[], instances: SemguardInstance[]): CheckResult {
-  const results = bundles.map((bundle, idx) =>
-    instances[idx]!.check(filesForBundle(bundle, idx === 0)),
-  );
+async function checkAcrossBundles(bundles: string[]): Promise<CheckResult> {
+  const results: CheckResult[] = [];
+  for (let idx = 0; idx < bundles.length; idx++) {
+    const bundle = bundles[idx]!;
+    const res = await wasmClient.check(bundle, filesForBundle(bundle, idx === 0));
+    results.push(res);
+  }
   return mergeCheckResults(results);
 }
 
@@ -868,6 +933,7 @@ function renderRepoProgress(p: RepoProgress) {
   cancelBtn.textContent = 'Cancel';
   cancelBtn.addEventListener('click', () => {
     if (repoAbort) repoAbort.abort();
+    wasmClient.terminateAndReset();
   });
   box.appendChild(cancelBtn);
   resultsEl.appendChild(box);
@@ -971,8 +1037,10 @@ async function loadRepository(rawInput: string, updateUrl = true) {
     });
 
     const seq = ++checkSeq;
-    const instances = await Promise.all(bundles.map((b) => getBundleByName(b)));
-    if (controller.signal.aborted || seq !== checkSeq) return;
+    for (const b of bundles) {
+      await wasmClient.load(b);
+      if (controller.signal.aborted || seq !== checkSeq) return;
+    }
 
     renderRepoProgress({
       stage: 'check',
@@ -980,12 +1048,10 @@ async function loadRepository(rawInput: string, updateUrl = true) {
       detail: repo.detectedLanguages.join(', ') || 'structure',
     });
 
-    // Yield one frame so the progress state paints before synchronous WASM execution.
-    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    const merged = await checkAcrossBundles(bundles);
     if (controller.signal.aborted || seq !== checkSeq) return;
-
-    const merged = checkAcrossBundles(bundles, instances);
     state.lastResult = merged;
+    ensurePacksInBackground(bundles[0]!);
 
     // Jump straight to the first file with a violation so the user sees live squiggles immediately.
     const firstViolation = merged.violations.find((v) => v.file && v.file in state.files);
@@ -1023,24 +1089,36 @@ async function loadRepository(rawInput: string, updateUrl = true) {
 
 function scheduleCheck(delayMs = 45) {
   if (checkTimer) clearTimeout(checkTimer);
-  checkTimer = setTimeout(runCheck, delayMs);
+  checkTimer = setTimeout(() => {
+    checkTimer = null;
+    if (checkInFlight) {
+      checkPending = true;
+      return;
+    }
+    void runCheck();
+  }, delayMs);
 }
 
 async function runCheck() {
   const seq = ++checkSeq;
+  checkInFlight = true;
+  checkPending = false;
+  const bundles = bundlesForCurrentWorkspace();
+  if (!state.lastResult) {
+    verdictEl.innerHTML = '<span class="vbadge">checking…</span>';
+  }
   try {
-    const bundles = bundlesForCurrentWorkspace();
-    const instances = await Promise.all(bundles.map((b) => getBundleByName(b)));
-    if (seq !== checkSeq) return;
-    const res = checkAcrossBundles(bundles, instances);
+    const res = await checkAcrossBundles(bundles);
     if (seq !== checkSeq) return;
     state.lastResult = res;
     editor.setViolations(res.violations, state.activeFile);
     renderEditorHeader();
     renderFileTree();
     renderResults();
+    ensurePacksInBackground(bundles[0]!);
   } catch (err) {
     if (seq !== checkSeq) return;
+    if (err instanceof Error && err.message === 'Check cancelled') return;
     state.lastResult = {
       ok: false,
       error: String(err),
@@ -1051,6 +1129,12 @@ async function runCheck() {
       violations: [],
     };
     renderResults();
+  } finally {
+    checkInFlight = false;
+    if (checkPending) {
+      checkPending = false;
+      void runCheck();
+    }
   }
 }
 

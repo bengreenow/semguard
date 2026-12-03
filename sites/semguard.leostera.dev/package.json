@@ -5,7 +5,7 @@
   "scripts": {
     "build:ply": "test -f node_modules/ply/dist/checkout.js || ./node_modules/.bin/tsc -p node_modules/ply/tsconfig.json --skipLibCheck",
     "dev": "bun run build:client && cf dev",
-    "build:client": "bun run build:ply && bun build src/client/try.ts --outfile public/try.bundle.js --target browser --minify",
+    "build:client": "bun run build:ply && bun build src/client/try.ts --outfile public/try.bundle.js --target browser --minify && bun build src/client/wasm-worker.ts --outfile public/wasm-worker.bundle.js --target browser --minify",
     "types": "cf workers types >/dev/null",
     "typecheck": "bun run build:ply && bun run types && tsc -p tsconfig.json && tsc -p tsconfig.client.json",
     "test": "bun run build:ply && bun test",
