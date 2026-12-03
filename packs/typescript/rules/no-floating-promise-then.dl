@@ -1,0 +1,14 @@
+% Handle rejections on standalone `.then(...)` statements with `.catch(...)` or `await`.
+%
+% A bare `promise.then(...)` statement without `.catch(...)` leaves rejections unhandled.
+%
+% Source: typescript-eslint no-floating-promises
+
+found(File, Line) :-
+  ts:file(File),
+  ts:expr(Call, _, call, then, File, Line),
+  ts:expr_node(Call, CallNode),
+  ts:parent(CallNode, StmtNode),
+  ts:node(StmtNode, "ExpressionStatement", _, _, _).
+
+found(File, Line)

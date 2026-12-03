@@ -1,0 +1,24 @@
+% Use `crypto.randomUUID()` or `crypto.getRandomValues()` instead of `Math.random()` for IDs or tokens.
+%
+% `Math.random()` is not cryptographically secure and produces predictable values.
+%
+% Source: OWASP Cryptographic Failures
+
+ts_math_random(Call, Within, File, Line) :-
+  ts:expr(Call, Within, call, random, File, Line),
+  ts:operand(Call, 0, Mem),
+  ts:operand(Mem, 0, MathObj),
+  ts:expr(MathObj, _, name, "Math", _, _).
+
+found(File, Line, Name) :-
+  ts_math_random(_, Within, File, Line),
+  symbol(Within, _, Name),
+  matchesRegex(Name, "(?i)(token|secret|password|passwd|key|nonce|salt|otp|auth|session|uuid|id)").
+
+found(File, Line, Name) :-
+  ts_math_random(Call, _, File, Line),
+  ts:binding_init(B, Call),
+  ts:binding(B, _, _, Name, _, _),
+  matchesRegex(Name, "(?i)(token|secret|password|passwd|key|nonce|salt|otp|auth|session|uuid|id)").
+
+found(File, Line, Name)

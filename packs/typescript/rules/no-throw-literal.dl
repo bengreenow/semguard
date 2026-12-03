@@ -1,0 +1,24 @@
+% Throw `Error` objects instead of strings, numbers, or plain literals.
+%
+% Throwing literals loses stack traces and breaks `catch (e)` handlers expecting an `Error`.
+%
+% Source: ESLint no-throw-literal
+
+ts_lit_kind(string).
+ts_lit_kind(template).
+ts_lit_kind(number).
+ts_lit_kind(bigint).
+ts_lit_kind(boolean).
+ts_lit_kind(null).
+ts_lit_kind(object).
+ts_lit_kind(array).
+
+found(File, Line) :-
+  ts:file(File),
+  ts:node(T, "ThrowStatement", Line, _, _),
+  ts:parent(ENode, T),
+  ts:expr_node(E, ENode),
+  ts:expr(E, _, Kind, _, _, _),
+  ts_lit_kind(Kind).
+
+found(File, Line)

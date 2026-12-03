@@ -1,16 +1,17 @@
-summary = "TypeScript: what the most-used TypeScript skills, de-slop tools and agent rules ask that tsc doesn't check."
+summary = "TypeScript: async/Promise safety, security sinks, error handling, anti-slop rules, and what tsc doesn't check."
 languages = [
     "typescript",
 ]
 sources = [
+    "https://eslint.org/docs/latest/rules/ (no-async-promise-executor, no-throw-literal, no-await-in-loop, no-eval)",
+    "https://typescript-eslint.io/rules/ (no-misused-promises, no-floating-promises)",
     "https://github.com/poteto/noodle (ts-best-practices, react-best-practices, unslop)",
     "https://github.com/mattpocock/skills (setup-ts-deep-modules, codebase-design)",
     "https://github.com/peteromallet/desloppify (TypeScript smells)",
-    "https://github.com/Aaronontheweb/dotnet-skills (slopwatch)",
-    "https://github.com/GreyforgeLabs/slopbrake",
     "agent-rules corpus: workers-sdk, orm, tldraw, cal.diy, astro, surrealdb",
 ]
 warn = [
+    "catch-log-and-continue",
     "comment-banner",
     "comment-change-narration",
     "comment-commented-out-code",
@@ -20,15 +21,22 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
+    "fetch-without-timeout",
     "lint-disable-says-why",
     "nested-closures",
     "no-as-cast",
+    "no-await-in-loop",
     "no-barrel-reexports",
     "no-console",
     "no-deep-package-imports",
     "no-explicit-any",
+    "no-floating-promise-then",
     "no-hardcoded-urls",
+    "no-inner-html",
+    "no-json-roundtrip-clone",
+    "no-math-random-ids",
     "no-non-null-assertion",
+    "no-process-exit-in-library",
     "no-skipped-tests",
     "no-sleep-in-tests",
     "no-window-globals",

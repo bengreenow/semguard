@@ -1,0 +1,21 @@
+% Don't pass an `async` callback to `.forEach(...)`; use `for...of` or `Promise.all(xs.map(...))`.
+%
+% `Array.prototype.forEach` ignores returned promises, so errors become unhandled rejections
+% and iterations do not wait for each other.
+%
+% Source: typescript-eslint no-misused-promises
+
+ts_fn_kind("ArrowFunctionExpression").
+ts_fn_kind("Function").
+
+ts_in_cb(N, Cb) :- ts:parent(N, Cb).
+ts_in_cb(N, Cb) :- ts:parent(N, M), ts:node(M, K, _, _, _), !ts_fn_kind(K), ts_in_cb(M, Cb).
+
+found(File, Line) :-
+  ts:expr(Call, _, call, forEach, File, Line),
+  ts:argument(Call, 0, Cb),
+  ts:expr_node(Cb, CbNode),
+  ts_in_cb(Aw, CbNode),
+  ts:node(Aw, "AwaitExpression", _, _, _).
+
+found(File, Line)
