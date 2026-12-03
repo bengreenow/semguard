@@ -1,0 +1,19 @@
+% Handle the `else:` branch when guarding a failable `if (...)` lookup so failures aren't silently skipped.
+%
+% An `if` wrapping a failable expression without `else:` quietly drops the work on failure.
+%
+% Source: Verse failure-context guidelines
+
+verse_if_has_else(If) :-
+  verse:parent(If, P, _, Idx),
+  verse:parent(Else, P, _, Next),
+  Next = (Idx + 1),
+  verse:node(Else, "else_clause", _, _, _).
+
+found(File, Line) :-
+  verse:file(File),
+  !verse_test_file(File),
+  verse:node(If, "if_expression", Line, _, _),
+  !verse_if_has_else(If).
+
+found(File, Line)

@@ -18,5 +18,11 @@ verse/no-module-var score_manager.verse:4
 verse/no-print score_manager.verse:11
 verse/no-sleep-zero score_manager.verse:16
 verse/no-spawn score_manager.verse:12
+verse/no-unhandled-failure defects.verse:2
+verse/no-unhandled-failure score_manager.verse:20
+verse/no-unhandled-failure score_manager.verse:21
+verse/no-unhandled-failure score_manager.verse:22
+verse/no-unhandled-failure score_manager.verse:23
+verse/no-unhandled-failure score_manager.verse:24
 verse/universal-hardcoded-secret universal.verse:2
 verse/universal-invisible-unicode universal.verse:1

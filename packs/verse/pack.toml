@@ -23,6 +23,7 @@ warn = [
     "no-print",
     "no-sleep-zero",
     "no-spawn",
+    "no-unhandled-failure",
 ]
 off = [
     "comment-ai-vocabulary",
