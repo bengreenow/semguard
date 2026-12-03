@@ -6,7 +6,8 @@
 //! `L:argument`, `L:import`, `L:inherits`, `L:comment*`) alongside the full CST:
 //! - `L:file(File)` — the file's path
 //! - `L:node(Id, Kind, Line, EndLine, Children)` — every named, field-labeled, or keyword
-//!   CST node with 1-based start/end lines and tree-sitter named child count
+//!   CST node with 1-based start/end lines and tree-sitter named child count; a part the
+//!   parser couldn't read is an `ERROR`
 //! - `L:parent(Id, Parent, Field, Index)` — parent node, grammar field name (`""` if
 //!   positional), and 0-based emitted child index
 //! - `L:text(Id, Text)` — a leaf's single-line source text (`trim_end()`, up to 200 bytes)
@@ -80,7 +81,7 @@ macro_rules! ast_relations {
             $crate::facts::__Relation::new(
                 concat!($prefix, ":text"),
                 &["Id", "Text"],
-                "The source text of leaf node `Id`, when it's on one line (trimmed of trailing whitespace, up to 200 bytes).",
+                "The source text of leaf node `Id`, or of an `ERROR` node (what the parser couldn't read), when it's on one line (trimmed of trailing whitespace, up to 200 bytes).",
             ),
             $crate::facts::__Relation::new(
                 concat!($prefix, ":text_line"),
@@ -542,11 +543,15 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
         if emit {
             let id = builder.u32(next_id);
             next_id += 1;
-            let kind_num = tables
-                .kind_nums
-                .get(kind_id)
-                .copied()
-                .unwrap_or(tables.field_nums[0]);
+            let kind_num = if node.is_error() {
+                builder.str("ERROR")
+            } else {
+                tables
+                    .kind_nums
+                    .get(kind_id)
+                    .copied()
+                    .unwrap_or(tables.field_nums[0])
+            };
             let line =
                 builder.u32(u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX));
             let end_line =
@@ -578,7 +583,8 @@ fn emit_cst(builder: &mut NumberedFactsBuilder, input: &CstInput<'_>) {
                 }
             }
             let mut shape = mix(SHAPE_SEED, u64::from(node.kind_id()));
-            if children_u32 == 0
+            // A leaf's text, and an `ERROR`'s: what the parser couldn't read is only text.
+            if (children_u32 == 0 || node.is_error())
                 && let Some(trimmed) = input.text.get(node.byte_range()).map(str::trim_end)
             {
                 shape = mix(shape, text_hash(trimmed));
