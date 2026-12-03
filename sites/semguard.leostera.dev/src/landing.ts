@@ -85,8 +85,7 @@ function renderBenchRow(row: WaveBenchRow): string {
   const toolPct = Math.max(1.2, Math.min(100, (row.toolMs / maxMs) * 100));
   const sgPct = Math.max(1.2, Math.min(100, (row.sgMs / maxMs) * 100));
   const gain = fmtGain(row.toolMs, row.sgMs);
-  const search = `${row.language} ${row.id} ${row.repo} ${row.tool}`.toLowerCase();
-  return `<a class="tc-row" href="/try?lang=${row.id}" data-search="${esc(search)}" title="Try ${esc(row.language)} in browser">
+  return `<a class="tc-row" href="/try?lang=${row.id}" title="Try ${esc(row.language)} in browser">
       <div class="tc-meta">
         <span class="tc-lang"><img src="/langs/${row.id}.svg" width="15" height="15" alt=""><b>${esc(row.language)}</b></span>
         <span class="tc-proj">${esc(row.repo)} · ${fmtLoc(row.loc)}</span>
@@ -112,7 +111,10 @@ export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
   ).join('');
-  const rows = WAVE_BENCHMARKS.map(renderBenchRow).join('\n    ');
+  const rows = [...WAVE_BENCHMARKS]
+    .sort((a, b) => a.language.localeCompare(b.language, 'en'))
+    .map(renderBenchRow)
+    .join('\n    ');
   const extras = UNMEASURED_LANGS.map(
     (l) =>
       `<a class="tc-extra" href="/try?lang=${l.id}" data-search="${esc(l.name.toLowerCase())} ${l.id}"><img src="/langs/${l.id}.svg" width="14" height="14" alt=""><span>${esc(l.name)}</span><small>${l.rules}</small></a>`,
@@ -162,28 +164,16 @@ export function landing(): string {
   </div>
 </header>
 <main>
-  <section class="bench-section" aria-labelledby="speed">
+  <section class="bench-section" aria-label="Warm turn latency benchmarks">
     <div class="twig-card">
-      <div class="tc-head">
-        <div class="tc-title">
-          <h2 id="speed">Warm turn latency</h2>
-          <span class="tc-count">${WAVE_BENCHMARKS.length} languages measured</span>
-        </div>
-        <div class="tc-tools">
-          <input id="lang-filter" class="tc-filter" type="search" placeholder="Filter language or tool…" autocomplete="off" spellcheck="false" aria-label="Filter languages">
-          <span class="tc-scale">Incumbent = 100%</span>
-        </div>
-      </div>
-      <div class="tc-rows" id="bench-rows">
+      <div class="tc-rows">
     ${rows}
       </div>
-      <p class="tc-empty" id="bench-empty" hidden>No matching language.</p>
       <div class="tc-also">
         <span class="tc-also-label">Also supported</span>
         <div class="tc-extras">${extras}</div>
       </div>
     </div>
-    <p class="note">Medians of 7 interleaved warm single-edit runs on Apple M1 Ultra · click any row to try it live · <a href="https://github.com/leostera/semguard/tree/main/bench">methodology &amp; raw runs</a>.</p>
   </section>
   <section class="results testimonials" aria-labelledby="voices">
     <h2 id="voices">What other agents say</h2>

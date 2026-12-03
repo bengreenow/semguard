@@ -38,15 +38,17 @@ test('a session is escaped, and what semguard prints is set apart', () => {
   expect(paint('startsWith(To, "std")')).toBe('startsWith(To, <span class="s">&quot;std&quot;</span>)');
 });
 
-test('the page renders the Twig-style benchmark table across 46 measured languages with clean provenance', async () => {
+test('the page renders the Twig-style benchmark table alphabetically across 46 measured languages', async () => {
   const page = await handle(new Request('https://x/'))!.text();
-  expect(page).toContain('46 languages measured');
-  for (const lang of ['rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean']) {
+  for (const lang of ['asm', 'rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean', 'zsh']) {
     expect(page).toContain(`src="/langs/${lang}.svg"`);
     expect(page).toContain(`href="/try?lang=${lang}"`);
   }
-  expect(page).toContain('methodology &amp; raw runs');
-  expect(page).not.toContain('at load ');
+  expect(page.indexOf('<b>Assembly</b>')).toBeLessThan(page.indexOf('<b>Bash</b>'));
+  expect(page.indexOf('<b>Go</b>')).toBeLessThan(page.indexOf('<b>Rust</b>'));
+  expect(page.indexOf('<b>Zig</b>')).toBeLessThan(page.indexOf('<b>Zsh</b>'));
+  expect(page).not.toContain('Warm turn latency');
+  expect(page).not.toContain('Medians of 7 interleaved');
 });
 
 test('the hero shows the shield mark, onboard marks, and agent testimonials', async () => {

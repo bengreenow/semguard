@@ -170,34 +170,9 @@ h1 {
   background: var(--card);
   border: 1px solid var(--hair);
   border-radius: 14px;
-  padding: 18px 22px 16px;
+  padding: 8px 22px 14px;
   box-shadow: 0 1px 2px #2b211d08, 0 12px 32px -24px #2b211d30;
 }
-.tc-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--hair);
-  margin-bottom: 4px;
-}
-.tc-title { display: flex; align-items: baseline; gap: 10px; }
-.tc-title h2 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -0.2px; }
-.tc-count { font-size: 12px; color: var(--ink-3); font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; }
-.tc-tools { display: flex; align-items: center; gap: 12px; }
-.tc-filter {
-  width: 196px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--hair);
-  background: var(--paper);
-  color: var(--ink);
-  font: 400 12.5px/1.3 inherit;
-}
-.tc-filter::placeholder { color: var(--ink-3); }
-.tc-scale { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 
 .tc-rows { display: flex; flex-direction: column; }
 .tc-row {
@@ -293,13 +268,7 @@ h1 {
 }
 .tc-badge.fast { color: var(--ember); }
 
-.tc-empty {
-  text-align: center;
-  padding: 20px 0;
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-3);
-}
+
 
 .tc-also {
   display: flex;
@@ -331,20 +300,8 @@ h1 {
 .tc-extra:hover { border-color: var(--ink-3); color: var(--ink); }
 .tc-extra small { color: var(--ink-3); font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; font-size: 11px; }
 
-.note {
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  margin: 12px 0 0;
-}
-.note a { color: var(--ink-2); }
-.note a:hover { color: var(--ink); }
-
 @media (max-width: 680px) {
-  .twig-card { padding: 14px 14px 12px; }
-  .tc-scale { display: none; }
-  .tc-filter { width: 100%; }
-  .tc-tools { width: 100%; }
+  .twig-card { padding: 6px 14px 12px; }
   .tc-row { grid-template-columns: 1fr; gap: 7px; padding: 11px 6px; margin: 0 -6px; }
   .tc-meta { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
   .tc-proj { padding-left: 0; }

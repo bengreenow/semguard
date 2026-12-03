@@ -25,22 +25,6 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   });
 }
 
-// Instant language / tool filter for the benchmark table.
-const filterInput = document.getElementById('lang-filter');
-const rows = [...document.querySelectorAll('#bench-rows .tc-row')];
-const emptyMsg = document.getElementById('bench-empty');
-if (filterInput && rows.length) {
-  filterInput.addEventListener('input', () => {
-    const q = filterInput.value.trim().toLowerCase();
-    let shown = 0;
-    for (const row of rows) {
-      const match = !q || (row.dataset.search || '').includes(q);
-      row.hidden = !match;
-      if (match) shown += 1;
-    }
-    if (emptyMsg) emptyMsg.hidden = shown > 0;
-  });
-}
 
 // Horizontal strips (testimonials): static by default, click-and-drag scrollable.
 for (const strip of document.querySelectorAll('[data-drag-scroll]')) {
