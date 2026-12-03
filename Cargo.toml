@@ -4,69 +4,69 @@ members = ["crates/*"]
 
 [workspace.package]
 edition = "2024"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 publish = true
 repository = "https://github.com/leostera/semguard"
 
 [workspace.dependencies]
-semguard-cache = { version = "0.1.0", path = "crates/semguard-cache" }
-semguard-check = { version = "0.1.0", path = "crates/semguard-check", default-features = false }
-semguard-fsevents = { version = "0.1.0", path = "crates/semguard-fsevents" }
-semguard-graph = { version = "0.1.0", path = "crates/semguard-graph" }
-semguard-lang = { version = "0.1.0", path = "crates/semguard-lang" }
-semguard-lang-asm = { version = "0.1.0", path = "crates/semguard-lang-asm" }
-semguard-lang-bash = { version = "0.1.0", path = "crates/semguard-lang-bash" }
-semguard-lang-c = { version = "0.1.0", path = "crates/semguard-lang-c" }
-semguard-lang-carbon = { version = "0.1.0", path = "crates/semguard-lang-carbon" }
-semguard-lang-clojure = { version = "0.1.0", path = "crates/semguard-lang-clojure" }
-semguard-lang-cpp = { version = "0.1.0", path = "crates/semguard-lang-cpp" }
-semguard-lang-crystal = { version = "0.1.0", path = "crates/semguard-lang-crystal" }
-semguard-lang-csharp = { version = "0.1.0", path = "crates/semguard-lang-csharp" }
-semguard-lang-d = { version = "0.1.0", path = "crates/semguard-lang-d" }
-semguard-lang-dart = { version = "0.1.0", path = "crates/semguard-lang-dart" }
-semguard-lang-datalog = { version = "0.1.0", path = "crates/semguard-lang-datalog" }
-semguard-lang-elixir = { version = "0.1.0", path = "crates/semguard-lang-elixir" }
-semguard-lang-erlang = { version = "0.1.0", path = "crates/semguard-lang-erlang" }
-semguard-lang-fortran = { version = "0.1.0", path = "crates/semguard-lang-fortran" }
-semguard-lang-fsharp = { version = "0.1.0", path = "crates/semguard-lang-fsharp" }
-semguard-lang-gdscript = { version = "0.1.0", path = "crates/semguard-lang-gdscript" }
-semguard-lang-gleam = { version = "0.1.0", path = "crates/semguard-lang-gleam" }
-semguard-lang-go = { version = "0.1.0", path = "crates/semguard-lang-go" }
-semguard-lang-haskell = { version = "0.1.0", path = "crates/semguard-lang-haskell" }
-semguard-lang-java = { version = "0.1.0", path = "crates/semguard-lang-java" }
-semguard-lang-json = { version = "0.1.0", path = "crates/semguard-lang-json" }
-semguard-lang-julia = { version = "0.1.0", path = "crates/semguard-lang-julia" }
-semguard-lang-kotlin = { version = "0.1.0", path = "crates/semguard-lang-kotlin" }
-semguard-lang-lean = { version = "0.1.0", path = "crates/semguard-lang-lean" }
-semguard-lang-lua = { version = "0.1.0", path = "crates/semguard-lang-lua" }
-semguard-lang-make = { version = "0.1.0", path = "crates/semguard-lang-make" }
-semguard-lang-mojo = { version = "0.1.0", path = "crates/semguard-lang-mojo" }
-semguard-lang-nix = { version = "0.1.0", path = "crates/semguard-lang-nix" }
-semguard-lang-objc = { version = "0.1.0", path = "crates/semguard-lang-objc" }
-semguard-lang-ocaml = { version = "0.1.0", path = "crates/semguard-lang-ocaml" }
-semguard-lang-odin = { version = "0.1.0", path = "crates/semguard-lang-odin" }
-semguard-lang-perl = { version = "0.1.0", path = "crates/semguard-lang-perl" }
-semguard-lang-php = { version = "0.1.0", path = "crates/semguard-lang-php" }
-semguard-lang-pony = { version = "0.1.0", path = "crates/semguard-lang-pony" }
-semguard-lang-prolog = { version = "0.1.0", path = "crates/semguard-lang-prolog" }
-semguard-lang-proto = { version = "0.1.0", path = "crates/semguard-lang-proto" }
-semguard-lang-python = { version = "0.1.0", path = "crates/semguard-lang-python" }
-semguard-lang-rescript = { version = "0.1.0", path = "crates/semguard-lang-rescript" }
-semguard-lang-ruby = { version = "0.1.0", path = "crates/semguard-lang-ruby" }
-semguard-lang-rust = { version = "0.1.0", path = "crates/semguard-lang-rust" }
-semguard-lang-spock = { version = "0.1.0", path = "crates/semguard-lang-spock" }
-semguard-lang-sql = { version = "0.1.0", path = "crates/semguard-lang-sql" }
-semguard-lang-swift = { version = "0.1.0", path = "crates/semguard-lang-swift" }
-semguard-lang-toml = { version = "0.1.0", path = "crates/semguard-lang-toml" }
-semguard-lang-ts = { version = "0.1.0", path = "crates/semguard-lang-ts" }
-semguard-lang-verse = { version = "0.1.0", path = "crates/semguard-lang-verse" }
-semguard-lang-wasm = { version = "0.1.0", path = "crates/semguard-lang-wasm" }
-semguard-lang-yaml = { version = "0.1.0", path = "crates/semguard-lang-yaml" }
-semguard-lang-zig = { version = "0.1.0", path = "crates/semguard-lang-zig" }
-semguard-lang-zsh = { version = "0.1.0", path = "crates/semguard-lang-zsh" }
-semguard-scip = { version = "0.1.0", path = "crates/semguard-scip" }
-semguard-server = { version = "0.1.0", path = "crates/semguard-server" }
+semguard-cache = { version = "0.2.0", path = "crates/semguard-cache" }
+semguard-check = { version = "0.2.0", path = "crates/semguard-check", default-features = false }
+semguard-fsevents = { version = "0.2.0", path = "crates/semguard-fsevents" }
+semguard-graph = { version = "0.2.0", path = "crates/semguard-graph" }
+semguard-lang = { version = "0.2.0", path = "crates/semguard-lang" }
+semguard-lang-asm = { version = "0.2.0", path = "crates/semguard-lang-asm" }
+semguard-lang-bash = { version = "0.2.0", path = "crates/semguard-lang-bash" }
+semguard-lang-c = { version = "0.2.0", path = "crates/semguard-lang-c" }
+semguard-lang-carbon = { version = "0.2.0", path = "crates/semguard-lang-carbon" }
+semguard-lang-clojure = { version = "0.2.0", path = "crates/semguard-lang-clojure" }
+semguard-lang-cpp = { version = "0.2.0", path = "crates/semguard-lang-cpp" }
+semguard-lang-crystal = { version = "0.2.0", path = "crates/semguard-lang-crystal" }
+semguard-lang-csharp = { version = "0.2.0", path = "crates/semguard-lang-csharp" }
+semguard-lang-d = { version = "0.2.0", path = "crates/semguard-lang-d" }
+semguard-lang-dart = { version = "0.2.0", path = "crates/semguard-lang-dart" }
+semguard-lang-datalog = { version = "0.2.0", path = "crates/semguard-lang-datalog" }
+semguard-lang-elixir = { version = "0.2.0", path = "crates/semguard-lang-elixir" }
+semguard-lang-erlang = { version = "0.2.0", path = "crates/semguard-lang-erlang" }
+semguard-lang-fortran = { version = "0.2.0", path = "crates/semguard-lang-fortran" }
+semguard-lang-fsharp = { version = "0.2.0", path = "crates/semguard-lang-fsharp" }
+semguard-lang-gdscript = { version = "0.2.0", path = "crates/semguard-lang-gdscript" }
+semguard-lang-gleam = { version = "0.2.0", path = "crates/semguard-lang-gleam" }
+semguard-lang-go = { version = "0.2.0", path = "crates/semguard-lang-go" }
+semguard-lang-haskell = { version = "0.2.0", path = "crates/semguard-lang-haskell" }
+semguard-lang-java = { version = "0.2.0", path = "crates/semguard-lang-java" }
+semguard-lang-json = { version = "0.2.0", path = "crates/semguard-lang-json" }
+semguard-lang-julia = { version = "0.2.0", path = "crates/semguard-lang-julia" }
+semguard-lang-kotlin = { version = "0.2.0", path = "crates/semguard-lang-kotlin" }
+semguard-lang-lean = { version = "0.2.0", path = "crates/semguard-lang-lean" }
+semguard-lang-lua = { version = "0.2.0", path = "crates/semguard-lang-lua" }
+semguard-lang-make = { version = "0.2.0", path = "crates/semguard-lang-make" }
+semguard-lang-mojo = { version = "0.2.0", path = "crates/semguard-lang-mojo" }
+semguard-lang-nix = { version = "0.2.0", path = "crates/semguard-lang-nix" }
+semguard-lang-objc = { version = "0.2.0", path = "crates/semguard-lang-objc" }
+semguard-lang-ocaml = { version = "0.2.0", path = "crates/semguard-lang-ocaml" }
+semguard-lang-odin = { version = "0.2.0", path = "crates/semguard-lang-odin" }
+semguard-lang-perl = { version = "0.2.0", path = "crates/semguard-lang-perl" }
+semguard-lang-php = { version = "0.2.0", path = "crates/semguard-lang-php" }
+semguard-lang-pony = { version = "0.2.0", path = "crates/semguard-lang-pony" }
+semguard-lang-prolog = { version = "0.2.0", path = "crates/semguard-lang-prolog" }
+semguard-lang-proto = { version = "0.2.0", path = "crates/semguard-lang-proto" }
+semguard-lang-python = { version = "0.2.0", path = "crates/semguard-lang-python" }
+semguard-lang-rescript = { version = "0.2.0", path = "crates/semguard-lang-rescript" }
+semguard-lang-ruby = { version = "0.2.0", path = "crates/semguard-lang-ruby" }
+semguard-lang-rust = { version = "0.2.0", path = "crates/semguard-lang-rust" }
+semguard-lang-spock = { version = "0.2.0", path = "crates/semguard-lang-spock" }
+semguard-lang-sql = { version = "0.2.0", path = "crates/semguard-lang-sql" }
+semguard-lang-swift = { version = "0.2.0", path = "crates/semguard-lang-swift" }
+semguard-lang-toml = { version = "0.2.0", path = "crates/semguard-lang-toml" }
+semguard-lang-ts = { version = "0.2.0", path = "crates/semguard-lang-ts" }
+semguard-lang-verse = { version = "0.2.0", path = "crates/semguard-lang-verse" }
+semguard-lang-wasm = { version = "0.2.0", path = "crates/semguard-lang-wasm" }
+semguard-lang-yaml = { version = "0.2.0", path = "crates/semguard-lang-yaml" }
+semguard-lang-zig = { version = "0.2.0", path = "crates/semguard-lang-zig" }
+semguard-lang-zsh = { version = "0.2.0", path = "crates/semguard-lang-zsh" }
+semguard-scip = { version = "0.2.0", path = "crates/semguard-scip" }
+semguard-server = { version = "0.2.0", path = "crates/semguard-server" }
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
 datafox = "0.3"

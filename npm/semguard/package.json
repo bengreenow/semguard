@@ -1,6 +1,6 @@
 {
   "name": "semguard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Faster semantic lints for every agent turn — whole-program Datalog rules over your codebase.",
   "license": "MIT",
   "repository": {
