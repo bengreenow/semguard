@@ -26,8 +26,13 @@ toml_pair(Pair, Key, Value) :-
   toml:text(K, Key),
   toml:parent(Value, Pair, _, 2).
 % A dependency a manifest lists: Cargo's `[dependencies]`, `[dev-dependencies]`,
-% `[build-dependencies]` (for every target and the workspace), and Poetry's.
-toml_manifest(File) :- toml:file(File), matchesRegex(File, "(^|/)(Cargo|pyproject)[.]toml$").
+% `[build-dependencies]` (for every target and the workspace), and Poetry's. A manifest in a
+% test's directory is what the test reads, not what the project builds with: Cargo's own
+% tests keep 13 of them, `cargo add`'s expected output and a mock standard library.
+toml_manifest(File) :-
+  toml:file(File),
+  matchesRegex(File, "(^|/)(Cargo|pyproject)[.]toml$"),
+  !matchesRegex(File, "(^|/)(tests?|spec|specs|__tests__|test[-_]?data|fixtures?)/").
 toml_dependency(File, Dep, Name, Spec, Line) :-
   toml_manifest(File),
   toml_table_last(Tbl, Section),
