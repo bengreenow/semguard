@@ -1,0 +1,47 @@
+% Never reuse a field number within a message or assign a `reserved` field number.
+%
+% Duplicate or reserved field numbers corrupt serialized wire payloads.
+%
+% Source: Buf FIELD_SAME_NUMBER; Protobuf Language Guide
+
+proto_sub(X, Anc) :- proto:parent(X, Anc, _, _).
+proto_sub(X, Anc) :- proto:parent(X, M, _, _), proto_sub(M, Anc).
+
+proto_int_val(IntLit, Num) :-
+  proto:node(IntLit, "int_lit", _, _, _),
+  proto:parent(Lit, IntLit, _, _),
+  proto:text(Lit, Num).
+
+proto_msg_field(Msg, Field, Line, Num) :-
+  proto:node(Msg, "message", _, _, _),
+  proto:parent(Body, Msg, _, _),
+  proto:node(Body, "message_body", _, _, _),
+  proto:parent(Field, Body, _, _),
+  proto:node(Field, "field", Line, _, _),
+  proto:parent(FNum, Field, _, _),
+  proto:node(FNum, "field_number", _, _, _),
+  proto:parent(IntLit, FNum, _, _),
+  proto_int_val(IntLit, Num).
+
+proto_msg_reserved(Msg, Num) :-
+  proto:node(Msg, "message", _, _, _),
+  proto:parent(Body, Msg, _, _),
+  proto:node(Body, "message_body", _, _, _),
+  proto:parent(Res, Body, _, _),
+  proto:node(Res, "reserved", _, _, _),
+  proto_sub(IntLit, Res),
+  proto_int_val(IntLit, Num).
+
+found(File, Line2, Num) :-
+  proto:file(File),
+  proto_msg_field(Msg, F1, Line1, Num),
+  proto_msg_field(Msg, F2, Line2, Num),
+  F1 != F2,
+  Line2 > Line1.
+
+found(File, Line, Num) :-
+  proto:file(File),
+  proto_msg_field(Msg, _, Line, Num),
+  proto_msg_reserved(Msg, Num).
+
+found(File, Line, Num)

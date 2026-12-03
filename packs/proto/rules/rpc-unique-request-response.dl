@@ -1,0 +1,30 @@
+% Give every RPC its own dedicated Request and Response message (avoid sharing or `google.protobuf.Empty`).
+%
+% Reusing request/response types across RPCs prevents evolving one method independently.
+%
+% Source: Buf lint RPC_REQUEST_RESPONSE_UNIQUE
+
+proto_rpc_type_id(Rpc, Line, Msg, Name) :-
+  proto:node(Rpc, "rpc", Line, _, _),
+  proto:parent(Msg, Rpc, _, _),
+  proto:node(Msg, "message_or_enum_type", _, _, _),
+  proto:parent(Id, Msg, _, _),
+  proto:node(Id, "identifier", _, _, _),
+  proto:text(Id, Name).
+
+proto_rpc_unqualified(Rpc, Line, Name) :-
+  proto_rpc_type_id(Rpc, Line, Msg, Name),
+  !proto:parent(_, Msg, _, 1).
+
+found(File, Line, "google.protobuf.Empty") :-
+  proto:file(File),
+  proto_rpc_type_id(_, Line, _, "Empty").
+
+found(File, Line2, Name) :-
+  proto:file(File),
+  proto_rpc_unqualified(R1, Line1, Name),
+  proto_rpc_unqualified(R2, Line2, Name),
+  R1 != R2,
+  Line2 > Line1.
+
+found(File, Line, Type)

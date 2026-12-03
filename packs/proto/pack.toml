@@ -1,4 +1,4 @@
-summary = "Protobuf: legacy `proto2`, deprecated fields, `google.protobuf.Any`, missing `package`, oversized messages, and comment hygiene."
+summary = "Protobuf: Buf lint checks for duplicate/reserved field numbers, `*_UNSPECIFIED` zero enums, proto2 `required`, unique RPC request/response types, `google.protobuf.Any`, deprecated fields, missing `package`, and comment hygiene."
 languages = [
     "proto",
 ]
@@ -16,11 +16,13 @@ warn = [
     "comment-restates-code",
     "comment-tracker-reference",
     "comment-vague-todo",
+    "enum-zero-unspecified",
     "message-size",
     "no-any-type",
     "no-deprecated-field",
     "no-proto2",
     "require-package",
+    "rpc-unique-request-response",
 ]
 off = [
     "comment-ai-vocabulary",

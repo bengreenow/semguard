@@ -1,0 +1,19 @@
+% Name the zero value of every Protobuf enum `*_UNSPECIFIED`.
+%
+% In proto3, `0` is the implicit default when a field is omitted on the wire.
+%
+% Source: Buf lint ENUM_ZERO_VALUE_SUFFIX
+
+found(File, Line, Name) :-
+  proto:file(File),
+  proto:node(F, "enum_field", Line, _, _),
+  proto:parent(Id, F, _, _),
+  proto:node(Id, "identifier", _, _, _),
+  proto:text(Id, Name),
+  proto:parent(Num, F, _, _),
+  proto:node(Num, "int_lit", _, _, _),
+  proto:parent(Lit, Num, _, _),
+  proto:text(Lit, "0"),
+  !matchesRegex(Name, "_UNSPECIFIED$").
+
+found(File, Line, Name)

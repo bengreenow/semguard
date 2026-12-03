@@ -1,0 +1,14 @@
+% Never use the proto2 `required` field label.
+%
+% A `required` field can never be safely removed or made optional without breaking wire compatibility.
+%
+% Source: Protobuf Language Guide ("Required Is Forever")
+
+found(File, Line) :-
+  proto:file(File),
+  proto:node(N, _, Line, _, _),
+  proto:text(N, "required"),
+  proto:parent(N, F, _, _),
+  proto:node(F, "field", _, _, _).
+
+found(File, Line)

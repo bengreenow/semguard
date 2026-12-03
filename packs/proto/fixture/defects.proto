@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package shop.v1;
+
+enum BadStatus {
+  BAD_STATUS_UNKNOWN = 0;
+  BAD_STATUS_OK = 1;
+}
+
+enum GoodStatus {
+  GOOD_STATUS_UNSPECIFIED = 0;
+  GOOD_STATUS_OK = 1;
+}
+
+message BadNumbers {
+  reserved 5;
+  string a = 1;
+  string b = 1;
+  string c = 5;
+}
+
+message SharedReq { string id = 1; }
+message SharedResp { string id = 1; }
+
+service BadService {
+  rpc GetOne(SharedReq) returns (SharedResp);
+  rpc GetTwo(SharedReq) returns (google.protobuf.Empty);
+}

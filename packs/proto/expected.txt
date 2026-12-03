@@ -12,10 +12,17 @@ proto/comment-restates-code comments.proto:26
 proto/comment-tracker-reference comments.proto:10
 proto/comment-vague-todo comments.proto:6
 proto/comment-vague-todo order.proto:4
+proto/enum-zero-unspecified defects.proto:6
+proto/field-number-reuse defects.proto:18
+proto/field-number-reuse defects.proto:19
 proto/message-size big.proto:3
 proto/no-any-type order.proto:14
 proto/no-deprecated-field order.proto:13
+proto/no-proto2 legacy_required.proto:1
 proto/no-proto2 order.proto:1
 proto/require-package order.proto:1
+proto/required-field legacy_required.proto:4
+proto/rpc-unique-request-response defects.proto:27
+proto/rpc-unique-request-response defects.proto:27
 proto/universal-hardcoded-secret universal.proto:6
 proto/universal-invisible-unicode universal.proto:1

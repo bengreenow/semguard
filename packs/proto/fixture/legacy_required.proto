@@ -1,0 +1,5 @@
+syntax = "proto2";
+package legacy.v1;
+message LegacyMsg {
+  required string id = 1;
+}
