@@ -17,5 +17,5 @@ declare module '*playground-examples.js' {
 }
 
 declare module '*wasi-vfs.js' {
-  export function loadSemguardWasm(source: ArrayBuffer | Uint8Array): Promise<unknown>;
+  export function loadSemguardWasm(source: ArrayBuffer | Uint8Array | WebAssembly.Module): Promise<unknown>;
 }

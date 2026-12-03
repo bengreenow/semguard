@@ -3,6 +3,10 @@
  * Keeps gzip decompression, WebAssembly compilation/instantiation, and
  * synchronous semguard checks completely off the main UI thread so /try
  * stays responsive even on large repositories.
+ *
+ * Pre-compiles unused language bundles into WebAssembly.Module objects quietly
+ * in the background so switching languages is instant without allocating
+ * multiple linear heaps up front.
  */
 import { loadSemguardWasm } from '../../public/wasi-vfs.js';
 
@@ -13,6 +17,7 @@ interface SemguardInstance {
 
 type WorkerRequest =
   | { id: number; type: 'load'; bundle: string }
+  | { id: number; type: 'prefetch'; bundle: string }
   | { id: number; type: 'check'; bundle: string; files: Record<string, string> }
   | { id: number; type: 'packs'; bundle: string };
 
@@ -26,22 +31,38 @@ interface WorkerGlobal {
 }
 
 const workerScope = globalThis as unknown as WorkerGlobal;
-const bundles = new Map<string, Promise<SemguardInstance>>();
+const compiledModules = new Map<string, Promise<WebAssembly.Module>>();
+const instances = new Map<string, Promise<SemguardInstance>>();
 
-async function getBundle(bundle: string): Promise<SemguardInstance> {
-  let pending = bundles.get(bundle);
+function getCompiledModule(bundle: string): Promise<WebAssembly.Module> {
+  let pending = compiledModules.get(bundle);
   if (!pending) {
     pending = (async () => {
       const resp = await fetch(`/wasm/${bundle}.wasm.gz`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status} loading /wasm/${bundle}.wasm.gz`);
       const ds = new DecompressionStream('gzip');
       const raw = await new Response(resp.body!.pipeThrough(ds)).arrayBuffer();
-      return (await loadSemguardWasm(raw)) as SemguardInstance;
+      return WebAssembly.compile(raw);
     })();
     pending.catch(() => {
-      if (bundles.get(bundle) === pending) bundles.delete(bundle);
+      if (compiledModules.get(bundle) === pending) compiledModules.delete(bundle);
     });
-    bundles.set(bundle, pending);
+    compiledModules.set(bundle, pending);
+  }
+  return pending;
+}
+
+function getInstance(bundle: string): Promise<SemguardInstance> {
+  let pending = instances.get(bundle);
+  if (!pending) {
+    pending = (async () => {
+      const mod = await getCompiledModule(bundle);
+      return (await loadSemguardWasm(mod)) as SemguardInstance;
+    })();
+    pending.catch(() => {
+      if (instances.get(bundle) === pending) instances.delete(bundle);
+    });
+    instances.set(bundle, pending);
   }
   return pending;
 }
@@ -49,7 +70,12 @@ async function getBundle(bundle: string): Promise<SemguardInstance> {
 workerScope.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
   const msg = ev.data;
   try {
-    const sg = await getBundle(msg.bundle);
+    if (msg.type === 'prefetch') {
+      await getCompiledModule(msg.bundle);
+      workerScope.postMessage({ id: msg.id, ok: true, data: true });
+      return;
+    }
+    const sg = await getInstance(msg.bundle);
     if (msg.type === 'load') {
       workerScope.postMessage({ id: msg.id, ok: true, data: true });
     } else if (msg.type === 'packs') {

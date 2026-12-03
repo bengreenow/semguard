@@ -122,8 +122,6 @@ class WasmWorkerClient {
         const slot = this.pending.get(msg.id);
         if (!slot) return;
         this.pending.delete(msg.id);
-        this.busyCount = Math.max(0, this.busyCount - 1);
-        if (this.busyCount === 0) delete loadBar.dataset.loading;
         if (msg.ok) slot.resolve(msg.data);
         else slot.reject(new Error(msg.error));
       };
@@ -143,13 +141,30 @@ class WasmWorkerClient {
     delete loadBar.dataset.loading;
   }
 
-  private call<T>(payload: Record<string, unknown>): Promise<T> {
+  private call<T>(payload: Record<string, unknown>, silent = false): Promise<T> {
     const w = this.ensureWorker();
     const id = this.nextId++;
-    this.busyCount += 1;
-    loadBar.dataset.loading = 'true';
+    if (!silent) {
+      this.busyCount += 1;
+      loadBar.dataset.loading = 'true';
+    }
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      this.pending.set(id, {
+        resolve: (v: unknown) => {
+          if (!silent) {
+            this.busyCount = Math.max(0, this.busyCount - 1);
+            if (this.busyCount === 0) delete loadBar.dataset.loading;
+          }
+          resolve(v as T);
+        },
+        reject: (e: Error) => {
+          if (!silent) {
+            this.busyCount = Math.max(0, this.busyCount - 1);
+            if (this.busyCount === 0) delete loadBar.dataset.loading;
+          }
+          reject(e);
+        },
+      });
       w.postMessage({ id, ...payload });
     });
   }
@@ -158,12 +173,16 @@ class WasmWorkerClient {
     return this.call<boolean>({ type: 'load', bundle });
   }
 
+  prefetch(bundle: string): Promise<boolean> {
+    return this.call<boolean>({ type: 'prefetch', bundle }, true);
+  }
+
   check(bundle: string, files: Record<string, string>): Promise<CheckResult> {
     return this.call<CheckResult>({ type: 'check', bundle, files });
   }
 
   packs(bundle: string): Promise<PackInfo[]> {
-    return this.call<PackInfo[]>({ type: 'packs', bundle });
+    return this.call<PackInfo[]>({ type: 'packs', bundle }, true);
   }
 
   /** Immediately cancel any running WASM check by terminating the worker. */
@@ -172,6 +191,7 @@ class WasmWorkerClient {
       this.worker.terminate();
       this.worker = null;
     }
+    prefetchStarted = false;
     this.rejectAll(new Error('Check cancelled'));
   }
 }
@@ -222,18 +242,43 @@ function escapeText(s: string): string {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
+const ALL_BUNDLES = ['core', 'systems', 'scripting', 'functional', 'sql', 'polyglot', 'native', 'lean'] as const;
+let prefetchStarted = false;
+
+function startBackgroundPrefetch(skipBundle: string) {
+  if (prefetchStarted) return;
+  prefetchStarted = true;
+  const queue = ALL_BUNDLES.filter((b) => b !== skipBundle);
+  const next = () => {
+    const b = queue.shift();
+    if (!b) return;
+    if (checkInFlight || repoAbort) {
+      queue.unshift(b);
+      setTimeout(next, 600);
+      return;
+    }
+    wasmClient
+      .prefetch(b)
+      .catch(() => undefined)
+      .finally(() => setTimeout(next, 250));
+  };
+  setTimeout(next, 400);
+}
+
 function ensurePacksInBackground(bundle: string) {
-  if (packsLoaded || packsPromise) return;
-  packsPromise = wasmClient
-    .packs(bundle)
-    .then((packs) => {
-      for (const pack of packs) packCatalog.set(pack.name, pack);
-      packsLoaded = true;
-      if (state.lastResult) renderResults();
-    })
-    .catch(() => {
-      packsPromise = null;
-    });
+  if (!packsLoaded && !packsPromise) {
+    packsPromise = wasmClient
+      .packs(bundle)
+      .then((packs) => {
+        for (const pack of packs) packCatalog.set(pack.name, pack);
+        packsLoaded = true;
+        if (state.lastResult) renderResults();
+      })
+      .catch(() => {
+        packsPromise = null;
+      });
+  }
+  startBackgroundPrefetch(bundle);
 }
 
 
