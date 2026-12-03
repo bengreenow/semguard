@@ -1,0 +1,320 @@
+// Per-file rule answers, memoized (RFD0005, RFD0008, RFD0024; locality paper §3).
+// (crates/semguard-check/src/{rules.rs::scope, files.rs},
+//  crates/semguard-lang-rust/src/file_facts.rs::context_digest)
+//
+// A rule whose relations are all one language's file syntax is `Scope::File`: it is
+// evaluated over one file's ephemeral small facts and the file's slice of the resolved
+// graph, and what it finds is kept under a key. A rule that reads a file's syntax and a
+// project relation is rejected when it's loaded (`scope()` returns an error).
+//
+// Models:
+// - Each file's bytes (`content`) and its resolved context slice (`slice`): its crate kind,
+//   its symbol ids and its `rust:test_only` bits, which an edit to ANOTHER file can change.
+// - The rest of the project graph (`graph`): what no file's slice exposes.
+// - The installed file rule's digest (`rule`: its name, source and the library's), and
+//   whether it also reads a project relation (`mixed`).
+// - The frontend's extractor key (`extractor`, the crate's `VERSION`).
+// - The answer cache: per file, the key it was computed under and the answer.
+//
+// A file rule's answer is a function of exactly what it reads. `truth` names that.
+// The key never holds `graph`: that is the point, a turn that changes only what lies
+// outside every file's slice re-evaluates no file rule.
+
+type File;
+
+const MAX_VER: Int;
+type Ver = 0..=MAX_VER;
+
+// Toggleable design flags for bug models (`..fixed;`).
+const REJECT_MIXED: Bool;
+const KEY_SLICE: Bool;
+const KEY_RULE: Bool;
+const KEY_EXTRACTOR: Bool;
+// Over-invalidation: keying answers by the whole graph (what a project-wide digest does).
+const KEY_GRAPH: Bool;
+
+// What an answer was computed from. `graph` is 0 unless the rule read the project.
+struct Truth {
+    content: Ver,
+    slice: Ver,
+    rule: Ver,
+    extractor: Ver,
+    graph: Ver,
+}
+
+struct Entry {
+    content: Ver,
+    slice: Ver,
+    rule: Ver,
+    extractor: Ver,
+    graph: Ver,
+    answer: Truth,
+}
+
+struct State {
+    content: Map<File, Ver>,
+    slice: Map<File, Ver>,
+    graph: Ver,
+    rule: Ver,
+    mixed: Bool,
+    extractor: Ver,
+    cache: Map<File, Option<Entry>>,
+    report: Map<File, Option<Truth>>,
+    // Files whose own key parts changed since the last check, or every file after a
+    // rule or extractor change.
+    dirty: Set<File>,
+    // What the last check evaluated, and what was dirty when it ran.
+    evaluated: Set<File>,
+    was_dirty: Set<File>,
+    checked_now: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            content: { f -> 0 for f: File },
+            slice: { f -> 0 for f: File },
+            graph: 0,
+            rule: 0,
+            mixed: false,
+            extractor: 0,
+            cache: { f -> None for f: File },
+            report: { f -> None for f: File },
+            dirty: { f for f: File },
+            evaluated: {},
+            was_dirty: {},
+            checked_now: false,
+        }
+    }
+
+    fn truth(self, f: File) -> Truth {
+        Truth {
+            content: self.content[f],
+            slice: self.slice[f],
+            rule: self.rule,
+            extractor: self.extractor,
+            graph: if self.mixed { self.graph } else { 0 },
+        }
+    }
+
+    fn all_files() -> Set<File> {
+        { f for f: File }
+    }
+
+    // An agent edits a file's bytes.
+    action edit_file(self, f: File) -> State {
+        require self.content[f] < MAX_VER;
+        Self {
+            ..self,
+            content: self.content.update(f, self.content[f] + 1),
+            dirty: self.dirty | {f},
+            checked_now: false,
+        }
+    }
+
+    // An edit elsewhere changes this file's slice without touching its bytes: its parent
+    // wraps `mod f;` in `#[cfg(test)]`, or its crate's target kind changes.
+    action edit_slice(self, f: File) -> State {
+        require self.slice[f] < MAX_VER;
+        Self {
+            ..self,
+            slice: self.slice.update(f, self.slice[f] + 1),
+            dirty: self.dirty | {f},
+            checked_now: false,
+        }
+    }
+
+    // An edit that changes the project graph outside every file's slice: a declaration a
+    // project rule reads, an import between other modules.
+    action edit_graph(self) -> State {
+        require self.graph < MAX_VER;
+        Self { ..self, graph: self.graph + 1, checked_now: false }
+    }
+
+    // The project's rule or library changes. A rule that reads a file's syntax and a
+    // project relation is rejected when loaded, unless the loader is broken.
+    action edit_rule(self) -> State {
+        require self.rule < MAX_VER;
+        let mixed = one_of({ true, false });
+        require !(REJECT_MIXED && mixed);
+        Self {
+            ..self,
+            rule: self.rule + 1,
+            mixed,
+            dirty: State::all_files(),
+            checked_now: false,
+        }
+    }
+
+    // A new build whose frontend extracts something new (its `VERSION` is bumped).
+    action bump_extractor(self) -> State {
+        require self.extractor < MAX_VER;
+        Self {
+            ..self,
+            extractor: self.extractor + 1,
+            dirty: State::all_files(),
+            checked_now: false,
+        }
+    }
+
+    fn hit(self, f: File) -> Bool {
+        match self.cache[f] {
+            Some(e) =>
+                e.content == self.content[f]
+                    && (!KEY_SLICE || e.slice == self.slice[f])
+                    && (!KEY_RULE || e.rule == self.rule)
+                    && (!KEY_EXTRACTOR || e.extractor == self.extractor)
+                    && (!KEY_GRAPH || e.graph == self.graph),
+            None => false,
+        }
+    }
+
+    fn answer(self, f: File) -> Truth {
+        if self.hit(f) {
+            match self.cache[f] {
+                Some(e) => e.answer,
+                None => self.truth(f),
+            }
+        } else {
+            // A miss: parse, build the file's small facts, evaluate, drop them.
+            self.truth(f)
+        }
+    }
+
+    fn entry(self, f: File) -> Entry {
+        Entry {
+            content: self.content[f],
+            slice: self.slice[f],
+            rule: self.rule,
+            extractor: self.extractor,
+            graph: self.graph,
+            answer: self.answer(f),
+        }
+    }
+
+    // One check: every file's rule answers, from the cache where its key holds.
+    action check(self) -> State {
+        Self {
+            ..self,
+            cache: { f -> Some(self.entry(f)) for f: File },
+            report: { f -> Some(self.answer(f)) for f: File },
+            evaluated: { f for f: File if !self.hit(f) },
+            was_dirty: self.dirty,
+            dirty: {},
+            checked_now: true,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any f: File { any { self.edit_file(f), self.edit_slice(f) } },
+            self.edit_graph(),
+            self.edit_rule(),
+            self.bump_extractor(),
+            self.check(),
+        }
+    }
+
+    // Soundness: what a check reports for each file is what evaluating the rule over that
+    // file's current facts would find.
+    fn sound(self) -> Bool {
+        self.checked_now ==> all f: File { self.report[f] == Some(self.truth(f)) }
+    }
+
+    // A turn costs what it changed: a check evaluates only files whose bytes or slice
+    // changed, or every file after the rule or the extractor did. An edit to the graph
+    // outside every slice re-evaluates no file rule.
+    fn costs_what_changed(self) -> Bool {
+        self.checked_now ==> self.evaluated <= self.was_dirty
+    }
+
+    // Inductive helper: every cached answer is the truth of the key it is cached under.
+    fn cache_sound(self) -> Bool {
+        !self.mixed
+            && all f: File {
+                match self.cache[f] {
+                    Some(e) =>
+                        e.answer.content == e.content
+                            && e.answer.slice == e.slice
+                            && e.answer.rule == e.rule
+                            && e.answer.extractor == e.extractor
+                            && e.answer.graph == 0,
+                    None => true,
+                }
+            }
+    }
+}
+
+model fixed {
+    type File = {f1, f2};
+    const MAX_VER = 2;
+    const REJECT_MIXED = true;
+    const KEY_SLICE = true;
+    const KEY_RULE = true;
+    const KEY_EXTRACTOR = true;
+    const KEY_GRAPH = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::sound, State::costs_what_changed];
+    deadlock = false;
+}
+
+// Bug model 1: a loader that accepts a rule reading a file's syntax and a project
+// relation. Its answers depend on the graph, which no file key holds: an edit to the
+// graph leaves every file's answer stale.
+model bug_mixed_scope {
+    ..fixed;
+    const REJECT_MIXED = false;
+    expect = invariant(State::sound);
+}
+
+// Bug model 2: answers keyed by the file's bytes alone (the `#[cfg(test)]` bug of
+// cache_invalidation.spock, generalized to every part of the slice).
+model bug_no_slice_in_key {
+    ..fixed;
+    const KEY_SLICE = false;
+    expect = invariant(State::sound);
+}
+
+// Bug model 3: answers not keyed by the rule's and the library's digest: editing a
+// rule serves what the old rule found.
+model bug_no_rule_in_key {
+    ..fixed;
+    const KEY_RULE = false;
+    expect = invariant(State::sound);
+}
+
+// Bug model 4: answers not keyed by the extractor: a new build that extracts more serves
+// answers computed from the old build's facts.
+model bug_no_extractor_in_key {
+    ..fixed;
+    const KEY_EXTRACTOR = false;
+    expect = invariant(State::sound);
+}
+
+// Bug model 5 (cost, not soundness): keying answers by the whole project graph is sound
+// but re-evaluates every file after any declaration anywhere.
+model bug_graph_in_key {
+    ..fixed;
+    const KEY_GRAPH = true;
+    expect = invariant(State::costs_what_changed);
+}
+
+fn valid_bounds() -> Bool {
+    MAX_VER >= 1
+}
+
+// Unbounded inductive proof: for any number of files and versions. `KEY_GRAPH` is left
+// unbound, so soundness is proved with and without it: over-keying costs, never breaks.
+model unbounded {
+    const REJECT_MIXED = true;
+    const KEY_SLICE = true;
+    const KEY_RULE = true;
+    const KEY_EXTRACTOR = true;
+    assumptions = [valid_bounds];
+    init = State::init;
+    next = State::next;
+    invariants = [State::sound];
+    inductive = [State::sound, State::cache_sound];
+    deadlock = false;
+}

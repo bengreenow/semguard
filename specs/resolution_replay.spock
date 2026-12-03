@@ -1,0 +1,307 @@
+// Replaying name resolution under lookup sets (RFD0020, RFD0021; locality paper §4).
+// (crates/semguard-lang/src/resolve/replay/{changes.rs, mod.rs})
+//
+// A check keeps what it resolved of each file. The next check resolves a file again only
+// if its own summary changed, or if it may look up a name that may find something else
+// now; every other file's resolution is replayed. The invariant is RFD0020's: a check
+// that replays has every fact a check that resolves everything has.
+//
+// Models, Python-shaped (the hardest case: a module's imports are its members):
+// - Modules (`File`) and names (`Name`, integers so they can be hashed).
+// - What each module declares (`decls`), and what each of its imports binds:
+//   `imports[(m, n)] = Some((g, n2))` is `from g import n2 as n` in module `m`.
+// - Each file's references (`refs`): `(m, n)` is `m.n` written in it (`m` may be itself).
+// - A lookup of `n` in `m` finds `m`'s declaration of `n`, else follows `m`'s import of
+//   `n`, through other modules, at most once round the modules.
+// - The planner (`changes.rs`):
+//   - a file's own key changed: its summary isn't what it was;
+//   - `differ`: for each file whose summary changed, each name whose declarations or
+//     import binding aren't what they were, decided on the whole summaries;
+//   - `through_imports`: each name an import binds that reads a changed name, until
+//     nothing more changes;
+//   - `looks_up`: the names a file writes in its references;
+//   - names are routed by hash (`looks_up_any` on `u64`s): a collision only resolves a
+//     file again.
+//
+// Not modelled: the order of declarations of one name (a lookup finds the first),
+// `*` imports, modules appearing and going, and relative imports. `replay.rs` tests those
+// against resolving everything on random projects.
+
+type File;
+
+const NAMES: Int;
+type Name = 0..NAMES;
+
+// How many hash buckets names route through: fewer than NAMES makes them collide.
+const BUCKETS: Int;
+
+const MAX_EDITS: Int;
+
+// Toggleable design flags for bug models (`..fixed;`).
+const CLOSURE: Bool;
+const LOOKUP_OWN: Bool;
+const HASH_DECIDES: Bool;
+
+type Site = Option<(File, Name)>;
+
+struct State {
+    decls: Map<File, Set<Name>>,
+    imports: Map<(File, Name), Site>,
+    refs: Map<File, Set<(File, Name)>>,
+    // What the last check saw of each file's summary: the summaries the cache keeps.
+    seen_decls: Map<File, Set<Name>>,
+    seen_imports: Map<(File, Name), Site>,
+    seen_refs: Map<File, Set<(File, Name)>>,
+    // What the last check resolved of each file: each reference and where it leads.
+    resolved: Map<File, Map<(File, Name), Site>>,
+    // Files the last check resolved again, rather than replayed.
+    again: Set<File>,
+    edits: 0..=MAX_EDITS,
+    checked: Bool,
+    checked_now: Bool,
+}
+
+fn files() -> Set<File> {
+    { f for f: File }
+}
+
+fn hash(n: Name) -> Int {
+    n % BUCKETS
+}
+
+fn hashes(names: Set<Name>) -> Set<Int> {
+    { hash(n) for n in names }
+}
+
+impl State {
+    action init() -> State {
+        let no_names: Set<Name> = {};
+        let no_refs: Set<(File, Name)> = {};
+        let no_sites: Map<(File, Name), Site> = {};
+        State {
+            decls: { f -> no_names for f: File },
+            imports: { (f, n) -> None for f: File, n: Name },
+            refs: { f -> no_refs for f: File },
+            seen_decls: { f -> no_names for f: File },
+            seen_imports: { (f, n) -> None for f: File, n: Name },
+            seen_refs: { f -> no_refs for f: File },
+            resolved: { f -> no_sites for f: File },
+            again: {},
+            edits: 0,
+            checked: false,
+            checked_now: false,
+        }
+    }
+
+    // ---------------------------------------------------------------- resolution
+
+    // Where a lookup of `n` in `m` leads, following at most `k` imports.
+    fn bind(self, m: File, n: Name, k: Int) -> Site {
+        if n in self.decls[m] {
+            Some((m, n))
+        } else {
+            match self.imports[(m, n)] {
+                Some(target) => if k <= 0 { None } else { self.bind(target.0, target.1, k - 1) },
+                None => None,
+            }
+        }
+    }
+
+    // Resolving `f` from nothing.
+    fn fresh(self, f: File) -> Map<(File, Name), Site> {
+        { r -> self.bind(r.0, r.1, files().len()) for r in self.refs[f] }
+    }
+
+    // ---------------------------------------------------------------- the planner
+
+    fn own_imports(self, f: File) -> Map<Name, Site> {
+        { n -> self.imports[(f, n)] for n: Name }
+    }
+
+    fn seen_own_imports(self, f: File) -> Map<Name, Site> {
+        { n -> self.seen_imports[(f, n)] for n: Name }
+    }
+
+    // Whether `f`'s summary is what the last check saw.
+    fn same_summary(self, f: File) -> Bool {
+        self.decls[f] == self.seen_decls[f]
+            && self.own_imports(f) == self.seen_own_imports(f)
+            && self.refs[f] == self.seen_refs[f]
+    }
+
+    // A weak digest of a file's interface: how many declarations and imports it has.
+    fn weak_interface(decls: Set<Name>, imports: Map<Name, Site>) -> Int {
+        decls.len() + { n for n: Name if imports[n] != None }.len()
+    }
+
+    // Whether `f`'s interface changed: decided on the whole summaries, or (bug) on a
+    // digest that collides.
+    fn interface_changed(self, f: File) -> Bool {
+        if HASH_DECIDES {
+            State::weak_interface(self.decls[f], self.own_imports(f))
+                != State::weak_interface(self.seen_decls[f], self.seen_own_imports(f))
+        } else {
+            self.decls[f] != self.seen_decls[f]
+                || self.own_imports(f) != self.seen_own_imports(f)
+        }
+    }
+
+    // `differ`: each name a changed file declares or binds differently now.
+    fn differ(self, f: File) -> Set<Name> {
+        if self.interface_changed(f) {
+            { n for n: Name
+                if (n in self.decls[f]) != (n in self.seen_decls[f])
+                    || self.imports[(f, n)] != self.seen_imports[(f, n)] }
+        } else {
+            {}
+        }
+    }
+
+    fn changed_names(self) -> Set<Name> {
+        { n for f: File, n: Name if n in self.differ(f) }
+    }
+
+    // One round of `through_imports`: what an import binds, if it reads a changed name.
+    // Like the code, it routes by the name an import reads, not the module it reads it from.
+    fn through(self, changed: Set<Name>) -> Set<Name> {
+        changed | { n for m: File, n: Name
+            if match self.imports[(m, n)] { Some(t) => t.1 in changed, None => false } }
+    }
+
+    fn closure(self, changed: Set<Name>, k: Int) -> Set<Name> {
+        if k <= 0 { changed } else { self.closure(self.through(changed), k - 1) }
+    }
+
+    fn reaching(self) -> Set<Name> {
+        if CLOSURE {
+            self.closure(self.changed_names(), files().len() * NAMES)
+        } else {
+            self.changed_names()
+        }
+    }
+
+    // `looks_up`: the names `f` writes in its references (or, bug, only those into
+    // other modules).
+    fn looks_up(self, f: File) -> Set<Name> {
+        { r.1 for r in self.refs[f] if LOOKUP_OWN || r.0 != f }
+    }
+
+    fn resolve_again(self, f: File, reaching: Set<Int>) -> Bool {
+        !self.checked
+            || !self.same_summary(f)
+            || (hashes(self.looks_up(f)) & reaching).len() > 0
+    }
+
+    // ---------------------------------------------------------------- steps
+
+    action edit(self) -> State {
+        require self.edits < MAX_EDITS;
+        let s = Self { ..self, edits: self.edits + 1, checked_now: false };
+        any f: File {
+            any {
+                // Declare or remove a name.
+                any n: Name {
+                    if n in s.decls[f] {
+                        Self { ..s, decls: s.decls.update(f, s.decls[f] - {n}) }
+                    } else {
+                        Self { ..s, decls: s.decls.update(f, s.decls[f] | {n}) }
+                    }
+                },
+                // Add, change or remove an import: `from g import n2 as n`.
+                any n: Name {
+                    any {
+                        Self { ..s, imports: s.imports.update((f, n), None) },
+                        any g: File {
+                            any n2: Name {
+                                {
+                                    require g != f;
+                                    Self { ..s, imports: s.imports.update((f, n), Some((g, n2))) }
+                                }
+                            }
+                        },
+                    }
+                },
+                // Write or remove a reference `m.n`.
+                any m: File {
+                    any n: Name {
+                        if (m, n) in s.refs[f] {
+                            Self { ..s, refs: s.refs.update(f, s.refs[f] - {(m, n)}) }
+                        } else {
+                            Self { ..s, refs: s.refs.update(f, s.refs[f] | {(m, n)}) }
+                        }
+                    }
+                },
+            }
+        }
+    }
+
+    action check(self) -> State {
+        let reaching = hashes(self.reaching());
+        let again = { f for f: File if self.resolve_again(f, reaching) };
+        Self {
+            ..self,
+            resolved: { f -> if f in again { self.fresh(f) } else { self.resolved[f] } for f: File },
+            again,
+            seen_decls: self.decls,
+            seen_imports: self.imports,
+            seen_refs: self.refs,
+            checked: true,
+            checked_now: true,
+        }
+    }
+
+    action next(self) -> State {
+        any { self.edit(), self.check() }
+    }
+
+    // ---------------------------------------------------------------- what must hold
+
+    // RFD0020's invariant: replaying finds what resolving everything finds.
+    fn replay_sound(self) -> Bool {
+        self.checked_now ==> all f: File { self.resolved[f] == self.fresh(f) }
+    }
+}
+
+model fixed {
+    type File = {a, b, c};
+    const NAMES = 2;
+    const BUCKETS = 2;
+    const MAX_EDITS = 4;
+    const CLOSURE = true;
+    const LOOKUP_OWN = true;
+    const HASH_DECIDES = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::replay_sound];
+    deadlock = false;
+}
+
+// Names collide in one bucket: routing only resolves more files again, never fewer.
+model colliding_hashes {
+    ..fixed;
+    const BUCKETS = 1;
+}
+
+// Bug model 1: no closure through imports. `c` reads `b.y`, `b` has `from a import x as y`;
+// removing `x` from `a` changes `x`, but nothing says `y` changed, so `c` is replayed.
+model bug_no_import_closure {
+    ..fixed;
+    const CLOSURE = false;
+    expect = invariant(State::replay_sound);
+}
+
+// Bug model 2: a lookup set that misses the names a file looks up in its own module,
+// which its own imports bind.
+model bug_lookup_set_misses_a_name {
+    ..fixed;
+    const LOOKUP_OWN = false;
+    expect = invariant(State::replay_sound);
+}
+
+// Bug model 3: a hash decides whether a file's interface changed. Renaming a declaration
+// keeps its count, so the rename is never seen.
+model bug_hash_decides {
+    ..fixed;
+    const HASH_DECIDES = true;
+    expect = invariant(State::replay_sound);
+}
