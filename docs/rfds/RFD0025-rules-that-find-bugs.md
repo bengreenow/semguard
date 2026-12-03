@@ -70,6 +70,13 @@ was never read.
    findings. A pack names such a relation in its `pack.toml`
    (`expects = ["structure_layer/2"]`), so its rules can read it before the
    project writes any facts of it.
+6. **A rule that makes an incumbent's check reads the project's directives
+   to it.** A project that runs ShellCheck has said which findings it
+   looked at and kept, with `# shellcheck disable=SC2155` above a command
+   or a script. The bash rule that makes SC2155 leaves those alone too,
+   read as ShellCheck reads them, so adopting semguard doesn't ask again
+   what the project already answered. The directive is a comment, read
+   from the facts like any other (RFD0018).
 
 ## The facts added
 

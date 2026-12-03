@@ -108,6 +108,12 @@ Nub must be on `PATH`, not only named by `NUB`. Ruff is `RUFF`, else `ruff`
 on `PATH`. Public numbers come from one machine's runs of every target at one
 commit, the Mac Studio's.
 
+RFD0016 also holds each rule a language's incumbent has to that tool's
+findings on real projects: `incumbents/` has each incumbent's setup and the
+scripts that compare findings by file and line (Clippy's in RFD0017;
+ShellCheck's, `bash-shellcheck.txt` and `shell-compare.py`, with results in
+`results/*-bash-shellcheck.json`).
+
 ## Caveats
 
 These are local numbers from one laptop: they say what one person's check

@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T08:19:22Z",
+  "semguardCommit": "83ee30f4e097e753e94fa0f8143bf8dc58e205be",
+  "semguardTree": "83ee30f with the bash and zsh packs of the commit that adds this file",
+  "protocol": "findings-by-file-and-line",
+  "machine": {
+    "host": "L6J3DJHF4F",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cpus": 12,
+    "memoryBytes": 51539607552,
+    "loadAvg": [
+      12.1474609375,
+      10.44970703125,
+      12.85546875
+    ]
+  },
+  "results": [
+    {
+      "id": "git",
+      "language": "Bash",
+      "pack": "bash",
+      "repo": "git/git",
+      "rev": "37b3475fb530c14109211faca33716a173db61ed",
+      "files": 1305,
+      "loc": 348231,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          709.0,
+          665.1,
+          585.5,
+          635.0,
+          597.4
+        ],
+        "medianMs": 635.0
+      },
+      "incumbent": {
+        "tool": "shellcheck",
+        "version": "0.11.0",
+        "command": "find . -name '*.sh' -print0 | xargs -0 shellcheck -f json",
+        "samplesMs": [
+          24901.4,
+          25428.9,
+          25148.1
+        ],
+        "medianMs": 25148.1
+      },
+      "findings": {
+        "rules": [
+          {
+            "rule": "unquoted-destructive-argument",
+            "codes": [
+              "SC2086",
+              "SC2046"
+            ],
+            "semguard": 26,
+            "shellcheck": 28,
+            "both": 26
+          },
+          {
+            "rule": "unquoted-single-bracket-test",
+            "codes": [
+              "SC2086",
+              "SC2046"
+            ],
+            "semguard": 10,
+            "shellcheck": 13,
+            "both": 10
+          },
+          {
+            "rule": "rm-rf-variable-root",
+            "codes": [
+              "SC2115"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "test-n-unquoted",
+            "codes": [
+              "SC2070"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "for-over-ls",
+            "codes": [
+              "SC2045"
+            ],
+            "semguard": 1,
+            "shellcheck": 1,
+            "both": 1
+          },
+          {
+            "rule": "local-masks-exit-status",
+            "codes": [
+              "SC2155"
+            ],
+            "semguard": 15,
+            "shellcheck": 15,
+            "both": 15
+          },
+          {
+            "rule": "read-without-r",
+            "codes": [
+              "SC2162"
+            ],
+            "semguard": 111,
+            "shellcheck": 111,
+            "both": 111
+          },
+          {
+            "rule": "no-cd-without-check",
+            "codes": [
+              "SC2164"
+            ],
+            "semguard": 48,
+            "shellcheck": 40,
+            "both": 40
+          },
+          {
+            "rule": "no-backticks",
+            "codes": [
+              "SC2006"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          }
+        ],
+        "semguardOnly": {
+          "deep-nesting": 1,
+          "function-size": 3,
+          "missing-errexit": 1200,
+          "no-eval": 82,
+          "no-sleep-in-tests": 2,
+          "no-sudo-in-script": 15
+        }
+      }
+    },
+    {
+      "id": "acme.sh",
+      "language": "Bash",
+      "pack": "bash",
+      "repo": "acmesh-official/acme.sh",
+      "rev": "f68b60616c28b3146ae0daf2f8582c40cf641a44",
+      "files": 307,
+      "loc": 70708,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          330.5,
+          296.3,
+          318.2,
+          342.5,
+          326.4
+        ],
+        "medianMs": 326.4
+      },
+      "incumbent": {
+        "tool": "shellcheck",
+        "version": "0.11.0",
+        "command": "find . -name '*.sh' -print0 | xargs -0 shellcheck -f json",
+        "samplesMs": [
+          46014.7,
+          47514.8,
+          47023.6
+        ],
+        "medianMs": 47023.6
+      },
+      "findings": {
+        "rules": [
+          {
+            "rule": "unquoted-destructive-argument",
+            "codes": [
+              "SC2086",
+              "SC2046"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "unquoted-single-bracket-test",
+            "codes": [
+              "SC2086",
+              "SC2046"
+            ],
+            "semguard": 17,
+            "shellcheck": 15,
+            "both": 14
+          },
+          {
+            "rule": "rm-rf-variable-root",
+            "codes": [
+              "SC2115"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "test-n-unquoted",
+            "codes": [
+              "SC2070"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "for-over-ls",
+            "codes": [
+              "SC2045"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "local-masks-exit-status",
+            "codes": [
+              "SC2155"
+            ],
+            "semguard": 4,
+            "shellcheck": 4,
+            "both": 4
+          },
+          {
+            "rule": "read-without-r",
+            "codes": [
+              "SC2162"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "no-cd-without-check",
+            "codes": [
+              "SC2164"
+            ],
+            "semguard": 2,
+            "shellcheck": 1,
+            "both": 1
+          },
+          {
+            "rule": "no-backticks",
+            "codes": [
+              "SC2006"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          }
+        ],
+        "semguardOnly": {
+          "deep-nesting": 19,
+          "function-size": 28,
+          "missing-errexit": 305,
+          "no-eval": 65
+        }
+      }
+    },
+    {
+      "id": "bash-it",
+      "language": "Bash",
+      "pack": "bash",
+      "repo": "Bash-it/bash-it",
+      "rev": "0191fca5df3ee8528786af1cd70eef5f900b4410",
+      "files": 338,
+      "loc": 23117,
+      "semguard": {
+        "command": "semguard check --no-cache --format json",
+        "samplesMs": [
+          495.5,
+          488.6,
+          479.1,
+          317.5,
+          205.9
+        ],
+        "medianMs": 479.1
+      },
+      "incumbent": {
+        "tool": "shellcheck",
+        "version": "0.11.0",
+        "command": "find . \\( -name '*.sh' -o -name '*.bash' \\) -not -path './vendor/*' -print0 | xargs -0 shellcheck -f json",
+        "samplesMs": [
+          14810.2,
+          17738.0,
+          11849.0
+        ],
+        "medianMs": 14810.2
+      },
+      "findings": {
+        "rules": [
+          {
+            "rule": "unquoted-destructive-argument",
+            "codes": [
+              "SC2086",
+              "SC2046"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "unquoted-single-bracket-test",
+            "codes": [
+              "SC2086",
+              "SC2046"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "rm-rf-variable-root",
+            "codes": [
+              "SC2115"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "test-n-unquoted",
+            "codes": [
+              "SC2070"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "for-over-ls",
+            "codes": [
+              "SC2045"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "local-masks-exit-status",
+            "codes": [
+              "SC2155"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "read-without-r",
+            "codes": [
+              "SC2162"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "no-cd-without-check",
+            "codes": [
+              "SC2164"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          },
+          {
+            "rule": "no-backticks",
+            "codes": [
+              "SC2006"
+            ],
+            "semguard": 0,
+            "shellcheck": 0,
+            "both": 0
+          }
+        ],
+        "semguardOnly": {
+          "deep-nesting": 3,
+          "function-size": 4,
+          "missing-errexit": 7,
+          "no-eval": 48,
+          "no-sudo-in-script": 13
+        }
+      }
+    }
+  ],
+  "note": "RFD0016: findings compared by file and line (bench/incumbents/shell-compare.py). Timings are from one run on a laptop under load, for scale only."
+}

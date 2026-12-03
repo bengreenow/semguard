@@ -4,7 +4,7 @@
 - Status: Accepted (by `leostera`, 2026-11-27, "can we list an add support for all the tree-sitter grammars we can find ? one by one", then "we still want separate anvil-lang-{lang} crates so each language crate can have more specific logic if needed per language ecosystem")
 - Author: `leostera`
 - Start Date: `2026-11-27`
-- Updated: `2026-11-27`
+- Updated: `2026-12-03`
 - Discussion PR: `TBD`
 - Tracking Issue: `TBD`
 
@@ -156,6 +156,34 @@ Java, on Gson (270 files), against PMD 7.30, outside tests:
 | no-throws-generic | 12 | SignatureDeclareThrowsException: 12 | The same, after anvil left `@Override` methods alone, as PMD does. |
 | no-empty-catch | 0 | EmptyCatchBlock: 1 | PMD's is a catch with a comment saying why it's ignored, which Effective Java's Item 77 asks for. anvil allows it, and `ignored` or `expected` as the variable's name, as PMD does. |
 | no-print, exit-in-main | 0, 0 | SystemPrintln: 12, DoNotTerminateVM: 0 | PMD's prints are in `main` programs and tests, which the rule allows. |
+
+Bash, against ShellCheck 0.11.0 with its defaults and each project's own
+directives, on git (`37b3475`, 1,305 scripts), acme.sh (`f68b606`, 307)
+and bash-it (`0191fca`, 338, which runs ShellCheck clean), by file and line
+(`bench/incumbents/shell-compare.py`, the results in
+`bench/results/2026-12-03-bash-shellcheck.json`):
+
+| rule | semguard | incumbent | what differs |
+| --- | --- | --- | --- |
+| read-without-r | 111 | SC2162: 111 | The same. |
+| local-masks-exit-status | 19 | SC2155: 19 | The same, after semguard left `local -r x=$(cmd)` and `local x=${1:-$(cmd)}` alone, as ShellCheck does. |
+| unquoted-destructive-argument | 26 | SC2086 on `rm`, `mv`, `cp`, `chmod` and `chown`: 28 | The same 26. semguard reported 48 until it left alone a variable the script only sets to plain words (`objdir=".git/objects"`, `for kind in "" lf`), as ShellCheck does, read in the function that sets it. ShellCheck's 2: git's `test_when_finished mv midx-backup $FILE`, which runs `mv` later, and `rm $packdir/pack-$pack.idx`, which tree-sitter-bash reads as `$` then `pack.idx`. |
+| no-cd-without-check | 50 | SC2164: 41 | The 41, after semguard read `pushd`, `popd` and `mkdir x && cd x` as ShellCheck does, and left `cd ../..` alone. semguard's 9 are a `cd` in a subshell whose status is checked as a whole, which ShellCheck leaves alone: in git-filter-branch.sh, `tempdir="$(cd "$tempdir"; pwd)" &&` makes `tempdir` the directory the script runs in if that `cd` fails, and the script's exit trap removes `$tempdir`. |
+| no-backticks | 0 | SC2006: 0 | Fixed: semguard read `"a $(cmd)"` as backticks (8 on acme.sh), since the `$(` token's text takes the space before it. On 1,500 scripts from local checkouts: 11 and 11. |
+| for-over-ls, rm-rf-variable-root, test-n-unquoted | 1, 0, 0 | SC2045, SC2115, SC2070: 1, 0, 0 | The same. |
+| unquoted-single-bracket-test (off) | 27 | SC2086 in `[ ]`: 28 | Fixed: semguard reported every quoted `[ "$x" ]` (574 on acme.sh). The same 24 now. ShellCheck follows a copy from one variable to another (`_error_level=$NOTIFY_LEVEL_SKIP`, 3) and loses locals a loop sets (git's t2400, 3). Off: the 24 hold numbers and words. |
+
+A rule that makes one of ShellCheck's checks leaves alone what a project told
+ShellCheck to (`# shellcheck disable=SC2155` above a command or a script,
+RFD0025): bash-it's 8 `local x=$(cmd)` and 5 `read`, each under such a
+directive, were semguard's until it read them. Real code set the defaults
+of the rules ShellCheck doesn't have: `eval` (82, 65 and 48, nearly all
+indirect variables in POSIX sh and a command the user configured) and
+`sudo` (15 and 13, in provisioning scripts) are off; `chmod a+w` leaves
+tests alone (git's 3 make a scratch file writable to corrupt it), and
+`sleep` in a test leaves a loop alone, which is the polling the rule asks
+for. ShellCheck doesn't read zsh, so the zsh pack has no incumbent: its
+rules are bash's where zsh agrees, and changed with them.
 
 ### Packs
 

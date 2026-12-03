@@ -1,0 +1,9 @@
+unquoted-destructive-argument SC2086 SC2046
+unquoted-single-bracket-test SC2086 SC2046
+rm-rf-variable-root SC2115
+test-n-unquoted SC2070
+for-over-ls SC2045
+local-masks-exit-status SC2155
+read-without-r SC2162
+no-cd-without-check SC2164
+no-backticks SC2006
