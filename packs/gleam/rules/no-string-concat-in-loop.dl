@@ -1,0 +1,28 @@
+% Prefer `string_tree` / `string.join` over `<>` string concatenation inside recursive loops.
+%
+% Repeated `<>` inside tail recursion copies the growing string on every step.
+%
+% Source: Gleam performance guidelines
+
+gleam_in_fn(X, Fn) :- gleam:parent(X, Fn, _, _), gleam:node(Fn, "function", _, _, _).
+gleam_in_fn(X, Fn) :- gleam:parent(X, M, _, _), !gleam:node(M, "function", _, _, _), gleam_in_fn(M, Fn).
+
+gleam_is_recursive(Fn) :-
+  gleam:node(Fn, "function", _, _, _),
+  gleam:parent(NameNode, Fn, "name", _),
+  gleam:text(NameNode, Name),
+  gleam_in_fn(Call, Fn),
+  gleam:node(Call, "function_call", _, _, _),
+  gleam:parent(Callee, Call, "function", _),
+  gleam:text(Callee, Name).
+
+found(File, Line) :-
+  gleam:file(File),
+  !gleam_test_file(File),
+  gleam:node(Bin, "binary_expression", Line, _, _),
+  gleam:parent(Op, Bin, _, _),
+  gleam:text(Op, "<>"),
+  gleam_in_fn(Bin, Fn),
+  gleam_is_recursive(Fn).
+
+found(File, Line)
