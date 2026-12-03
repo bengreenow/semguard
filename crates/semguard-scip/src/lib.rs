@@ -39,9 +39,12 @@ pub fn rust_analyzer(configured: Option<PathBuf>, root: &Path) -> Result<PathBuf
     if let Some(path) = configured {
         return Ok(path);
     }
-    // In the project's root, so its `rust-toolchain` chooses, as it would for cargo.
+    // In the project's root, so its `rust-toolchain` chooses, as it would for cargo. Not
+    // installing what it chooses: rustup installs a toolchain a `rust-toolchain.toml` names
+    // and it lacks (1.1 GB, half a minute) unless told not to.
     let output = Command::new("rustup")
         .args(["which", "rust-analyzer"])
+        .env("RUSTUP_AUTO_INSTALL", "0")
         .current_dir(root)
         .output()
         .map_err(|_| ScipError::Missing)?;
