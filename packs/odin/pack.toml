@@ -1,4 +1,4 @@
-summary = "Odin: `fmt.println`, `panic`/`unimplemented`, `transmute`, `using` scope pollution, `time.sleep` in tests, deep nesting, oversized procedures, and comment hygiene."
+summary = "Odin: allocator error checking, `defer delete`, `fmt.println`, `panic`/`unimplemented`, `transmute`, `using` scope pollution, `time.sleep` in tests, deep nesting, oversized procedures, and comment hygiene."
 languages = [
     "odin",
 ]
@@ -16,11 +16,13 @@ warn = [
     "comment-tracker-reference",
     "comment-vague-todo",
     "deep-nesting",
+    "defer-delete-missing",
     "function-size",
     "no-fmt-println",
     "no-panic",
     "no-sleep-in-tests",
     "no-transmute",
+    "no-unchecked-alloc-err",
     "no-using",
 ]
 off = [

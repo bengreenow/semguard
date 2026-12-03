@@ -1,0 +1,22 @@
+% Handle the allocator error returned by `make(...)` or `new(...)` instead of discarding it with `_`.
+%
+% Ignoring the second return value hides out-of-memory failures.
+%
+% Source: Odin memory allocation guidelines
+
+odin_sub(X, Anc) :- odin:parent(X, Anc, _, _).
+odin_sub(X, Anc) :- odin:parent(X, M, _, _), odin_sub(M, Anc).
+
+found(File, Line, Fn) :-
+  odin:file(File),
+  !odin_test_file(File),
+  odin:node(Assign, "assignment_statement", Line, _, _),
+  odin:parent(Blank, Assign, _, _),
+  odin:text(Blank, "_"),
+  odin_sub(Call, Assign),
+  odin:node(Call, "call_expression", _, _, _),
+  odin:parent(FnNode, Call, "function", _),
+  odin:text(FnNode, Fn),
+  matchesRegex(Fn, "^(make|new)$").
+
+found(File, Line, Fn)

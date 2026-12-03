@@ -1,0 +1,39 @@
+% Pair `make(...)` allocations with `defer delete(x)` unless returned from the procedure.
+%
+% Unpaired `make` allocations leak memory on scope exit.
+%
+% Source: Odin memory management guidelines
+
+odin_in_proc(X, P) :- odin:parent(X, P, _, _), odin:node(P, "procedure", _, _, _).
+odin_in_proc(X, P) :- odin:parent(X, M, _, _), !odin:node(M, "procedure", _, _, _), odin_in_proc(M, P).
+
+odin_sub(X, Anc) :- odin:parent(X, Anc, _, _).
+odin_sub(X, Anc) :- odin:parent(X, M, _, _), odin_sub(M, Anc).
+
+odin_deleted_in_proc(P, Var) :-
+  odin_in_proc(Def, P),
+  odin:node(Def, "defer_statement", _, _, _),
+  odin_sub(Id, Def),
+  odin:text(Id, Var).
+
+odin_returned_in_proc(P, Var) :-
+  odin_in_proc(Ret, P),
+  odin:node(Ret, "return_statement", _, _, _),
+  odin_sub(Id, Ret),
+  odin:text(Id, Var).
+
+found(File, Line, Var) :-
+  odin:file(File),
+  !odin_test_file(File),
+  odin:node(Assign, "assignment_statement", Line, _, _),
+  odin_in_proc(Assign, P),
+  odin:parent(Id, Assign, _, 0),
+  odin:text(Id, Var),
+  odin_sub(Call, Assign),
+  odin:node(Call, "call_expression", _, _, _),
+  odin:parent(FnNode, Call, "function", _),
+  odin:text(FnNode, "make"),
+  !odin_deleted_in_proc(P, Var),
+  !odin_returned_in_proc(P, Var).
+
+found(File, Line, Var)
