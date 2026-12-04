@@ -16,6 +16,7 @@ use crate::rules::{Library, Rule};
 use crate::severity::Severity;
 use crate::store::StoreStorage;
 
+pub(crate) mod stream;
 pub(crate) mod suppress;
 
 #[derive(Debug, thiserror::Error)]
@@ -282,6 +283,14 @@ pub struct Evaluated {
 /// # Errors
 /// If a rule can't be evaluated.
 pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> {
+    evaluate_with(rules, store, None)
+}
+
+pub(crate) fn evaluate_with(
+    rules: &[&Rule],
+    store: &Store,
+    stream: Option<&stream::Stream<'_>>,
+) -> Result<Evaluated, EvalError> {
     let running: Vec<&Rule> = rules
         .iter()
         .copied()
@@ -289,18 +298,11 @@ pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> 
         .collect();
     let answer = |rule: &&Rule| {
         let started = Instant::now();
-        store
-            .answers(rule)
-            .map(|answers| (answers, started.elapsed()))
-    };
-    let answered: Vec<_> = running.par_iter().map(answer).collect();
-    let mut violations = Vec::new();
-    let mut took = Vec::new();
-    for (rule, answered) in running.iter().zip(answered) {
-        let (answers, elapsed) = answered?;
-        took.push((rule.name.clone(), elapsed));
-        for bindings in answers {
-            violations.push(Violation {
+        let answers = store.answers(rule)?;
+        let elapsed = started.elapsed();
+        let violations: Vec<_> = answers
+            .into_iter()
+            .map(|bindings| Violation {
                 rule: rule.name.clone(),
                 severity: rule.severity,
                 summary: rule.summary.clone(),
@@ -308,8 +310,20 @@ pub fn evaluate(rules: &[&Rule], store: &Store) -> Result<Evaluated, EvalError> 
                 bindings,
                 status: Status::New,
                 note: None,
-            });
+            })
+            .collect();
+        if let Some(stream) = stream {
+            stream.found(violations.iter().cloned());
         }
+        Ok::<_, EvalError>((violations, elapsed))
+    };
+    let answered: Vec<_> = running.par_iter().map(answer).collect();
+    let mut violations = Vec::new();
+    let mut took = Vec::new();
+    for (rule, answered) in running.iter().zip(answered) {
+        let (found, elapsed) = answered?;
+        took.push((rule.name.clone(), elapsed));
+        violations.extend(found);
     }
     sort(&mut violations);
     Ok(Evaluated { violations, took })

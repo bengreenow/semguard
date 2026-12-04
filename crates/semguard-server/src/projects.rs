@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use rustc_hash::FxHashMap;
 use semguard_cache::{Home, Inputs, Memories};
-use semguard_check::CacheMode;
+use semguard_check::{CacheMode, OnViolations};
 
 use crate::log::log;
 use crate::protocol::{Answer, Answered, Form, ProjectStatus, Serialized};
@@ -177,6 +177,7 @@ impl Projects {
         root: &Path,
         rust_analyzer: Option<PathBuf>,
         form: Form,
+        emit: Option<&OnViolations<'_>>,
     ) -> Result<Answered, CheckError> {
         let project = Arc::clone(
             locked(&self.by_root)
@@ -184,7 +185,7 @@ impl Projects {
                 .or_insert_with(|| Arc::new(Project::new(root))),
         );
         *locked(&project.rust_analyzer) = rust_analyzer;
-        let checked = project.check(&self.home, By::Client, Some(form));
+        let checked = project.check(&self.home, By::Client, Some(form), emit);
         if checked.is_ok() && project.watchable() {
             Project::watch(&project, &self.home);
         } else if !project.watchable() && project.watcher.get().is_none() {
@@ -233,7 +234,13 @@ impl Project {
 
     /// Answers a check of the project: for a client, with the report in the form it wants;
     /// for the watcher (no `form`), in the form the last client wanted, ready for the next.
-    fn check(&self, home: &Home, by: By, form: Option<Form>) -> Result<Answered, CheckError> {
+    fn check(
+        &self,
+        home: &Home,
+        by: By,
+        form: Option<Form>,
+        emit: Option<&OnViolations<'_>>,
+    ) -> Result<Answered, CheckError> {
         let started = Instant::now();
         let mut state = locked(&self.state);
         let form = form.unwrap_or(state.wanted);
@@ -278,7 +285,7 @@ impl Project {
         let checking = Checking(self);
 
         let kept = self
-            .run(&mut opened, home, &inputs)
+            .run(&mut opened, home, &inputs, emit)
             .map(|report| Arc::new(Kept::new(report, inputs)));
         let mut state = locked(&self.state);
         state.checks += 1;
@@ -308,6 +315,7 @@ impl Project {
         opened: &mut Option<Opened>,
         home: &Home,
         inputs: &Inputs,
+        emit: Option<&OnViolations<'_>>,
     ) -> Result<semguard_check::Report, semguard_check::Error> {
         let project = match opened.take() {
             Some(project) => project,
@@ -318,7 +326,7 @@ impl Project {
             .rust_analyzer
             .clone_from(&locked(&self.rust_analyzer));
         project.memory = Some(Arc::clone(&self.memory));
-        project.check(&CacheMode::Home(home.clone()), inputs)
+        project.check_with(&CacheMode::Home(home.clone()), inputs, emit)
     }
 
     fn watchable(&self) -> bool {
@@ -394,7 +402,7 @@ fn check_on_changes(project: &Weak<Project>, home: &Home, changes: &mpsc::Receiv
             return;
         };
         // A failed check is the client's to report, when it asks.
-        let _ = project.check(home, By::Watcher, None);
+        let _ = project.check(home, By::Watcher, None, None);
     }
 }
 
@@ -430,7 +438,8 @@ mod tests {
         write(&root, "src/lib.rs", "pub fn f() {}\n");
         let home = Home::at(tmp.path().join("home"));
         let project = Project::new(&root);
-        let checked = |by: By, form: Option<Form>| project.check(&home, by, form).unwrap().answer;
+        let checked =
+            |by: By, form: Option<Form>| project.check(&home, by, form, None).unwrap().answer;
 
         assert_eq!(checked(By::Client, Some(Form::Json)), Answer::Checked);
         write(&root, "src/lib.rs", "pub fn f() {}\npub fn g() {}\n");

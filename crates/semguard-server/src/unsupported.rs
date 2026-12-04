@@ -6,8 +6,9 @@ use std::io;
 use std::path::Path;
 
 use semguard_cache::Home;
+use semguard_check::Violation;
 
-use crate::protocol::{About, Reply, Status};
+use crate::protocol::{About, Checked, Reply, Status};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CallError {
@@ -43,6 +44,14 @@ impl Client {
 
     pub fn check<T: Reply>(&mut self, _root: &Path) -> Result<Result<T, CheckFailure>, CallError> {
         Err(CallError::Unsupported)
+    }
+
+    pub fn check_streaming(
+        &mut self,
+        root: &Path,
+        _receive: &mut dyn FnMut(&[Violation]),
+    ) -> Result<Result<Checked, CheckFailure>, CallError> {
+        self.check(root)
     }
 
     pub fn about(&mut self) -> Result<About, CallError> {

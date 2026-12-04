@@ -5,7 +5,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use semguard_cache::Home;
-use semguard_server::{CallError, CheckFailure, Client, Launcher, Reply, Status};
+use semguard_check::Violation;
+use semguard_server::{CallError, CheckFailure, Checked, Client, Launcher, Reply, Status};
 
 use crate::{Result, ServerCommand};
 
@@ -19,6 +20,16 @@ pub fn check<T: Reply>(
     root: &Path,
 ) -> std::result::Result<std::result::Result<T, CheckFailure>, CallError> {
     Launcher::new(home).connect()?.check(root)
+}
+
+pub fn check_streaming(
+    home: &Home,
+    root: &Path,
+    receive: &mut dyn FnMut(&[Violation]),
+) -> std::result::Result<std::result::Result<Checked, CheckFailure>, CallError> {
+    Launcher::new(home)
+        .connect()?
+        .check_streaming(root, receive)
 }
 
 pub fn run(home: &Home, command: Option<ServerCommand>) -> Result<ExitCode> {

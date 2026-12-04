@@ -20,6 +20,7 @@ pub mod typescript;
 
 pub use compare::{Baseline, Gone, Identity};
 pub use config::Config;
+pub use evaluate::stream::OnViolations;
 pub use evaluate::{Binding, Site, Status, Violation};
 pub use project::{
     Analysis, CacheMode, Error, Project, Report, RuleInfo, Stages, find_root, project_root,

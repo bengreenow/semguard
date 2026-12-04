@@ -6,9 +6,11 @@
 mod common;
 
 use std::fs;
+use std::io::{BufRead as _, BufReader, Read as _};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::Duration;
 
 use common::{json, project, write};
 use protobuf::Message;
@@ -215,6 +217,106 @@ fn rules_without_types_never_run_rust_analyzer() {
     let output = check(project.path(), home.path(), &fake.path());
     json(&output);
     assert_eq!(fake.runs(), 0);
+}
+
+#[test]
+fn human_diagnostics_stream_in_process() {
+    streams_during_a_check("off");
+}
+
+#[test]
+fn human_diagnostics_stream_through_the_server() {
+    streams_during_a_check("on");
+}
+
+fn streams_during_a_check(server: &str) {
+    let project = typed();
+    let root = project.path();
+    let home = tempfile::tempdir().unwrap();
+    let fake = Fake::new(0, "");
+    let gate = fake.dir.path().join("continue");
+    fs::write(
+        fake.path(),
+        format!(
+            "#!/bin/sh\nfor i in $(seq 1 400); do\n  if [ -f '{gate}' ]; then exec cp '{dir}/index.scip' \"$4\"; fi\n  sleep 0.05\ndone\nexit 1\n",
+            gate = gate.display(),
+            dir = fake.dir.path().display(),
+        ),
+    )
+    .unwrap();
+    write(
+        root,
+        ".semguard/rules/no-todo.dl",
+        "% No TODOs.\nrust:comment(_, _, Text, File, Line), startsWith(Text, \"TODO\")\n",
+    );
+    let source = format!(
+        "{LIB}\n// TODO: show now\n// semguard: -no-todo\n// TODO: suppressed\n// TODO: accepted once\n// TODO: accepted once\n"
+    );
+    write(root, "src/lib.rs", &source);
+    write(
+        root,
+        ".semguard/baseline.json",
+        r#"{"version":1,"violations":[{"rule":"no-todo","bindings":{"Text":"TODO: accepted once"}}]}"#,
+    );
+    let command = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_semguard"));
+        cmd.current_dir(root)
+            .env("SEMGUARD_HOME", home.path())
+            .env("SEMGUARD_SERVER", server)
+            .env("SEMGUARD_RUST_ANALYZER", fake.path());
+        cmd
+    };
+    let mut child = command()
+        .arg("check")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut first = String::new();
+        loop {
+            let read = stdout.read_line(&mut first).unwrap();
+            if read == 0 || first.ends_with("\n\n") {
+                break;
+            }
+        }
+        tx.send(first).unwrap();
+        let mut rest = String::new();
+        stdout.read_to_string(&mut rest).unwrap();
+        rest
+    });
+
+    let first = rx.recv_timeout(Duration::from_secs(10));
+    // Always release the later phase and stop the server before reporting a failure.
+    fs::write(&gate, "").unwrap();
+    let output = child.wait_with_output().unwrap();
+    let rest = reader.join().unwrap();
+    let reused = (server == "on").then(|| {
+        let report = command().arg("check").output().unwrap();
+        command().args(["server", "stop"]).output().unwrap();
+        report
+    });
+
+    let first = first.expect("a diagnostic reached the pipe while type extraction was blocked");
+    assert!(first.starts_with("error[no-todo]:"), "{first}");
+    assert!(first.contains("TODO: show now"), "{first}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{first}{rest}\n{stderr}");
+    assert_eq!(stderr, "", "{stderr}");
+    let accepted = format!("src/lib.rs:{}", source.lines().count() - 1);
+    let new = format!("src/lib.rs:{}", source.lines().count());
+    for text in std::iter::once(first + &rest)
+        .chain(reused.map(|out| String::from_utf8(out.stdout).unwrap()))
+    {
+        assert_eq!(text.matches("error[no-todo]").count(), 2, "{text}");
+        assert_eq!(text.matches("error[store]").count(), 1, "{text}");
+        assert!(!text.contains("TODO: suppressed"), "{text}");
+        assert!(!text.contains(&accepted), "{text}");
+        assert!(text.contains(&new), "{text}");
+        assert!(text.ends_with("Not shown: 1 baselined.\n"), "{text}");
+    }
 }
 
 #[test]

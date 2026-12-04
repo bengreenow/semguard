@@ -20,7 +20,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::compare::{Baseline, BaselineError, Gone, classify};
 use crate::config::{Config, ConfigError};
-use crate::evaluate::{EvalError, Status, Store, Violation, evaluate};
+use crate::evaluate::stream::{OnViolations, Stream};
+use crate::evaluate::{EvalError, Status, Store, Violation, evaluate_with, suppress};
 use crate::rules::{Library, Rule, RuleError};
 use crate::severity::Severity;
 use crate::summarized::{Summarizes, Visit};
@@ -367,6 +368,7 @@ impl Project {
             rust: semguard_lang_rust::Wanted::only(|relation| reads(rules, relation)),
             core: on_demand(|relation| reads(rules, relation)),
             files: FileRules::of(&self.running()),
+            stream: None,
         }
     }
 
@@ -443,7 +445,7 @@ impl Project {
                 walked: &walked,
                 files: &wanted.files.typescript,
             };
-            let ts = self.typescript(&place, inputs, &mut stages, &mut facts)?;
+            let ts = self.typescript(&place, inputs, &mut stages, &mut facts, wanted.stream)?;
             add_files(&mut file_stats, ts.files);
             checked.extend(ts.checked);
         }
@@ -477,7 +479,8 @@ impl Project {
         let excluded = |path: &str| self.config.excludes(path);
         let rust = semguard_lang_rust::analyze(tree, files, &excluded, inputs, &wanted.rust)?;
         push_rust_stages(stages, &rust.stages);
-        let checks = FileChecks::new(&self.library, &wanted.files.rust, Language::Rust);
+        let checks = FileChecks::new(&self.library, &wanted.files.rust, Language::Rust)
+            .streaming(wanted.stream);
         let started = Instant::now();
         let sources = rust.file_sources();
         let checked = syntax_files::check(&checks, &sources, tree, inputs, files, "rust-checked")?;
@@ -558,7 +561,8 @@ impl Project {
         }
         let started = Instant::now();
         let language = F::LANGUAGE;
-        let checks = FileChecks::new(&self.library, wanted.files.of_language(language), language);
+        let checks = FileChecks::new(&self.library, wanted.files.of_language(language), language)
+            .streaming(wanted.stream);
         let kept_as = format!("{}-checked", F::PREFIX);
         let checked = syntax_files::check(
             &checks,
@@ -643,6 +647,7 @@ impl Project {
         inputs: &Inputs,
         stages: &mut Stages,
         facts: &mut FactSet,
+        stream: Option<&Stream<'_>>,
     ) -> Result<TypeScript, Error> {
         let Place {
             tree,
@@ -650,7 +655,7 @@ impl Project {
             walked,
             files,
         } = *place;
-        let checks = FileChecks::new(&self.library, files, Language::TypeScript);
+        let checks = FileChecks::new(&self.library, files, Language::TypeScript).streaming(stream);
         let walk = semguard_lang_ts::Walk::from_walked(walked);
         let extracted = match home {
             None => stages.time("ts.extract", || {
@@ -677,20 +682,36 @@ impl Project {
     /// # Errors
     /// If a rule can't be evaluated.
     pub fn evaluate(&self, analysis: &Analysis, inputs: &Inputs) -> Result<Report, Error> {
+        self.evaluate_with(analysis, inputs, &self.running(), None)
+    }
+
+    fn evaluate_with(
+        &self,
+        analysis: &Analysis,
+        inputs: &Inputs,
+        running: &[&Rule],
+        stream: Option<&Stream<'_>>,
+    ) -> Result<Report, Error> {
         let mut timed = Timed {
             stages: analysis.stages.clone(),
             by_rule: Stages::default(),
         };
-        let running = self.running();
-        let mut violations = self.violations(&analysis.facts, &running, &mut timed)?;
-        violations.extend(analysis.checked.violations(&running));
+        let mut violations = self.violations(&analysis.facts, running, &mut timed, stream)?;
+        violations.extend(analysis.checked.violations(running));
         timed
             .by_rule
             .0
             .extend(analysis.checked.took.iter().cloned());
-        crate::evaluate::suppress::filter(&mut violations, &running, &self.root, inputs);
+        if let Some(stream) = stream {
+            stream.suppress(&mut violations);
+        } else if !violations.is_empty() {
+            suppress::Filter::new(running, &self.root, inputs).apply(&mut violations);
+        }
         crate::evaluate::sort(&mut violations);
         let gone = classify(&mut violations, &self.baseline);
+        if let Some(stream) = stream {
+            stream.finish(&violations);
+        }
         let (symbols, facts) = analysis.counts();
         Ok(Report {
             violations,
@@ -711,6 +732,7 @@ impl Project {
         facts: &FactSet,
         rules: &[&Rule],
         timed: &mut Timed,
+        stream: Option<&Stream<'_>>,
     ) -> Result<Vec<Violation>, Error> {
         let rules: Vec<&Rule> = rules
             .iter()
@@ -725,7 +747,7 @@ impl Project {
         store.evaluate_library(&self.library, rules)?;
         timed.stages.push("library", started.elapsed());
         let started = Instant::now();
-        let evaluated = evaluate(rules, &store)?;
+        let evaluated = evaluate_with(rules, &store, stream)?;
         timed.stages.push("evaluate", started.elapsed());
         for (rule, took) in evaluated.took {
             timed.by_rule.push(rule, took);
@@ -886,8 +908,27 @@ impl Project {
     /// # Errors
     /// As [`Self::analyze`] and [`Self::evaluate`].
     pub fn check(&self, cache: &CacheMode, inputs: &Inputs) -> Result<Report, Error> {
-        let analysis = self.analyze(cache, inputs)?;
-        let report = self.evaluate(&analysis, inputs);
+        self.check_with(cache, inputs, None)
+    }
+
+    /// Like [`Self::check`], optionally publishing every new violation once as it becomes
+    /// available. The returned report still includes all findings in stable order.
+    ///
+    /// # Errors
+    /// As [`Self::check`]. A check can fail after publishing some diagnostics.
+    pub fn check_with(
+        &self,
+        cache: &CacheMode,
+        inputs: &Inputs,
+        emit: Option<&OnViolations<'_>>,
+    ) -> Result<Report, Error> {
+        let running = self.running();
+        let defer = |v: &Violation| self.baseline.may_accept(v);
+        let stream = emit.map(|emit| Stream::new(emit, &defer, &running, &self.root, inputs));
+        let mut wanted = self.wanted_for(&running);
+        wanted.stream = stream.as_ref();
+        let analysis = self.analyze_tree(&self.root, cache, inputs, &wanted)?;
+        let report = self.evaluate_with(&analysis, inputs, &running, stream.as_ref());
         // Nothing waits for the graph and its facts to be freed, one allocation at a time.
         #[cfg(not(target_family = "wasm"))]
         std::thread::spawn(move || drop(analysis));
@@ -908,6 +949,7 @@ struct Wanted<'r> {
     core: Vec<&'static str>,
     /// The rules that check each file, with its syntax.
     files: FileRules<'r>,
+    stream: Option<&'r Stream<'r>>,
 }
 
 /// The rules that check each file of a language, with its syntax.

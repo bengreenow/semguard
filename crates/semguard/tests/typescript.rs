@@ -235,6 +235,32 @@ fn a_rule_that_reads_syntax_checks_each_file_and_keeps_what_it_finds() {
 }
 
 #[test]
+fn human_output_shows_each_finding_once_from_changed_and_cached_files() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        ".semguard/rules/no-calls.dl",
+        "% No calls.\nts:expr(_, _, call, Text, File, Line)\n",
+    );
+
+    let assert_calls = |flags: &[&str], count| {
+        let mut args = vec!["check"];
+        args.extend_from_slice(flags);
+        let output = semguard(root, home.path(), &args);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(text.matches("error[no-calls]:").count(), count, "{text}");
+    };
+    assert_calls(&["--no-cache"], 3);
+    assert_calls(&[], 3);
+    assert_calls(&[], 3);
+    write(root, "src/main.ts", "export function run() {}\n");
+    assert_calls(&[], 1);
+}
+
+#[test]
 fn a_file_s_syntax_is_never_kept_but_can_be_asked_for() {
     let tmp = project();
     let root = tmp.path();

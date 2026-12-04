@@ -133,16 +133,19 @@ pub fn check<S: Summarized>(
             let reused = kept
                 .get(source.name())
                 .and_then(|file| file.answers(source.digest(), keys));
-            if let Some(answers) = reused {
-                return Ok((answers, false));
-            }
-            let answers = match source.numbered(root, inputs) {
-                Some((numbered, definitions)) => {
-                    checks.check_numbered(numbered, source.name(), definitions)?
-                }
-                None => checks.check(&source.facts())?,
+            let (answers, computed) = if let Some(answers) = reused {
+                (answers, false)
+            } else {
+                let answers = match source.numbered(root, inputs) {
+                    Some((numbered, definitions)) => {
+                        checks.check_numbered(numbered, source.name(), definitions)?
+                    }
+                    None => checks.check(&source.facts())?,
+                };
+                (answers, true)
             };
-            Ok((answers, true))
+            checks.report_file(&answers);
+            Ok((answers, computed))
         })
         .collect::<Result<_, EvalError>>()?;
     let checked_now = found.iter().any(|(_, now)| *now);

@@ -11,12 +11,16 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use semguard_cache::Home;
+use semguard_check::Violation;
 use serde::de::DeserializeOwned;
 
 use crate::build::Build;
 use crate::jsonrpc::{self, ErrorObject, Outcome, Request, Response, V2};
 use crate::lock::{Holder, ServerLock};
-use crate::protocol::{About, CHECK_FAILED, Call, CheckFailed, CheckParams, Reply, Status};
+use crate::protocol::{
+    About, CHECK_DIAGNOSTICS, CHECK_FAILED, Call, CheckFailed, CheckParams, Checked, Diagnostics,
+    Reply, Status,
+};
 
 /// How long a server may take to answer once started, or a server holding the lock to
 /// start answering, before the client checks in its own process.
@@ -82,6 +86,8 @@ pub struct Client {
     next_id: u64,
 }
 
+type Receive<'a> = dyn FnMut(&[Violation]) + 'a;
+
 impl Client {
     /// Connects to the server running for `home`, if one answers on its socket.
     ///
@@ -99,6 +105,14 @@ impl Client {
     }
 
     fn call<T: DeserializeOwned>(&mut self, call: Call) -> Result<T, CallError> {
+        self.call_with(call, None)
+    }
+
+    fn call_with<T: DeserializeOwned>(
+        &mut self,
+        call: Call,
+        mut receive: Option<&mut Receive<'_>>,
+    ) -> Result<T, CallError> {
         let id = self.next_id;
         self.next_id += 1;
         jsonrpc::write(
@@ -109,8 +123,17 @@ impl Client {
                 call,
             },
         )?;
-        let response: Response = jsonrpc::read(&mut self.reader)?
-            .ok_or_else(|| CallError::Died("closed the connection".to_owned()))?;
+        let response = loop {
+            let frame: Response = jsonrpc::read(&mut self.reader)?
+                .ok_or_else(|| CallError::Died("closed the connection".to_owned()))?;
+            if frame.method.is_none() {
+                break frame;
+            }
+            let Some(receive) = receive.as_deref_mut() else {
+                return Err(CallError::Protocol("unexpected notification".to_owned()));
+            };
+            receive(&diagnostics(frame, id)?);
+        };
         if response.id != Some(id) {
             return Err(CallError::Protocol(format!(
                 "answered request {:?}, not {id}",
@@ -141,13 +164,36 @@ impl Client {
     /// # Errors
     /// If the server doesn't answer; the check didn't fail, it's to be done elsewhere.
     pub fn check<T: Reply>(&mut self, root: &Path) -> Result<Result<T, CheckFailure>, CallError> {
+        self.check_with(root, None)
+    }
+
+    /// Checks as [`Self::check`], receiving newly found diagnostics while it runs.
+    /// A reused report may arrive without any diagnostic notifications.
+    ///
+    /// # Errors
+    /// As [`Self::check`]; an error may arrive after some diagnostics.
+    pub fn check_streaming(
+        &mut self,
+        root: &Path,
+        receive: &mut dyn FnMut(&[Violation]),
+    ) -> Result<Result<Checked, CheckFailure>, CallError> {
+        self.check_with(root, Some(receive))
+    }
+
+    fn check_with<T: Reply>(
+        &mut self,
+        root: &Path,
+        receive: Option<&mut Receive<'_>>,
+    ) -> Result<Result<T, CheckFailure>, CallError> {
         let root = std::path::absolute(root)?;
         let rust_analyzer = semguard_cache::rust_analyzer_from_env();
-        match self.call(Call::Check(CheckParams {
+        let call = Call::Check(CheckParams {
             root,
             rust_analyzer,
             form: T::FORM,
-        })) {
+            stream: receive.is_some(),
+        });
+        match self.call_with(call, receive) {
             Ok(checked) => Ok(Ok(checked)),
             Err(CallError::Server(error)) if error.code == CHECK_FAILED => {
                 let failed: CheckFailed = serde_json::from_value(error.data).unwrap_or_default();
@@ -172,6 +218,21 @@ impl Client {
     pub fn stop(&mut self) -> Result<(), CallError> {
         self.call(Call::Stop)
     }
+}
+
+fn diagnostics(frame: Response, request: u64) -> Result<Vec<Violation>, CallError> {
+    let invalid = |message: &str| CallError::Protocol(message.to_owned());
+    let (None, Some(CHECK_DIAGNOSTICS), Some(params)) =
+        (frame.id, frame.method.as_deref(), frame.params)
+    else {
+        return Err(invalid("invalid diagnostics notification"));
+    };
+    let diagnostics: Diagnostics<Vec<Violation>> =
+        serde_json::from_str(params.get()).map_err(|err| CallError::Protocol(err.to_string()))?;
+    if diagnostics.request != request {
+        return Err(invalid("diagnostics for a different request"));
+    }
+    Ok(diagnostics.violations)
 }
 
 /// Finds the server of this build, or starts it.

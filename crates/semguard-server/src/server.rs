@@ -2,6 +2,7 @@
 //! asked to check (RFD0002).
 
 use std::io::{self, BufReader};
+use std::net::Shutdown;
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -9,17 +10,67 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use semguard_cache::Home;
+use semguard_check::{OnViolations, Violation};
 use serde_json::Value;
 
 use crate::build::Build;
-use crate::jsonrpc::{self, INTERNAL_ERROR, INVALID_REQUEST, Request, Response};
+use crate::jsonrpc::{self, INTERNAL_ERROR, INVALID_REQUEST, Notification, Request, Response, V2};
 use crate::lock::ServerLock;
 use crate::log::log;
 use crate::projects::{CheckError, Projects};
-use crate::protocol::{About, CHECK_FAILED, Call, CheckFailed, Status};
+use crate::protocol::{
+    About, CHECK_DIAGNOSTICS, CHECK_FAILED, Call, CheckFailed, Diagnostics, Status,
+};
 
 /// How long the server runs without a request.
 pub const IDLE: Duration = Duration::from_mins(30);
+
+/// Serializes diagnostic batches from parallel rules and files on one connection.
+struct Progress<'a> {
+    request: u64,
+    socket: Mutex<Option<&'a UnixStream>>,
+}
+
+impl<'a> Progress<'a> {
+    fn new(request: u64, socket: &'a UnixStream) -> Self {
+        // A client that stopped reading must not stall the next check of this project.
+        let _ = socket.set_write_timeout(Some(Duration::from_secs(5)));
+        Self {
+            request,
+            socket: Mutex::new(Some(socket)),
+        }
+    }
+
+    fn send(&self, violations: &[Violation]) {
+        let mut writer = self.socket.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(mut socket) = *writer else { return };
+        let message = Notification {
+            jsonrpc: V2,
+            method: CHECK_DIAGNOSTICS,
+            params: Diagnostics {
+                request: self.request,
+                violations,
+            },
+        };
+        if jsonrpc::write(&mut socket, &message).is_err() {
+            // No successful completion after a partial stream. Keep the check itself.
+            let _ = socket.shutdown(Shutdown::Both);
+            *writer = None;
+        }
+    }
+}
+
+impl Drop for Progress<'_> {
+    fn drop(&mut self) {
+        if let Some(socket) = self
+            .socket
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+        {
+            let _ = socket.set_write_timeout(None);
+        }
+    }
+}
 
 struct Server {
     home: Home,
@@ -128,7 +179,7 @@ impl Server {
                 }
             };
             let stop = matches!(request.call, Call::Stop);
-            let response = self.answer(request);
+            let response = self.answer(request, &writer);
             if jsonrpc::write(&mut writer, &response).is_err() {
                 return;
             }
@@ -138,7 +189,7 @@ impl Server {
         }
     }
 
-    fn answer(&self, request: Request<Call>) -> Response {
+    fn answer(&self, request: Request<Call>, socket: &UnixStream) -> Response {
         let id = Some(request.id);
         match request.call {
             Call::About => Response::answering(id, &self.about()),
@@ -157,9 +208,16 @@ impl Server {
                 Value::Null,
             ),
             Call::Check(params) => {
+                let progress = params.stream.then(|| Progress::new(request.id, socket));
+                let emit = |violations: &[Violation]| {
+                    if let Some(progress) = &progress {
+                        progress.send(violations);
+                    }
+                };
+                let emit: Option<&OnViolations<'_>> = params.stream.then_some(&emit);
                 match self
                     .projects
-                    .check(&params.root, params.rust_analyzer, params.form)
+                    .check(&params.root, params.rust_analyzer, params.form, emit)
                 {
                     Ok(answered) => Response::answering(id, &answered),
                     // The client checks in its own process, as if no server answered.

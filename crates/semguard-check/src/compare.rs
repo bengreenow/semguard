@@ -149,6 +149,14 @@ impl Baseline {
         json
     }
 
+    pub(crate) fn may_accept(&self, violation: &Violation) -> bool {
+        !self.is_empty()
+            && self
+                .0
+                .get(&Identity::of(violation))
+                .is_some_and(|&count| count > 0)
+    }
+
     /// How many violations it accepts.
     #[must_use]
     pub fn len(&self) -> usize {

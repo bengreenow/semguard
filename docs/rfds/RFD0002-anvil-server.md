@@ -101,9 +101,17 @@ digest compared, so a file touched but not changed is the same file.
 | method | params | result |
 |---|---|---|
 | `about` | | `{ version, build, pid, up_ms }` |
-| `check` | `{ root }` | the report, and how it was served |
+| `check` | `{ root, stream? }` | the report, and how it was served |
 | `status` | | the projects kept: root, inputs, last check |
 | `stop` | | |
+
+For a human check, the client requests `stream: true`. A fresh check may
+send `check/diagnostics` notifications with `{ request, violations }`
+before its final response. Files and project rules can finish in any
+order. Suppressed findings never leave the checker; findings the baseline
+might accept wait for the final sort and classification. A reused reply
+already has the complete report and needs no notifications. JSON output
+remains one complete report.
 
 `build` is the server binary's device, inode, length and modification
 time, so a server started before `cargo install` is replaced by the next
@@ -133,8 +141,9 @@ its inputs are looked at again.
 
 A check that fails (a broken rule, an unreadable manifest) is an error
 the client prints, exiting 2, as without the server. A server that can't
-be reached or fails mid-call is not: the client checks in its own
-process, so the server can make a check faster but never fail one.
+be reached or fails before any diagnostics are shown falls back to a
+check in the client. Once diagnostics have been printed, a lost stream
+exits 2 without retrying; retrying would mix two checks in one output.
 
 The server exits after 30 minutes without a request.
 
@@ -142,9 +151,9 @@ The server exits after 30 minutes without a request.
 
 - A reused report is one whose every input looks as it did when the
   report was computed.
-- `anvil check` prints the same report and exits with the same code with
-  and without the server, but for timings. The report is rendered by the
-  client in both cases.
+- With or without the server, a completed check has the same findings
+  and exit code. The client renders both. Timings and the order of live
+  diagnostics can differ; the structured report has a stable order.
 - At most one server per home: the one holding the lock. A client stops
   only the server it asked, or the pid holding the lock.
 

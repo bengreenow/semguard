@@ -1,6 +1,8 @@
 //! A report, answers and facts, for people and for programs.
 
 use std::fmt::Write as _;
+use std::io::{self, Write as _};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use semguard_check::json::millis;
@@ -31,15 +33,62 @@ impl Served {
     }
 }
 
-/// A report, as a compiler would print it. It took as long as the server took to answer,
-/// if it answered.
-pub fn human(report: &Report, served: Option<&Served>) -> String {
-    let mut out = String::new();
-    for violation in new_violations(report) {
-        self::violation(&mut out, violation);
+/// Compiler-style diagnostics, flushed as each batch arrives, even into a pipe.
+#[derive(Default)]
+pub struct Human(Mutex<HumanState>);
+
+#[derive(Default)]
+struct HumanState {
+    started: bool,
+    failed: Option<io::Error>,
+}
+
+impl Human {
+    pub fn diagnostics(&self, violations: &[Violation]) {
+        let mut out = String::new();
+        for violation in violations.iter().filter(|v| v.status == Status::New) {
+            self::violation(&mut out, violation);
+        }
+        if out.is_empty() {
+            return;
+        }
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if state.failed.is_none() {
+            state.started = true;
+            state.failed = write_stdout(&out).err();
+        }
     }
-    footer(&mut out, report, served);
-    out
+
+    pub fn started(&self) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .started
+    }
+
+    pub fn finish(self, report: &Report, served: Option<&Served>) -> io::Result<()> {
+        if !self.started() {
+            // A reused server report didn't run, so it didn't stream its diagnostics.
+            self.diagnostics(&report.violations);
+        }
+        if let Some(err) = self
+            .0
+            .into_inner()
+            .unwrap_or_else(PoisonError::into_inner)
+            .failed
+        {
+            return Err(err);
+        }
+        let mut out = String::new();
+        footer(&mut out, report, served);
+        write_stdout(&out)
+    }
+}
+
+fn write_stdout(text: &str) -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    stdout.write_all(text.as_bytes())?;
+    stdout.flush()
 }
 
 /// What a check found, in a line, and what it didn't hold against the change.

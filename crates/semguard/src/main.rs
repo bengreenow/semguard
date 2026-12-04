@@ -15,7 +15,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use semguard_cache::{Home, Inputs, ServerMode};
 use semguard_check::evaluate::Store;
 use semguard_check::rules::{Relations, Scope, parse};
-use semguard_check::{CacheMode, Project, Severity, find_root};
+use semguard_check::{CacheMode, OnViolations, Project, Severity, find_root};
 use semguard_server::{Checked, CheckedJson};
 
 #[derive(Parser)]
@@ -107,7 +107,7 @@ enum Format {
 /// How `semguard check` prints its report.
 #[derive(Clone, Copy, ValueEnum)]
 enum CheckFormat {
-    /// As a compiler would.
+    /// Stream diagnostics as a compiler would.
     Human,
     /// One JSON object.
     Json,
@@ -186,28 +186,11 @@ fn check(
     place: &Place<'_>,
     format: CheckFormat,
 ) -> Result<ExitCode> {
-    let mut place = place;
-    if let (CheckFormat::Json, Place::Server(home)) = (format, place) {
-        match server::check::<CheckedJson>(home, root) {
-            Ok(Ok(checked)) => return Ok(exit_code(print_served(&checked)?)),
-            Ok(Err(failed)) => return Err(failed.into()),
-            Err(err) => {
-                eprintln!("semguard: server: {err}; checking in this process");
-                place = &Place::Here;
-            }
-        }
-    }
-    let (report, served) = checked(root, cache, place)?;
     match format {
-        CheckFormat::Human => print!("{}", render::human(&report, served.as_ref())),
-        CheckFormat::Json => {
-            // Written whole: stdout's own buffer would write a large report a KiB at a time.
-            let mut out = Vec::new();
-            let served = served.as_ref().map(render::Served::json);
-            semguard_check::json::write(&mut out, &report, served.as_ref())?;
-            std::io::stdout().lock().write_all(&out)?;
-        }
+        CheckFormat::Human => check_human(root, cache, place),
+        CheckFormat::Json => check_json(root, cache, place),
         CheckFormat::Github => {
+            let (report, served) = checked(root, cache, place)?;
             print!("{}", render::github(&report, served.as_ref()));
             if let Some(path) = semguard_cache::github_step_summary() {
                 let mut summary = std::fs::OpenOptions::new()
@@ -216,9 +199,52 @@ fn check(
                     .open(path)?;
                 summary.write_all(render::github_summary(&report).as_bytes())?;
             }
+            Ok(exit_code(report.passed()))
         }
     }
+}
+
+fn check_human(root: &Path, cache: &CacheMode, place: &Place<'_>) -> Result<ExitCode> {
+    let output = render::Human::default();
+    if let Place::Server(home) = place {
+        match server::check_streaming(home, root, &mut |found| output.diagnostics(found)) {
+            Ok(Ok(checked)) => {
+                output.finish(&checked.report, Some(&served(&checked)))?;
+                return Ok(exit_code(checked.report.passed()));
+            }
+            Ok(Err(failed)) => return Err(failed.into()),
+            // Don't print a second check's diagnostics after showing part of the first.
+            Err(err) if output.started() => return Err(err.into()),
+            Err(err) => eprintln!("semguard: server: {err}; checking in this process"),
+        }
+    }
+    let report = check_here(root, cache, Some(&|found| output.diagnostics(found)))?;
+    output.finish(&report, None)?;
     Ok(exit_code(report.passed()))
+}
+
+fn check_json(root: &Path, cache: &CacheMode, place: &Place<'_>) -> Result<ExitCode> {
+    if let Place::Server(home) = place {
+        match server::check::<CheckedJson>(home, root) {
+            Ok(Ok(checked)) => return Ok(exit_code(print_served(&checked)?)),
+            Ok(Err(failed)) => return Err(failed.into()),
+            Err(err) => eprintln!("semguard: server: {err}; checking in this process"),
+        }
+    }
+    let report = check_here(root, cache, None)?;
+    // Written whole: stdout's own buffer would write a large report a KiB at a time.
+    let mut out = Vec::new();
+    semguard_check::json::write(&mut out, &report, None)?;
+    std::io::stdout().lock().write_all(&out)?;
+    Ok(exit_code(report.passed()))
+}
+
+fn served(checked: &Checked) -> render::Served {
+    render::Served {
+        answer: checked.answer,
+        waited: checked.waited,
+        took: checked.took,
+    }
 }
 
 /// What `semguard check` exits with: 1 if the report has errors.
@@ -254,20 +280,16 @@ fn checked(
     Ok(match place {
         Place::Server(home) => match server::check::<Checked>(home, root) {
             Ok(Ok(checked)) => {
-                let served = render::Served {
-                    answer: checked.answer,
-                    waited: checked.waited,
-                    took: checked.took,
-                };
+                let served = served(&checked);
                 (checked.report, Some(served))
             }
             Ok(Err(failed)) => return Err(failed.into()),
             Err(err) => {
                 eprintln!("semguard: server: {err}; checking in this process");
-                (check_here(root, cache)?, None)
+                (check_here(root, cache, None)?, None)
             }
         },
-        Place::Here => (check_here(root, cache)?, None),
+        Place::Here => (check_here(root, cache, None)?, None),
     })
 }
 
@@ -304,15 +326,14 @@ fn hook_command(agent: hook::Agent, cache: &CacheMode) -> ExitCode {
     }
 }
 
-fn check_here(root: &Path, cache: &CacheMode) -> Result<semguard_check::Report> {
+fn check_here(
+    root: &Path,
+    cache: &CacheMode,
+    emit: Option<&OnViolations<'_>>,
+) -> Result<semguard_check::Report> {
     let inputs = Inputs::new();
     let project = Project::open(root, &inputs)?;
-    let analysis = project.analyze(cache, &inputs)?;
-    let report = project.evaluate(&analysis, &inputs)?;
-    // The process is about to exit, and freeing the graph and its facts one allocation at a
-    // time costs more than the rest of a cached check (140 ms of rust-analyzer's 500).
-    std::mem::forget(analysis);
-    Ok(report)
+    Ok(project.check_with(cache, &inputs, emit)?)
 }
 
 fn baseline(root: &Path, cache: &CacheMode) -> Result<ExitCode> {

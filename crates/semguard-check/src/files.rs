@@ -15,6 +15,7 @@ use semguard_graph::FactSet;
 use semguard_lang_ts::{Extraction, Syntax};
 use serde::{Deserialize, Serialize};
 
+use crate::evaluate::stream::Stream;
 use crate::evaluate::{Binding, EvalError, Site, Status, Store, Violation};
 use crate::rules::{Language, Library, Rule, Scope};
 
@@ -26,9 +27,24 @@ pub struct Answer {
     pub site: Option<Site>,
 }
 
+impl Answer {
+    fn violation(&self, rule: &Rule) -> Violation {
+        Violation {
+            rule: rule.name.clone(),
+            severity: rule.severity,
+            summary: rule.summary.clone(),
+            site: self.site.clone(),
+            bindings: self.bindings.clone(),
+            status: Status::New,
+            note: None,
+        }
+    }
+}
+
 /// The rules of a check that read one file at a time, and the library they read.
 pub struct FileChecks<'a> {
     library: &'a Library,
+    stream: Option<&'a Stream<'a>>,
     rules: Vec<&'a Rule>,
     /// What every file is evaluated in: its planning cache plans each body once.
     environment: DatafoxEnvironment,
@@ -66,10 +82,36 @@ impl<'a> FileChecks<'a> {
             .build();
         Self {
             library,
+            stream: None,
             rules,
             environment,
             keys,
             took,
+        }
+    }
+
+    pub(crate) fn streaming(mut self, stream: Option<&'a Stream<'a>>) -> Self {
+        self.stream = stream;
+        self
+    }
+
+    pub(crate) const fn is_streaming(&self) -> bool {
+        self.stream.is_some()
+    }
+
+    pub(crate) fn report_file(&self, found: &[Vec<Answer>]) {
+        if let Some(stream) = self.stream {
+            stream.found(
+                self.rules.iter().zip(found).flat_map(|(rule, answers)| {
+                    answers.iter().map(|answer| answer.violation(rule))
+                }),
+            );
+        }
+    }
+
+    pub(crate) fn report_rule(&self, rule: &Rule, found: &[Answer]) {
+        if let Some(stream) = self.stream {
+            stream.found(found.iter().map(|answer| answer.violation(rule)));
         }
     }
 
@@ -218,15 +260,7 @@ impl Checked {
             .iter()
             .filter_map(|(name, answer)| {
                 let rule = by_name.get(name.as_str())?;
-                Some(Violation {
-                    rule: name.clone(),
-                    severity: rule.severity,
-                    summary: rule.summary.clone(),
-                    site: answer.site.clone(),
-                    bindings: answer.bindings.clone(),
-                    status: Status::New,
-                    note: None,
-                })
+                Some(answer.violation(rule))
             })
             .collect()
     }

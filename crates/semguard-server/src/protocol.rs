@@ -36,6 +36,17 @@ pub struct CheckParams {
     pub rust_analyzer: Option<PathBuf>,
     #[serde(default)]
     pub form: Form,
+    /// Send diagnostic batches before the final response, if running this check now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stream: bool,
+}
+
+pub(crate) const CHECK_DIAGNOSTICS: &str = "check/diagnostics";
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct Diagnostics<T> {
+    pub request: u64,
+    pub violations: T,
 }
 
 /// The form a client wants a report in.

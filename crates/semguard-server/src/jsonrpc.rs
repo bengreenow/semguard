@@ -57,13 +57,25 @@ pub struct Request<C> {
     pub call: C,
 }
 
-/// A response to the request `id`; `None` if the request couldn't be read. Its result is
-/// kept as written: a server writes what it serialized once (a report of a large project
-/// is a few MiB), and a client reads it straight into the type it asked for.
+/// A notification from the server. Unlike a response it has no top-level request ID.
+#[derive(Debug, Serialize)]
+pub struct Notification<T> {
+    pub jsonrpc: V2,
+    pub method: &'static str,
+    pub params: T,
+}
+
+/// A message from the server. A terminal response has an ID (or null if the request
+/// couldn't be read). Its result is kept as written: a server writes what it serialized
+/// once, and a client reads it straight into the type it asked for.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Response {
     pub jsonrpc: V2,
     pub id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     result: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,6 +97,8 @@ impl Response {
         Self {
             jsonrpc: V2,
             id,
+            method: None,
+            params: None,
             result: Some(result),
             error: None,
         }
@@ -105,6 +119,8 @@ impl Response {
         Self {
             jsonrpc: V2,
             id,
+            method: None,
+            params: None,
             result: None,
             error: Some(ErrorObject {
                 code,

@@ -144,7 +144,7 @@ pub fn sync(
     if next.dirty {
         cache.keep(STATE, next.state.clone());
     }
-    Ok(assemble(&next.state, walk, plan.files, checks))
+    Ok(assemble(&next.state, walk, &plan, checks))
 }
 
 type Done = Result<(FactSet, Vec<Vec<Answer>>), EvalError>;
@@ -162,6 +162,7 @@ fn extract_checked(
     } else {
         checks.check(&facts)?
     };
+    checks.report_file(&found);
     facts.retain(|relation| !semguard_lang_ts::is_syntax(relation));
     Ok((facts, found))
 }
@@ -401,7 +402,17 @@ fn apply_plan(
     })
 }
 
-fn assemble(state: &TsState, walk: &Walk, files: FileStats, checks: &FileChecks<'_>) -> Extracted {
+fn assemble(state: &TsState, walk: &Walk, plan: &Plan, checks: &FileChecks<'_>) -> Extracted {
+    // Fresh answers were reported as files were extracted. Only replay kept answers.
+    let reported: FxHashSet<&str> = if checks.is_streaming() {
+        plan.changed
+            .iter()
+            .chain(&plan.unchecked)
+            .map(|file| file.path.as_str())
+            .collect()
+    } else {
+        FxHashSet::default()
+    };
     let mut facts = FactSet::new();
     let mut checked = Checked::default();
     let keys = checks.keys();
@@ -418,6 +429,9 @@ fn assemble(state: &TsState, walk: &Walk, files: FileStats, checks: &FileChecks<
                 continue;
             };
             if let Some(answers) = files::decode(&kept.bytes) {
+                if checks.is_streaming() && !reported.contains(path.as_str()) {
+                    checks.report_rule(rule, &answers);
+                }
                 checked.found.extend(
                     answers
                         .into_iter()
@@ -431,7 +445,7 @@ fn assemble(state: &TsState, walk: &Walk, files: FileStats, checks: &FileChecks<
     checked.took = checks.took();
     Extracted {
         facts,
-        files,
+        files: plan.files,
         checked,
     }
 }

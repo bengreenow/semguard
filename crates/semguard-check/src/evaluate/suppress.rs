@@ -6,6 +6,7 @@
 //! require a non-empty reason after the rule name(s).
 
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use rustc_hash::FxHashMap;
 use semguard_cache::Inputs;
@@ -43,52 +44,51 @@ struct Pending {
     reason: String,
 }
 
-/// Filters violations suppressed by inline comments in the files they point to.
-///
-/// Only files that actually have at least one violation are read, and always through
-/// `inputs`. If a rule has [`IgnorePolicy::RequireReason`] and a matching suppression has
-/// no reason, the violation is kept with a note explaining how to add one.
-pub(crate) fn filter(
-    violations: &mut Vec<Violation>,
-    rules: &[&Rule],
-    root: &Path,
-    inputs: &Inputs,
-) {
-    if violations.is_empty() {
-        return;
-    }
-    let policies: FxHashMap<&str, IgnorePolicy> = rules
-        .iter()
-        .map(|rule| (rule.name.as_str(), rule.ignore))
-        .collect();
-    let mut by_file: FxHashMap<String, Vec<Suppression>> = FxHashMap::default();
-    for violation in violations.iter() {
-        let Some(site) = &violation.site else {
-            continue;
-        };
-        if by_file.contains_key(&site.file) {
-            continue;
+/// Reads each file with findings at most once, for both the live output and the report.
+pub(crate) struct Filter<'a> {
+    policies: FxHashMap<&'a str, IgnorePolicy>,
+    by_file: Mutex<FxHashMap<String, Vec<Suppression>>>,
+    root: &'a Path,
+    inputs: &'a Inputs,
+}
+
+impl<'a> Filter<'a> {
+    pub(crate) fn new(rules: &[&'a Rule], root: &'a Path, inputs: &'a Inputs) -> Self {
+        Self {
+            policies: rules
+                .iter()
+                .map(|rule| (rule.name.as_str(), rule.ignore))
+                .collect(),
+            by_file: Mutex::default(),
+            root,
+            inputs,
         }
-        let parsed = inputs
-            .read_to_string(&root.join(&site.file))
-            .ok()
-            .map_or_default(|text| parse_file(&text));
-        by_file.insert(site.file.clone(), parsed);
     }
 
-    violations.retain_mut(|violation| {
-        let Some(site) = &violation.site else {
-            return true;
-        };
-        let Some(suppressions) = by_file.get(&site.file) else {
-            return true;
-        };
-        let policy = policies
-            .get(violation.rule.as_str())
-            .copied()
-            .unwrap_or(IgnorePolicy::Allow);
-        keep_violation(violation, site.line, suppressions, policy)
-    });
+    /// A suppression that needs a reason but has none leaves the violation with a note.
+    pub(crate) fn apply(&self, violations: &mut Vec<Violation>) {
+        if violations.is_empty() {
+            return;
+        }
+        let mut by_file = self.by_file.lock().unwrap_or_else(PoisonError::into_inner);
+        violations.retain_mut(|violation| {
+            let Some(site) = &violation.site else {
+                return true;
+            };
+            let suppressions = by_file.entry(site.file.clone()).or_insert_with(|| {
+                self.inputs
+                    .read_to_string(&self.root.join(&site.file))
+                    .ok()
+                    .map_or_default(|text| parse_file(&text))
+            });
+            let policy = self
+                .policies
+                .get(violation.rule.as_str())
+                .copied()
+                .unwrap_or_default();
+            keep_violation(violation, site.line, suppressions, policy)
+        });
+    }
 }
 
 fn keep_violation(
