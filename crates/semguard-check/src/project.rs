@@ -62,6 +62,24 @@ pub fn project_root(start: &Path) -> Option<PathBuf> {
     project_root_with_home(start, Home::from_env().as_ref())
 }
 
+/// The project that opted into automatic checks. A baseline or cache directory on its
+/// own is not an opt-in, and one repository cannot opt another in.
+#[must_use]
+pub fn configured_root(start: &Path, home: &Home) -> Option<PathBuf> {
+    for dir in start.ancestors() {
+        let marker = dir.join(".semguard");
+        if dir.join(crate::config::FILE).is_file()
+            || (dir.join(crate::config::DEFAULT_RULES_DIR).is_dir() && !home.is_root(&marker))
+        {
+            return Some(dir.to_path_buf());
+        }
+        if dir.join(".git").exists() {
+            break;
+        }
+    }
+    None
+}
+
 fn project_root_with_home(start: &Path, home: Option<&Home>) -> Option<PathBuf> {
     let by_config = start
         .ancestors()

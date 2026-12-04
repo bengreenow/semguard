@@ -240,19 +240,19 @@ pub fn answer(
         return Ok(None);
     };
     let path = turn_path(home, agent, &asked.session);
+    let Some(root) = semguard_check::project::configured_root(&asked.cwd, home) else {
+        // A session can move or lose its opt-in between start and stop.
+        let _ = std::fs::remove_file(path);
+        return Ok(None);
+    };
     let answer = match asked.moment {
-        Moment::Start => start(&path, &asked.cwd, check)?,
-        Moment::End => end(&path, check)?,
+        Moment::Start => start(&path, root, check)?,
+        Moment::End => end(&path, &root, check)?,
     };
     Ok(answer.json())
 }
 
-fn start(path: &Path, cwd: &Path, check: &Check<'_>) -> Result<Answer, String> {
-    let Some(root) = semguard_check::project_root(cwd) else {
-        // Not an semguard project: a turn in it isn't checked.
-        let _ = std::fs::remove_file(path);
-        return Ok(Answer::Nothing);
-    };
+fn start(path: &Path, root: PathBuf, check: &Check<'_>) -> Result<Answer, String> {
     let (start, answer) = match check(&root) {
         Ok(report) => (
             Start::Violations(report.violations.iter().map(Known::of).collect()),
@@ -276,9 +276,9 @@ fn start(path: &Path, cwd: &Path, check: &Check<'_>) -> Result<Answer, String> {
     Ok(answer)
 }
 
-fn end(path: &Path, check: &Check<'_>) -> Result<Answer, String> {
-    // A turn that started before the hook was installed has nothing to compare against.
-    let Some(mut turn) = load(path) else {
+fn end(path: &Path, root: &Path, check: &Check<'_>) -> Result<Answer, String> {
+    // Only compare with a turn that started in this project.
+    let Some(mut turn) = load(path).filter(|turn| turn.root == root) else {
         return Ok(Answer::Nothing);
     };
     let Start::Violations(known) = &turn.start else {

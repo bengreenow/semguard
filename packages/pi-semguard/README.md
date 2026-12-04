@@ -3,6 +3,9 @@
 A [pi](https://pi.dev) extension that keeps an agent inside a project's
 [semguard](../../README.md) rules.
 
+Automatic checks run only in projects with a `semguard.toml` or a
+`.semguard/rules/` directory. To opt in, run `semguard init` in your project.
+
 When a run starts, pi-semguard records the violations `semguard check` already
 reports. When the run is about to settle, it checks again, and if the run
 introduced a violation of a rule that denies, it hands the agent those

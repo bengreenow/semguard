@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { findBin, findRoot } from "./index.ts";
+import { findBin } from "./index.ts";
+import { configuredRoot } from "./project.ts";
 import { introduced, live, messageForAgent, parseReport, ReportError, type Violation } from "./report.ts";
 
 function violation(rule: string, from: string, line: number, severity: "error" | "warning" = "error"): Violation {
@@ -108,11 +109,20 @@ test("the agent is told what it broke and why the rule exists", () => {
   assert.match(message, /env-chokepoint \(\.semguard\/rules\/env-chokepoint\.dl\): Only config reads the environment\.\nAsk config\./);
 });
 
-test("the root is the nearest directory with semguard.toml or .semguard", () => {
+test("a baseline alone does not opt in, but config or custom rules do", () => {
   const root = mkdtempSync(join(tmpdir(), "pi-semguard-"));
+  const subdir = join(root, "src");
   mkdirSync(join(root, ".semguard"));
-  mkdirSync(join(root, "crates", "a", "src"), { recursive: true });
-  assert.equal(findRoot(join(root, "crates", "a", "src")), root);
+  mkdirSync(subdir);
+  writeFileSync(join(root, ".git"), "gitdir: elsewhere");
+  writeFileSync(join(root, ".semguard", "baseline.json"), "{}");
+  assert.equal(configuredRoot(subdir), undefined);
+  mkdirSync(join(root, ".semguard", "rules"));
+  assert.equal(configuredRoot(subdir), root);
+  writeFileSync(join(subdir, ".git"), "gitdir: elsewhere");
+  assert.equal(configuredRoot(subdir), undefined);
+  writeFileSync(join(subdir, "semguard.toml"), "");
+  assert.equal(configuredRoot(subdir), subdir);
 });
 
 test("semguard is SEMGUARD_BIN, else the one on PATH, else cargo's", () => {

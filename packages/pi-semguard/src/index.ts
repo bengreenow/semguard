@@ -4,10 +4,11 @@
 
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, join } from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
+import { configuredRoot } from "./project.ts";
 import { introduced, live, messageForAgent, parseReport, type Report, ReportError } from "./report.ts";
 
 const MAX_ATTEMPTS = 3;
@@ -21,14 +22,6 @@ interface Run {
   root: string;
   baseline: Check;
   attempts: number;
-}
-
-/** The nearest directory from `start` up with an semguard.toml or an .semguard directory. */
-export function findRoot(start: string): string | undefined {
-  for (let dir = start; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "semguard.toml")) || existsSync(join(dir, ".semguard"))) return dir;
-    if (dirname(dir) === dir) return undefined;
-  }
 }
 
 /**
@@ -85,10 +78,15 @@ export default function (pi: ExtensionAPI) {
     if (ctx.hasUI) ctx.ui.notify(message, "warning");
   }
 
+  function clear(ctx: ExtensionContext) {
+    if (run !== undefined && ctx.hasUI) ctx.ui.setStatus(STATUS, undefined);
+    run = undefined;
+  }
+
   pi.on("before_agent_start", async (_event, ctx) => {
-    const root = findRoot(ctx.cwd);
+    const root = configuredRoot(ctx.cwd);
     if (root === undefined) {
-      run = undefined;
+      clear(ctx);
       return;
     }
     const baseline = await check(root, ctx.signal);
@@ -99,6 +97,10 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("agent_before_settle", async (event, ctx) => {
     if (run === undefined || run.baseline.kind === "failed" || event.outcome !== "completed") return;
+    if (configuredRoot(ctx.cwd) !== run.root) {
+      clear(ctx);
+      return;
+    }
     const current = await check(run.root, ctx.signal);
     status(ctx, current);
 
@@ -134,9 +136,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand("semguard", {
     description: "Run semguard check on this project",
     handler: async (_args, ctx) => {
-      const root = findRoot(ctx.cwd);
+      const root = configuredRoot(ctx.cwd);
       if (root === undefined) {
-        ctx.ui.notify("No semguard.toml or .semguard directory here or above.", "info");
+        ctx.ui.notify("No semguard.toml or .semguard/rules in this project. Run `semguard init` to enable it.", "info");
         return;
       }
       const checked = await check(root, ctx.signal);

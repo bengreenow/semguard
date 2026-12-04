@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { HookError, parseAnswer, runHook } from "./hook.ts";
+import { HookError, parseAnswer, runHook, Turns } from "./hook.ts";
 
 test("an answer is to go on, to tell the person, or nothing", () => {
   assert.deepEqual(parseAnswer(""), { kind: "nothing" });
@@ -29,6 +29,26 @@ test("the hook gets the turn's moment, session and directory as Claude Code's ho
   assert.equal(answer.kind, "continue");
   const sent = JSON.parse(answer.kind === "continue" ? answer.reason : "{}");
   assert.deepEqual(sent, { hook_event_name: "Stop", session_id: "ses_1", cwd: tmpdir() });
+});
+
+test("automatic hooks do not even spawn semguard without project opt-in", async () => {
+  const root = mkdtempSync(join(tmpdir(), "opencode-semguard-"));
+  mkdirSync(join(root, ".semguard"));
+  writeFileSync(join(root, ".semguard", "baseline.json"), "{}");
+  const turns = new Turns();
+  const missing = join(root, "missing-semguard");
+  assert.deepEqual(await turns.run(missing, "UserPromptSubmit", "s", root), { kind: "nothing" });
+  assert.deepEqual(await turns.run(missing, "Stop", "s", root), { kind: "nothing" });
+
+  const config = join(root, "semguard.toml");
+  writeFileSync(config, "");
+  await assert.rejects(turns.run(missing, "UserPromptSubmit", "s", root), HookError);
+  const quiet = fakeSemguard("cat >/dev/null");
+  assert.deepEqual(await turns.run(quiet, "UserPromptSubmit", "s", root), { kind: "nothing" });
+  unlinkSync(config);
+  assert.deepEqual(await turns.run(missing, "Stop", "s", root), { kind: "nothing" });
+  writeFileSync(config, "");
+  assert.deepEqual(await turns.run(missing, "Stop", "s", root), { kind: "nothing" });
 });
 
 test("semguard failing or missing is an error, not an answer", async () => {

@@ -3,6 +3,8 @@
 
 import { spawn } from "node:child_process";
 
+import { configuredRoot } from "./project.ts";
+
 /** The moments of a turn `semguard hook` answers, by the names Claude Code gives them. */
 export type Moment = "UserPromptSubmit" | "Stop";
 
@@ -31,6 +33,26 @@ export function parseAnswer(stdout: string): Answer {
   }
   if (typeof answer.systemMessage === "string") return { kind: "tell", message: answer.systemMessage };
   return { kind: "nothing" };
+}
+
+/** Only opted-in turns get a hook process, and only in the project where they started. */
+export class Turns {
+  private readonly roots = new Map<string, string>();
+
+  async run(bin: string, moment: Moment, sessionID: string, cwd: string): Promise<Answer> {
+    const root = configuredRoot(cwd);
+    const started = this.roots.get(sessionID);
+    this.roots.delete(sessionID);
+    if (root === undefined || (moment === "Stop" && started !== root)) {
+      return { kind: "nothing" };
+    }
+
+    const answer = await runHook(bin, moment, sessionID, cwd);
+    if ((moment === "UserPromptSubmit" && answer.kind === "nothing") || answer.kind === "continue") {
+      this.roots.set(sessionID, root);
+    }
+    return answer;
+  }
 }
 
 /** Runs `bin hook opencode` for `moment` of the session's turn, in `cwd`. */

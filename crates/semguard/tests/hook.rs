@@ -158,6 +158,51 @@ fn outside_a_project_or_before_a_turn_started_there_is_nothing_to_say() {
 }
 
 #[test]
+fn a_nested_repository_or_baseline_alone_does_not_opt_in() {
+    let parent = project();
+    let nested = parent.path().join("nested");
+    let home = tempfile::tempdir().unwrap();
+    write(&nested, ".git", "gitdir: elsewhere\n");
+    write(&nested, ".semguard/baseline.json", "not a baseline");
+    assert_eq!(
+        answer(&hook(home.path(), &event("UserPromptSubmit", &nested))),
+        None
+    );
+    assert!(!home.path().join("hooks").exists());
+}
+
+#[test]
+fn a_turn_that_leaves_its_enabled_project_is_not_checked_at_stop() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    assert_eq!(
+        answer(&hook(home.path(), &event("UserPromptSubmit", tmp.path()))),
+        None
+    );
+    break_a_rule(tmp.path());
+    assert_eq!(
+        answer(&hook(home.path(), &event("Stop", elsewhere.path()))),
+        None
+    );
+    assert_eq!(answer(&hook(home.path(), &event("Stop", tmp.path()))), None);
+}
+
+#[test]
+fn a_rules_only_project_opts_in() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::remove_file(tmp.path().join("semguard.toml")).unwrap();
+    assert_eq!(
+        answer(&hook(home.path(), &event("UserPromptSubmit", tmp.path()))),
+        None
+    );
+    break_a_rule(tmp.path());
+    let stopped = answer(&hook(home.path(), &event("Stop", tmp.path()))).unwrap();
+    assert_eq!(stopped["decision"], "block");
+}
+
+#[test]
 fn what_isn_t_a_hook_s_input_is_the_person_s_to_see_and_never_blocks() {
     let home = tempfile::tempdir().unwrap();
     let output = hook(home.path(), "not json");
