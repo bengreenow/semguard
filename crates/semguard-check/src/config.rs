@@ -124,7 +124,22 @@ impl Languages {
         }
     }
 
-    fn detect(root: &Path, inputs: &Inputs) -> Self {
+    /// Every language this build can read.
+    #[must_use]
+    pub fn all() -> Self {
+        Self {
+            rust: true,
+            typescript: true,
+            swift: true,
+            csharp: true,
+            python: true,
+            grammars: Grammar::ALL.iter().copied().collect(),
+        }
+    }
+
+    /// Languages inferred from manifests at `root`.
+    #[must_use]
+    pub fn detect(root: &Path, inputs: &Inputs) -> Self {
         let entries = inputs.entries(root).unwrap_or_default();
         let has = |name: &str, extensions: &[&str]| {
             entries.iter().any(|(path, _)| {
@@ -211,25 +226,43 @@ pub struct Config {
 }
 
 impl Config {
-    /// The configuration of the project at `root`: its `semguard.toml`, or the defaults if it
-    /// has none.
+    /// The configuration of the project at `root`: its `semguard.toml`, or when none exists
+    /// (and no custom `.semguard/rules` or `.semguard/lib` directory exists), every built-in
+    /// pack across every language this build reads.
     ///
     /// # Errors
     /// If `semguard.toml` can't be read, isn't valid, has an invalid glob, or puts a rule both
     /// in `warn` and `off`.
     pub fn load(root: &Path, inputs: &Inputs) -> Result<Self, ConfigError> {
         let path = root.join(FILE);
-        let raw = match inputs.read_to_string(&path) {
+        match inputs.read_to_string(&path) {
             Ok(text) => {
-                toml::from_str::<RawConfig>(&text).map_err(|source| ConfigError::Parse {
-                    path: path.clone(),
-                    source: Box::new(source),
-                })?
+                let raw =
+                    toml::from_str::<RawConfig>(&text).map_err(|source| ConfigError::Parse {
+                        path: path.clone(),
+                        source: Box::new(source),
+                    })?;
+                Self::from_raw(raw, &path, || Languages::detect(root, inputs))
             }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => RawConfig::default(),
-            Err(source) => return Err(ConfigError::Read { path, source }),
-        };
-        Self::from_raw(raw, &path, || Languages::detect(root, inputs))
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                let has_custom = inputs.is_dir(&root.join(DEFAULT_RULES_DIR))
+                    || inputs.is_dir(&root.join(DEFAULT_LIB_DIR));
+                if has_custom {
+                    Self::from_raw(RawConfig::default(), &path, || {
+                        Languages::detect(root, inputs)
+                    })
+                } else {
+                    let mut raw = RawConfig::default();
+                    raw.rules.packs = crate::packs::all()
+                        .iter()
+                        .filter(|pack| pack.manifest.languages.iter().all(|lang| is_built(lang)))
+                        .map(|pack| pack.name.to_owned())
+                        .collect();
+                    Self::from_raw(raw, &path, Languages::all)
+                }
+            }
+            Err(source) => Err(ConfigError::Read { path, source }),
+        }
     }
 
     fn from_raw(
@@ -243,7 +276,7 @@ impl Config {
             .as_deref()
             .map_or_else(detect, Languages::of);
         if raw.project.languages.is_none() {
-            add_pack_grammars(&mut languages, &raw.rules.packs);
+            add_pack_languages(&mut languages, &raw.rules.packs);
         }
         let mut builder = GlobSetBuilder::new();
         for glob in &raw.files.exclude {
@@ -327,14 +360,31 @@ impl Config {
     }
 }
 
-fn add_pack_grammars(languages: &mut Languages, packs: &[String]) {
-    let grammars = packs
+fn is_built(language: &str) -> bool {
+    matches!(
+        language,
+        "rust" | "typescript" | "swift" | "csharp" | "python"
+    ) || Grammar::of_id(language).is_some()
+}
+
+fn add_pack_languages(languages: &mut Languages, packs: &[String]) {
+    let ids = packs
         .iter()
         .filter_map(|name| crate::packs::find(name))
-        .flat_map(|pack| pack.manifest.languages.iter().copied())
-        .filter_map(Grammar::of_id);
-    for grammar in grammars {
-        languages.grammars.insert(grammar);
+        .flat_map(|pack| pack.manifest.languages.iter().copied());
+    for id in ids {
+        match id {
+            "rust" => languages.rust = true,
+            "typescript" => languages.typescript = true,
+            "swift" => languages.swift = true,
+            "csharp" => languages.csharp = true,
+            "python" => languages.python = true,
+            other => {
+                if let Some(grammar) = Grammar::of_id(other) {
+                    languages.grammars.insert(grammar);
+                }
+            }
+        }
     }
 }
 

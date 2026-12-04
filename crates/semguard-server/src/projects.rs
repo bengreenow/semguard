@@ -322,10 +322,11 @@ impl Project {
     }
 
     fn watchable(&self) -> bool {
-        locked(&self.state)
-            .kept
-            .as_ref()
-            .is_some_and(|kept| !kept.inputs.is_empty())
+        let is_project = semguard_check::project_root(&self.root).is_some();
+        locked(&self.state).kept.as_ref().is_some_and(|kept| {
+            let f = &kept.report.files;
+            is_project || f.by_stat + f.by_content + f.computed > 0
+        })
     }
 
     fn status(&self) -> ProjectStatus {

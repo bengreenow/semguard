@@ -342,3 +342,31 @@ fn inline_suppressions_honor_rule_reason_policy() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(!stdout.contains("rust/no-unwrap"), "{stdout}");
 }
+
+#[test]
+fn check_without_config_runs_all_packs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+
+    // Loose scripts with no semguard.toml, no .semguard/, and no language manifests.
+    write(
+        root,
+        "script.py",
+        "def bad(x=[]):\n    try:\n        eval(x)\n    except:\n        pass\n",
+    );
+    write(
+        root,
+        "app.ts",
+        "export function f(x: any) {\n  console.log(x);\n}\n",
+    );
+    write(root, "query.sql", "DELETE FROM users;\n");
+
+    let out = semguard(root, home.path(), &["check"]);
+    assert!(!out.status.success(), "{out:?}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("python/no-eval"), "{stdout}");
+    assert!(stdout.contains("python/no-bare-except"), "{stdout}");
+    assert!(stdout.contains("typescript/no-explicit-any"), "{stdout}");
+    assert!(stdout.contains("sql/no-delete-without-where"), "{stdout}");
+}

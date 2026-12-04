@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use semguard_cache::Inputs;
-use semguard_check::config::{Config, Languages};
+use semguard_check::config::Languages;
 use semguard_check::grammars::Grammar;
 
 /// The packs for what `languages` has: each language's own, and `structure`, which
@@ -64,7 +64,7 @@ pub fn run(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         println!("{} exists; left as it is.", path.display());
         return Ok(());
     }
-    let languages = Config::load(root, &Inputs::new())?.languages;
+    let languages = Languages::detect(root, &Inputs::new());
     let packs = packs_for(languages);
     std::fs::write(&path, config(&packs))?;
     println!(
