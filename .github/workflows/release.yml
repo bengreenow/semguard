@@ -7,7 +7,7 @@ name: release
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v[0-9]+.[0-9]+"
   workflow_dispatch:
     inputs:
       version:
@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-          [ "$GITHUB_REF_NAME" = "v$version" ] ||
+          [ "$version" = "${GITHUB_REF_NAME#v}.0" ] ||
             { echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
 
       - name: Install Rust toolchain
@@ -100,9 +100,6 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ inputs.version }}"
-          if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF#refs/tags/v}"
-          fi
           VERSION_ARGS=()
           if [ -n "$VERSION" ]; then
             VERSION_ARGS=(--version "$VERSION")
@@ -161,9 +158,6 @@ jobs:
       - name: Stage main semguard & plugin npm packages
         run: |
           VERSION="${{ inputs.version }}"
-          if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF#refs/tags/v}"
-          fi
           VERSION_ARGS=()
           if [ -n "$VERSION" ]; then
             VERSION_ARGS=(--version "$VERSION")

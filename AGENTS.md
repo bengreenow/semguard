@@ -45,10 +45,10 @@ A body says why. Run `cargo fmt` before committing.
 - `packs/<pack>/` are the rule packs semguard ships (RFD0010). A rule added to a
   pack is broken by its `fixture/`; `SEMGUARD_BLESS=1 cargo test -p semguard --test
   packs` rewrites `expected.txt`, which is reviewed like code.
-- A release is a tag `v<version>` of `main` whose version is the workspace's
-  in `Cargo.toml`: `.github/workflows/release.yml` builds each platform's
+- Releases use major.minor only: tag `main` as `vX.Y`. Cargo and npm use
+  `X.Y.0` in their manifests. For each release, `.github/workflows/release.yml` builds each platform's
   archive and publishes them, which `setup-semguard` (`action.yml`) and
-  `scripts/install.sh` install. Move the `v0` tag to the newest `v0.x.y`.
+  `scripts/install.sh` install. Move the `v0` tag to the newest `v0.x`.
 - Design decisions live in `docs/rfds/`.
 - `packages/pi-semguard` is the pi extension; it has no build step.
 - `sites/semguard.leostera.dev` is the website, a Worker: `bun test`, `bun run
