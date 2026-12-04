@@ -324,9 +324,9 @@ dependencies = [
 
 [[package]]
 name = "datafox"
-version = "0.3.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ed9dbb05e0b7f1da77061f7bcded6109eacb633d4ae9e72ecb9658b003df36f"
+checksum = "ae810eee6db90d6abbb4ba94893835bc261c56f8b37de1ccd4e08879a9dbb4bf"
 dependencies = [
  "async-trait",
  "hashbrown 0.15.5",
@@ -1589,7 +1589,7 @@ checksum = "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813"
 
 [[package]]
 name = "semguard-cache"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "ignore",
@@ -1602,7 +1602,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-check"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "datafox",
  "globset",
@@ -1627,7 +1627,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-graph"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rustc-hash",
  "serde",
@@ -1635,7 +1635,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "datafox",
  "memchr",
@@ -1650,7 +1650,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang-csharp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rustc-hash",
  "semguard-graph",
@@ -1661,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang-python"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "datafox",
  "ruff_python_ast",
@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang-rust"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "datafox",
  "glob",
@@ -1693,7 +1693,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang-swift"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rustc-hash",
  "semguard-graph",
@@ -1704,7 +1704,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-lang-ts"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ignore",
  "oxc_allocator",
@@ -1723,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-langs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "arborium-dart",
  "arborium-rescript",
@@ -1773,7 +1773,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-scip"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "protobuf",
  "scip",
@@ -1785,7 +1785,7 @@ dependencies = [
 
 [[package]]
 name = "semguard-wasm"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rayon",
  "semguard-cache",
