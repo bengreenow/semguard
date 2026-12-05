@@ -1,11 +1,12 @@
 // Generated from bench/results/2026-12-02*-v010-*.json, 2026-12-03-wave12-mac-studio.json,
-// 2026-12-03-wave3-mac-studio.json, and 2026-12-03-last5-mac-studio.json (Apple M1 Ultra, 7 warm single-edit runs).
+// 2026-12-03-wave3-mac-studio.json, 2026-12-03-last5-mac-studio.json, and 2026-12-03-spock-mojo-mac-studio.json.
+// Apple M1 Ultra, seven warm single-edit runs. Rust and Swift use the defect report for the named project.
 export interface WaveBenchRow {
   id: string;
   language: string;
   repo: string;
   repoFull: string;
-  files: number;
+  files?: number;
   loc: number;
   tool: string;
   toolMs: number;
@@ -263,8 +264,8 @@ export const WAVE_BENCHMARKS: WaveBenchRow[] = [
     "files": 333,
     "loc": 90382,
     "tool": "Biome",
-    "toolMs": 1447,
-    "sgMs": 77
+    "toolMs": 154.15,
+    "sgMs": 9.49
   },
   {
     "id": "gleam",
@@ -282,11 +283,10 @@ export const WAVE_BENCHMARKS: WaveBenchRow[] = [
     "language": "Rust",
     "repo": "ripgrep",
     "repoFull": "BurntSushi/ripgrep",
-    "files": 112,
-    "loc": 50076,
+    "loc": 58485,
     "tool": "clippy",
-    "toolMs": 4385,
-    "sgMs": 250
+    "toolMs": 638.5222085,
+    "sgMs": 55.6008125
   },
   {
     "id": "datalog",
@@ -403,11 +403,10 @@ export const WAVE_BENCHMARKS: WaveBenchRow[] = [
     "language": "Swift",
     "repo": "swift-nio",
     "repoFull": "apple/swift-nio",
-    "files": 382,
-    "loc": 104251,
+    "loc": 211110,
     "tool": "SwiftLint",
-    "toolMs": 189,
-    "sgMs": 53
+    "toolMs": 189.043375,
+    "sgMs": 52.915959
   },
   {
     "id": "wasm",
