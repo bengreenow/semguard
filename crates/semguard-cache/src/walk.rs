@@ -2,14 +2,14 @@
 //! doesn't ignore, read through [`Inputs`], so `semguard server` sees one added, removed or
 //! changed (RFD0002).
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-
-use ignore::Match;
-use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
+use std::path::{Path, PathBuf};
 
 use crate::{Inputs, Kind};
+
+mod ignores;
+pub use ignores::IgnoreFiles;
+use ignores::Rules;
 
 /// What a frontend looks for.
 pub struct Wanted<'a> {
@@ -54,7 +54,7 @@ pub fn walk(root: &Path, inputs: &Inputs, wanted: &Wanted<'_>) -> Vec<Walked> {
         path: root.to_path_buf(),
         relative: String::new(),
     };
-    walk.visit(&root, Vec::new())
+    Rules::inherited(&root.path, inputs).map_or_else(Vec::new, |rules| walk.visit(&root, rules))
 }
 
 /// A walk in progress: what it looks for.
@@ -68,13 +68,11 @@ impl Walk<'_> {
     /// The files under `dir`, under the `.gitignore`s around it. Each directory it has is
     /// walked at once, and gives back what it found: none waits on another to add to a
     /// list they share.
-    fn visit(self, dir: &Walked, mut ignores: Vec<Arc<Gitignore>>) -> Vec<Walked> {
+    fn visit(self, dir: &Walked, mut ignores: Rules) -> Vec<Walked> {
         let Ok(entries) = self.inputs.entries(&dir.path) else {
             return Vec::new();
         };
-        if let Some(ignore) = gitignore(&dir.path, &entries, self.inputs) {
-            ignores.push(Arc::new(ignore));
-        }
+        ignores.enter(&dir.path, &entries, self.inputs);
         let (mut files, mut dirs) = (Vec::new(), Vec::new());
         for (path, kind) in entries.iter() {
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
@@ -84,7 +82,7 @@ impl Walk<'_> {
             if hidden(name) || (is_dir && (self.wanted.skipped)(name)) {
                 continue;
             }
-            if ignored(&ignores, path, is_dir) {
+            if ignores.matches(path, is_dir) {
                 continue;
             }
             // An entry's name has no `/`: its path from the root is its directory's, then it.
@@ -118,34 +116,6 @@ impl Walk<'_> {
     }
 }
 
-/// The `.gitignore` of `dir`, if it has one.
-fn gitignore(dir: &Path, entries: &[(PathBuf, Kind)], inputs: &Inputs) -> Option<Gitignore> {
-    let path = dir.join(".gitignore");
-    entries
-        .iter()
-        .any(|(entry, kind)| *entry == path && *kind == Kind::File)
-        .then_some(())?;
-    let text = inputs.read_to_string(&path).ok()?;
-    let mut builder = GitignoreBuilder::new(dir);
-    for line in text.lines() {
-        // A line that doesn't parse ignores nothing, as in git.
-        let _ = builder.add_line(Some(path.clone()), line);
-    }
-    builder.build().ok()
-}
-
-/// Whether the innermost `.gitignore` that says anything about `path` ignores it.
-fn ignored(ignores: &[Arc<Gitignore>], path: &Path, is_dir: bool) -> bool {
-    for ignore in ignores.iter().rev() {
-        match ignore.matched(path, is_dir) {
-            Match::Ignore(_) => return true,
-            Match::Whitelist(_) => return false,
-            Match::None => {}
-        }
-    }
-    false
-}
-
 /// `path` from `root`, with `/`.
 pub fn relative(root: &Path, path: &Path) -> Option<String> {
     let parts: Option<Vec<&str>> = path
@@ -170,6 +140,32 @@ mod tests {
             .collect();
         found.sort_unstable();
         found
+    }
+
+    #[test]
+    fn a_subdirectory_inherits_only_its_repositorys_ignore_rules() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        let root = repo.join("windows");
+        fs::create_dir_all(root.join("obj")).unwrap();
+        fs::create_dir_all(repo.join(".git")).unwrap();
+        fs::write(tmp.path().join(".gitignore"), "windows/\n").unwrap();
+        fs::write(repo.join(".gitignore"), "/windows/obj/\n*.cs\n").unwrap();
+        fs::write(root.join(".gitignore"), "!keep.cs\n").unwrap();
+        for name in ["obj/generated.cs", "skip.cs", "keep.cs"] {
+            fs::write(root.join(name), "").unwrap();
+        }
+        let wanted = Wanted {
+            excluded: &|_| false,
+            skipped: &|_| false,
+        };
+        assert_eq!(files(&root, &wanted), ["keep.cs"]);
+        assert_eq!(files(&root.join("obj"), &wanted), Vec::<String>::new());
+        let inputs = Inputs::new();
+        let direct = IgnoreFiles::new(&root, &inputs);
+        assert!(direct.excludes("obj/generated.cs", Kind::File));
+        assert!(direct.excludes("skip.cs", Kind::File));
+        assert!(!direct.excludes("keep.cs", Kind::File));
     }
 
     #[test]

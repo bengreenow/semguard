@@ -79,6 +79,11 @@ checks only when pushing the checked-out commit, not other refs or deletions.
 Use CI to verify the exact commit. Existing hooks and `core.hooksPath` are
 left alone; with a hook manager, add `semguard check` there instead.
 
+Checks skip source files matched by `.gitignore`, including nested rules
+and `!` exceptions. Running from a subdirectory of a configured project
+checks that project. Use `semguard check --root .` to check just the
+current directory with its own configuration or the built-in defaults.
+
 ### In your agent
 
 Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.

@@ -3,7 +3,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use semguard_cache::Inputs;
+use semguard_cache::{Inputs, Kind};
 
 use toml::Table;
 
@@ -155,8 +155,13 @@ impl Workspace {
         excluded: &dyn Fn(&str) -> bool,
         inputs: &Inputs,
     ) -> Result<Self, WorkspaceError> {
+        let ignores = semguard_cache::walk::IgnoreFiles::new(root, inputs);
+        let skip = |path: &Path, kind| {
+            semguard_cache::walk::relative(root, path)
+                .is_some_and(|rel| excluded(&rel) || ignores.excludes(&rel, kind))
+        };
         let manifest_path = root.join("Cargo.toml");
-        if !inputs.is_file(&manifest_path) {
+        if !inputs.is_file(&manifest_path) || skip(&manifest_path, Kind::File) {
             return Ok(Self {
                 packages: Vec::new(),
             });
@@ -173,7 +178,9 @@ impl Workspace {
             dirs.push(root.to_path_buf());
         }
         if let Some(workspace) = manifest.get("workspace").and_then(toml::Value::as_table) {
-            dirs.extend(members(root, workspace, inputs));
+            dirs.extend(members(root, workspace, inputs, &|dir| {
+                skip(dir, Kind::Dir)
+            }));
         }
         dirs.sort();
         dirs.dedup();
@@ -181,8 +188,7 @@ impl Workspace {
         let mut packages = Vec::new();
         for dir in dirs {
             let path = dir.join("Cargo.toml");
-            let relative = path.strip_prefix(root).unwrap_or(&path).to_string_lossy();
-            if dir != root && excluded(&relative) {
+            if dir != root && skip(&path, Kind::File) {
                 continue;
             }
             let manifest = if dir == root {
@@ -191,7 +197,7 @@ impl Workspace {
                 read_manifest(&path, inputs)?
             };
             packages.push(Package::from_manifest(
-                &dir, &path, &manifest, &inherited, inputs,
+                &dir, &path, &manifest, &inherited, inputs, &skip,
             )?);
         }
         Ok(Self { packages })
@@ -213,7 +219,12 @@ fn read_manifest(path: &Path, inputs: &Inputs) -> Result<Table, WorkspaceError> 
 }
 
 /// The member directories of a `[workspace]`: its `members` globs, minus its `exclude`.
-fn members(root: &Path, workspace: &Table, inputs: &Inputs) -> Vec<PathBuf> {
+fn members(
+    root: &Path,
+    workspace: &Table,
+    inputs: &Inputs,
+    skip: &dyn Fn(&Path) -> bool,
+) -> Vec<PathBuf> {
     let strings = |key: &str| -> Vec<String> {
         workspace
             .get(key)
@@ -231,7 +242,7 @@ fn members(root: &Path, workspace: &Table, inputs: &Inputs) -> Vec<PathBuf> {
         .collect();
     let mut dirs = Vec::new();
     for pattern in strings("members") {
-        for dir in expand(inputs, &root.join(&pattern)) {
+        for dir in expand(root, inputs, Path::new(&pattern), skip) {
             if !exclude.iter().any(|ex| dir.starts_with(ex))
                 && inputs.is_file(&dir.join("Cargo.toml"))
             {
@@ -245,8 +256,13 @@ fn members(root: &Path, workspace: &Table, inputs: &Inputs) -> Vec<PathBuf> {
 /// The directories a `members` pattern matches: a path whose components may be globs, and
 /// `**` for any depth. Read through `inputs`, so a directory added that it matches is a
 /// change.
-fn expand(inputs: &Inputs, pattern: &Path) -> Vec<PathBuf> {
-    let mut dirs = vec![PathBuf::new()];
+fn expand(
+    root: &Path,
+    inputs: &Inputs,
+    pattern: &Path,
+    skip: &dyn Fn(&Path) -> bool,
+) -> Vec<PathBuf> {
+    let mut dirs = vec![root.to_path_buf()];
     for component in pattern.components() {
         let Component::Normal(part) = component else {
             for dir in &mut dirs {
@@ -258,7 +274,7 @@ fn expand(inputs: &Inputs, pattern: &Path) -> Vec<PathBuf> {
         if part == "**" {
             dirs = dirs
                 .into_iter()
-                .flat_map(|dir| descendants(inputs, dir))
+                .flat_map(|dir| descendants(inputs, dir, skip))
                 .collect();
         } else if part.contains(['*', '?', '[']) {
             let Ok(glob) = glob::Pattern::new(&part) else {
@@ -279,22 +295,24 @@ fn expand(inputs: &Inputs, pattern: &Path) -> Vec<PathBuf> {
                 dir.push(&*part);
             }
         }
+        dirs.retain(|dir| !skip(dir));
     }
     dirs
 }
 
 /// `dir` and every directory under it.
-fn descendants(inputs: &Inputs, dir: PathBuf) -> Vec<PathBuf> {
+fn descendants(inputs: &Inputs, dir: PathBuf, skip: &dyn Fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut found = vec![dir];
     let mut next = 0;
     while next < found.len() {
-        let children: Vec<PathBuf> = inputs
-            .read_dir(&found[next])
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|entry| inputs.is_dir(entry))
-            .collect();
-        found.extend(children);
+        if let Ok(entries) = inputs.entries(&found[next]) {
+            found.extend(
+                entries
+                    .iter()
+                    .filter(|(path, kind)| *kind == Kind::Dir && !skip(path))
+                    .map(|(path, _)| path.clone()),
+            );
+        }
         next += 1;
     }
     found
@@ -307,6 +325,7 @@ impl Package {
         manifest: &Table,
         inherited: &Table,
         inputs: &Inputs,
+        skip: &dyn Fn(&Path, Kind) -> bool,
     ) -> Result<Self, WorkspaceError> {
         let package = manifest.get("package").and_then(toml::Value::as_table);
         let name = package
@@ -317,7 +336,7 @@ impl Package {
             })?
             .to_owned();
         Ok(Self {
-            targets: targets(dir, &name, manifest, inputs),
+            targets: targets(dir, &name, manifest, inputs, skip),
             dependencies: dependencies(manifest, inherited),
             dir: dir.to_path_buf(),
             name,
@@ -331,10 +350,19 @@ fn crate_name(name: &str) -> String {
 
 /// A package's targets: those its manifest lists, then those Cargo finds by convention.
 /// A root file listed twice is one target, the first.
-fn targets(dir: &Path, package: &str, manifest: &Table, inputs: &Inputs) -> Vec<Target> {
+fn targets(
+    dir: &Path,
+    package: &str,
+    manifest: &Table,
+    inputs: &Inputs,
+    skip: &dyn Fn(&Path, Kind) -> bool,
+) -> Vec<Target> {
     let mut targets: Vec<Target> = Vec::new();
     let mut add = |kind, name: &str, root: PathBuf| {
-        if !targets.iter().any(|target| target.root == root) && inputs.is_file(&root) {
+        if !targets.iter().any(|target| target.root == root)
+            && !skip(&root, Kind::File)
+            && inputs.is_file(&root)
+        {
             targets.push(Target {
                 kind,
                 name: crate_name(name),
@@ -381,7 +409,11 @@ fn targets(dir: &Path, package: &str, manifest: &Table, inputs: &Inputs) -> Vec<
         if kind == TargetKind::Bin {
             add(kind, package, dir.join("src/main.rs"));
         }
-        for (name, root) in conventional(&dir.join(dir_name), inputs) {
+        let directory = dir.join(dir_name);
+        if skip(&directory, Kind::Dir) {
+            continue;
+        }
+        for (name, root) in conventional(&directory, inputs) {
             add(kind, &name, root);
         }
     }
@@ -566,6 +598,31 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn ignored_targets_and_recursive_members_are_not_inputs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        write(
+            root,
+            "Cargo.toml",
+            "[package]\nname = \"app\"\n[workspace]\nmembers = [\"packages/**\"]\n",
+        );
+        write(
+            root,
+            "packages/tool/Cargo.toml",
+            "[package]\nname = \"tool\"\n",
+        );
+        write(root, "packages/vendor/unread/Cargo.toml", "invalid!");
+        write(root, "src/bin/gen.rs", "");
+        write(root, ".gitignore", "src/bin/\npackages/vendor/\n");
+        let inputs = Inputs::new();
+        let workspace = Workspace::discover(root, &|_| false, &inputs).unwrap();
+        assert_eq!(workspace.packages.len(), 2);
+        write(root, "packages/vendor/another/Cargo.toml", "invalid!");
+        write(root, "src/bin/another.rs", "");
+        assert_eq!(inputs.changed(), None, "ignored subtrees were never listed");
     }
 
     #[test]

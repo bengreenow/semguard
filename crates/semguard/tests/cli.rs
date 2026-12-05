@@ -19,6 +19,28 @@ fn semguard(root: &Path, home: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn rust_targets_and_declared_modules_respect_gitignore() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        "src/bin/tool.rs",
+        "fn main() { let _ = std::env::var(\"X\"); }",
+    );
+    write(root, ".gitignore", "src/*.rs\nsrc/bin/\n");
+    write(root, "src/.gitignore", "!lib.rs\n");
+    let check = || json(&semguard(root, home.path(), &["check", "--format", "json"]));
+    let report = check();
+    assert_eq!(report["counts"]["warnings"], 1, "{report}");
+    assert_eq!(report["counts"]["errors"], 0, "{report}");
+    write(root, ".gitignore", "");
+    let report = check();
+    assert_eq!(report["counts"]["warnings"], 2, "{report}");
+    assert_eq!(report["counts"]["errors"], 2, "{report}");
+}
+
+#[test]
 fn a_cycle_fails_the_check_and_a_warning_does_not() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();

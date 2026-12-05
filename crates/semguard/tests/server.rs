@@ -365,6 +365,36 @@ fn a_server_of_another_build_is_replaced() {
 }
 
 #[test]
+fn editing_a_parent_gitignore_invalidates_a_subdirectory_check() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path();
+    let root = repo.join("windows");
+    let home = Home::new();
+    write(repo, ".git", "gitdir: elsewhere\n");
+    write(
+        repo,
+        "windows/semguard.toml",
+        "[rules]\npacks = [\"sql\"]\n",
+    );
+    for file in ["windows/query.sql", "windows/app/obj/generated.sql"] {
+        write(repo, file, "DELETE FROM payments;\n");
+    }
+    let files = || {
+        home.check(&root)["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["rule"] == "sql/no-delete-without-where")
+            .map(|v| v["file"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    write(repo, ".gitignore", "windows/**/obj/\n");
+    assert_eq!(files(), ["query.sql"]);
+    write(repo, ".gitignore", "");
+    assert_eq!(files(), ["app/obj/generated.sql", "query.sql"]);
+}
+
+#[test]
 fn status_lists_the_projects_kept_and_stop_stops() {
     let tmp = project();
     let home = Home::new();

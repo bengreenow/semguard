@@ -447,15 +447,7 @@ pub fn sources(
     inputs: &Inputs,
 ) -> Result<Vec<LoadedFile>, WorkspaceError> {
     let workspace = Workspace::discover(root, excluded, inputs)?;
-    let mut loader = Loader {
-        root,
-        cache,
-        excluded,
-        inputs,
-        files: Vec::new(),
-        by_path: FxHashMap::default(),
-        stats: FileStats::default(),
-    };
+    let mut loader = Loader::new(root, cache, excluded, inputs);
     Ok(loader.tree(&workspace).files)
 }
 
@@ -475,15 +467,7 @@ pub fn analyze(
     let workspace = Workspace::discover(root, excluded, inputs)?;
     let workspace_took = started.elapsed();
     let started = Instant::now();
-    let mut loader = Loader {
-        root,
-        cache,
-        excluded,
-        inputs,
-        files: Vec::new(),
-        by_path: FxHashMap::default(),
-        stats: FileStats::default(),
-    };
+    let mut loader = Loader::new(root, cache, excluded, inputs);
     let tree = loader.tree(&workspace);
     let load = started.elapsed();
     let started = Instant::now();
@@ -524,6 +508,7 @@ struct Loader<'a> {
     root: &'a Path,
     cache: &'a FileCache,
     excluded: &'a (dyn Fn(&str) -> bool + Sync),
+    ignores: semguard_cache::walk::IgnoreFiles<'a>,
     inputs: &'a Inputs,
     files: Vec<LoadedFile>,
     by_path: FxHashMap<PathBuf, Option<usize>>,
@@ -550,7 +535,25 @@ struct Pending {
     is_mod_rs: bool,
 }
 
-impl Loader<'_> {
+impl<'a> Loader<'a> {
+    fn new(
+        root: &'a Path,
+        cache: &'a FileCache,
+        excluded: &'a (dyn Fn(&str) -> bool + Sync),
+        inputs: &'a Inputs,
+    ) -> Self {
+        Self {
+            root,
+            cache,
+            excluded,
+            ignores: semguard_cache::walk::IgnoreFiles::new(root, inputs),
+            inputs,
+            files: Vec::new(),
+            by_path: FxHashMap::default(),
+            stats: FileStats::default(),
+        }
+    }
+
     fn tree(&mut self, workspace: &Workspace) -> Tree {
         let crates = crate_specs(workspace);
         let mut tree = Tree::default();
@@ -637,9 +640,9 @@ impl Loader<'_> {
 
     /// Whether `path` is a file of the project that isn't excluded.
     fn includes(&self, path: &Path) -> bool {
-        self.relative(path)
-            .is_some_and(|rel| !(self.excluded)(&rel))
-            && self.inputs.is_file(path)
+        self.relative(path).is_some_and(|rel| {
+            !(self.excluded)(&rel) && !self.ignores.excludes(&rel, semguard_cache::Kind::File)
+        }) && self.inputs.is_file(path)
     }
 
     /// Loads the files not loaded yet, in parallel.
