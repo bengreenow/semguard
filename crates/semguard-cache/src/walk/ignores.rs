@@ -7,7 +7,7 @@ use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use rustc_hash::FxHashMap;
 
-use crate::{Inputs, Kind};
+use crate::{Inputs, Kind, Listing};
 
 /// An inner rule takes precedence. Clones share the compiled matchers.
 #[derive(Debug, Clone, Default)]
@@ -42,7 +42,7 @@ impl Rules {
         Some(Self::default())
     }
 
-    pub(super) fn enter(&mut self, dir: &Path, entries: &[(PathBuf, Kind)], inputs: &Inputs) {
+    pub(super) fn enter(&mut self, dir: &Path, entries: &Listing, inputs: &Inputs) {
         // As in Git, a symlink named .gitignore isn't an ignore file.
         let path = dir.join(".gitignore");
         if !entries
