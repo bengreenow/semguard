@@ -19,6 +19,7 @@ done
 python3 -B bench/live-agents/extensions/run.py --semguard "$CANDIDATE" --host "$HOST" --server-mode cold --case finding
 python3 -B bench/live-agents/extensions/run.py --semguard "$CANDIDATE" --host "$HOST" --server-mode warm --case clean-edit
 python3 -B bench/live-agents/extensions/cancel.py --semguard "$CANDIDATE" --host "$HOST"
+python3 -B bench/live-agents/extensions/cancel.py --semguard "$CANDIDATE" --host "$HOST" --during-check
 ```
 
 Save the JSONL for each invocation, including failures. OpenCode before 2.3
@@ -46,8 +47,13 @@ cases, exercise cold and warm turns with the default daemon and a private
   ignores it can still finish. A repaired finding does not come back.
 - A missing or failing checker, a slow start and a hung stop do not block,
   lose the reply, start a loop, or leave a checker running. Compare added wall
-  time against the paired control. Exercise cancellation and starting the next
-  turn; no stale completion may inject a message into it.
+  time against the paired control.
+- In the held-pipe case, the agent makes a violating edit, the checker writes
+  a real report and exits, and its helper keeps the output pipe open. Prove the
+  helper actually started. After timeout or cancellation, the edit must remain,
+  the report must not reach the model, and no checker or helper may survive.
+  Send a new prompt after cancelling: it must finish without a stale correction.
+  A skipped baseline never exercised the stop fault; keep that row as a failure.
 
 Inspect failures rather than averaging them away. Keep the separate results
 for unsupported versions, provider/auth failures, and candidate regressions.
