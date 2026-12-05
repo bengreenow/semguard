@@ -91,9 +91,12 @@ impl Home {
     /// `$SEMGUARD_HOME`, or `~/.semguard`; `None` if neither it nor `HOME`/`USERPROFILE` is set.
     #[must_use]
     pub fn from_env() -> Option<Self> {
-        if let Some(root) = std::env::var_os("SEMGUARD_HOME") {
-            return Some(Self::at(PathBuf::from(root)));
-        }
+        std::env::var_os("SEMGUARD_HOME")
+            .map(|path| Self::at(path.into()))
+            .or_else(Self::default_home)
+    }
+
+    fn default_home() -> Option<Self> {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
         Some(Self::at(PathBuf::from(home).join(".semguard")))
     }
@@ -140,6 +143,14 @@ impl Home {
             (Ok(a), Ok(b)) => a == b,
             _ => false,
         }
+    }
+
+    /// Whether a potential project marker is a global state directory. Overriding
+    /// `SEMGUARD_HOME` does not turn an existing `~/.semguard` cache into a project.
+    #[must_use]
+    pub fn is_global_dir(&self, path: &Path) -> bool {
+        self.is_root(path)
+            || Self::default_home().is_some_and(|home| home.root != self.root && home.is_root(path))
     }
 
     /// The id of the project at `root`: [`ProjectId::discover`], remembered by `root`'s

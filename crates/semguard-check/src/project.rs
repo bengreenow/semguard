@@ -70,7 +70,7 @@ pub fn configured_root(start: &Path, home: &Home) -> Option<PathBuf> {
     for dir in start.ancestors() {
         let marker = dir.join(".semguard");
         if dir.join(crate::config::FILE).is_file()
-            || (dir.join(crate::config::DEFAULT_RULES_DIR).is_dir() && !home.is_root(&marker))
+            || (dir.join(crate::config::DEFAULT_RULES_DIR).is_dir() && !home.is_global_dir(&marker))
         {
             return Some(dir.to_path_buf());
         }
@@ -91,7 +91,7 @@ fn project_root_with_home(start: &Path, home: Option<&Home>) -> Option<PathBuf> 
             .ancestors()
             .find(|dir| {
                 let marker = dir.join(".semguard");
-                marker.exists() && !home.is_some_and(|h| h.is_root(&marker))
+                marker.exists() && !home.is_some_and(|h| h.is_global_dir(&marker))
             })
             .map(Path::to_path_buf)
     })

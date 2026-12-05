@@ -366,15 +366,19 @@ fn a_server_of_another_build_is_replaced() {
 
 #[test]
 fn loose_scans_do_not_outlive_the_default_client() {
-    let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path();
+    let user = tempfile::tempdir().unwrap();
+    let directory = user.path().join("loose");
+    let root = directory.as_path();
     let home = Home::new();
+    // A private SEMGUARD_HOME must not make a previous ~/.semguard cache a project.
+    write(user.path(), ".semguard/server.log", "");
     write(root, "other-repo/.git/HEAD", "ref: refs/heads/main\n");
     write(root, "query.sql", "DELETE FROM payments;\n");
     let auto = || {
         let output = Command::new(env!("CARGO_BIN_EXE_semguard"))
             .current_dir(root)
             .args(["check", "--format", "json"])
+            .env("HOME", user.path())
             .env("SEMGUARD_HOME", home.path())
             .env_remove("CI")
             .env_remove("SEMGUARD_SERVER")
