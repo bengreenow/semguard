@@ -101,6 +101,20 @@ languages and `structure`. A project that has a lot of violations
 accepts them with `anvil baseline`, so the packs hold new code to the
 rules from the first turn.
 
+In a Git worktree, interactive `semguard init` offers to run an optional
+check before a commit, a push of HEAD, or both. Enter declines. A script
+opts in with `--git-hooks`; it is never prompted. Re-running init leaves
+the config alone and can install hooks later. They belong to the clone,
+not to an agent or to a versioned project setting. Init does not replace
+existing hooks or write into a hook manager's directory.
+
+A hook checks the initialized project in the current worktree (including
+unstaged edits), not an index or archive without its dependencies
+(RFD0015). A push of other objects alone, or a checkout without that
+project's config or rules, does not run it. A missing executable is a
+visible skip; an installed check's exit status is Git's decision. CI is
+the gate for the exact commit being merged.
+
 ### What each pack checks
 
 - `rust`: `unwrap`/`expect` and panics outside tests, `dbg!`, `todo!`,

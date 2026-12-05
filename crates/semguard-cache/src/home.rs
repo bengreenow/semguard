@@ -39,7 +39,7 @@ impl ServerMode {
     pub fn from_env() -> Self {
         let off = match std::env::var("SEMGUARD_SERVER") {
             Ok(mode) => matches!(mode.as_str(), "off" | "0" | "false"),
-            Err(_) => std::env::var_os("CI").is_some(),
+            Err(_) => in_ci(),
         };
         if off { Self::Off } else { Self::On }
     }
@@ -60,6 +60,12 @@ pub fn rust_analyzer_from_env() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?)
         .map(|dir| dir.join(bin))
         .find(|path| path.is_file())
+}
+
+/// CI jobs neither prompt for input nor start a daemon by default.
+#[must_use]
+pub fn in_ci() -> bool {
+    std::env::var_os("CI").is_some()
 }
 
 /// Whether terminal diagnostics may use color.

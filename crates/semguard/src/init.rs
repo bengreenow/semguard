@@ -1,4 +1,8 @@
-//! `semguard init`: an `semguard.toml` that turns on the packs for the project's languages.
+//! `semguard init`: project rules and optional, local Git hooks.
+
+mod git;
+
+pub use git::GitHooks;
 
 use std::path::Path;
 
@@ -57,8 +61,13 @@ off = []
     )
 }
 
-/// Writes an `semguard.toml` if there is none, and says what it wrote.
-pub fn run(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(root: &Path, hooks: Option<GitHooks>) -> crate::Result<()> {
+    write_config(root)?;
+    git::setup(root, hooks)
+}
+
+/// Writes a `semguard.toml` if there is none, and says what it wrote.
+fn write_config(root: &Path) -> crate::Result<()> {
     let path = root.join(semguard_check::config::FILE);
     if path.exists() {
         println!("{} exists; left as it is.", path.display());

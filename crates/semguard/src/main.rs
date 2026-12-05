@@ -72,8 +72,13 @@ enum Command {
         #[arg(long)]
         packs: bool,
     },
-    /// Write an semguard.toml that turns on the packs for the project's languages.
-    Init,
+    /// Set up rule packs and optionally install local Git hooks.
+    Init {
+        /// Run a working-tree check before a commit, a push of HEAD, both, or neither.
+        /// Without this flag, ask in a terminal and install nothing in scripts.
+        #[arg(long, value_enum)]
+        git_hooks: Option<init::GitHooks>,
+    },
     /// Answer an agent over MCP on stdin and stdout: the project's rules, the packs, the
     /// relations rules read, the rule language, queries, and checks (by `semguard server`).
     Mcp,
@@ -137,7 +142,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn run(cli: Cli) -> Result<ExitCode> {
     let root = match (cli.root, &cli.command) {
         (Some(root), _) => root,
-        (None, Command::Init) => std::env::current_dir()?,
+        (None, Command::Init { .. }) => std::env::current_dir()?,
         (None, _) => find_root(&std::env::current_dir()?),
     };
     // The server needs an absolute root, and the paths in errors are the same whether the
@@ -162,7 +167,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Facts { relations, file } => facts(&root, &cache, &relations, &file),
         Command::Rules { packs: false } => rules(&root),
         Command::Rules { packs: true } => packs(&root),
-        Command::Init => init::run(&root).map(|()| ExitCode::SUCCESS),
+        Command::Init { git_hooks } => init::run(&root, git_hooks).map(|()| ExitCode::SUCCESS),
         Command::Mcp => mcp::run(root, cache),
         Command::Hook { agent } => Ok(hook_command(agent, &cache)),
         Command::Server { command } => {

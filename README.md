@@ -70,6 +70,15 @@ finds. A project that already has violations adopts semguard without fixing
 them first: `semguard baseline` accepts what a check finds now, and only new
 violations fail after that.
 
+In a Git working tree, interactive init also offers **pre-commit**, **pre-push**,
+**both**, or **none** (the default). To choose without a prompt, run
+`semguard init --git-hooks pre-push`, even if `semguard.toml` already exists.
+CI and piped commands install nothing unless you pass the flag. The hooks run
+`semguard check` on the working tree, including unstaged changes. Pre-push
+checks only when pushing the checked-out commit, not other refs or deletions.
+Use CI to verify the exact commit. Existing hooks and `core.hooksPath` are
+left alone; with a hook manager, add `semguard check` there instead.
+
 ### In your agent
 
 Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.
