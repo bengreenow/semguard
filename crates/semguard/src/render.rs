@@ -1,9 +1,10 @@
 //! A report, answers and facts, for people and for programs.
 
+mod human;
+
+pub use human::{Detail, Human, violation};
+
 use std::fmt::Write as _;
-use std::io::{self, IsTerminal as _, Write as _};
-use std::path::Path;
-use std::sync::{Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
 use semguard_check::json::millis;
@@ -32,102 +33,6 @@ impl Served {
             took: self.took,
         }
     }
-}
-
-/// Compiler-style diagnostics, flushed as each batch arrives, even into a pipe.
-pub struct Human {
-    state: Mutex<HumanState>,
-    color: bool,
-}
-
-#[derive(Default)]
-struct HumanState {
-    started: bool,
-    failed: Option<io::Error>,
-    pending: Option<mpsc::Sender<()>>,
-}
-
-impl Human {
-    pub fn new(root: &Path) -> Self {
-        Self {
-            state: Mutex::new(HumanState {
-                pending: slow_check_notice(root),
-                ..HumanState::default()
-            }),
-            color: io::stdout().is_terminal() && semguard_cache::color_allowed(),
-        }
-    }
-
-    pub fn diagnostics(&self, violations: &[Violation]) {
-        let mut out = String::new();
-        for violation in violations.iter().filter(|v| v.status == Status::New) {
-            diagnostic(&mut out, violation, self.color);
-        }
-        if out.is_empty() {
-            return;
-        }
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if state.failed.is_none() {
-            drop(state.pending.take());
-            state.started = true;
-            state.failed = write_stdout(&out).err();
-        }
-    }
-
-    pub fn started(&self) -> bool {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .started
-    }
-
-    pub fn finish(self, report: &Report, served: Option<&Served>) -> io::Result<()> {
-        if !self.started() {
-            // A reused server report didn't run, so it didn't stream its diagnostics.
-            self.diagnostics(&report.violations);
-        }
-        if let Some(err) = self
-            .state
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner)
-            .failed
-        {
-            return Err(err);
-        }
-        let mut out = String::new();
-        footer(&mut out, report, served);
-        write_stdout(&out)
-    }
-}
-
-/// One line on an interactive terminal if a human check is still silent after two
-/// seconds. The first diagnostic, an early error, or a completed check disarms it.
-fn slow_check_notice(root: &Path) -> Option<mpsc::Sender<()>> {
-    if !io::stderr().is_terminal() {
-        return None;
-    }
-    let root = root.to_owned();
-    let (done, waiting) = mpsc::channel();
-    std::thread::Builder::new()
-        .spawn(move || {
-            if let Err(mpsc::RecvTimeoutError::Timeout) =
-                waiting.recv_timeout(Duration::from_secs(2))
-            {
-                let _ = writeln!(
-                    io::stderr().lock(),
-                    "semguard: checking {} …",
-                    root.display()
-                );
-            }
-        })
-        .ok()?;
-    Some(done)
-}
-
-fn write_stdout(text: &str) -> io::Result<()> {
-    let mut stdout = io::stdout().lock();
-    stdout.write_all(text.as_bytes())?;
-    stdout.flush()
 }
 
 /// What a check found, in a line, and what it didn't hold against the change.
@@ -285,35 +190,6 @@ fn human_accepted(out: &mut String, report: &Report) {
             plural(gone, "violation", "violations"),
             if gone == 1 { "is" } else { "are" }
         );
-    }
-}
-
-/// Plain diagnostics for agent hooks, independent of terminal settings.
-pub fn violation(out: &mut String, violation: &Violation) {
-    diagnostic(out, violation, false);
-}
-
-fn diagnostic(out: &mut String, violation: &Violation, color: bool) {
-    if let Some(site) = &violation.site {
-        let _ = write!(out, "{}:{}  ", site.file, site.line);
-    }
-    if color {
-        out.push_str(match violation.severity {
-            Severity::Deny => "\x1b[1;31m",
-            Severity::Warn | Severity::Off => "\x1b[1;33m",
-        });
-    }
-    let _ = write!(out, "{}[{}]", violation.severity.as_str(), violation.rule);
-    if color {
-        out.push_str("\x1b[0m");
-    }
-    let _ = writeln!(out, ": {}", violation.summary);
-    let shown = shown_bindings(violation);
-    if !shown.is_empty() {
-        let _ = writeln!(out, "  {}", shown.join(", "));
-    }
-    if let Some(note) = &violation.note {
-        let _ = writeln!(out, "  note: {note}");
     }
 }
 

@@ -1,6 +1,8 @@
 //! `semguard` on a small project that breaks its rules, checked in its own process.
 
 mod common;
+#[path = "cli/warnings.rs"]
+mod warnings;
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -153,7 +155,16 @@ fn the_human_report_reads_like_a_compiler() {
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(!text.contains('\x1b') && !text.contains("\n\n"), "{text}");
     assert!(text.contains("src/a.rs:1  error[no-module-cycles]: Modules must not depend on each other in a cycle.\n"), "{text}");
-    assert!(text.contains("src/lib.rs:6  warning[env-chokepoint]: Only `config` reads the environment.\n  From: demo::port, To: std::env::var\n"), "{text}");
+    assert!(
+        text.contains(
+            "src/lib.rs:6  warning[env-chokepoint]: Only `config` reads the environment.\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        !text.contains("From:") && !text.contains("Module:"),
+        "{text}"
+    );
     assert!(
         text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
         "{text}"

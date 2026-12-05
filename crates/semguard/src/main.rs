@@ -113,8 +113,10 @@ enum Format {
 /// How `semguard check` prints its report.
 #[derive(Clone, Copy, ValueEnum)]
 enum CheckFormat {
-    /// Stream diagnostics as a compiler would.
+    /// Stream errors. Show up to five warning examples, without query bindings.
     Human,
+    /// Stream every new error and warning with its query bindings.
+    Full,
     /// One JSON object.
     Json,
     /// GitHub Actions annotations, on the lines of a pull request's diff, and a job
@@ -210,7 +212,8 @@ fn check(
     format: CheckFormat,
 ) -> Result<ExitCode> {
     match format {
-        CheckFormat::Human => check_human(root, cache, place),
+        CheckFormat::Human => check_human(root, cache, place, render::Detail::Compact),
+        CheckFormat::Full => check_human(root, cache, place, render::Detail::Full),
         CheckFormat::Json => check_json(root, cache, place),
         CheckFormat::Github => {
             let (report, served) = checked(root, cache, place)?;
@@ -227,8 +230,13 @@ fn check(
     }
 }
 
-fn check_human(root: &Path, cache: &CacheMode, place: &Place<'_>) -> Result<ExitCode> {
-    let output = render::Human::new(root);
+fn check_human(
+    root: &Path,
+    cache: &CacheMode,
+    place: &Place<'_>,
+    detail: render::Detail,
+) -> Result<ExitCode> {
+    let output = render::Human::new(root, detail);
     if let Place::Server(home) = place {
         match server::check_streaming(home, root, &mut |found| output.diagnostics(found)) {
             Ok(Ok(checked)) => {

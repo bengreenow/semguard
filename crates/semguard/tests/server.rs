@@ -160,6 +160,61 @@ fn the_server_answers_as_a_check_without_it_would() {
 }
 
 #[test]
+fn a_reused_warning_only_report_has_the_same_five_groups_and_excludes_the_baseline() {
+    let tmp = project();
+    let root = tmp.path();
+    let home = Home::new();
+    assert!(home.semguard(root, &["baseline"]).status.success());
+
+    write(
+        root,
+        "semguard.toml",
+        "[rules]\nwarn = [\"env-chokepoint\", \"frequent\", \"a\", \"b\", \"c\", \"d\", \"e\", \"f\"]\n",
+    );
+    for name in ["a", "b", "c", "d", "e", "f"] {
+        write(
+            root,
+            &format!(".semguard/rules/{name}.dl"),
+            "% One config call.\nref(From, \"std::env::var\", _, File, Line), within(From, \"demo::config\")\n",
+        );
+    }
+    write(
+        root,
+        ".semguard/rules/frequent.dl",
+        "% Any environment read.\nref(From, \"std::env::var\", _, File, Line)\n",
+    );
+
+    for _ in 0..2 {
+        let output = home.semguard(root, &["check"]);
+        assert!(output.status.success());
+        let text = String::from_utf8(output.stdout).unwrap();
+        let rows: Vec<_> = text
+            .lines()
+            .filter(|line| line.contains("warning["))
+            .collect();
+        let expected = ["frequent", "a", "b", "c", "d"];
+        assert_eq!(rows.len(), expected.len(), "{text}");
+        for (row, name) in rows.iter().zip(expected) {
+            assert!(row.contains(&format!("warning[{name}]")), "{text}");
+        }
+        assert!(rows[0].contains("2×"));
+        assert!(
+            text.contains("0 errors, 8 warnings") && text.contains("3 baselined"),
+            "{text}"
+        );
+    }
+    assert!(
+        home.status().contains("1 checks, 1 reused"),
+        "{}",
+        home.status()
+    );
+    let full = home.semguard(root, &["check", "--format", "full"]);
+    let full = String::from_utf8(full.stdout).unwrap();
+    assert_eq!(full.matches("warning[").count(), 8);
+    assert!(!full.contains("warning[env-chokepoint]") && !full.contains("error["));
+}
+
+#[test]
 fn a_change_is_seen_and_a_report_is_never_reused_stale() {
     let tmp = project();
     let root = tmp.path();

@@ -204,7 +204,7 @@ export function messageForAgent(violations: Violation[], rules: RuleInfo[]): str
   const shown = [...errors, ...warnings].slice(0, SHOWN);
   parts.push(shown.map(formatViolation).join("\n\n"));
   const hidden = errors.length + warnings.length - shown.length;
-  if (hidden > 0) parts.push(`... and ${hidden} more; run \`semguard check\` to see them all.`);
+  if (hidden > 0) parts.push(`... and ${hidden} more; run \`semguard check --format json\` to see them all.`);
   if (warnings.length > 0) {
     parts.push(`The ${count(warnings.length, "warning")} don't fail the check; fix them if the fix is small.`);
   }

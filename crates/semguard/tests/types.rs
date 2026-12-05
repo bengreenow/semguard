@@ -296,7 +296,15 @@ fn streams_during_a_check(server: &str) {
 
     let first = first.expect("a diagnostic reached the pipe while type extraction was blocked");
     assert!(first.contains("error[no-todo]:"), "{first}");
-    assert!(rest.contains("TODO: show now"), "{rest}");
+    let shown_now = source
+        .lines()
+        .position(|l| l == "// TODO: show now")
+        .unwrap()
+        + 1;
+    assert!(
+        first.starts_with(&format!("src/lib.rs:{shown_now}  ")),
+        "{first}"
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{first}{rest}\n{stderr}");
     assert_eq!(stderr, "", "{stderr}");
@@ -307,7 +315,10 @@ fn streams_during_a_check(server: &str) {
     {
         assert_eq!(text.matches("error[no-todo]").count(), 2, "{text}");
         assert_eq!(text.matches("error[store]").count(), 1, "{text}");
-        assert!(!text.contains("TODO: suppressed"), "{text}");
+        assert!(
+            !text.contains(&format!("src/lib.rs:{}  ", shown_now + 2)),
+            "{text}"
+        );
         assert!(!text.contains(&accepted), "{text}");
         assert!(text.contains(&new), "{text}");
         assert!(text.ends_with("Not shown: 1 baselined.\n"), "{text}");

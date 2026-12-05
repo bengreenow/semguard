@@ -59,7 +59,14 @@ to the current directory. Use `--no-server` for a foreground check. To adopt
 a rule with existing violations, review them before running `semguard baseline`.
 Commit the resulting baseline if the team agrees; new errors still fail CI.
 
-**On `main` (unreleased):** checks respect nested `.gitignore` rules and
+**On `main` (unreleased):** `semguard check` prints every new error as it
+arrives. Up to five warnings are listed individually; on noisier runs it
+shows one example for each of the five most frequent warning rules, or
+fewer if there aren't five. Use `semguard check --format full` for every
+new location and the values the rule matched. JSON and GitHub output do
+not sample warnings. The exit code and baseline are unchanged.
+
+Checks also respect nested `.gitignore` rules and
 exceptions during Rust workspace discovery too. Loose directories outside Git
 or a configured project run in-process by default. Interactive `semguard init`
 offers Git hooks (none by default). If `semguard init --help` lists `--git-hooks`,
@@ -74,8 +81,8 @@ Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.
 They compare findings at the start and end of a turn. Published v0.5 can
 ask for a fix more than once. On `main` (unreleased), a new error can request
 **one correction per user prompt**; unchanged findings, warnings alone,
-timeouts, and checker failures do not request another reply. Use the CLI for
-the full report.
+timeouts, and checker failures do not request another reply. Use
+`semguard check --format json` for the full report.
 
 - **Claude Code:** `/plugin marketplace add leostera/semguard`, then
   `/plugin install semguard@semguard`.

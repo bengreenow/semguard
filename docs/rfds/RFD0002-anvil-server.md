@@ -114,8 +114,11 @@ send `check/diagnostics` notifications with `{ request, violations }`
 before its final response. Files and project rules can finish in any
 order. Suppressed findings never leave the checker; findings the baseline
 might accept wait for the final sort and classification. A reused reply
-already has the complete report and needs no notifications. JSON output
-remains one complete report.
+already has the complete report and needs no notifications. The default
+client prints each new error immediately. It renders warnings from the
+final report, so errors come first and a noisy rule gets one example
+rather than thousands of lines. With `--format full`, both severities
+stream with their query bindings. JSON remains one complete report.
 
 `build` is the server binary's device, inode, length and modification
 time, so a server started before `cargo install` is replaced by the next
