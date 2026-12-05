@@ -37,6 +37,16 @@ test('llms.txt tells an agent how to install, prioritize agent hooks/plugins, se
   expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Write the project'));
 });
 
+test('llms.txt distinguishes a turn correction from a mandatory Git or Stop hook', async () => {
+  const guide = await handle(new Request('https://x/llms.txt'))!.text();
+  const words = guide.replace(/\s+/g, ' ');
+  expect(words).toContain('one correction per user prompt');
+  expect(words).toContain('If the checker fails or times out, let the agent finish');
+  expect(words).toContain('semguard init --git-hooks none');
+  expect(words).not.toContain('up to 3 attempts');
+  expect(guide).not.toContain('"timeout": 300');
+});
+
 test('setup derives project rules from the repository’s agent guides', async () => {
   const guide = await handle(new Request('https://x/llms.txt'))!.text();
   const rules = guide.split('## Write the project')[1]?.split('## Adopt')[0] ?? '';

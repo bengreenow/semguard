@@ -83,9 +83,10 @@ left alone; with a hook manager, add `semguard check` there instead.
 
 Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.
 You can still run `semguard check` yourself without either.
-Each plugin records the project's violations when a turn starts, and
-before the turn ends it hands the agent the ones the turn introduced, with
-why each rule exists.
+In v0.6, the plugin compares the end of a turn with its start. If the turn
+introduced an error, it asks for a correction **once per user prompt**. An
+unchanged finding, warnings alone, or a checker that fails or times out do
+not ask for another reply. Run `semguard check` for the full report.
 
 - **Claude Code:** `/plugin marketplace add leostera/semguard`, then
   `/plugin install semguard@semguard`.

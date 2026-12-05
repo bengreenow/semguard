@@ -157,8 +157,9 @@ off = []
 `packages/pi-anvil` is a pi extension. At the start of a run it records
 the violations already there; when the run is about to settle, it checks
 again and, if the run introduced violations, hands them to the agent and
-asks it to continue. It does so at most three times per run, then tells
-the person.
+asks it to continue. The original extension allowed three attempts.
+RFD0004 supersedes that behavior: one correction per user prompt, and a
+failed or timed-out check lets the agent finish.
 
 ## Reference-level explanation
 

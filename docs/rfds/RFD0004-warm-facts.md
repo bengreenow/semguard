@@ -202,7 +202,7 @@ be silent without project opt-in. A check gets a short deadline; if it
 fails, times out, or is canceled, the agent can finish. One user prompt
 allows at most one request to correct new errors. A turn can finish even
 when the agent does not fix them. Warnings and unchanged errors cannot
-request a correction. This supersedes the three-attempt policy below.
+request a correction. This supersedes RFD0001's three-attempt policy.
 Explicit CLI and CI checks still report findings and fail normally.
 
 ### Lifecycle and failure semantics

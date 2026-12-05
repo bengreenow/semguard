@@ -16,7 +16,7 @@ what contains what, what refers to what) and checks rules about it, written in D
 ${RULES} of its packs, on what agents get wrong in each language, and the project's own. Every
 answer to a rule is a violation.
 A rule that denies fails \`semguard check\` (exit 1); one set to warn is reported and doesn't.
-A check of a project semguard has seen takes milliseconds, so run it after every change.
+An explicit \`semguard check\` returns the full report; an automatic turn check is time-limited.
 
 Follow these steps in order. Do not skip **Install the agent plugin and hooks** — automatic
 turn-end checking is the primary way semguard protects the codebase.
@@ -43,13 +43,13 @@ Verify \`semguard --version\` succeeds before continuing.
 
 ## Install the agent plugin and hooks (priority)
 
-Before writing rules, wire semguard into your agent harness so it runs automatically at the
-start and end of every turn (recording baseline violations on prompt, and blocking turn-end
-until new errors are fixed, up to 3 attempts).
+Install the plugin for the agent you use. It checks only projects with a \`semguard.toml\` or
+\`.semguard/rules/\`. In v0.6, a new error can request one correction per user prompt. An
+unchanged finding or warnings alone do not restart the turn. If the checker fails or times
+out, let the agent finish; run \`semguard check\` for the full report.
 
-Detect which harness you are running in (check environment variables, installed CLIs, and
-existing config files in the repo or home directory) and install the matching integration right
-now. If the team uses multiple harnesses, install every one present:
+Use the matching instructions below. Don't install into other agents just because their
+CLIs are present; ask which integrations the team wants.
 
 ### Pi (\`PI_*\` env vars or \`pi\` on PATH)
 
@@ -77,29 +77,8 @@ If running inside Claude Code without plugin CLI access, ask the user to run:
 /plugin install semguard@semguard
 \`\`\`
 
-Or wire project-scoped hooks directly into \`.claude/settings.json\` (merge into existing
-\`hooks\` if present):
-
-\`\`\`json
-{
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          { "type": "command", "command": "\${SEMGUARD_BIN:-semguard} hook claude", "timeout": 300 }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          { "type": "command", "command": "\${SEMGUARD_BIN:-semguard} hook claude", "timeout": 300 }
-        ]
-      }
-    ]
-  }
-}
-\`\`\`
+Use one integration, not both the plugin and manual Stop hooks. If plugins are unavailable,
+use \`semguard check\` explicitly rather than wiring a second hook into the agent.
 
 ### Codex (\`CODEX_*\` env vars or \`codex\` CLI)
 
@@ -111,7 +90,7 @@ codex plugin add semguard@semguard
 Verify with \`codex plugin list\`, and remind the user to approve/trust the plugin's hooks when
 Codex prompts.
 
-### OpenCode (\`opencode.json\` / \`opencode.jsonc\`)
+### OpenCode 2.3 or later (\`opencode.json\` / \`opencode.jsonc\`)
 
 Add \`"opencode-semguard"\` to the \`"plugins"\` array in \`opencode.json\` (at the project root or
 \`~/.config/opencode/opencode.json\`), creating the file if it doesn't exist:
@@ -122,11 +101,11 @@ Add \`"opencode-semguard"\` to the \`"plugins"\` array in \`opencode.json\` (at 
 }
 \`\`\`
 
-### Fallback & team instructions (always do this too)
+### Fallback and team instructions
 
 Read the project's \`AGENTS.md\` and \`.agents/*.md\` guides before editing team instructions.
-If the check is not already documented, add a short note to the project's \`AGENTS.md\` (and \`CLAUDE.md\` if present) instructing every
-agent to run \`semguard check\` before finishing a task and fix what it reports.
+If the team wants a note, describe when it expects an explicit \`semguard check\`. Installing
+a plugin is not a reason to add a second mandatory check to every agent turn.
 
 ## Set up
 
@@ -137,6 +116,10 @@ In the project's root (the directory with its \`Cargo.toml\`, \`package.json\`, 
 semguard init      # writes semguard.toml with packs for the project's languages and structure
 semguard check
 \`\`\`
+
+Git hooks are separate from agent plugins. If init offers pre-commit or pre-push, leave
+the default (none) unless the maintainer asks for one. For unattended v0.6 setup, use
+\`semguard init --git-hooks none\`.
 
 \`semguard rules\` lists every rule the project has, and what each is about.
 
@@ -202,8 +185,9 @@ lines or files can be suppressed with inline comments (\`// semguard: -<rule> --
 
 ## Keep checking
 
-Run \`semguard check\` before you finish a task, and fix what it reports. If a rule is wrong for
-the change, say so instead of working around it.
+Use \`semguard check\` when the project requires it or when you need the full report. If a
+rule is wrong for the change, say so instead of working around it. Do not turn a missed
+automatic check into a retry loop.
 
 \`semguard check\` asks \`semguard server\`, which it starts automatically, and which checks again
 as soon as a change settles; in CI (\`CI\` set) it checks in its own process. To run semguard in
