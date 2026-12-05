@@ -10,6 +10,8 @@
 
 Its `base` input and base fetch are removed by
 [RFD0015](RFD0015-no-base-revisions.md): the action checks the working tree.
+The major-only action tag in the original design below has been retired.
+Use `leostera/semguard@v0.7` instead.
 
 ## Summary
 

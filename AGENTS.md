@@ -48,7 +48,8 @@ A body says why. Run `cargo fmt` before committing.
 - Releases use major.minor only: tag `main` as `vX.Y`. Cargo and npm use
   `X.Y.0` in their manifests. For each release, `.github/workflows/release.yml` builds each platform's
   archive and publishes them, which `setup-semguard` (`action.yml`) and
-  `scripts/install.sh` install. Move the `v0` tag to the newest `v0.x`.
+  `scripts/install.sh` install. Use immutable release tags for the action;
+  do not create or move a major-only tag.
 - Before tagging a release, run the installed-agent turn gate on both Macs
   (`bench/live-agents/`). A hook unit test alone cannot prove an agent finishes.
 - Design decisions live in `docs/rfds/`.

@@ -214,5 +214,5 @@ rule is wrong for the change, say so instead of working around it. Do not turn a
 automatic check into a retry loop.
 
 Use \`semguard check --no-server\` for a foreground check. In GitHub Actions, add
-\`uses: leostera/semguard@v0\` after checkout and dependency setup.
+\`uses: leostera/semguard@v0.7\` after checkout and dependency setup.
 `;
