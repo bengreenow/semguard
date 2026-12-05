@@ -1,7 +1,7 @@
 // Running `semguard hook opencode`: the same JSON Claude Code and Codex hooks send, and the
 // answer they read, parsed into what the plugin does next.
 
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 
 import { configuredRoot } from "./project.ts";
 
@@ -66,15 +66,42 @@ export class Turns {
 /** Runs `bin hook opencode` for `moment` of the session's turn, in `cwd`. */
 export function runHook(bin: string, moment: Moment, sessionID: string, cwd: string): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    // This is on the prompt/idle critical path. A checker that ignores TERM
-    // must not hold the session open, even if it never reads the hook input.
-    const timeout = 1000;
-    const child = execFile(bin, ["hook", "opencode"], {
-      cwd, timeout, killSignal: "SIGKILL", maxBuffer: 1024 * 1024,
-    }, (err, stdout, stderr) => {
-      if (err) {
-        const why = err.killed ? `stopped (budget ${timeout}ms)` : `exited with ${err.code}: ${stderr.trim() || err.message}`;
-        reject(new HookError(`${bin} hook opencode ${why}`));
+    // Don't wait for an exit/close callback to release a prompt. A checker (or
+    // an inherited output pipe) can still be stuck when the deadline fires.
+    const grouped = process.platform !== "win32";
+    const child = spawn(bin, ["hook", "opencode"], { cwd, detached: grouped, stdio: "pipe" });
+    let stdout = "";
+    let stderr = "";
+    let bytes = 0;
+    const stop = (reason: string) => {
+      clearTimeout(timer);
+      reject(new HookError(`${bin} hook opencode ${reason}`));
+      if (grouped && child.pid) {
+        try { process.kill(-child.pid, "SIGKILL"); } catch { /* group already exited */ }
+      } else {
+        child.kill("SIGKILL");
+      }
+      child.stdin.destroy();
+      child.stdout.destroy();
+      child.stderr.destroy();
+    };
+    const timer = setTimeout(() => stop("stopped (budget 1000ms)"), 1000);
+    const collect = (stream: "stdout" | "stderr", text: string) => {
+      bytes += Buffer.byteLength(text);
+      if (bytes > 1024 * 1024) stop("exceeded its output budget");
+      else if (stream === "stdout") stdout += text;
+      else stderr += text;
+    };
+    child.stdout.setEncoding("utf8").on("data", (text: string) => collect("stdout", text));
+    child.stderr.setEncoding("utf8").on("data", (text: string) => collect("stderr", text));
+    child.once("error", (err) => {
+      clearTimeout(timer);
+      reject(new HookError(`running ${bin}: ${err.message}`));
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new HookError(`${bin} hook opencode exited with ${code}: ${stderr.trim()}`));
         return;
       }
       try {
@@ -83,9 +110,8 @@ export function runHook(bin: string, moment: Moment, sessionID: string, cwd: str
         reject(err);
       }
     });
-    // EPIPE/ENOENT while writing to a checker that already exited must not
-    // become an unhandled stream error in the host. execFile reports its exit.
-    child.stdin?.on("error", () => {});
-    child.stdin?.end(JSON.stringify({ hook_event_name: moment, session_id: sessionID, cwd }));
+    // EPIPE/ENOENT on an already-exited checker's stdin must not crash OpenCode.
+    child.stdin.on("error", () => {});
+    child.stdin.end(JSON.stringify({ hook_event_name: moment, session_id: sessionID, cwd }));
   });
 }
