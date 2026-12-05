@@ -33,7 +33,22 @@ error[layers]: Nothing refers to a layer above its own.
 
 ## Get started
 
-Install it with Cargo, npm, or the release script:
+Paste this into your coding agent from the project root:
+
+> Follow https://semguard.leostera.dev/llms.txt to set up semguard here.
+> Read `AGENTS.md` and `.agents/*.md`. For conventions you can check in code,
+> reuse an existing rule or write one in `.semguard/rules/`. Show me a case
+> it catches and one it allows.
+
+For example, if `.agents/config.md` says only `config` may read the
+process environment, a rule should flag a read in a request handler but
+allow the same read inside `config`. Cite the guide in the rule comment
+so the next person knows why the check exists. Leave workflow guidance
+in prose.
+
+### Manual setup
+
+Install the CLI with Cargo, npm, or the release script:
 
 ```sh
 cargo install semguard
@@ -61,6 +76,8 @@ violations fail after that.
 
 ### In your agent
 
+Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.
+You can still run `semguard check` yourself without either.
 Each plugin records the project's violations when a turn starts, and
 before the turn ends it hands the agent the ones the turn introduced, with
 why each rule exists.
