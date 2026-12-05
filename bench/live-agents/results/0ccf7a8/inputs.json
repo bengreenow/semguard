@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "0ccf7a817d8d2a1797d9a73134f0c5a5a94cecb0",
+  "rustToolchain": "1.100.0",
+  "binarySHA256": "9fe621fee0ac709be4afc297af822e2465e3810506d9a92e410f3ee872b69423",
+  "build": "cargo gc build --release --locked -p semguard",
+  "provider": "loopback fixtures; installed host CLIs",
+  "files": {
+    "mac_studio.jsonl": "All 106 paired-control and plugin-on rows, in lane order.",
+    "cloudflare_macbook_pro.jsonl": "All 106 rows; the two primary failures are retained.",
+    "cloudflare-repeats.jsonl": "Three paired repetitions for each original failure; additional observations, not replacements."
+  },
+  "limits": [
+    "The staged binary reports 0.5.0. It is an unreleased build of the source commit above, not the tagged v0.5 binary.",
+    "One configured pi turn on the MacBook Pro returned its final reply with a single checker invocation rather than the expected two. The parent did not record the checker exit reason; no timeout is inferred.",
+    "One unsupported OpenCode turn exceeded its +1500 ms paired wall-time threshold (+1956 ms) although it loaded the guard, invoked no checker and saved its final reply.",
+    "A passing turn is not proof that every descendant exited. The initial matrix tracks the checker PID; a separate pi inherited-output-pipe probe was needed to detect a surviving helper.",
+    "OpenCode 2.0.20 declines automatic review. Hosted-model and interactive TUI coverage cannot be inferred from these rows."
+  ]
+}

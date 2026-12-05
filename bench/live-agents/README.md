@@ -13,8 +13,18 @@ dependencies in the candidate checkout.
 ```sh
 python3 -B bench/live-agents/native/run.py --agent claude --semguard "$CANDIDATE" --host-label "$HOST"
 python3 -B bench/live-agents/native/run.py --agent codex  --semguard "$CANDIDATE" --host-label "$HOST"
-python3 -B bench/live-agents/extensions/run.py --semguard "$CANDIDATE" --host "$HOST"
+for mode in off cold warm busy busy-stop; do
+  python3 -B bench/live-agents/extensions/run.py --semguard "$CANDIDATE" --host "$HOST" --server-mode "$mode" --timeout 15
+done
+python3 -B bench/live-agents/extensions/run.py --semguard "$CANDIDATE" --host "$HOST" --server-mode cold --case finding
+python3 -B bench/live-agents/extensions/run.py --semguard "$CANDIDATE" --host "$HOST" --server-mode warm --case clean-edit
+python3 -B bench/live-agents/extensions/cancel.py --semguard "$CANDIDATE" --host "$HOST"
 ```
+
+Save the JSONL for each invocation, including failures. OpenCode before 2.3
+doesn't provide a full turn review: an enabled run must prove the plugin
+declined to check and the turn completed normally. The runner still exits
+nonzero and records that review as blocked; don't count it as a pass.
 
 These runs drive the real CLI, plugin loader, turn protocol and edit tool.
 The model replies come from a loopback fixture so it can make the same edit,
