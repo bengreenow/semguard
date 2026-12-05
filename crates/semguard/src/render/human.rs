@@ -1,6 +1,5 @@
 //! Stream human diagnostics without letting frequently repeated warnings bury errors.
 
-use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal as _, Write as _};
@@ -15,7 +14,7 @@ use super::{Served, footer, new_violations, shown_bindings};
 /// The default view is for fixing code; the full view also explains what a rule matched.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Detail {
-    Compact,
+    Grouped,
     Full,
 }
 
@@ -84,7 +83,7 @@ impl Human {
             return Err(err);
         }
         let mut out = String::new();
-        if self.detail == Detail::Compact {
+        if self.detail == Detail::Grouped {
             warnings(&mut out, report, self.color);
         }
         footer(&mut out, report, served);
@@ -122,47 +121,49 @@ fn write_stdout(text: &str) -> io::Result<()> {
     stdout.flush()
 }
 
-/// Small reports show every warning. Larger ones show one site for each of the
-/// most frequent rules, without buffering any stream of our own.
-const WARNING_LIMIT: usize = 5;
-
-struct WarningGroup<'a> {
-    example: &'a Violation,
-    count: usize,
+/// The report already orders warnings by rule and site. Splitting them by file
+/// preserves each rule's source order, including distinct matches on one line.
+fn warnings(out: &mut String, report: &Report, color: bool) {
+    let mut files = BTreeMap::new();
+    for warning in new_violations(report).filter(|v| v.severity == Severity::Warn) {
+        let file = warning.site.as_ref().map(|site| site.file.as_str());
+        files.entry(file).or_insert_with(Vec::new).push(warning);
+    }
+    for (file, warnings) in files {
+        let _ = writeln!(out, "{}", file.unwrap_or("(project)"));
+        for group in warnings.chunk_by(|a, b| a.rule == b.rule) {
+            let first = group[0];
+            out.push_str("  ");
+            rule_label(out, first, color);
+            if group.len() > 1 {
+                let _ = write!(out, " ×{}", group.len());
+            }
+            out.push('\n');
+            if !first.summary.is_empty() {
+                let _ = writeln!(out, "  {}", first.summary);
+            }
+            out.push('\n');
+            for warning in group {
+                warning_row(out, warning);
+            }
+            out.push('\n');
+        }
+    }
 }
 
-fn warnings(out: &mut String, report: &Report, color: bool) {
-    let warnings = new_violations(report).filter(|v| v.severity == Severity::Warn);
-    let total = report.count(Severity::Warn);
-    if total <= WARNING_LIMIT {
-        for warning in warnings {
-            diagnostic(out, warning, color, Detail::Compact);
+fn warning_row(out: &mut String, warning: &Violation) {
+    if let Some(site) = &warning.site {
+        if let Some(span) = &site.span {
+            let _ = writeln!(out, "    {}-{}  {}", span.start, span.end, span.snippet);
+        } else {
+            let _ = writeln!(out, "    {}", site.line);
         }
-        return;
+    } else {
+        out.push_str("    (no source location)\n");
     }
-
-    // Reports are sorted by rule and site, even when live batches arrived out of order.
-    let mut groups = BTreeMap::new();
-    for example in warnings {
-        let group = groups
-            .entry(example.rule.as_str())
-            .or_insert(WarningGroup { example, count: 0 });
-        group.count += 1;
+    if let Some(note) = &warning.note {
+        let _ = writeln!(out, "      note: {note}");
     }
-    let mut ranked: Vec<_> = groups.into_values().collect();
-    ranked.sort_by_key(|group| (Reverse(group.count), group.example.rule.as_str()));
-    let _ = writeln!(
-        out,
-        "Warnings by frequency (one example for each rule shown):"
-    );
-    for group in ranked.iter().take(WARNING_LIMIT) {
-        let _ = write!(out, "  {}×  ", group.count);
-        diagnostic(out, group.example, color, Detail::Compact);
-    }
-    let _ = writeln!(
-        out,
-        "Run `semguard check --format full` for all {total} warnings."
-    );
 }
 
 /// Plain diagnostics for agent hooks, independent of terminal settings.
@@ -174,16 +175,7 @@ fn diagnostic(out: &mut String, violation: &Violation, color: bool, detail: Deta
     if let Some(site) = &violation.site {
         let _ = write!(out, "{site}  ");
     }
-    if color {
-        out.push_str(match violation.severity {
-            Severity::Deny => "\x1b[1;31m",
-            Severity::Warn | Severity::Off => "\x1b[1;33m",
-        });
-    }
-    let _ = write!(out, "{}[{}]", violation.severity.as_str(), violation.rule);
-    if color {
-        out.push_str("\x1b[0m");
-    }
+    rule_label(out, violation, color);
     if let Some(span) = violation.site.as_ref().and_then(|site| site.span.as_ref()) {
         let _ = writeln!(out, "\n  {}\n  {}", span.snippet, violation.summary);
     } else {
@@ -197,5 +189,18 @@ fn diagnostic(out: &mut String, violation: &Violation, color: bool, detail: Deta
     }
     if let Some(note) = &violation.note {
         let _ = writeln!(out, "  note: {note}");
+    }
+}
+
+fn rule_label(out: &mut String, violation: &Violation, color: bool) {
+    if color {
+        out.push_str(match violation.severity {
+            Severity::Deny => "\x1b[1;31m",
+            Severity::Warn | Severity::Off => "\x1b[1;33m",
+        });
+    }
+    let _ = write!(out, "{}[{}]", violation.severity.as_str(), violation.rule);
+    if color {
+        out.push_str("\x1b[0m");
     }
 }

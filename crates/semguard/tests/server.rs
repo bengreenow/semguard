@@ -160,7 +160,7 @@ fn the_server_answers_as_a_check_without_it_would() {
 }
 
 #[test]
-fn a_reused_warning_only_report_has_the_same_five_groups_and_excludes_the_baseline() {
+fn fresh_and_reused_warning_groups_include_every_new_location_but_not_the_baseline() {
     let tmp = project();
     let root = tmp.path();
     let home = Home::new();
@@ -188,16 +188,24 @@ fn a_reused_warning_only_report_has_the_same_five_groups_and_excludes_the_baseli
         let output = home.semguard(root, &["check"]);
         assert!(output.status.success());
         let text = String::from_utf8(output.stdout).unwrap();
-        let rows: Vec<_> = text
-            .lines()
-            .filter(|line| line.contains("warning["))
-            .collect();
-        let expected = ["frequent", "a", "b", "c", "d"];
-        assert_eq!(rows.len(), expected.len(), "{text}");
-        for (row, name) in rows.iter().zip(expected) {
-            assert!(row.contains(&format!("warning[{name}]")), "{text}");
+        let (config, lib) = text.split_once("src/lib.rs\n").unwrap();
+        assert!(config.starts_with("src/config.rs\n"), "{text}");
+        assert_eq!(config.matches("src/config.rs").count(), 1);
+        assert_eq!(config.matches("warning[").count(), 7, "{config}");
+        for name in ["a", "b", "c", "d", "e", "f"] {
+            assert!(
+                config.contains(&format!("  warning[{name}]\n  One config call.\n\n    2\n")),
+                "{config}"
+            );
         }
-        assert!(rows[0].contains("2×"));
+        let rule = "  warning[frequent]\n  Any environment read.\n\n    ";
+        assert!(config.contains(&format!("{rule}2\n")), "{config}");
+        assert!(lib.starts_with(&format!("{rule}6\n")), "{lib}");
+        assert_eq!(lib.matches("warning[").count(), 1, "{lib}");
+        assert!(
+            !text.contains("env-chokepoint") && !text.contains("error["),
+            "{text}"
+        );
         assert!(
             text.contains("0 errors, 8 warnings") && text.contains("3 baselined"),
             "{text}"

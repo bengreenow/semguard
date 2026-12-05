@@ -115,13 +115,14 @@ before its final response. Files and project rules can finish in any
 order. Suppressed findings never leave the checker; findings the baseline
 might accept wait for the final sort and classification. A reused reply
 already has the complete report and needs no notifications. The default
-client prints each new error immediately. It renders warnings from the
-final report, so errors come first and a noisy rule gets one example
-rather than thousands of lines. With `--format full`, both severities
-stream. A diagnostic with a parser range carries both endpoints and a
-short source excerpt in the notification and the completed report. A
-reused report does not reread a file for display. JSON remains one
-complete report, with raw query bindings available for inspection.
+client prints each new error immediately. It groups new warnings from
+the final report by file and rule, with one explanation and a row for
+each occurrence in source order. Streamed errors are not printed again.
+With `--format full`, both severities stream individually. A diagnostic
+with a parser range carries both endpoints and a short source excerpt in
+the notification and the completed report. A reused report does not
+reread a file for display. JSON keeps the complete report and raw query
+bindings.
 
 `build` is the server binary's device, inode, length and modification
 time, so a server started before `cargo install` is replaced by the next

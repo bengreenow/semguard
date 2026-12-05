@@ -340,7 +340,7 @@ fn message(found: &[&Violation], rules: &[RuleInfo]) -> String {
     if hidden > 0 {
         let _ = writeln!(
             out,
-            "... and {hidden} more; run `semguard check --format full` to see them all.\n"
+            "... and {hidden} more; run `semguard check` to see them all.\n"
         );
     }
     if !warnings.is_empty() {

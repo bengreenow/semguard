@@ -113,7 +113,7 @@ enum Format {
 /// How `semguard check` prints its report.
 #[derive(Clone, Copy, ValueEnum)]
 enum CheckFormat {
-    /// Stream errors. Show up to five warning examples, without query bindings.
+    /// Stream errors. Group all new warnings by file and rule, with one row per match.
     Human,
     /// Stream every new error and warning with its source or project context.
     Full,
@@ -212,7 +212,7 @@ fn check(
     format: CheckFormat,
 ) -> Result<ExitCode> {
     match format {
-        CheckFormat::Human => check_human(root, cache, place, render::Detail::Compact),
+        CheckFormat::Human => check_human(root, cache, place, render::Detail::Grouped),
         CheckFormat::Full => check_human(root, cache, place, render::Detail::Full),
         CheckFormat::Json => check_json(root, cache, place),
         CheckFormat::Github => {

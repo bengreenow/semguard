@@ -59,24 +59,26 @@ to the current directory. Use `--no-server` for a foreground check. To adopt
 a rule with existing violations, review them before running `semguard baseline`.
 Commit the resulting baseline if the team agrees; new errors still fail CI.
 
-**In the v0.6 candidate (unreleased):** `semguard check` prints every new error as it
-arrives. Up to five warnings are listed individually; on noisier runs it
-shows one example for each of the five most frequent warning rules, or
-fewer if there aren't five. Use `semguard check --format full` for every
-new finding. When a TypeScript or JavaScript rule identifies the syntax it
-matched, the CLI and agent show the exact range and source, for example:
+**On `main` (not yet released):** `semguard check` prints new errors as they
+arrive, then lists every new warning by file and rule. The advice appears
+once; every match has its own row, even when two edits are on the same line:
 
 ```text
-src/cards.ts:8:10-8:22  warning[typescript/sort-has-comparator]
-  cards.sort()
+src/cards.ts
+  warning[typescript/sort-has-comparator] ×2
   Pass a comparator to .sort(); by default it compares values as strings.
+
+    8:3-8:15  cards.sort()
+    8:17-8:30  promos.sort()
 ```
 
-Lines and UTF-16 columns start at 1; the end is exclusive. If only the line
-is known, the location stays `file:line`. JSON includes an optional `span`
-with `start`, `end` and a short `snippet`; raw query bindings remain available
-there. JSON and GitHub output do not sample warnings. Nothing changes which
-findings fail a check or match a baseline.
+When a TypeScript or JavaScript rule identifies the matched syntax, the CLI
+and agents show the range and a short excerpt. Lines and UTF-16 columns
+start at 1; the end is exclusive. A line-only finding has no columns.
+`semguard check --format full` streams findings individually and includes
+available project bindings. Use it on **v0.6** to see every location.
+JSON keeps raw bindings and the optional `span`; GitHub emits an annotation
+per new finding.
 
 Checks also respect nested `.gitignore` rules and
 exceptions during Rust workspace discovery too. Loose directories outside Git
