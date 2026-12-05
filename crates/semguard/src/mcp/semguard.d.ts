@@ -37,6 +37,10 @@ interface Violation {
   summary: string;
   file: string | null;
   line: number | null;
+  /** The parser's range, when known. One-based lines and UTF-16 columns; end exclusive. */
+  span?: { start: { line: number; column: number }; end: { line: number; column: number }; snippet: string };
+  /** File rules expose syntax IDs in raw bindings; use span or file:line to locate the edit. */
+  file_scoped?: boolean;
   /** What the rule's variables were bound to. */
   bindings: Answer;
   /** `new` fails a check; the others are a base's (`--base`) or the baseline's. */

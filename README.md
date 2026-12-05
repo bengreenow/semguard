@@ -59,12 +59,24 @@ to the current directory. Use `--no-server` for a foreground check. To adopt
 a rule with existing violations, review them before running `semguard baseline`.
 Commit the resulting baseline if the team agrees; new errors still fail CI.
 
-**On `main` (unreleased):** `semguard check` prints every new error as it
+**In the v0.6 candidate (unreleased):** `semguard check` prints every new error as it
 arrives. Up to five warnings are listed individually; on noisier runs it
 shows one example for each of the five most frequent warning rules, or
 fewer if there aren't five. Use `semguard check --format full` for every
-new location and the values the rule matched. JSON and GitHub output do
-not sample warnings. The exit code and baseline are unchanged.
+new finding. When a TypeScript or JavaScript rule identifies the syntax it
+matched, the CLI and agent show the exact range and source, for example:
+
+```text
+src/cards.ts:8:10-8:22  warning[typescript/sort-has-comparator]
+  cards.sort()
+  Pass a comparator to .sort(); by default it compares values as strings.
+```
+
+Lines and UTF-16 columns start at 1; the end is exclusive. If only the line
+is known, the location stays `file:line`. JSON includes an optional `span`
+with `start`, `end` and a short `snippet`; raw query bindings remain available
+there. JSON and GitHub output do not sample warnings. Nothing changes which
+findings fail a check or match a baseline.
 
 Checks also respect nested `.gitignore` rules and
 exceptions during Rust workspace discovery too. Loose directories outside Git

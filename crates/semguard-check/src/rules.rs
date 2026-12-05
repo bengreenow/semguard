@@ -5,7 +5,10 @@
 //! Rules are parsed and checked against the relations semguard produces before anything is
 //! extracted, so a typo fails the check instead of silently matching nothing.
 
+mod focus;
+
 use crate::grammars::Grammar;
+pub(crate) use focus::Focus;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -199,6 +202,7 @@ pub struct Rule {
     /// Every relation the queries read, semguard's or not.
     pub reads: Vec<String>,
     pub scope: Scope,
+    pub(crate) focus: Option<Focus>,
     /// The digest of its name, its source and the library's: what it finds in a file is
     /// kept under it.
     pub digest: Digest,
@@ -563,6 +567,11 @@ pub fn parse(
         ignore: header.ignore,
         path: path.to_path_buf(),
         program,
+        focus: if scope == Scope::File(Language::TypeScript) {
+            Focus::for_queries(&queries)
+        } else {
+            None
+        },
         queries,
         variables,
         relations: semguards,

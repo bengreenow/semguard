@@ -34,6 +34,7 @@ pub const SYNTAX: &[&str] = &[
     "ts:node",
     "ts:parent",
     "ts:node_span",
+    "ts:source_span",
     "ts:node_comment",
     "ts:expr_node",
     "ts:statement_node",
@@ -80,6 +81,17 @@ pub const SYNTAX: &[&str] = &[
     "ts:identifier",
     "ts:repeated",
 ];
+
+/// Relations whose first column names the written subject and whose last two
+/// columns give its file and line. The same ID can name a binding and its value;
+/// their ranges belong to different relations.
+#[must_use]
+pub fn has_source_span(relation: &str) -> bool {
+    matches!(
+        relation,
+        "ts:expr" | "ts:statement" | "ts:binding" | "ts:function" | "ts:type" | "ts:comment"
+    )
+}
 
 /// Whether `relation` is one of the syntax facts.
 #[must_use]
@@ -131,7 +143,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 9);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 10);
 
 /// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
 /// that reads it.
@@ -225,6 +237,11 @@ pub const RELATIONS: &[Relation] = &[
         "ts:node_span",
         &["Id", "Start", "End"],
         "The byte span (`Start`..`End`) of AST node `Id` in the file.",
+    ),
+    Relation::new(
+        "ts:source_span",
+        &["Relation", "Subject", "Start", "End"],
+        "The half-open byte range of a written expression, statement, binding, function, type or comment, by the relation and subject that name it.",
     ),
     Relation::new(
         "ts:node_comment",

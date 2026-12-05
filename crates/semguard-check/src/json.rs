@@ -224,6 +224,8 @@ impl Serialize for JsonViolations<'_> {
             summary: &violation.summary,
             file: violation.site.as_ref().map(|site| site.file.as_str()),
             line: violation.site.as_ref().map(|site| site.line),
+            span: violation.site.as_ref().and_then(|site| site.span.as_ref()),
+            file_scoped: violation.file_scoped,
             bindings: Bindings(&violation.bindings),
             status: violation.status,
             note: violation.note.as_deref(),
@@ -239,6 +241,10 @@ struct JsonViolation<'a> {
     summary: &'a str,
     file: Option<&'a str>,
     line: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    span: Option<&'a crate::SourceSpan>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    file_scoped: bool,
     bindings: Bindings<'a>,
     #[serde(serialize_with = "status")]
     status: Status,

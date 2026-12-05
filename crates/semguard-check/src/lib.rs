@@ -12,6 +12,7 @@ pub mod packs;
 pub mod project;
 pub mod rules;
 pub mod severity;
+pub mod span;
 pub mod store;
 pub mod summarized;
 pub mod syntax_files;
@@ -27,3 +28,4 @@ pub use project::{
 };
 pub use rules::{IgnorePolicy, Rule};
 pub use severity::Severity;
+pub use span::{Position, SourceSpan};

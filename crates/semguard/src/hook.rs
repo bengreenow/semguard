@@ -378,11 +378,9 @@ mod tests {
             rule: rule.to_owned(),
             severity: Severity::Deny,
             summary: format!("{rule} broke"),
-            site: Some(Site {
-                file: "src/a.ts".to_owned(),
-                line,
-            }),
+            site: Some(Site::at_line("src/a.ts".to_owned(), line)),
             bindings: vec![("S".to_owned(), Binding::Str(symbol.to_owned()))],
+            file_scoped: false,
             status: Status::New,
             note: None,
         }

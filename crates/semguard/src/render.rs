@@ -80,6 +80,14 @@ pub fn github(report: &Report, served: Option<&Served>) -> String {
         if let Some(site) = &violation.site {
             properties.push(format!("file={}", escape_property(&site.file)));
             properties.push(format!("line={}", site.line));
+            if let Some(span) = &site.span {
+                properties.push(format!("endLine={}", span.end.line));
+                // Actions accepts columns only on a single line.
+                if span.start.line == span.end.line {
+                    properties.push(format!("col={}", span.start.column));
+                    properties.push(format!("endColumn={}", span.end.column));
+                }
+            }
         }
         properties.push(format!("title={}", escape_property(&violation.rule)));
         let mut message = violation.summary.clone();
@@ -119,7 +127,7 @@ pub fn github_summary(report: &Report) -> String {
         let place = violation
             .site
             .as_ref()
-            .map_or_else(String::new, |site| format!("`{}:{}`", site.file, site.line));
+            .map_or_else(String::new, |site| format!("`{site}`"));
         let mut what = violation.summary.clone();
         let shown = shown_bindings(violation);
         if !shown.is_empty() {
@@ -150,6 +158,9 @@ fn new_violations(report: &Report) -> impl Iterator<Item = &Violation> {
 
 /// What a violation bound, but where it is: `F: app::f, N: 87`.
 fn shown_bindings(violation: &Violation) -> Vec<String> {
+    if violation.file_scoped {
+        return Vec::new();
+    }
     violation
         .bindings
         .iter()

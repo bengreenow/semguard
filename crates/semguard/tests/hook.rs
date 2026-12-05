@@ -99,6 +99,40 @@ fn a_turn_that_breaks_a_rule_hears_about_it_once() {
 }
 
 #[test]
+fn a_correction_points_at_the_matched_call_not_its_internal_id() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "package.json", "{}");
+    write(
+        root,
+        ".semguard/rules/order.dl",
+        "% Provide an ordering.\nts:expr(Call, _, call, sort, File, Line), !ts:argument(Call, 0, _)",
+    );
+    write(root, "a.ts", "export const a = () => left.sort();\n");
+    assert_eq!(
+        answer(&hook(home.path(), &event("UserPromptSubmit", root))),
+        None
+    );
+    write(
+        root,
+        "a.ts",
+        "export const a = () => left.sort();\nexport const b = () => right.sort();\n",
+    );
+    let reply = answer(&hook(home.path(), &event("Stop", root))).unwrap();
+    let reason = reply["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("a.ts:2:24-2:36  error[order]\n  right.sort()\n  Provide an ordering."),
+        "{reason}"
+    );
+    assert!(
+        !reason.contains("~e") && !reason.contains("left.sort()"),
+        "{reason}"
+    );
+    assert_eq!(answer(&hook(home.path(), &event("Stop", root))), None);
+}
+
+#[test]
 fn a_checker_failure_at_stop_is_for_the_person_and_does_not_restart_the_turn() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();

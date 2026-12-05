@@ -59,6 +59,25 @@ test("a report parses, keeping the bindings in order", () => {
   assert.deepEqual(report.rules.map((rule) => rule.path), [".semguard/rules/env-chokepoint.dl"]);
 });
 
+test("an agent gets the matched source and range instead of an internal expression ID", () => {
+  const raw = JSON.parse(json);
+  const diagnostic = {
+    rule: "order", severity: "error", summary: "Pass a comparator.",
+    file: "cards.ts", line: 56, file_scoped: true, bindings: { Call: "cards.ts~f1~e56" },
+    span: { start: { line: 56, column: 10 }, end: { line: 56, column: 40 }, snippet: "cards.originals(second).sort()" },
+  };
+  raw.violations = [diagnostic];
+  const report = parseReport(JSON.stringify(raw));
+  const message = messageForAgent(report.violations, []);
+  assert.ok(message.includes("cards.ts:56:10-56:40  error[order]\n  cards.originals(second).sort()\n  Pass a comparator."));
+  assert.ok(!message.includes("~f1~e56"));
+  diagnostic.span.end.column = 9;
+  assert.throws(() => parseReport(JSON.stringify(raw)), ReportError);
+  raw.violations = [{ ...diagnostic, span: undefined }];
+  const fallback = messageForAgent(parseReport(JSON.stringify(raw)).violations, []);
+  assert.ok(fallback.includes("cards.ts:56") && !fallback.includes("~f1~e56"));
+});
+
 test("a report the server reused took as long as the server's answer", () => {
   const served = { ...JSON.parse(json), server: { answer: "reused", waited_ms: 0, took_ms: 0.5 } };
   const report = parseReport(JSON.stringify(served));

@@ -104,6 +104,29 @@ anvil query 'ts:expr(E, _, call, Text, File, Line)'   # file by file, not kept
 
 ## Reference-level explanation
 
+### Locating a finding
+
+A finding's identity is not its address. Rules and baselines still use
+query bindings; moving the same code does not by itself introduce a
+finding. For display, use the range of the subject that supplied the
+reported file and line. Never decode an ID or search a line for code
+that looks similar: two adjacent calls may have identical spelling.
+
+For TypeScript and JavaScript, `ts:source_span(Relation, Id, Start, End)`
+records the parser's half-open byte range for a written expression,
+statement, binding, function, type or comment. A direct positive atom
+that binds this subject and `File, Line` identifies its range.
+`ts:node` with `ts:file(File)` can use its existing `ts:node_span`.
+If the query projects away the subject, names conflicting subjects, or
+has no unique matching range, the report keeps the line alone.
+
+Convert offsets in the checked text, before dropping a file's syntax.
+Keep the resulting range and short, single-line excerpt with the answer.
+Lines and UTF-16 columns are one-based with an exclusive end; subtract
+one from the four coordinates for an LSP client using UTF-16. Excerpts
+may be truncated or escaped and are not replacement text. Streamed,
+cached, and JSON reports describe the same snapshot.
+
 ### The syntax facts (anvil-ts)
 
 A file's syntax is extracted only when a running rule reads one of the

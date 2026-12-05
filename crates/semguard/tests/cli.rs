@@ -1,6 +1,8 @@
 //! `semguard` on a small project that breaks its rules, checked in its own process.
 
 mod common;
+#[path = "cli/spans.rs"]
+mod spans;
 #[path = "cli/warnings.rs"]
 mod warnings;
 

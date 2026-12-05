@@ -1,4 +1,4 @@
-% `.sort()` takes a comparator: the default compares strings.
+% Pass a comparator to .sort(); by default it compares values as strings.
 %
 % `[10, 9, 1].sort()` is `[1, 10, 9]`. desloppify: ".sort() without comparator
 % function".

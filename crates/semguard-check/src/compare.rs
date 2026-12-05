@@ -215,10 +215,11 @@ mod tests {
             rule: rule.to_owned(),
             severity: Severity::Deny,
             summary: String::new(),
-            site: Some(Site {
-                file: "src/lib.rs".to_owned(),
-                line: u32::try_from(line).unwrap(),
-            }),
+            file_scoped: false,
+            site: Some(Site::at_line(
+                "src/lib.rs".to_owned(),
+                u32::try_from(line).unwrap(),
+            )),
             bindings: vec![
                 ("S".to_owned(), Binding::Str(symbol.to_owned())),
                 ("File".to_owned(), Binding::Str("src/lib.rs".to_owned())),

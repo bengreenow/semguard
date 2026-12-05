@@ -81,6 +81,16 @@ impl<'s, 'a> Cx<'s, 'a> {
 
     /// A row of strings, then the file and line of `span`.
     pub(crate) fn put_at(&mut self, relation: &'static str, columns: &[&str], span: Span) {
+        if crate::has_source_span(relation)
+            && let Some(subject) = columns.first()
+        {
+            let subject = self.out.str(subject);
+            let kind = self.out.str(relation);
+            self.out.row(
+                "ts:source_span",
+                vec![kind, subject, span.start.into(), span.end.into()],
+            );
+        }
         let line = self.line(span);
         self.put_line(relation, columns, line);
     }

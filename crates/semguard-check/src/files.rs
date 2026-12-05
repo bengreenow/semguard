@@ -35,6 +35,7 @@ impl Answer {
             summary: rule.summary.clone(),
             site: self.site.clone(),
             bindings: self.bindings.clone(),
+            file_scoped: true,
             status: Status::New,
             note: None,
         }
@@ -74,7 +75,14 @@ impl<'a> FileChecks<'a> {
             .collect();
         let keys = rules
             .iter()
-            .map(|rule| Digest::of_parts([rule.digest.as_ref(), extractor.as_bytes()]).to_string())
+            .map(|rule| {
+                Digest::of_parts([
+                    b"file-answer/2".as_slice(),
+                    rule.digest.as_ref(),
+                    extractor.as_bytes(),
+                ])
+                .to_string()
+            })
             .collect();
         let took = (0..=rules.len()).map(|_| AtomicU64::new(0)).collect();
         let environment = DatafoxEnvironment::builder()
@@ -113,6 +121,10 @@ impl<'a> FileChecks<'a> {
         if let Some(stream) = self.stream {
             stream.found(found.iter().map(|answer| answer.violation(rule)));
         }
+    }
+
+    pub(crate) fn rules(&self) -> &[&'a Rule] {
+        &self.rules
     }
 
     #[must_use]
@@ -173,15 +185,7 @@ impl<'a> FileChecks<'a> {
     ) -> Result<Vec<Vec<Answer>>, EvalError> {
         let defs: FxHashMap<Arc<str>, Site> = definitions
             .into_iter()
-            .map(|(symbol, line)| {
-                (
-                    symbol,
-                    Site {
-                        file: file.to_owned(),
-                        line,
-                    },
-                )
-            })
+            .map(|(symbol, line)| (symbol, Site::at_line(file.to_owned(), line)))
             .collect();
         let store = Store::from_numbered(facts, defs).with_environment(self.environment.clone());
         self.check_store(store)
@@ -279,7 +283,7 @@ impl Checked {
 #[derive(Serialize, Deserialize)]
 struct Kept {
     bindings: Vec<(String, KeptBinding)>,
-    site: Option<(String, u32)>,
+    site: Option<Site>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -308,7 +312,7 @@ pub fn encode(answers: &[Answer]) -> Vec<u8> {
                     (name.clone(), value)
                 })
                 .collect(),
-            site: answer.site.as_ref().map(|s| (s.file.clone(), s.line)),
+            site: answer.site.clone(),
         })
         .collect();
     postcard::to_stdvec(&kept).unwrap_or_default()
@@ -335,7 +339,7 @@ pub fn decode(bytes: &[u8]) -> Option<Vec<Answer>> {
                     (name, value)
                 })
                 .collect(),
-            site: kept.site.map(|(file, line)| Site { file, line }),
+            site: kept.site,
         })
         .collect();
     Some(answers)
@@ -352,10 +356,7 @@ mod tests {
                 ("File".to_owned(), Binding::Str("src/a.ts".to_owned())),
                 ("Line".to_owned(), Binding::Int(3)),
             ],
-            site: Some(Site {
-                file: "src/a.ts".to_owned(),
-                line: 3,
-            }),
+            site: Some(Site::at_line("src/a.ts".to_owned(), 3)),
         }];
         assert_eq!(decode(&encode(&answers)), Some(answers));
         assert_eq!(encode(&[]).len(), 0, "nothing found is kept as nothing");

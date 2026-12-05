@@ -172,7 +172,7 @@ pub fn violation(out: &mut String, violation: &Violation) {
 
 fn diagnostic(out: &mut String, violation: &Violation, color: bool, detail: Detail) {
     if let Some(site) = &violation.site {
-        let _ = write!(out, "{}:{}  ", site.file, site.line);
+        let _ = write!(out, "{site}  ");
     }
     if color {
         out.push_str(match violation.severity {
@@ -184,7 +184,11 @@ fn diagnostic(out: &mut String, violation: &Violation, color: bool, detail: Deta
     if color {
         out.push_str("\x1b[0m");
     }
-    let _ = writeln!(out, ": {}", violation.summary);
+    if let Some(span) = violation.site.as_ref().and_then(|site| site.span.as_ref()) {
+        let _ = writeln!(out, "\n  {}\n  {}", span.snippet, violation.summary);
+    } else {
+        let _ = writeln!(out, ": {}", violation.summary);
+    }
     if detail == Detail::Full {
         let shown = shown_bindings(violation);
         if !shown.is_empty() {

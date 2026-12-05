@@ -115,7 +115,7 @@ enum Format {
 enum CheckFormat {
     /// Stream errors. Show up to five warning examples, without query bindings.
     Human,
-    /// Stream every new error and warning with its query bindings.
+    /// Stream every new error and warning with its source or project context.
     Full,
     /// One JSON object.
     Json,

@@ -453,11 +453,9 @@ foo();
             rule: "env-chokepoint".to_owned(),
             severity: crate::Severity::Deny,
             summary: "Only config reads env.".to_owned(),
-            site: Some(crate::Site {
-                file: "src/lib.rs".to_owned(),
-                line: 2,
-            }),
+            site: Some(crate::Site::at_line("src/lib.rs".to_owned(), 2)),
             bindings: Vec::new(),
+            file_scoped: false,
             status: crate::Status::New,
             note: None,
         };

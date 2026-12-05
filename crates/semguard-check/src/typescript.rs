@@ -5,6 +5,7 @@
 //! Per-file syntax rules run during extraction and cache their answers beside each file's
 //! big facts; syntax facts themselves are dropped immediately and never stored on disk.
 
+mod focus;
 mod stored;
 
 use std::path::Path;
@@ -157,11 +158,12 @@ fn extract_checked(
     text: &str,
 ) -> Done {
     let mut facts = semguard_lang_ts::extract(imports, extraction, path, text);
-    let found = if checks.is_empty() {
+    let mut found = if checks.is_empty() {
         Vec::new()
     } else {
         checks.check(&facts)?
     };
+    focus::locate(&facts, path, text, checks.rules(), &mut found);
     checks.report_file(&found);
     facts.retain(|relation| !semguard_lang_ts::is_syntax(relation));
     Ok((facts, found))

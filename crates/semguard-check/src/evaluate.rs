@@ -43,11 +43,33 @@ impl std::fmt::Display for Binding {
     }
 }
 
-/// Where a violation is: a file relative to the project root, and a line.
+/// Where a violation is in the project, as precisely as its answer identifies it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Site {
     pub file: String,
     pub line: u32,
+    #[serde(default)]
+    pub span: Option<crate::SourceSpan>,
+}
+
+impl Site {
+    #[must_use]
+    pub const fn at_line(file: String, line: u32) -> Self {
+        Self {
+            file,
+            line,
+            span: None,
+        }
+    }
+}
+
+impl std::fmt::Display for Site {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.span {
+            Some(span) => write!(f, "{}:{}-{}", self.file, span.start, span.end),
+            None => write!(f, "{}:{}", self.file, self.line),
+        }
+    }
 }
 
 /// Whether a violation fails a check.
@@ -84,6 +106,9 @@ pub struct Violation {
     pub site: Option<Site>,
     /// The answer's variables, in the order the rule names them.
     pub bindings: Vec<(String, Binding)>,
+    /// File-rule bindings describe parser internals, not context to print for a fix.
+    #[serde(default)]
+    pub file_scoped: bool,
     /// Whether it fails the check: new, or accepted by the baseline.
     #[serde(default)]
     pub status: Status,
@@ -122,13 +147,7 @@ impl Store {
             ] = row.as_slice()
             {
                 let line = u32::try_from(*line).unwrap_or(0);
-                definitions.insert(
-                    Arc::clone(symbol),
-                    Site {
-                        file: file.to_string(),
-                        line,
-                    },
-                );
+                definitions.insert(Arc::clone(symbol), Site::at_line(file.to_string(), line));
             }
         }
         Self {
@@ -225,10 +244,10 @@ impl Store {
         };
         if let (Some(Binding::Str(file)), Some(Binding::Int(line))) = (named("File"), named("Line"))
         {
-            return Some(Site {
-                file: file.clone(),
-                line: u32::try_from(*line).unwrap_or(0),
-            });
+            return Some(Site::at_line(
+                file.clone(),
+                u32::try_from(*line).unwrap_or(0),
+            ));
         }
         bindings.iter().find_map(|(_, value)| match value {
             Binding::Str(symbol) => self.definitions.get(symbol.as_str()).cloned(),
@@ -308,6 +327,7 @@ pub(crate) fn evaluate_with(
                 summary: rule.summary.clone(),
                 site: store.site(&bindings),
                 bindings,
+                file_scoped: matches!(rule.scope, crate::rules::Scope::File(_)),
                 status: Status::New,
                 note: None,
             })
@@ -411,10 +431,7 @@ mod tests {
         assert_eq!(violation.summary, "Only `config` reads the environment.");
         assert_eq!(
             violation.site,
-            Some(Site {
-                file: "src/server.rs".into(),
-                line: 31
-            })
+            Some(Site::at_line("src/server.rs".into(), 31))
         );
         assert_eq!(
             violation.bindings[0],
@@ -432,10 +449,7 @@ mod tests {
         let violations = evaluate(&[&rule], &store).unwrap().violations;
         assert_eq!(
             violations[0].site,
-            Some(Site {
-                file: "src/server.rs".into(),
-                line: 30
-            })
+            Some(Site::at_line("src/server.rs".into(), 30))
         );
     }
 

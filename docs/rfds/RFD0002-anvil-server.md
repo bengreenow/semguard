@@ -118,7 +118,10 @@ already has the complete report and needs no notifications. The default
 client prints each new error immediately. It renders warnings from the
 final report, so errors come first and a noisy rule gets one example
 rather than thousands of lines. With `--format full`, both severities
-stream with their query bindings. JSON remains one complete report.
+stream. A diagnostic with a parser range carries both endpoints and a
+short source excerpt in the notification and the completed report. A
+reused report does not reread a file for display. JSON remains one
+complete report, with raw query bindings available for inspection.
 
 `build` is the server binary's device, inode, length and modification
 time, so a server started before `cargo install` is replaced by the next

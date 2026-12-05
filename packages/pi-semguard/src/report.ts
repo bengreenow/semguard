@@ -11,12 +11,25 @@ export type Binding = string | number;
  */
 export type Status = "new" | "baselined";
 
+interface Position {
+  line: number;
+  column: number;
+}
+
+interface SourceSpan {
+  start: Position;
+  end: Position;
+  snippet: string;
+}
+
 export interface Violation {
   rule: string;
   severity: Severity;
   summary: string;
   file: string | null;
   line: number | null;
+  span?: SourceSpan;
+  fileScoped?: boolean;
   status: Status;
   /** In the order the rule names them. */
   bindings: [string, Binding][];
@@ -73,6 +86,27 @@ function number(value: unknown, what: string): number {
   return value;
 }
 
+function position(value: unknown, what: string): Position {
+  const p = object(value, what);
+  const coordinate = (v: unknown, field: string) => {
+    const n = number(v, field);
+    if (!Number.isSafeInteger(n) || n < 1) fail(`${field} is not a one-based coordinate`);
+    return n;
+  };
+  return { line: coordinate(p.line, `${what}.line`), column: coordinate(p.column, `${what}.column`) };
+}
+
+function sourceSpan(value: unknown, what: string, file: string | null, line: number | null): SourceSpan | undefined {
+  if (value === undefined || value === null) return undefined;
+  const s = object(value, what);
+  const start = position(s.start, `${what}.start`);
+  const end = position(s.end, `${what}.end`);
+  if (file === null || start.line !== line || end.line < start.line || (end.line === start.line && end.column <= start.column)) {
+    fail(`${what} is not a range at the reported file and line`);
+  }
+  return { start, end, snippet: string(s.snippet, `${what}.snippet`) };
+}
+
 function severity(value: unknown, what: string): Severity {
   if (value !== "error" && value !== "warning") fail(`${what} is not "error" or "warning"`);
   return value;
@@ -104,12 +138,16 @@ export function parseReport(text: string): Report {
   const violations = array(report.violations, "violations").map((value, i) => {
     const v = object(value, `violations[${i}]`);
     const bindings = object(v.bindings, `violations[${i}].bindings`);
+    const file = nullable(v.file, (value) => string(value, `violations[${i}].file`));
+    const line = nullable(v.line, (value) => number(value, `violations[${i}].line`));
+    if (v.file_scoped !== undefined && typeof v.file_scoped !== "boolean") fail(`violations[${i}].file_scoped is not a boolean`);
     return {
       rule: string(v.rule, `violations[${i}].rule`),
       severity: severity(v.severity, `violations[${i}].severity`),
       summary: string(v.summary, `violations[${i}].summary`),
-      file: nullable(v.file, (file) => string(file, `violations[${i}].file`)),
-      line: nullable(v.line, (line) => number(line, `violations[${i}].line`)),
+      file, line,
+      span: sourceSpan(v.span, `violations[${i}].span`, file, line),
+      fileScoped: v.file_scoped === true,
       status: status(v.status, `violations[${i}].status`),
       bindings: Object.entries(bindings).map(
         ([name, value]): [string, Binding] => [name, binding(value, `violations[${i}].bindings.${name}`)],
@@ -183,8 +221,14 @@ export function introduced(baseline: Violation[], current: Violation[]): Violati
 
 /** A violation as `semguard check` prints it. */
 export function formatViolation(violation: Violation): string {
-  const lines = [`${violation.severity}[${violation.rule}]: ${violation.summary}`];
+  const label = `${violation.severity}[${violation.rule}]`;
+  if (violation.span) {
+    const { start, end, snippet } = violation.span;
+    return `${violation.file}:${start.line}:${start.column}-${end.line}:${end.column}  ${label}\n  ${snippet}\n  ${violation.summary}`;
+  }
+  const lines = [`${label}: ${violation.summary}`];
   if (violation.file !== null) lines.push(`  --> ${violation.file}:${violation.line ?? 1}`);
+  if (violation.fileScoped) return lines.join("\n");
   const shown = violation.bindings.filter(([name]) => name !== "File" && name !== "Line");
   if (shown.length > 0) lines.push(`   = ${shown.map(([name, value]) => `${name}: ${value}`).join(", ")}`);
   return lines.join("\n");

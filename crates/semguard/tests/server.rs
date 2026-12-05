@@ -506,6 +506,41 @@ fn status_lists_the_projects_kept_and_stop_stops() {
 }
 
 #[test]
+fn fresh_and_reused_diagnostics_locate_only_the_current_source() {
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    let home = Home::new();
+    write(root, "package.json", "{}");
+    write(
+        root,
+        ".semguard/rules/order.dl",
+        "% Supply an order.\nts:expr(E, _, call, sort, File, Line), !ts:argument(E, 0, _)",
+    );
+    write(root, "a.ts", "a.sort(); b.sort();\n");
+    let human = || String::from_utf8(home.semguard(root, &["check"]).stdout).unwrap();
+    for text in [human(), human()] {
+        assert_eq!(text.matches("error[order]").count(), 2, "{text}");
+        assert!(
+            text.contains("a.ts:1:1-1:9  error[order]\n  a.sort()"),
+            "{text}"
+        );
+        assert!(
+            text.contains("a.ts:1:11-1:19  error[order]\n  b.sort()"),
+            "{text}"
+        );
+    }
+    let cached = home.check(root);
+    assert_eq!(cached["server"]["answer"], "reused");
+    write(root, "a.ts", "a.sort(compare);\n  other.sort();\n");
+    let edited = home.check(root);
+    assert_eq!(edited["counts"]["errors"], 1);
+    let span = &edited["violations"][0]["span"];
+    assert_eq!(span["start"], serde_json::json!({"line":2,"column":3}));
+    assert_eq!(span["end"], serde_json::json!({"line":2,"column":15}));
+    assert_eq!(span["snippet"], "other.sort()");
+}
+
+#[test]
 fn a_typescript_file_changed_added_or_removed_is_seen() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
