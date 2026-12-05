@@ -1,10 +1,10 @@
 /**
  * The homepage: logo, tagline, onboard / try-in-browser CTA, one big Twig-style
- * warm-turn benchmark table across 46 measured languages (+4 also supported),
+ * warm-edit benchmark table across 48 measured languages, a runnable style rule,
  * agent testimonials, and footer.
  */
 import { esc } from './html.ts';
-import { languageList, RULES } from './languages.ts';
+import { LANGUAGES, RULES } from './languages.ts';
 import { onboardPrompt } from './onboarding.ts';
 import { WAVE_BENCHMARKS, type WaveBenchRow } from './wave-benchmark.ts';
 
@@ -134,14 +134,14 @@ export function landing(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Whole-program semantic checks for every agent turn: semguard runs alongside your linters after every edit, with ${RULES} built-in rules across ${languageList()} plus custom Datalog rules at any scope.">
-<meta property="og:title" content="semguard: whole-program semantic checks for every agent turn">
-<meta property="og:description" content="Install it once in Claude Code, Codex, Pi, or OpenCode. Runs alongside your linters in milliseconds after every edit with custom whole-program rules across 50 languages.">
+<meta name="description" content="Turn conventions from AGENTS.md, skill files, and style guides into rules that check your code. Run them in your coding agent, on the command line, or in CI.">
+<meta property="og:title" content="semguard: turn your style guide into code checks">
+<meta property="og:description" content="Keep the guide. Give your coding agent a rule that points straight to the line that broke it.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<title>semguard: whole-program semantic checks for every agent turn</title>
+<title>semguard: turn your style guide into code checks</title>
 </head>
 <body>
 <a class="gh-corner" href="https://github.com/leostera/semguard" target="_blank" rel="noopener noreferrer" aria-label="semguard on GitHub" title="semguard on GitHub"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.27c-2.1.46-2.54-1.01-2.54-1.01-.34-.87-.84-1.1-.84-1.1-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.68 1.16 1.78.83 2.21.63.07-.49.26-.83.48-1.02-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.09.78a7.2 7.2 0 0 1 3.8 0c1.45-.98 2.09-.78 2.09-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.46 3.72.27.24.52.7.52 1.42v2.1c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg></a>
@@ -149,8 +149,9 @@ export function landing(): string {
 <header class="hero">
   <img class="mark" src="/semguard.png" width="84" height="84" alt="">
   <h1 id="title">semguard</h1>
-  <p class="tagline">whole-program semantic checks for every agent turn</p>
-  <p class="subline">50 languages · ${RULES} built-in rules + custom Datalog · runs alongside your linters</p>
+  <p class="tagline">Turn your style guide into checks your agent can run.</p>
+  <p class="subline">Pick a convention from <code>AGENTS.md</code>, a skill file, or your team’s style guide.<br>
+    Write it as a rule with your agent. Run it on every change, locally and in CI.</p>
   <div class="actions">
     <div class="onboard-action">
       <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
@@ -162,7 +163,13 @@ export function landing(): string {
   </div>
 </header>
 <main>
+  <section class="guide-example" aria-labelledby="example-heading">
+    <h2 id="example-heading">“Only config may call <code>std::env::var</code>.”</h2>
+    <p>Checkout and config both read <code>PORT</code>. One rule flags checkout and leaves config alone.
+      <a href="/try?lang=rust&amp;example=style-guide">Run the example →</a></p>
+  </section>
   <section class="bench-section" aria-label="Language benchmarks">
+    <p class="bench-note">${RULES.toLocaleString('en-US')} built-in rules · ${LANGUAGES.length} languages · warm single-edit times (7 interleaved runs, Apple M1 Ultra, Dec 2026)</p>
     <div class="twig-card">
       <div class="tc-rows">
     ${rows}

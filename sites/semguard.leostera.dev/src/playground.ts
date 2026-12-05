@@ -2,7 +2,7 @@
  * Server-rendered HTML shell for the live in-browser WASM playground at `/try`,
  * built with CodeMirror 6, @ui-sdk/web behaviors, and transitions.dev motion tokens.
  */
-import { RULES } from './languages.ts';
+import { LANGUAGES, RULES } from './languages.ts';
 
 export function playground(): string {
   return `<!doctype html>
@@ -12,9 +12,9 @@ export function playground(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Interactive semguard playground across 50 languages and ${RULES} built-in rules plus custom Datalog.">
+<meta name="description" content="Try a rule from a style guide, edit the code, and see what it catches. Explore ${RULES.toLocaleString('en-US')} built-in rules across ${LANGUAGES.length} languages.">
 <meta property="og:title" content="semguard playground">
-<meta property="og:description" content="Edit code and custom Datalog rules across 50 languages with live diagnostics.">
+<meta property="og:description" content="Edit a project rule and try a violating and an allowed example in your browser.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/try.css">
@@ -58,7 +58,7 @@ export function playground(): string {
         <ui-dialog-backdrop hidden></ui-dialog-backdrop>
         <ui-dialog-content hidden class="repo-modal">
           <ui-dialog-title class="repo-modal-title">Check a public Git repository</ui-dialog-title>
-          <p class="repo-modal-desc">Paste a GitHub, GitLab, or Codeberg URL (or <code>owner/repo</code>). Source files are fetched in your browser via Git smart-HTTP and checked locally with WASM.</p>
+          <p class="repo-modal-desc">Paste a GitHub, GitLab, or Codeberg URL (or <code>owner/repo</code>). Your browser downloads the repository and checks its source locally with WebAssembly.</p>
           <form id="repo-form" class="repo-form">
             <input id="repo-input" type="text" name="repo" placeholder="github.com/owner/repo or owner/repo" autocomplete="off" spellcheck="false" required />
             <button id="repo-submit" type="submit" class="btn btn-accent">Check</button>
@@ -105,7 +105,7 @@ export function playground(): string {
     <div class="actions">
       <button id="reset-btn" class="btn" type="button">Reset</button>
       <button id="share-btn" class="btn" type="button">Share</button>
-      <a class="btn btn-accent" href="/">Install</a>
+      <a class="btn btn-accent" href="/install.md">Install</a>
       <a class="icon-btn" href="https://github.com/leostera/semguard" target="_blank" rel="noopener noreferrer" aria-label="semguard on GitHub" title="semguard on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.27c-2.1.46-2.54-1.01-2.54-1.01-.34-.87-.84-1.1-.84-1.1-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.68 1.16 1.78.83 2.21.63.07-.49.26-.83.48-1.02-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.09.78a7.2 7.2 0 0 1 3.8 0c1.45-.98 2.09-.78 2.09-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.46 3.72.27.24.52.7.52 1.42v2.1c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg></a>
     </div>
   </header>

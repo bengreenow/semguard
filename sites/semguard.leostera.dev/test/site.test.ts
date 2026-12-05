@@ -5,9 +5,10 @@ import { stripTarRoot, untarStream } from '../src/client/tar.ts';
 import { detectFileLang, MAX_BLOB_BYTES, MAX_SOURCE_FILES, MAX_TOTAL_BYTES, parseRepoInput } from '../src/client/repo.ts';
 import { paint, SESSIONS } from '../src/sessions.ts';
 import { BENCHMARK } from '../src/benchmark.ts';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { LANGUAGES, RULES } from '../src/languages.ts';
+import { onboardPrompt } from '../src/onboarding.ts';
 import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
 test('the page names semguard, links GitHub, and onboards from install.md', async () => {
@@ -17,6 +18,9 @@ test('the page names semguard, links GitHub, and onboards from install.md', asyn
   expect(page).toContain('https://semguard.leostera.dev/install.md');
   expect(page).toContain('href="/install.md">install.md</a>');
   expect(page).toContain('href="/try"');
+  expect(page).toContain('href="/try?lang=rust&amp;example=style-guide"');
+  expect(page).toContain('Turn your style guide into checks your agent can run.');
+  expect(page).toContain('AGENTS.md');
 });
 
 test('install.md tells an agent how to install, prioritize agent hooks/plugins, set up, write rules and keep checking', async () => {
@@ -32,13 +36,13 @@ test('install.md tells an agent how to install, prioritize agent hooks/plugins, 
     'codex plugin add semguard@semguard',
     '"opencode-semguard"',
     '## Set up',
-    '## Write the project',
+    '## Ask before migrating agent rules',
     '## Keep checking',
     'semguard init',
   ])
     expect(text).toContain(step);
   expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Set up'));
-  expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Write the project'));
+  expect(text.indexOf('## Set up')).toBeLessThan(text.indexOf('## Ask before migrating agent rules'));
 });
 
 test('install.md distinguishes a turn correction from a mandatory Git or Stop hook', async () => {
@@ -51,12 +55,16 @@ test('install.md distinguishes a turn correction from a mandatory Git or Stop ho
   expect(guide).not.toContain('"timeout": 300');
 });
 
-test('setup derives project rules from the repository’s agent guides', async () => {
+test('setup offers full, scoped, or no migration without pruning source instructions', async () => {
   const guide = await handle(new Request('https://x/install.md'))!.text();
-  const rules = guide.split('## Write the project')[1]?.split('## Adopt')[0] ?? '';
-  for (const instruction of ['.agents/*.md', 'scope and exceptions', 'semguard rules',
-    'violating example and an allowed example', 'before baselining'])
-    expect(rules).toContain(instruction);
+  const offer = guide.split('## Ask before migrating agent rules')[1]!.split('### If they opt in')[0]!.replace(/\s+/g, ' ');
+  for (const choice of ['wait for their answer', 'all the agent rules', 'one guide', 'stop after installation',
+    'No answer', 'do not delete, edit, shorten, move, or disable any source guidance'])
+    expect(offer).toContain(choice);
+  const audit = guide.split('### If they opt in')[1]!.split('### Optional:')[0]!.replace(/\s+/g, ' ');
+  for (const step of ['AGENTS.md', 'SKILL.md', '.cursor/rules/', 'architecture docs', 'scope and exceptions',
+    'already enforces it', 'judgment calls', 'violating example and an allowed example', 'before baselining'])
+    expect(audit).toContain(step);
 });
 
 test('old onboarding links redirect permanently to the install guide', () => {
@@ -154,6 +162,10 @@ test('the page says as many rules as the packs have, and a pack for each languag
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => readdirSync(join(packs, entry.name, 'rules')).filter((file) => file.endsWith('.dl')));
   expect(rules.length).toBe(RULES);
+  const readme = readFileSync(join(import.meta.dir, '../../../README.md'), 'utf8');
+  const packCount = readdirSync(packs, { withFileTypes: true }).filter(entry => entry.isDirectory()).length;
+  expect(readme).toContain(`${rules.length.toLocaleString('en-US')} built-in rules in ${packCount} packs across ${LANGUAGES.length} languages`);
+  expect(readme.replace(/\s+/g, ' ')).toContain(onboardPrompt);
   const pack = {
     Rust: 'rust',
     TypeScript: 'typescript',
@@ -192,6 +204,7 @@ test('the /try playground route serves WASM-enabled CSP and covers all 50 langua
   expect(html).toContain('id="repo-dialog"');
   expect(html).toContain('id="repo-form"');
   expect(html).toContain('id="repo-banner"');
+  expect(html).toContain('href="/install.md">Install</a>');
   expect(html).not.toContain('wasm ready');
   expect(html).not.toContain('100% client-side');
 

@@ -57,8 +57,3 @@ export const LANGUAGES = [
 
 /** Every rule of every pack semguard ships. */
 export const RULES = 1421;
-
-/** `Rust, TypeScript, Swift, C#, Python, Go and Java`, with `and` or `or` before the last. */
-export function languageList(last: 'and' | 'or' = 'and'): string {
-  return `${LANGUAGES.slice(0, -1).join(', ')} ${last} ${LANGUAGES.at(-1)}`;
-}

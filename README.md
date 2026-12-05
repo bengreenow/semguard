@@ -1,101 +1,69 @@
 # semguard
 
-Fast semantic rules for every agent turn.
+**Turn your style guide into checks your agent can run.**
 
-Your agent edits; semguard runs right alongside your existing linters,
-checking the whole project in milliseconds and handing back what broke
-before the next turn. Keep clippy, ESLint, Biome, SwiftLint, and Ruff for
-compiler lints, control flow, and auto-fixes — add semguard for custom
-semantic rules at any scope, from single-file anti-slop checks to
-whole-program module layers, import cycles, and transitive call paths
-across languages.
+Your team already writes rules in `AGENTS.md`, skill files, and architecture
+docs. Pick one you can check in code. You or your agent can write it once as a
+semguard rule; then the CLI, your coding agent, and CI can all run it. Keep
+the original guide: it explains *why*. The rule shows *where* code broke it.
 
-It ships 993 rules across 50 languages — Rust, TypeScript and JavaScript,
-Swift, C#, C, C++, Objective-C, Python, Go, Java, Kotlin, Dart, PHP, Ruby,
-Crystal, Perl, Bash, Zsh, Makefile, OCaml, F#, Erlang, Elixir, Haskell,
-Clojure, Lean, Zig, D, Carbon, Mojo, Pony, Fortran, Assembly, WebAssembly,
-GDScript, Verse, Lua, Protobuf, Gleam, Julia, Nix, Odin, Datalog, Prolog,
-ReScript, SQL, Spock, TOML, YAML, and JSON — and your project's own take
-a few lines.
-
-```console
-$ semguard check
-src/server.rs:5  error[env-chokepoint]: Only `config` reads environment variables.
-  From: app::server::start, To: std::env::var
-src/domain.rs:7  error[layers]: Nothing refers to a layer above its own.
-  From: app::domain::Order::render, To: app::http::html, A: 2, B: 3
-2 violations (2 errors, 0 warnings) from 2 rules, in 1ms.
-```
+For example, your guide says **only the config module may call
+`std::env::var`**. A call in checkout should fail; the same call in config
+should pass. [Try this rule in your browser](https://semguard.leostera.dev/try?lang=rust&example=style-guide)
+and change checkout to use the config accessor. No install needed.
 
 ## Get started
 
 Paste this into your coding agent from the project root:
 
-> Follow https://semguard.leostera.dev/install.md to set up semguard here.
-> Read `AGENTS.md` and `.agents/*.md`. For conventions you can check in code,
-> reuse an existing rule or write one in `.semguard/rules/`. Show me a case
-> it catches and one it allows.
+> Follow https://semguard.leostera.dev/install.md to set up semguard. Then ask whether I want to migrate this repo’s agent rules. Keep the original guides unchanged.
 
-For example, if `.agents/config.md` says only `config` may read the
-process environment, a rule should flag a read in a request handler but
-allow the same read inside `config`. Cite the guide in the rule comment
-so the next person knows why the check exists. Leave workflow guidance
-in prose.
+You can migrate all the repo's guides, start with one, or just install.
+Migration adds checks, not edits to your instructions. The agent reuses rules
+you already have, tests new ones against both a violation and an allowed case,
+and tells you which instructions still need human judgment.
 
 ### Manual setup
 
-Install the CLI with Cargo, npm, or the release script:
+The current release is [v0.5](https://github.com/leostera/semguard/releases/tag/v0.5)
+(`0.5.0` on npm and crates.io). Pick one install method:
 
 ```sh
-cargo install semguard
+npm install -g semguard
+# or: cargo install semguard
+# or, on macOS and Linux: curl -fsSL https://semguard.leostera.dev/install.sh | sh
 ```
+
+Run `semguard check` for an explicit check, even without config. To adopt
+semguard in a project:
 
 ```sh
-npm install -g semguard   # or: npx semguard check
+semguard init     # writes semguard.toml with packs for the languages it finds
+semguard check    # reports errors and warnings; new errors exit 1
 ```
 
-```sh
-curl -fsSL https://semguard.leostera.dev/install.sh | sh
-```
+Run from the project root, or pass `semguard check --root .` to limit the check
+to the current directory. Use `--no-server` for a foreground check. To adopt
+a rule with existing violations, review them before running `semguard baseline`.
+Commit the resulting baseline if the team agrees; new errors still fail CI.
 
-Then, in your project:
-
-```sh
-semguard init     # turns on the rule packs for the project's languages
-semguard check    # checks the whole project
-```
-
-`semguard init` writes a `semguard.toml` with the packs for the languages it
-finds. A project that already has violations adopts semguard without fixing
-them first: `semguard baseline` accepts what a check finds now, and only new
-violations fail after that.
-
-In a Git working tree, interactive init also offers **pre-commit**, **pre-push**,
-**both**, or **none** (the default). To choose without a prompt, run
-`semguard init --git-hooks pre-push`, even if `semguard.toml` already exists.
-CI and piped commands install nothing unless you pass the flag. The hooks run
-`semguard check` on the working tree, including unstaged changes. Pre-push
-checks only when pushing the checked-out commit, not other refs or deletions.
-Use CI to verify the exact commit. Existing hooks and `core.hooksPath` are
-left alone; with a hook manager, add `semguard check` there instead.
-
-Checks skip source files matched by `.gitignore`, including nested rules
-and `!` exceptions. Running from a subdirectory of a configured project
-checks that project. Use `semguard check --root .` to check just the
-current directory with its own configuration or the built-in defaults.
-
-Inside a Git or semguard project the CLI uses the background server.
-Outside one, an explicit check runs in the foreground: interrupting it
-stops the scan. `--no-server` runs any check in the foreground.
+**On `main` (unreleased):** checks respect nested `.gitignore` rules and
+exceptions during Rust workspace discovery too. Loose directories outside Git
+or a configured project run in-process by default. Interactive `semguard init`
+offers Git hooks (none by default). If `semguard init --help` lists `--git-hooks`,
+you can run `semguard init --git-hooks pre-push`, for example. These hooks check
+the working tree, including unstaged changes; pre-push checks only pushes of
+the checked-out commit. They don't replace existing hooks. Use CI to check
+the exact commit.
 
 ### In your agent
 
 Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.
-You can still run `semguard check` yourself without either.
-In v0.6, the plugin compares the end of a turn with its start. If the turn
-introduced an error, it asks for a correction **once per user prompt**. An
-unchanged finding, warnings alone, or a checker that fails or times out do
-not ask for another reply. Run `semguard check` for the full report.
+They compare findings at the start and end of a turn. Published v0.5 can
+ask for a fix more than once. On `main` (unreleased), a new error can request
+**one correction per user prompt**; unchanged findings, warnings alone,
+timeouts, and checker failures do not request another reply. Use the CLI for
+the full report.
 
 - **Claude Code:** `/plugin marketplace add leostera/semguard`, then
   `/plugin install semguard@semguard`.
@@ -105,8 +73,8 @@ not ask for another reply. Run `semguard check` for the full report.
   `opencode.json`.
 - **pi:** `pi install npm:pi-semguard`.
 
-Or let the agent ask semguard itself, over MCP. It can ask what the project's
-rules are and why, check the project, and try a rule before writing it:
+For on-demand rule queries and checks, use MCP instead. The Claude plugin
+already includes it; register it manually only if it isn't configured:
 
 ```sh
 claude mcp add semguard -- semguard mcp
@@ -127,6 +95,40 @@ fail it:
 
 semguard reads the project as it is, so install its dependencies in a step
 before, as its build does.
+
+## From a guide to a rule
+
+In the Rust example above, the crate is named `shop`. Put this query in
+`.semguard/rules/env-chokepoint.dl`:
+
+```prolog
+% Only config calls std::env::var.
+%
+% AGENTS.md, Configuration: use the accessor in config instead.
+ref(From, "std::env::var", _, File, Line), !within(From, "shop::config")
+```
+
+Both modules call the same function. The last condition excludes calls inside
+`shop::config`, so `semguard check` reports `env-chokepoint` at
+`src/checkout.rs:2` and leaves `src/config.rs` alone. Change checkout to
+`crate::config::port()` and the finding disappears.
+
+Use `semguard query` to try a rule before saving it. Rules can check individual
+files or relationships across the program, such as which module calls another.
+Keep using linters, types, and tests for things they already check well.
+
+## Rule packs
+
+There are **1,421 built-in rules in 54 packs across 50 languages**. Reuse a
+matching rule before writing your own: `semguard rules --packs` lists the packs,
+and `semguard rules` shows the project's rules and what each checks. For example:
+
+```toml
+[rules]
+packs = ["rust", "structure"]
+deny = ["rust/no-unwrap"]
+off = ["structure/long-files"]
+```
 
 <!-- defects:start -->
 ## How fast, after every edit
@@ -170,58 +172,3 @@ Medians of 7 runs on an Apple M1 Ultra, 2026-12-02.
 
 - The linters keep a layer by path: a file glob and the text of an import, or a regex. semguard's rule is about what the names resolve to.
 <!-- defects:end -->
-
-## Your own rules
-
-A rule is a few lines of Datalog over your program's graph: its modules,
-types and functions, and what refers to what. Its comment says what must
-hold, and every answer is a violation:
-
-```prolog
-% .semguard/rules/env-chokepoint.dl
-% Only `config` reads environment variables.
-ref(From, To, _, File, Line), startsWith(To, "std::env::var"),
-!within(From, "app::config")
-```
-
-Rules work at any scope — from single-file conventions to whole-program
-architecture across languages:
-
-```prolog
-% .semguard/lib/layers.dl
-layer("app::http", 3).
-layer("app::domain", 2).
-in_layer(S, L) :- layer(M, L), within(S, M).
-
-% .semguard/rules/layers.dl
-% Nothing refers to a layer above its own.
-ref(From, To, _, File, Line), in_layer(From, A), in_layer(To, B), A < B
-```
-
-`semguard rules` lists a project's rules with what each one checks, and
-`semguard query` answers a draft rule before you save it.
-
-## Rule packs
-
-| pack | rules | what it checks |
-| --- | --: | --- |
-| rust | 50 | `unwrap` and panics outside tests, string errors, `_` arms, `unsafe` without `SAFETY`, unnamed tuples, free functions that want to be methods, swappable primitive arguments. |
-| typescript | 31 | `any`, `as`, `!`, `@ts-ignore`, `.only` tests, `console`, empty `catch`, barrels. |
-| swift | 38 | `!`, `try!`, `as!`, GCD, `@unchecked Sendable`, `ObservableObject`, `AnyView`. |
-| csharp | 39 | `async void`, `.Result`, `catch {}`, `throw ex;`, `== null`, `DateTime.Now`, `new HttpClient()`. |
-| python | 29 | bare and silent `except`, mutable defaults, placeholder bodies, `Any`, `print`, `requests` without `timeout`. |
-| go | 21 | `panic` and `os.Exit` in libraries, `fmt.Println` left in, `if err != nil {}`, `context.TODO()`, sleeps in tests, bare `//nolint`. |
-| java | 22 | empty and broad `catch`es, `throws Exception`, `printStackTrace()`, `System.out` and `System.exit` in libraries, sleeps in tests, placeholder bodies, `@SuppressWarnings("all")`. |
-| structure | 4 | Any language: module cycles, wide modules, long files, large types. |
-| anti-slop | 23 | Dillon Mulroy's anti-slop rules for TypeScript. |
-
-Each language pack also checks comments the way agents write them:
-comments that narrate a change or restate the code, vague TODOs, banners
-and commented-out code. Turn packs and rules on and off in `semguard.toml`:
-
-```toml
-[rules]
-packs = ["rust", "structure"]
-deny = ["rust/no-unwrap"]
-off = ["structure/long-files"]
-```

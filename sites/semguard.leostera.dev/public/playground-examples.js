@@ -70,6 +70,21 @@ export const PLAYGROUND_LANGUAGES = [
     group: 'Core',
     examples: [
       {
+        id: 'style-guide',
+        title: 'From AGENTS.md: environment reads',
+        blurb: 'Two modules read PORT. Change checkout to call crate::config::port() and check again.',
+        entry: 'src/checkout.rs',
+        files: {
+          'AGENTS.md': `## Configuration\n\nOnly config calls std::env::var. Other modules use the accessor in config.\n`,
+          'Cargo.toml': `[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2024"\n`,
+          'semguard.toml': `[rules]\npacks = []\n`,
+          'src/lib.rs': `pub mod checkout;\npub mod config;\n`,
+          'src/config.rs': `pub fn port() -> Option<String> {\n    std::env::var("PORT").ok()\n}\n`,
+          'src/checkout.rs': `pub fn requested_port() -> Option<String> {\n    std::env::var("PORT").ok()\n}\n`,
+          '.semguard/rules/env-chokepoint.dl': `% Only config calls std::env::var.\n%\n% AGENTS.md, Configuration: use the accessor in config instead.\nref(From, "std::env::var", _, File, Line), !within(From, "shop::config")\n`,
+        },
+      },
+      {
         id: 'env-and-cycles',
         title: 'Custom rule + module cycle',
         blurb: 'Multi-file Rust crate with an env-chokepoint Datalog rule, an import cycle, and unwrap in library code.',
