@@ -12,9 +12,9 @@ export function playground(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Try a rule from a style guide, edit the code, and see what it catches. Explore ${RULES.toLocaleString('en-US')} built-in rules across ${LANGUAGES.length} languages.">
+<meta name="description" content="Try the guardrails a coding agent sees: break a project rule, read the finding, and fix the code. Explore ${RULES.toLocaleString('en-US')} built-in rules across ${LANGUAGES.length} languages.">
 <meta property="og:title" content="semguard playground">
-<meta property="og:description" content="Edit a project rule and try a violating and an allowed example in your browser.">
+<meta property="og:description" content="Try a domain rule in your browser and see the feedback your coding agent can act on.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/try.css">

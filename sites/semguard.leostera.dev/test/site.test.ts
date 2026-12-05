@@ -18,9 +18,20 @@ test('the page names semguard, links GitHub, and onboards from install.md', asyn
   expect(page).toContain('https://semguard.leostera.dev/install.md');
   expect(page).toContain('href="/install.md">install.md</a>');
   expect(page).toContain('href="/try"');
-  expect(page).toContain('href="/try?lang=rust&amp;example=style-guide"');
-  expect(page).toContain('Turn your style guide into checks your agent can run.');
-  expect(page).toContain('AGENTS.md');
+  expect(page).toContain('href="/try?lang=rust&amp;example=order-cancellation"');
+});
+
+test('the homepage and README lead with coding-agent guardrails, not guide migration', async () => {
+  const page = await handle(new Request('https://x/'))!.text();
+  const hero = page.split('<header class="hero">')[1]!.split('</header>')[0]!;
+  const readme = readFileSync(join(import.meta.dir, '../../../README.md'), 'utf8');
+  for (const intro of [hero, readme.split('## Get started')[0]!]) {
+    const words = intro.toLowerCase().replace(/\s+/g, ' ');
+    for (const term of ['coding agents', 'guardrails', 'code quality', 'safety', 'product guidelines', 'domain rules', 'team conventions']) {
+      expect(words).toContain(term);
+    }
+  }
+  expect(page).toContain('<meta property="og:title" content="semguard: guardrails for coding agents">');
 });
 
 test('install.md tells an agent how to install, prioritize agent hooks/plugins, set up, write rules and keep checking', async () => {

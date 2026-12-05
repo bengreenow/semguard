@@ -9,12 +9,16 @@ export const ORIGIN = 'https://semguard.leostera.dev';
 
 export const onboardPrompt = `Follow ${ORIGIN}/install.md to set up semguard. Then ask whether I want to migrate this repo’s agent rules. Keep the original guides unchanged.`;
 
-export const onboarding = `# Install semguard and turn your style guide into checks
+export const onboarding = `# Set up semguard guardrails for your coding agent
 
-semguard runs the rules your team writes about its code. It does not turn Markdown into
-rules by itself: you and the maintainer choose which conventions to encode. The CLI,
-agent plugins, and CI use the same rules. There are ${RULES.toLocaleString('en-US')}
-built-in rules across ${LANGUAGES.length} languages to draw from.
+semguard checks the code an agent changes against the team's rules for quality,
+safety, product behavior, domain logic, and conventions. When a change introduces
+an error, the agent plugin can return the rule and location so the agent can fix
+the edit. The same rules run locally and in CI. Choose from
+${RULES.toLocaleString('en-US')} built-in rules across ${LANGUAGES.length} languages or add project rules.
+
+Install and check the project first. Using existing guides as a source of
+guardrails is optional; ask before migrating anything.
 
 ## Install
 

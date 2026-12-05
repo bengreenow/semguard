@@ -203,7 +203,7 @@ const TREE_LARGE_THRESHOLD = 250;
 
 const state = {
   langId: 'rust',
-  exampleId: 'style-guide',
+  exampleId: 'order-cancellation',
   files: {} as Record<string, string>,
   activeFile: 'src/lib.rs',
   filter: 'all' as 'all' | 'error' | 'warning' | 'rules',

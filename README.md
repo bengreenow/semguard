@@ -1,16 +1,27 @@
 # semguard
 
-**Turn your style guide into checks your agent can run.**
+**Steer coding agents with your team’s guardrails.**
 
-Your team already writes rules in `AGENTS.md`, skill files, and architecture
-docs. Pick one you can check in code. You or your agent can write it once as a
-semguard rule; then the CLI, your coding agent, and CI can all run it. Keep
-the original guide: it explains *why*. The rule shows *where* code broke it.
+When an agent’s edit breaks a project rule, semguard can send it the
+offending line, the reason, and what to do instead. You can run the same
+checks yourself or in CI.
 
-For example, your guide says **only the config module may call
-`std::env::var`**. A call in checkout should fail; the same call in config
-should pass. [Try this rule in your browser](https://semguard.leostera.dev/try?lang=rust&example=style-guide)
-and change checkout to use the config accessor. No install needed.
+For example, an agent adds a cancellation endpoint that marks an order
+cancelled even after it ships. A project rule flags the direct status write
+and points the agent to `orders::cancel`, which checks that the order is
+still open. [Try the fix in your browser](https://semguard.leostera.dev/try?lang=rust&example=order-cancellation).
+
+| What you want to protect | A rule your agent can check |
+| --- | --- |
+| Code quality | Flag an empty `catch` block that swallows an error. |
+| Safety | Only the credentials adapter may call the secret store. |
+| Product guidelines | Checkout must use the shared price formatter rather than hard-code a currency symbol. |
+| Domain rules | Only the orders module may call the function that writes order status. |
+| Team conventions | Use the project logger, not `console.log`. |
+
+Use a built-in rule where it fits, or write one against your project's code.
+Tests still cover runtime behavior; people still decide whether the product
+feels right.
 
 ## Get started
 
@@ -18,7 +29,8 @@ Paste this into your coding agent from the project root:
 
 > Follow https://semguard.leostera.dev/install.md to set up semguard. Then ask whether I want to migrate this repo’s agent rules. Keep the original guides unchanged.
 
-You can migrate all the repo's guides, start with one, or just install.
+If your guardrails already live in `AGENTS.md`, skill files, or a style guide,
+you can migrate all the repo's guides, start with one, or just install.
 Migration adds checks, not edits to your instructions. The agent reuses rules
 you already have, tests new ones against both a violation and an allowed case,
 and tells you which instructions still need human judgment.
@@ -96,9 +108,11 @@ fail it:
 semguard reads the project as it is, so install its dependencies in a step
 before, as its build does.
 
-## From a guide to a rule
+## Write a project guardrail
 
-In the Rust example above, the crate is named `shop`. Put this query in
+In [this Rust example](https://semguard.leostera.dev/try?lang=rust&example=style-guide),
+only the config module may read environment variables with `std::env::var`.
+The crate is named `shop`. Put this query in
 `.semguard/rules/env-chokepoint.dl`:
 
 ```prolog

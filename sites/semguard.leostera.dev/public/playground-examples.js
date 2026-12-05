@@ -70,6 +70,21 @@ export const PLAYGROUND_LANGUAGES = [
     group: 'Core',
     examples: [
       {
+        id: 'order-cancellation',
+        title: 'Domain rule: order cancellation',
+        blurb: 'The endpoint bypasses the check for shipped orders. Call orders::cancel instead of writing the status directly.',
+        entry: 'src/api.rs',
+        files: {
+          'Cargo.toml': `[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2024"\n`,
+          'semguard.toml': `[rules]\npacks = []\n`,
+          'src/lib.rs': `pub mod api;\npub mod orders;\npub mod store;\n`,
+          'src/store.rs': `#[derive(Clone, Copy, PartialEq, Eq)]\npub enum Status { Open, Shipped, Cancelled }\n\npub fn set_status(current: &mut Status, next: Status) {\n    *current = next;\n}\n`,
+          'src/orders.rs': `use crate::store::Status;\n\npub fn cancel(current: &mut Status) {\n    if *current == Status::Open {\n        crate::store::set_status(current, Status::Cancelled);\n    }\n}\n`,
+          'src/api.rs': `use crate::store::Status;\n\npub fn cancel_order(current: &mut Status) {\n    crate::store::set_status(current, Status::Cancelled);\n}\n`,
+          '.semguard/rules/order-status.dl': `% Only the orders module may call set_status.\n%\n% Call orders::cancel instead: it checks whether the order can still be cancelled.\nref(From, "shop::store::set_status", call, File, Line), !within(From, "shop::orders")\n`,
+        },
+      },
+      {
         id: 'style-guide',
         title: 'From AGENTS.md: environment reads',
         blurb: 'Two modules read PORT. Change checkout to call crate::config::port() and check again.',

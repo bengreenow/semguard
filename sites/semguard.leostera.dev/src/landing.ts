@@ -1,6 +1,6 @@
 /**
  * The homepage: logo, tagline, onboard / try-in-browser CTA, one big Twig-style
- * warm-edit benchmark table across 48 measured languages, a runnable style rule,
+ * warm-edit benchmark table across 48 measured languages, a runnable domain rule,
  * agent testimonials, and footer.
  */
 import { esc } from './html.ts';
@@ -134,14 +134,14 @@ export function landing(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161211" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Turn conventions from AGENTS.md, skill files, and style guides into rules that check your code. Run them in your coding agent, on the command line, or in CI.">
-<meta property="og:title" content="semguard: turn your style guide into code checks">
-<meta property="og:description" content="Keep the guide. Give your coding agent a rule that points straight to the line that broke it.">
+<meta name="description" content="Steer coding agents with project rules for code quality, safety, product guidelines, domain rules, and team conventions. Run the same checks locally and in CI.">
+<meta property="og:title" content="semguard: guardrails for coding agents">
+<meta property="og:description" content="When an edit breaks a project rule, show the agent which line to fix and why. Use built-in checks or define your own.">
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<title>semguard: turn your style guide into code checks</title>
+<title>semguard: guardrails for coding agents</title>
 </head>
 <body>
 <a class="gh-corner" href="https://github.com/leostera/semguard" target="_blank" rel="noopener noreferrer" aria-label="semguard on GitHub" title="semguard on GitHub"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.27c-2.1.46-2.54-1.01-2.54-1.01-.34-.87-.84-1.1-.84-1.1-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.68 1.16 1.78.83 2.21.63.07-.49.26-.83.48-1.02-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.09.78a7.2 7.2 0 0 1 3.8 0c1.45-.98 2.09-.78 2.09-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.46 3.72.27.24.52.7.52 1.42v2.1c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg></a>
@@ -149,9 +149,9 @@ export function landing(): string {
 <header class="hero">
   <img class="mark" src="/semguard.png" width="84" height="84" alt="">
   <h1 id="title">semguard</h1>
-  <p class="tagline">Turn your style guide into checks your agent can run.</p>
-  <p class="subline">Pick a convention from <code>AGENTS.md</code>, a skill file, or your team’s style guide.<br>
-    Write it as a rule with your agent. Run it on every change, locally and in CI.</p>
+  <p class="tagline">Steer coding agents with your team’s guardrails.</p>
+  <p class="subline">Check edits against your code quality standards, safety policies, product guidelines, domain rules, and team conventions.<br>
+    When an edit breaks a rule, semguard shows your agent which line to fix and why.</p>
   <div class="actions">
     <div class="onboard-action">
       <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
@@ -164,9 +164,10 @@ export function landing(): string {
 </header>
 <main>
   <section class="guide-example" aria-labelledby="example-heading">
-    <h2 id="example-heading">“Only config may call <code>std::env::var</code>.”</h2>
-    <p>Checkout and config both read <code>PORT</code>. One rule flags checkout and leaves config alone.
-      <a href="/try?lang=rust&amp;example=style-guide">Run the example →</a></p>
+    <h2 id="example-heading">“Shipped orders can’t be cancelled.”</h2>
+    <p>An API handler calls <code>store::set_status</code> directly.
+      semguard flags that line and tells the agent to use <code>orders::cancel</code>, which only cancels open orders.
+      <a href="/try?lang=rust&amp;example=order-cancellation">Try the fix →</a></p>
   </section>
   <section class="bench-section" aria-label="Language benchmarks">
     <p class="bench-note">${RULES.toLocaleString('en-US')} built-in rules · ${LANGUAGES.length} languages · warm single-edit times (7 interleaved runs, Apple M1 Ultra, Dec 2026)</p>
