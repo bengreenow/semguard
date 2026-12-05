@@ -42,26 +42,13 @@ def verify_project(case, enabled, repo, env):
 
 
 def checker(base, candidate, case, env):
-    tap = base / "checker"
-    # exec the unmodified binary, including its original descriptors. Capturing the
-    # tiny hook input proves the prompt/idle phases belong to the same real session.
-    tap.write_text('''#!/bin/sh
-set -eu
-if [ "$1" = hook ]; then cat > "$TAP/$$.json"; exec < "$TAP/$$.json"; fi
-if [ -e "$TAP/calls" ]; then phase=stop; else phase=start; fi
-printf '%s\\n' "$$" >> "$TAP/calls"
-case "$FAULT:$phase" in
-  hung-start:start|hung-stop:stop) exec /usr/bin/python3 "$TAP/hang.py";;
-  missing:*|lost-at-stop:stop) exec "$TAP/nonexistent-semguard" "$@";;
-esac
-exec "$CANDIDATE" "$@"
-''')
-    tap.chmod(0o700)
+    # Keep the launcher at a stable path; otherwise each Mac must inspect a brand-new executable per row.
+    tap = Path(__file__).with_name("trace-checker.sh").resolve()
     (base / "hang.py").write_text("import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(30)\n")
     env.update(SEMGUARD_BIN=str(tap), TAP=str(base), CANDIDATE=str(candidate), FAULT=case)
 
 
-def calls(base, agent):
+def calls(base, agent, candidate=None):
     path = base / "calls"
     phases, sessions, survivors = [], set(), 0
     for pid in (path.read_text().splitlines() if path.exists() else []):
@@ -71,10 +58,18 @@ def calls(base, agent):
             sessions.add(event["session_id"])
         else:
             phases.append("check")
-        # A stuck child may be in a private server's process group. Reap only this
-        # row's uniquely identified fault injection process, never by binary name.
-        ps = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True, timeout=2)
-        if str(base / "hang.py") in ps.stdout:
+        # A stuck child may be in a private server's process group. Match its
+        # recorded PID + unique cwd before killing a native checker; never kill by name.
+        ps = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True, timeout=3)
+        own = str(base / "hang.py") in ps.stdout
+        if candidate is not None and str(candidate) in ps.stdout:
+            cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"],
+                                 capture_output=True, text=True, timeout=4)
+            own = f"n{base / 'repo'}" in cwd.stdout.splitlines()
+        if own:
             survivors += 1
-            os.kill(int(pid), signal.SIGKILL)
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
     return phases, len(sessions), survivors

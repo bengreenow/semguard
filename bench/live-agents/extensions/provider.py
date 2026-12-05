@@ -21,6 +21,7 @@ class Script:
         self.key = secrets.token_hex(16)
         self.requests = []
         self.errors = []
+        self.before_first_reply = None
 
     def prompt(self):
         if self.case in ("clean-edit", "finding", "repair"):
@@ -38,6 +39,8 @@ class Script:
         finding = last["role"] == "user" and f"error[{RULE}]" in json.dumps(last.get("content"))
         request = {"sawFinding": finding, "reply": "text"}
         self.requests.append(request)
+        if len(self.requests) == 1 and self.before_first_reply:
+            self.before_first_reply()
         if len(self.requests) > 8:
             raise ValueError("unexpected continuation loop")
         content = None
@@ -84,10 +87,13 @@ def endpoint(script):
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
             common = {"id": f"chatcmpl-{len(script.requests)}", "object": "chat.completion.chunk", "created": 1, "model": "fixture"}
-            for data, reason in [({"role": "assistant", **delta}, None), ({}, finish)]:
-                choice = {"index": 0, "delta": data, "finish_reason": reason}
-                self.wfile.write(("data: " + json.dumps({**common, "choices": [choice]}) + "\n\n").encode())
-            self.wfile.write(b"data: [DONE]\n\n")
+            try:
+                for data, reason in [({"role": "assistant", **delta}, None), ({}, finish)]:
+                    choice = {"index": 0, "delta": data, "finish_reason": reason}
+                    self.wfile.write(("data: " + json.dumps({**common, "choices": [choice]}) + "\n\n").encode())
+                self.wfile.write(b"data: [DONE]\n\n")
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # expected only when the RPC cancellation lane aborts an in-flight request
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
