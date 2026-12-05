@@ -237,7 +237,7 @@ pub fn answer(
     };
     let answer = match asked.moment {
         Moment::Start => start(&path, root, check)?,
-        Moment::End => end(&path, &root, check)?,
+        Moment::End => end(&path, &root, check),
     };
     Ok(answer.json())
 }
@@ -257,20 +257,20 @@ fn start(path: &Path, root: PathBuf, check: &Check<'_>) -> Result<Answer, String
     Ok(Answer::Nothing)
 }
 
-fn end(path: &Path, root: &Path, check: &Check<'_>) -> Result<Answer, String> {
+fn end(path: &Path, root: &Path, check: &Check<'_>) -> Answer {
     // Only compare with a turn that started in this project.
     let Some(turn) = take(path).filter(|turn| turn.root == root) else {
-        return Ok(Answer::Nothing);
+        return Answer::Nothing;
     };
     let report = match check(root) {
         Ok(report) => report,
-        Err(failed) => return Ok(skipped(&failed)),
+        Err(failed) => return skipped(&failed),
     };
     let found = introduced(&turn.violations, &report.violations);
     if found.iter().any(|v| v.severity == Severity::Deny) {
-        Ok(Answer::Continue(message(&found, &report.rules)))
+        Answer::Continue(message(&found, &report.rules))
     } else {
-        Ok(Answer::Nothing)
+        Answer::Nothing
     }
 }
 
