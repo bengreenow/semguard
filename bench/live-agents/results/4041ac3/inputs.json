@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "4041ac30546757236066e9ad6e5b18e0af01cc58",
+  "piPluginSource": "735da93b5101f8b492d0cb8b8428b19e20fa08c1",
+  "piPluginSHA256": "b0c2bbac519c4e3a4df6d7ba37282f85c5a161f7ee6ecfd886ab82fdd1cd3459",
+  "binarySourceCommit": "0ccf7a817d8d2a1797d9a73134f0c5a5a94cecb0",
+  "binarySHA256": "9fe621fee0ac709be4afc297af822e2465e3810506d9a92e410f3ee872b69423",
+  "provider": "loopback fixture; installed host CLIs",
+  "coverage": {
+    "mac_studio.jsonl": "35 pi cases/controls including both cancellations; 2 additional OpenCode held-pipe cases/controls.",
+    "cloudflare": [
+      "extensions/results/cloudflare-pi-helper-fixed.jsonl",
+      "extensions/results/cloudflare-pi-helper-remaining.jsonl",
+      "extensions/results/cloudflare-pi-helper-repeats.jsonl"
+    ],
+    "cloudflarePathsRelativeTo": "bench/live-agents/"
+  },
+  "limits": [
+    "The first enabled Cloudflare held-pipe case completed the turn but did not exercise the injected Stop fault (only one checker invocation, no helper launched). Retain it as failed. The three additional pairs did exercise the fault; they do not replace the original row.",
+    "These data are not hosted-provider or interactive-TUI coverage. See ../0ccf7a8/ for the separate four-agent matrix before the pi pipe fix."
+  ]
+}
