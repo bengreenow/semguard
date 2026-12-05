@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "981942338240568b725b4ab0b84656b8422ee76e",
+  "binarySHA256": "2d56a9ed7f84e1112d3cd84e3a87d4bb1e15cb86cf0539d1b5ef4d4430aa194a",
+  "rustToolchain": "1.100.0",
+  "fixtureArchiveSHA256": "08cc31d74cdb5f2e1b2ce20dd8eaac170257288712ad4a496f6251d69aa2a70e",
+  "harnessAsArchivedAt": "b23c266f51bbe2079775e6fd57c7b542aabb43c0",
+  "provider": "loopback fixtures with real CLI, tool edits and private daemons",
+  "primaryRowsPerHost": 111,
+  "method": "Run both native agents; both extensions off/cold/warm/busy/busy-stop plus cold finding and warm clean edit; pi cancel-then-prompt and cancellation during Stop. Keep every failed row. Repeat each failed case in three additional off/on pairs on its original host.",
+  "limits": [
+    "One Cloudflare Claude cold-daemon trial saved its final reply and edit but did not establish its baseline or prove that the private daemon served the check. Its original failure and all three additional paired trials are recorded separately.",
+    "Cloudflare OpenCode 2.0.20 lacks the required idle API. The enabled trials are unsupported review checks, not passes, even when the guard loads, runs zero checkers, and the turn finishes.",
+    "These are installed-CLI, loopback-provider results, not hosted or interactive TUI sign-off. The candidate still reports 0.5.0; it is not the published v0.5 binary."
+  ]
+}

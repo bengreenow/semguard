@@ -1,0 +1,665 @@
+{
+  "method": {
+    "OS": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "builds": {
+      "candidate": {
+        "commit": "981942338240568b725b4ab0b84656b8422ee76e",
+        "sha256": "2d56a9ed7f84e1112d3cd84e3a87d4bb1e15cb86cf0539d1b5ef4d4430aa194a",
+        "version": "semguard 0.5.0"
+      },
+      "v0.5": {
+        "commit": "f73cea519d9515b1eb4377f9fa72eb1e10f70a45",
+        "sha256": "a1151d906bb21c76e6c9f009bd405908fcf41606c84b0a82bfb23f8de6b97c48",
+        "version": "semguard 0.5.0"
+      }
+    },
+    "candidateSource": {
+      "commit": "981942338240568b725b4ab0b84656b8422ee76e",
+      "dirty": false,
+      "statusDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clock": "time.monotonic_ns, ms",
+    "command": "semguard check",
+    "cores": 20,
+    "deadlineMs": 10000,
+    "expectedConfiguredRoot": "axo",
+    "generatedAt": "2026-12-05T12:46:09.974635+00:00",
+    "hardTimeoutMs": 120000,
+    "hostLabel": "mac_studio",
+    "method": "Alternating release binaries serially on one checkout without --root. New private SEMGUARD_HOME for each cold/warm pair. Cold semguard caches / default daemon; OS file cache not flushed. Warm immediately repeats same human command; metadata is a separate JSON request afterwards. No CI, SEMGUARD_SERVER, or --no-* overrides. No stdout/stderr text, private file names, rules, or bindings retained.",
+    "question": "Actual first stdout error and completed default check <= 10 s?",
+    "rustToolchain": "1.100.0",
+    "schemaVersion": 1,
+    "stderr": "pipe, no TTY",
+    "stdout": "pipe, no TTY",
+    "workingDirectory": "axo/windows",
+    "workload": {
+      "dirty": false,
+      "statusDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "workloadConfigSha256": "25e376ee00f04207712028f08dcedb1653a4eddf95b1e87477112d4d4314b2e2"
+  },
+  "pairs": [
+    {
+      "build": "v0.5",
+      "checkoutAfter": {
+        "dirty": false,
+        "statusDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "completedAt": "2026-12-05T12:46:12.635333+00:00",
+      "daemonEvents": [
+        {
+          "answer": "checked",
+          "by": "client",
+          "expectedRoot": true,
+          "tookMs": 881,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 3,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 4,
+          "waitedMs": 0
+        }
+      ],
+      "metadata": {
+        "counts": {
+          "baselined": 0,
+          "errors": 88,
+          "warnings": 3675
+        },
+        "exit": 1,
+        "exitMs": 15.057,
+        "facts": 321073,
+        "files": {
+          "by_content": 3,
+          "by_stat": 0,
+          "computed": 970,
+          "total": 973
+        },
+        "passed": false,
+        "rules": 224,
+        "server": {
+          "answer": "reused",
+          "took_ms": 4.4,
+          "waited_ms": 0.0
+        },
+        "stages_ms": {
+          "cache.open": 0.2,
+          "cache.project_id": 25.7,
+          "cache.save": 0.0,
+          "csharp.files": 28.9,
+          "csharp.load": 17.5,
+          "csharp.resolve": 1.7,
+          "derive": 6.7,
+          "evaluate": 7.7,
+          "library": 4.9,
+          "python.files": 18.9,
+          "python.load": 2.7,
+          "python.resolve": 2.6,
+          "rust.facts": 0.1,
+          "rust.files": 0.5,
+          "rust.load": 0.1,
+          "rust.references": 0.0,
+          "rust.resolve": 0.1,
+          "rust.symbols": 0.0,
+          "rust.workspace": 0.0,
+          "store": 6.8,
+          "swift.files": 165.1,
+          "swift.load": 91.2,
+          "swift.resolve": 24.9,
+          "ts.sync": 391.8,
+          "walk": 11.6
+        },
+        "stderrBytes": 0,
+        "stderrSha256": null,
+        "symbols": 21825,
+        "timings_ms": {
+          "derive": 6.7,
+          "evaluate": 19.5,
+          "extract": 772.1,
+          "total": 809.9,
+          "types": 0.0
+        },
+        "topBuiltinRuleMs": {},
+        "violationsSha256": "5246712a1bd6fe8cb82b21df9f007c477848eed3cb25b648f96c3d617df907cc"
+      },
+      "order": 1,
+      "runs": [
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 905.12,
+          "firstDiagnosticMs": 207.108,
+          "firstErrorLineSha256": "e0138ce8c27a668e1e2d81c91b324de7c36005b84a6c82e27a78a0134ec7d1ea",
+          "firstErrorMs": 217.63,
+          "firstStdoutMs": 207.108,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 881,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.6826171875,
+            14.37158203125,
+            13.7685546875
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 844941,
+          "temperature": "cold",
+          "under10s": true,
+          "warnings": 3675
+        },
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 26.356,
+          "firstDiagnosticMs": 15.813,
+          "firstErrorLineSha256": "b1309f129fbda6e51bcbb62fceb39422461c3f3e6ecaeadff0cd678152efe1cb",
+          "firstErrorMs": 15.813,
+          "firstStdoutMs": 15.813,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 3,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.6826171875,
+            14.37158203125,
+            13.7685546875
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 844939,
+          "temperature": "warm",
+          "under10s": true,
+          "warnings": 3675
+        }
+      ],
+      "schemaVersion": 1,
+      "startedAt": "2026-12-05T12:46:11.567436+00:00",
+      "stopExit": 0
+    },
+    {
+      "build": "candidate",
+      "checkoutAfter": {
+        "dirty": false,
+        "statusDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "completedAt": "2026-12-05T12:46:13.765749+00:00",
+      "daemonEvents": [
+        {
+          "answer": "checked",
+          "by": "client",
+          "expectedRoot": true,
+          "tookMs": 892,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 5,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 4,
+          "waitedMs": 0
+        }
+      ],
+      "metadata": {
+        "counts": {
+          "baselined": 0,
+          "errors": 88,
+          "warnings": 3675
+        },
+        "exit": 1,
+        "exitMs": 15.934,
+        "facts": 321073,
+        "files": {
+          "by_content": 3,
+          "by_stat": 0,
+          "computed": 970,
+          "total": 973
+        },
+        "passed": false,
+        "rules": 224,
+        "server": {
+          "answer": "reused",
+          "took_ms": 4.7,
+          "waited_ms": 0.0
+        },
+        "stages_ms": {
+          "cache.open": 0.1,
+          "cache.project_id": 16.0,
+          "cache.save": 0.0,
+          "csharp.files": 24.1,
+          "csharp.load": 18.6,
+          "csharp.resolve": 2.0,
+          "derive": 6.7,
+          "evaluate": 8.1,
+          "library": 5.0,
+          "python.files": 26.0,
+          "python.load": 2.6,
+          "python.resolve": 2.7,
+          "rust.facts": 0.1,
+          "rust.files": 0.5,
+          "rust.load": 0.1,
+          "rust.references": 0.1,
+          "rust.resolve": 0.1,
+          "rust.symbols": 0.0,
+          "rust.workspace": 1.3,
+          "store": 7.6,
+          "swift.files": 189.4,
+          "swift.load": 81.9,
+          "swift.resolve": 26.2,
+          "ts.sync": 392.9,
+          "walk": 11.9
+        },
+        "stderrBytes": 0,
+        "stderrSha256": null,
+        "symbols": 21825,
+        "timings_ms": {
+          "derive": 6.7,
+          "evaluate": 20.8,
+          "extract": 784.7,
+          "total": 824.0,
+          "types": 0.0
+        },
+        "topBuiltinRuleMs": {},
+        "violationsSha256": "5246712a1bd6fe8cb82b21df9f007c477848eed3cb25b648f96c3d617df907cc"
+      },
+      "order": 2,
+      "runs": [
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 916.588,
+          "firstDiagnosticMs": 190.068,
+          "firstErrorLineSha256": "858b176febb9716050994e14a4d357b1ab88a986e1db57716985bb1923d7b6be",
+          "firstErrorMs": 205.361,
+          "firstStdoutMs": 190.068,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 893,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.6826171875,
+            14.37158203125,
+            13.7685546875
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 814854,
+          "temperature": "cold",
+          "under10s": true,
+          "warnings": 3675
+        },
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 24.63,
+          "firstDiagnosticMs": 18.032,
+          "firstErrorLineSha256": "38c6ae3483e55ab480f6a74f32ea7f0a65a2f55eb0e99c52170dc0ad4751124b",
+          "firstErrorMs": 18.032,
+          "firstStdoutMs": 18.032,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 6,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.6826171875,
+            14.37158203125,
+            13.7685546875
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 814852,
+          "temperature": "warm",
+          "under10s": true,
+          "warnings": 3675
+        }
+      ],
+      "schemaVersion": 1,
+      "startedAt": "2026-12-05T12:46:12.683119+00:00",
+      "stopExit": 0
+    },
+    {
+      "build": "candidate",
+      "checkoutAfter": {
+        "dirty": false,
+        "statusDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "completedAt": "2026-12-05T12:46:14.849998+00:00",
+      "daemonEvents": [
+        {
+          "answer": "checked",
+          "by": "client",
+          "expectedRoot": true,
+          "tookMs": 847,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 2,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 4,
+          "waitedMs": 0
+        }
+      ],
+      "metadata": {
+        "counts": {
+          "baselined": 0,
+          "errors": 88,
+          "warnings": 3675
+        },
+        "exit": 1,
+        "exitMs": 15.338,
+        "facts": 321073,
+        "files": {
+          "by_content": 3,
+          "by_stat": 0,
+          "computed": 970,
+          "total": 973
+        },
+        "passed": false,
+        "rules": 224,
+        "server": {
+          "answer": "reused",
+          "took_ms": 4.2,
+          "waited_ms": 0.0
+        },
+        "stages_ms": {
+          "cache.open": 0.1,
+          "cache.project_id": 15.6,
+          "cache.save": 0.0,
+          "csharp.files": 28.8,
+          "csharp.load": 20.4,
+          "csharp.resolve": 1.8,
+          "derive": 7.6,
+          "evaluate": 7.4,
+          "library": 4.3,
+          "python.files": 20.1,
+          "python.load": 2.1,
+          "python.resolve": 2.6,
+          "rust.facts": 0.0,
+          "rust.files": 0.3,
+          "rust.load": 0.0,
+          "rust.references": 0.0,
+          "rust.resolve": 0.0,
+          "rust.symbols": 0.0,
+          "rust.workspace": 0.4,
+          "store": 6.4,
+          "swift.files": 177.0,
+          "swift.load": 92.6,
+          "swift.resolve": 24.4,
+          "ts.sync": 359.2,
+          "walk": 10.6
+        },
+        "stderrBytes": 0,
+        "stderrSha256": null,
+        "symbols": 21825,
+        "timings_ms": {
+          "derive": 7.6,
+          "evaluate": 18.0,
+          "extract": 745.7,
+          "total": 781.9,
+          "types": 0.0
+        },
+        "topBuiltinRuleMs": {},
+        "violationsSha256": "5246712a1bd6fe8cb82b21df9f007c477848eed3cb25b648f96c3d617df907cc"
+      },
+      "order": 3,
+      "runs": [
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 876.523,
+          "firstDiagnosticMs": 189.369,
+          "firstErrorLineSha256": "df69e61cef0c1fabcb4f5d9d8786c7a1e33f0f8cd02e82510deff18b6f342151",
+          "firstErrorMs": 195.65,
+          "firstStdoutMs": 189.369,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 847,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.6826171875,
+            14.37158203125,
+            13.7685546875
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 814854,
+          "temperature": "cold",
+          "under10s": true,
+          "warnings": 3675
+        },
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 22.078,
+          "firstDiagnosticMs": 15.36,
+          "firstErrorLineSha256": "38c6ae3483e55ab480f6a74f32ea7f0a65a2f55eb0e99c52170dc0ad4751124b",
+          "firstErrorMs": 15.36,
+          "firstStdoutMs": 15.36,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 3,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.3076171875,
+            14.2490234375,
+            13.728515625
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 814852,
+          "temperature": "warm",
+          "under10s": true,
+          "warnings": 3675
+        }
+      ],
+      "schemaVersion": 1,
+      "startedAt": "2026-12-05T12:46:13.812919+00:00",
+      "stopExit": 0
+    },
+    {
+      "build": "v0.5",
+      "checkoutAfter": {
+        "dirty": false,
+        "statusDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "completedAt": "2026-12-05T12:46:15.908351+00:00",
+      "daemonEvents": [
+        {
+          "answer": "checked",
+          "by": "client",
+          "expectedRoot": true,
+          "tookMs": 814,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 10,
+          "waitedMs": 0
+        },
+        {
+          "answer": "reused",
+          "by": null,
+          "expectedRoot": true,
+          "tookMs": 4,
+          "waitedMs": 0
+        }
+      ],
+      "metadata": {
+        "counts": {
+          "baselined": 0,
+          "errors": 88,
+          "warnings": 3675
+        },
+        "exit": 1,
+        "exitMs": 14.633,
+        "facts": 321073,
+        "files": {
+          "by_content": 3,
+          "by_stat": 0,
+          "computed": 970,
+          "total": 973
+        },
+        "passed": false,
+        "rules": 224,
+        "server": {
+          "answer": "reused",
+          "took_ms": 4.1,
+          "waited_ms": 0.0
+        },
+        "stages_ms": {
+          "cache.open": 0.1,
+          "cache.project_id": 15.4,
+          "cache.save": 0.1,
+          "csharp.files": 29.1,
+          "csharp.load": 13.2,
+          "csharp.resolve": 1.9,
+          "derive": 8.1,
+          "evaluate": 6.9,
+          "library": 5.2,
+          "python.files": 21.5,
+          "python.load": 1.9,
+          "python.resolve": 2.6,
+          "rust.facts": 0.0,
+          "rust.files": 0.3,
+          "rust.load": 0.0,
+          "rust.references": 0.0,
+          "rust.resolve": 0.0,
+          "rust.symbols": 0.0,
+          "rust.workspace": 0.0,
+          "store": 7.5,
+          "swift.files": 179.4,
+          "swift.load": 76.4,
+          "swift.resolve": 24.6,
+          "ts.sync": 334.9,
+          "walk": 10.2
+        },
+        "stderrBytes": 0,
+        "stderrSha256": null,
+        "symbols": 21825,
+        "timings_ms": {
+          "derive": 8.1,
+          "evaluate": 19.7,
+          "extract": 701.4,
+          "total": 739.3,
+          "types": 0.0
+        },
+        "topBuiltinRuleMs": {},
+        "violationsSha256": "5246712a1bd6fe8cb82b21df9f007c477848eed3cb25b648f96c3d617df907cc"
+      },
+      "order": 4,
+      "runs": [
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 838.432,
+          "firstDiagnosticMs": 177.404,
+          "firstErrorLineSha256": "e0138ce8c27a668e1e2d81c91b324de7c36005b84a6c82e27a78a0134ec7d1ea",
+          "firstErrorMs": 183.683,
+          "firstStdoutMs": 177.404,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 814,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.3076171875,
+            14.2490234375,
+            13.728515625
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 844941,
+          "temperature": "cold",
+          "under10s": true,
+          "warnings": 3675
+        },
+        {
+          "errors": 88,
+          "exit": 1,
+          "exitMs": 33.735,
+          "firstDiagnosticMs": 23.252,
+          "firstErrorLineSha256": "b1309f129fbda6e51bcbb62fceb39422461c3f3e6ecaeadff0cd678152efe1cb",
+          "firstErrorMs": 23.252,
+          "firstStdoutMs": 23.252,
+          "footer": {
+            "errors": 88,
+            "rules": 224,
+            "serverMs": 10,
+            "violations": 3763,
+            "warnings": 3675
+          },
+          "hardTimeout": false,
+          "load": [
+            11.3076171875,
+            14.2490234375,
+            13.728515625
+          ],
+          "stderrBytes": 0,
+          "stderrSha256": null,
+          "stdoutBytes": 844940,
+          "temperature": "warm",
+          "under10s": true,
+          "warnings": 3675
+        }
+      ],
+      "schemaVersion": 1,
+      "startedAt": "2026-12-05T12:46:14.898633+00:00",
+      "stopExit": 0
+    }
+  ],
+  "schemaVersion": 1
+}

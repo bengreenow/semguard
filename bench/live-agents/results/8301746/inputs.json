@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "8301746d43134284f75019244dc51859b4736f47",
+  "binarySHA256": "8b74a3e1d999abbdd705ceee2bd96d042b8820b4f089ef47ba61be94dbf005b8",
+  "fixtureArchiveSHA256": "08cc31d74cdb5f2e1b2ce20dd8eaac170257288712ad4a496f6251d69aa2a70e",
+  "harnessAsArchivedAt": "b23c266f51bbe2079775e6fd57c7b542aabb43c0",
+  "provider": "loopback fixture; installed host CLIs",
+  "role": "After BOM/default-cache fixes; before the tracked directory-listing signature cleanup.",
+  "primaryPerHost": 111,
+  "repeatMethod": "For each failing primary case, three additional off/on pairs. No failure is replaced.",
+  "limits": [
+    "On Studio, two Claude wall-time budget misses (no-opt-in, finding) and one OpenCode wall-time budget miss (unchanged). Their saved replies, edits, and checker assertions all passed. All 18 extra repeat rows passed.",
+    "Cloudflare OpenCode 2.0.20 lacks the idle API. Enabled trials verified the guard but did not exercise automatic review.",
+    "No hosted model or interactive TUI in these rows."
+  ]
+}

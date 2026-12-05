@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "b23c266f51bbe2079775e6fd57c7b542aabb43c0",
+  "binarySHA256": "af9412ab1891f54c219b4b3004caa8f60a0887cad671a2839b7795eb567c93dd",
+  "fixtureArchiveSHA256": "08cc31d74cdb5f2e1b2ce20dd8eaac170257288712ad4a496f6251d69aa2a70e",
+  "hostProvider": "loopback fixtures in installed CLIs",
+  "role": "Intermediate integrated candidate before the global-cache and BOM edge fixes.",
+  "method": "Primary: both native agents, extension modes off/cold/warm/busy/busy-stop, cold finding, warm clean edit, both pi cancellation lanes. After the primary matrix, three more paired trials per failed case; no row replaced.",
+  "limits": [
+    "Cloudflare OpenCode 2.0.20 opts out of automatic review; enabled guarded turns are marked blocked even when they reach durable idle.",
+    "A Studio unconfigured Claude turn met its edit and saved-final conditions, wrote no semguard state, but exceeded the 1500 ms paired wall-time budget. See the primary and separate repeat rows.",
+    "Hosted and interactive TUI turns are not part of this data."
+  ]
+}
