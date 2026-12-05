@@ -1,0 +1,49 @@
+name: Qualify v0.6 with a hosted agent
+on:
+  push:
+    branches: [exp/v06-hosted-smoke]
+permissions:
+  contents: read
+  actions: read
+  models: read
+jobs:
+  hosted:
+    runs-on: macos-15
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-aarch64-apple-darwin
+          run-id: "47552479874"
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Check the release binary and install the locked host
+        run: |
+          cd "$RUNNER_TEMP/candidate"
+          shasum -a 256 -c semguard-aarch64-apple-darwin.tar.gz.sha256
+          tar xzf semguard-aarch64-apple-darwin.tar.gz
+          export SEMGUARD_HOME="$RUNNER_TEMP/version-home"
+          "./semguard-aarch64-apple-darwin/semguard" --version
+          cd "$GITHUB_WORKSPACE/packages/pi-semguard"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compare plugin off and on with provider-chosen tool use
+        env:
+          GITHUB_MODELS_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -B bench/live-agents/qualify-hosted-v06.py \
+            "$RUNNER_TEMP/candidate/semguard-aarch64-apple-darwin/semguard" \
+            "$(command -v node)" | tee "$RUNNER_TEMP/hosted.jsonl"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosted-outcomes
+          path: ${{ runner.temp }}/hosted.jsonl
+          retention-days: 5
