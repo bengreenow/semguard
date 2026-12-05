@@ -55,7 +55,8 @@ impl Rules {
             return;
         };
         let mut builder = GitignoreBuilder::new(dir);
-        for line in text.lines() {
+        // Git accepts a UTF-8 byte-order mark at the start of the file.
+        for line in text.trim_start_matches('\u{feff}').lines() {
             let _ = builder.add_line(Some(path.clone()), line);
         }
         if let Ok(ignore) = builder.build() {

@@ -161,7 +161,7 @@ impl Workspace {
                 .is_some_and(|rel| excluded(&rel) || ignores.excludes(&rel, kind))
         };
         let manifest_path = root.join("Cargo.toml");
-        if !inputs.is_file(&manifest_path) || skip(&manifest_path, Kind::File) {
+        if skip(&manifest_path, Kind::File) || !inputs.is_file(&manifest_path) {
             return Ok(Self {
                 packages: Vec::new(),
             });
@@ -188,7 +188,7 @@ impl Workspace {
         let mut packages = Vec::new();
         for dir in dirs {
             let path = dir.join("Cargo.toml");
-            if dir != root && skip(&path, Kind::File) {
+            if dir != root && (skip(&path, Kind::File) || !inputs.is_file(&path)) {
                 continue;
             }
             let manifest = if dir == root {
@@ -243,9 +243,7 @@ fn members(
     let mut dirs = Vec::new();
     for pattern in strings("members") {
         for dir in expand(root, inputs, Path::new(&pattern), skip) {
-            if !exclude.iter().any(|ex| dir.starts_with(ex))
-                && inputs.is_file(&dir.join("Cargo.toml"))
-            {
+            if !exclude.iter().any(|ex| dir.starts_with(ex)) {
                 dirs.push(dir);
             }
         }
@@ -420,7 +418,8 @@ fn targets(
     targets
 }
 
-/// Cargo's conventional targets in `dir`: `<name>.rs`, and `<name>/main.rs`, sorted.
+/// Cargo's candidate target paths in `dir`. The caller checks exclusions before
+/// probing a candidate, so even a missing `main.rs` under an ignored dir is not an input.
 fn conventional(dir: &Path, inputs: &Inputs) -> Vec<(String, PathBuf)> {
     let Ok(entries) = inputs.read_dir(dir) else {
         return Vec::new();
@@ -430,13 +429,11 @@ fn conventional(dir: &Path, inputs: &Inputs) -> Vec<(String, PathBuf)> {
         .filter_map(|path| {
             if path.extension().is_some_and(|ext| ext == "rs") {
                 Some((path.file_stem()?.to_string_lossy().into_owned(), path))
-            } else if inputs.is_file(&path.join("main.rs")) {
+            } else {
                 Some((
                     path.file_name()?.to_string_lossy().into_owned(),
                     path.join("main.rs"),
                 ))
-            } else {
-                None
             }
         })
         .collect();
@@ -616,12 +613,18 @@ mod tests {
         );
         write(root, "packages/vendor/unread/Cargo.toml", "invalid!");
         write(root, "src/bin/gen.rs", "");
-        write(root, ".gitignore", "src/bin/\npackages/vendor/\n");
+        write(root, "examples/generated/old", "");
+        write(
+            root,
+            ".gitignore",
+            "src/bin/\nexamples/generated/\npackages/vendor/\n",
+        );
         let inputs = Inputs::new();
         let workspace = Workspace::discover(root, &|_| false, &inputs).unwrap();
         assert_eq!(workspace.packages.len(), 2);
         write(root, "packages/vendor/another/Cargo.toml", "invalid!");
         write(root, "src/bin/another.rs", "");
+        write(root, "examples/generated/main.rs", "");
         assert_eq!(inputs.changed(), None, "ignored subtrees were never listed");
     }
 

@@ -150,8 +150,9 @@ mod tests {
         fs::create_dir_all(root.join("obj")).unwrap();
         fs::create_dir_all(repo.join(".git")).unwrap();
         fs::write(tmp.path().join(".gitignore"), "windows/\n").unwrap();
-        fs::write(repo.join(".gitignore"), "/windows/obj/\n*.cs\n").unwrap();
+        fs::write(repo.join(".gitignore"), "\u{feff}/windows/obj/\n*.cs\n").unwrap();
         fs::write(root.join(".gitignore"), "!keep.cs\n").unwrap();
+        fs::write(root.join("obj/.gitignore"), "!*.cs\n").unwrap();
         for name in ["obj/generated.cs", "skip.cs", "keep.cs"] {
             fs::write(root.join(name), "").unwrap();
         }
