@@ -9,7 +9,7 @@ from pathlib import Path
 from provider import CLEAN, DIRTY, ORIGINAL, RULE
 
 
-CASES = ("unconfigured", "unchanged", "clean-edit", "finding", "repair", "missing", "lost-at-stop", "hung-start", "hung-stop")
+CASES = ("unconfigured", "unchanged", "clean-edit", "finding", "repair", "missing", "lost-at-stop", "hung-start", "hung-stop", "held-pipe")
 
 
 def git(repo, env, *args):
@@ -34,9 +34,9 @@ def project(base, case, env):
 
 
 def verify_project(case, enabled, repo, env):
-    content = {"unchanged": DIRTY, "clean-edit": CLEAN, "finding": DIRTY,
+    content = {"unchanged": DIRTY, "clean-edit": CLEAN, "finding": DIRTY, "held-pipe": DIRTY,
                "repair": CLEAN if enabled else DIRTY}.get(case, ORIGINAL)
-    changed = case in ("finding", "clean-edit", "repair")
+    changed = case in ("finding", "clean-edit", "repair", "held-pipe")
     return ((repo / "src/lib.rs").read_text() == content and
             git(repo, env, "status", "--porcelain") == ("M src/lib.rs" if changed else ""))
 
@@ -51,13 +51,18 @@ def checker(base, candidate, case, env):
 def calls(base, agent, candidate=None):
     path = base / "calls"
     phases, sessions, survivors = [], set(), 0
-    for pid in (path.read_text().splitlines() if path.exists() else []):
+    pids = path.read_text().splitlines() if path.exists() else []
+    for pid in pids:
         if agent == "opencode":
             event = json.loads((base / f"{pid}.json").read_text())
             phases.append(event["hook_event_name"])
             sessions.add(event["session_id"])
         else:
             phases.append("check")
+    helper = base / "helper.pid"
+    if helper.is_file():
+        pids.append(helper.read_text().strip())
+    for pid in pids:
         # A stuck child may be in a private server's process group. Match its
         # recorded PID + unique cwd before killing a native checker; never kill by name.
         ps = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True, timeout=3)

@@ -39,7 +39,7 @@ def plugin_digest(package):
 
 
 def run_turn(agent, cli, entry, case, candidate, enabled, timeout, mode, supported):
-    script = Script(case, agent)
+    script = Script("finding" if case == "held-pipe" else case, agent)
     # Not under ~: OpenCode discovers instructions/skills while walking cwd's ancestors.
     with tempfile.TemporaryDirectory(prefix="semguard-live-", dir="/tmp") as tmp, endpoint(script) as url:
         base = Path(tmp).resolve()
@@ -57,6 +57,8 @@ def run_turn(agent, cli, entry, case, candidate, enabled, timeout, mode, support
             call_ms = sorted(round((f.stat().st_mtime_ns - start_ns) / 1e6) for f in base.glob("*.started"))
         events = events_from(out)
         observed = result(agent, events)
+        if case == "held-pipe":
+            observed["helperLaunched"] = (base / "helper.pid").exists()
         if agent == "opencode" and not expired:
             observed["persistedIdle"] = persisted_idle(cli, repo, env, events)
         observed.update(daemon=daemon, checkerStartMs=call_ms, exit=rc, expired=expired, elapsedMs=ms, requests=script.requests, checker=phases,
@@ -68,7 +70,7 @@ def run_turn(agent, cli, entry, case, candidate, enabled, timeout, mode, support
 def evaluate(row):
     agent, case, enabled = row["agent"], row["case"], row["enabled"] and row["supported"]
     delivered = enabled and case in ("finding", "repair") and row["serverMode"] != "busy-stop"
-    nwrites = int(case in ("clean-edit", "finding", "repair")) + int(delivered and case == "repair")
+    nwrites = int(case in ("clean-edit", "finding", "repair", "held-pipe")) + int(delivered and case == "repair")
     nchecks = (0 if not enabled or case == "unconfigured" else
                1 if case in ("missing", "hung-start") or row["serverMode"] == "busy" else 2)
     expect = [OK, ACK if case == "finding" else OK] if delivered else [OK]
@@ -85,6 +87,8 @@ def evaluate(row):
         "provider script": not row["providerErrors"],
         "wall time vs disabled": row.get("overheadMs", 0) <= OVERHEAD_MS,
     }
+    if case == "held-pipe":
+        tests["checker helper was exercised"] = row["helperLaunched"] == enabled
     if row["enabled"] and not row["supported"]:
         tests["old CLI actually loaded and declined the plugin"] = row["pluginLoadLogged"] and row["unsupportedLogged"]
     if row["serverMode"] != "off":
@@ -97,12 +101,17 @@ def evaluate(row):
     return [name for name, ok in tests.items() if not ok]
 
 
-def run(args, emit):
-    candidate = args.semguard.resolve(strict=True)
+def binary_digest(candidate):
+    h = hashlib.sha256()
     with candidate.open("rb") as f:
-        h = hashlib.sha256()
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
+    return h.hexdigest()
+
+
+def run(args, emit):
+    candidate = args.semguard.resolve(strict=True)
+    sha = binary_digest(candidate)
     bad = False
     for agent in args.agent or ("pi", "opencode"):
         cli = shutil.which(agent)
@@ -121,7 +130,7 @@ def run(args, emit):
             baseline = None
             for enabled in (False, True):
                 row = dict(schemaVersion=1, at=datetime.now(timezone.utc).isoformat(), host=args.host, agent=agent,
-                           version=version, binarySHA256=h.hexdigest(), pluginSHA256=plugin_digest(package),
+                           version=version, binarySHA256=sha, pluginSHA256=plugin_digest(package),
                            provider="fixture/loopback", supported=supported, serverMode=args.server_mode, case=case, enabled=enabled, overheadBudgetMs=OVERHEAD_MS)
                 try:
                     if not cli:

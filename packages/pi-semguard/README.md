@@ -19,7 +19,9 @@ passed along with errors, never on their own.
 
 Unconfigured projects never start a checker. Each automatic check has a one-second
 budget; if it fails or times out, pi lets the run finish without asking the model
-to repair the checker. Use `/semguard` to check explicitly with a longer budget.
+to repair the checker. On macOS/Linux a timeout or cancellation stops the checker's
+process group and discards its output, even if a helper holds the pipes open.
+Use `/semguard` to check explicitly with a longer budget.
 
 With `semguard server` (RFD0002), the check when a run starts also has the
 server watch the project, so the check when it settles is usually answered
