@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "scope": "Installed CLIs on two Macs; plugin-off vs plugin-on pairs in disposable profiles and git fixtures. Not a release or integrated-candidate certification.",
+  "hosts": {
+    "studio": {
+      "id": "mac_studio",
+      "pi": "1.5.2",
+      "opencode": "2.3.0"
+    },
+    "cloudflare": {
+      "id": "cloudflare_macbook_pro",
+      "pi": "1.5.2",
+      "opencode": "2.0.20"
+    }
+  },
+  "inputs": {
+    "before": {
+      "binary": "v0.5",
+      "plugin": "5f49222",
+      "provider": "loopback"
+    },
+    "beforeWatchdog": {
+      "binary": "a5d1551",
+      "plugin": "5189042",
+      "provider": "loopback"
+    },
+    "watchdog": {
+      "binary": "a5d1551",
+      "plugin": "6610151",
+      "provider": "loopback"
+    },
+    "matrix": {
+      "binary": "3be604e",
+      "binarySHA256": "e2880be09ff7aa6d37b5af49f46cbbe843a4a25a7348427e16939ca64121f14f",
+      "plugin": "6610151",
+      "provider": "loopback"
+    }
+  },
+  "files": {
+    "*-before.jsonl": "Original v0.5 reproductions; server off. Cloudflare initially used the 2.3 package-root loader syntax.",
+    "studio-before-watchdog.jsonl": "Suspended private daemon with the first timeout implementation. Includes the 12s no-model-request failure and subsequent bounded repeats, not filtered to passes.",
+    "*-watchdog.jsonl": "Three paired suspended-daemon repeats after the host-facing watchdog change, same binary. Includes a Cloudflare unsupported-host pair with a +1603ms whole-CLI timing miss despite zero checker calls.",
+    "*-matrix.jsonl": "Final candidate runs: off/cold/warm/busy/busy-stop + actual pi RPC cancellation followed by another prompt. Unsupported OpenCode enabled rows are blocked for review functionality, even when it loaded, declined review and durably finished the normal turn.",
+    "*-hosted.jsonl": "Separate guest opencode/big-pickle attempts from empty profiles, not loopback or evidence of a successful hosted-model turn. No tokens, global installs, user projects, or auth settings used. Core a5d1551, plugin source digests in rows.",
+    "*-daemon-edits.jsonl": "Same newest matrix inputs: additionally verify a real finding-producing edit on a cold daemon and a clean edit on a prewarmed daemon."
+  },
+  "hostedDiagnostics": {
+    "pi": "Clean pi profile requires an API key on both Macs.",
+    "studioOpenCode": "provider.free-limit HTTP 429",
+    "cloudflareOpenCode": "provider.auth HTTP 403: blocked by network policy"
+  },
+  "limits": [
+    "Each elapsedMs includes private CLI startup and OS scheduling. The paired +1500ms threshold is a smoke guard, not a latency distribution.",
+    "RPC cancel-then-prompt is live on pi only. Concurrent distinct OpenCode session state is tested separately in unit tests, not a live cancellation claim.",
+    "Off mode disables the daemon. Cold/warm/busy lanes use default (not forced off) server operation and verify private server shutdown.",
+    "The version guard makes older OpenCode a no-op, not a working review integration."
+  ]
+}
