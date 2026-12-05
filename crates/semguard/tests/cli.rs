@@ -129,8 +129,9 @@ fn the_human_report_reads_like_a_compiler() {
     let home = tempfile::tempdir().unwrap();
     let output = semguard(tmp.path(), home.path(), &["check"]);
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("error[no-module-cycles]: Modules must not depend on each other in a cycle.\n  --> src/a.rs:1\n"), "{text}");
-    assert!(text.contains("warning[env-chokepoint]: Only `config` reads the environment.\n  --> src/lib.rs:6\n   = From: demo::port, To: std::env::var\n"), "{text}");
+    assert!(!text.contains('\x1b') && !text.contains("\n\n"), "{text}");
+    assert!(text.contains("src/a.rs:1  error[no-module-cycles]: Modules must not depend on each other in a cycle.\n"), "{text}");
+    assert!(text.contains("src/lib.rs:6  warning[env-chokepoint]: Only `config` reads the environment.\n  From: demo::port, To: std::env::var\n"), "{text}");
     assert!(
         text.contains("\n3 violations (2 errors, 1 warning) from 2 rules, in "),
         "{text}"

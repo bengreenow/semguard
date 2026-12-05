@@ -20,14 +20,10 @@ a few lines.
 
 ```console
 $ semguard check
-error[env-chokepoint]: Only `config` reads environment variables.
-  --> src/server.rs:5
-   = From: app::server::start, To: std::env::var
-
-error[layers]: Nothing refers to a layer above its own.
-  --> src/domain.rs:7
-   = From: app::domain::Order::render, To: app::http::html, A: 2, B: 3
-
+src/server.rs:5  error[env-chokepoint]: Only `config` reads environment variables.
+  From: app::server::start, To: std::env::var
+src/domain.rs:7  error[layers]: Nothing refers to a layer above its own.
+  From: app::domain::Order::render, To: app::http::html, A: 2, B: 3
 2 violations (2 errors, 0 warnings) from 2 rules, in 1ms.
 ```
 

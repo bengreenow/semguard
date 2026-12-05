@@ -276,12 +276,7 @@ fn streams_during_a_check(server: &str) {
     let (tx, rx) = std::sync::mpsc::channel();
     let reader = std::thread::spawn(move || {
         let mut first = String::new();
-        loop {
-            let read = stdout.read_line(&mut first).unwrap();
-            if read == 0 || first.ends_with("\n\n") {
-                break;
-            }
-        }
+        stdout.read_line(&mut first).unwrap();
         tx.send(first).unwrap();
         let mut rest = String::new();
         stdout.read_to_string(&mut rest).unwrap();
@@ -300,8 +295,8 @@ fn streams_during_a_check(server: &str) {
     });
 
     let first = first.expect("a diagnostic reached the pipe while type extraction was blocked");
-    assert!(first.starts_with("error[no-todo]:"), "{first}");
-    assert!(first.contains("TODO: show now"), "{first}");
+    assert!(first.contains("error[no-todo]:"), "{first}");
+    assert!(rest.contains("TODO: show now"), "{rest}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{first}{rest}\n{stderr}");
     assert_eq!(stderr, "", "{stderr}");

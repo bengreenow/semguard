@@ -1,7 +1,7 @@
 //! A report, answers and facts, for people and for programs.
 
 use std::fmt::Write as _;
-use std::io::{self, Write as _};
+use std::io::{self, IsTerminal as _, Write as _};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -34,8 +34,19 @@ impl Served {
 }
 
 /// Compiler-style diagnostics, flushed as each batch arrives, even into a pipe.
-#[derive(Default)]
-pub struct Human(Mutex<HumanState>);
+pub struct Human {
+    state: Mutex<HumanState>,
+    color: bool,
+}
+
+impl Default for Human {
+    fn default() -> Self {
+        Self {
+            state: Mutex::default(),
+            color: io::stdout().is_terminal() && semguard_cache::color_allowed(),
+        }
+    }
+}
 
 #[derive(Default)]
 struct HumanState {
@@ -47,12 +58,12 @@ impl Human {
     pub fn diagnostics(&self, violations: &[Violation]) {
         let mut out = String::new();
         for violation in violations.iter().filter(|v| v.status == Status::New) {
-            self::violation(&mut out, violation);
+            diagnostic(&mut out, violation, self.color);
         }
         if out.is_empty() {
             return;
         }
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if state.failed.is_none() {
             state.started = true;
             state.failed = write_stdout(&out).err();
@@ -60,7 +71,7 @@ impl Human {
     }
 
     pub fn started(&self) -> bool {
-        self.0
+        self.state
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .started
@@ -72,7 +83,7 @@ impl Human {
             self.diagnostics(&report.violations);
         }
         if let Some(err) = self
-            .0
+            .state
             .into_inner()
             .unwrap_or_else(PoisonError::into_inner)
             .failed
@@ -249,26 +260,33 @@ fn human_accepted(out: &mut String, report: &Report) {
     }
 }
 
-/// A violation as `semguard check` prints it, and a blank line.
+/// Plain diagnostics for agent hooks, independent of terminal settings.
 pub fn violation(out: &mut String, violation: &Violation) {
-    let _ = writeln!(
-        out,
-        "{}[{}]: {}",
-        violation.severity.as_str(),
-        violation.rule,
-        violation.summary
-    );
+    diagnostic(out, violation, false);
+}
+
+fn diagnostic(out: &mut String, violation: &Violation, color: bool) {
     if let Some(site) = &violation.site {
-        let _ = writeln!(out, "  --> {}:{}", site.file, site.line);
+        let _ = write!(out, "{}:{}  ", site.file, site.line);
     }
+    if color {
+        out.push_str(match violation.severity {
+            Severity::Deny => "\x1b[1;31m",
+            Severity::Warn | Severity::Off => "\x1b[1;33m",
+        });
+    }
+    let _ = write!(out, "{}[{}]", violation.severity.as_str(), violation.rule);
+    if color {
+        out.push_str("\x1b[0m");
+    }
+    let _ = writeln!(out, ": {}", violation.summary);
     let shown = shown_bindings(violation);
     if !shown.is_empty() {
-        let _ = writeln!(out, "   = {}", shown.join(", "));
+        let _ = writeln!(out, "  {}", shown.join(", "));
     }
     if let Some(note) = &violation.note {
-        let _ = writeln!(out, "   = note: {note}");
+        let _ = writeln!(out, "  note: {note}");
     }
-    out.push('\n');
 }
 
 /// Answers to a query, one per line.

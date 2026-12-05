@@ -459,7 +459,7 @@ mod tests {
         let broke = violation("r", "a", 3);
         let text = message(&[&broke], &rules);
         assert!(text.starts_with("semguard check: this turn introduced 1 violation"));
-        assert!(text.contains("error[r]: r broke\n  --> src/a.ts:3\n   = S: a"));
+        assert!(text.contains("src/a.ts:3  error[r]: r broke\n  S: a"));
         assert!(
             text.contains("r (.semguard/rules/r.dl): Keep a and b apart.\nMove it to shared/.")
         );

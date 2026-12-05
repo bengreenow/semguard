@@ -62,6 +62,13 @@ pub fn rust_analyzer_from_env() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
+/// Whether terminal diagnostics may use color.
+#[must_use]
+pub fn color_allowed() -> bool {
+    std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+        && std::env::var_os("TERM").as_deref() != Some(std::ffi::OsStr::new("dumb"))
+}
+
 /// Where a GitHub Actions step writes its job summary: `GITHUB_STEP_SUMMARY`, if the
 /// check runs in one.
 #[must_use]
