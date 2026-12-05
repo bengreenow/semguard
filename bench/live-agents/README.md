@@ -24,7 +24,9 @@ was used; a fixture response does not establish that a hosted turn worked.
 
 Compare each scenario **plugin off vs on**, on the same host. Verify the
 final assistant reply and host completion/idle, not just output text, a
-checker exit status, or a process exiting zero:
+checker exit status, or a process exiting zero. Besides the in-process fault
+cases, exercise cold and warm turns with the default daemon and a private
+`SEMGUARD_HOME`; stop only that daemon when the case finishes.
 
 - With no project opt-in, there is no scan or semguard state. In an opted-in
   project, prove the checker *did* run; not loading a plugin is not a pass.
