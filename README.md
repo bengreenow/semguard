@@ -84,6 +84,10 @@ and `!` exceptions. Running from a subdirectory of a configured project
 checks that project. Use `semguard check --root .` to check just the
 current directory with its own configuration or the built-in defaults.
 
+Inside a Git or semguard project the CLI uses the background server.
+Outside one, an explicit check runs in the foreground: interrupting it
+stops the scan. `--no-server` runs any check in the foreground.
+
 ### In your agent
 
 Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.

@@ -52,8 +52,12 @@ a whole check.
 ## Guide-level explanation
 
 Nothing changes for a user: `anvil check` prints and exits as before.
-The first check starts `anvil server` in the background, and it answers
-every check after it until it has been idle for 30 minutes.
+In a Git or semguard project the first check starts the server, and it
+answers checks until idle for 30 minutes. Outside a project, a check
+still uses the default packs but runs in the client. This keeps a
+cancelled scan of a parent directory or filesystem root from continuing
+in the shared worker pool after its client has gone. An explicit
+`SEMGUARD_SERVER=on` opts a loose directory back into the daemon.
 
 ```sh
 anvil check                 # starts the server if none runs

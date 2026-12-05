@@ -365,6 +365,39 @@ fn a_server_of_another_build_is_replaced() {
 }
 
 #[test]
+fn loose_scans_do_not_outlive_the_default_client() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let home = Home::new();
+    write(root, "other-repo/.git/HEAD", "ref: refs/heads/main\n");
+    write(root, "query.sql", "DELETE FROM payments;\n");
+    let auto = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_semguard"))
+            .current_dir(root)
+            .args(["check", "--format", "json"])
+            .env("SEMGUARD_HOME", home.path())
+            .env_remove("CI")
+            .env_remove("SEMGUARD_SERVER")
+            .output()
+            .unwrap();
+        json(&output)
+    };
+    let loose = auto();
+    assert!(loose["server"].is_null(), "{loose}");
+    assert!(
+        loose["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["file"] == "query.sql"),
+        "{loose}"
+    );
+    assert_eq!(home.status(), "No server is running.\n");
+    write(root, ".git/HEAD", "ref: refs/heads/main\n");
+    assert_eq!(auto()["server"]["answer"], "checked");
+}
+
+#[test]
 fn editing_a_parent_gitignore_invalidates_a_subdirectory_check() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path();

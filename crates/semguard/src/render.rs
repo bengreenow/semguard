@@ -2,7 +2,8 @@
 
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal as _, Write as _};
-use std::sync::{Mutex, PoisonError};
+use std::path::Path;
+use std::sync::{Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
 use semguard_check::json::millis;
@@ -39,22 +40,24 @@ pub struct Human {
     color: bool,
 }
 
-impl Default for Human {
-    fn default() -> Self {
-        Self {
-            state: Mutex::default(),
-            color: io::stdout().is_terminal() && semguard_cache::color_allowed(),
-        }
-    }
-}
-
 #[derive(Default)]
 struct HumanState {
     started: bool,
     failed: Option<io::Error>,
+    pending: Option<mpsc::Sender<()>>,
 }
 
 impl Human {
+    pub fn new(root: &Path) -> Self {
+        Self {
+            state: Mutex::new(HumanState {
+                pending: slow_check_notice(root),
+                ..HumanState::default()
+            }),
+            color: io::stdout().is_terminal() && semguard_cache::color_allowed(),
+        }
+    }
+
     pub fn diagnostics(&self, violations: &[Violation]) {
         let mut out = String::new();
         for violation in violations.iter().filter(|v| v.status == Status::New) {
@@ -65,6 +68,7 @@ impl Human {
         }
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if state.failed.is_none() {
+            drop(state.pending.take());
             state.started = true;
             state.failed = write_stdout(&out).err();
         }
@@ -94,6 +98,30 @@ impl Human {
         footer(&mut out, report, served);
         write_stdout(&out)
     }
+}
+
+/// One line on an interactive terminal if a human check is still silent after two
+/// seconds. The first diagnostic, an early error, or a completed check disarms it.
+fn slow_check_notice(root: &Path) -> Option<mpsc::Sender<()>> {
+    if !io::stderr().is_terminal() {
+        return None;
+    }
+    let root = root.to_owned();
+    let (done, waiting) = mpsc::channel();
+    std::thread::Builder::new()
+        .spawn(move || {
+            if let Err(mpsc::RecvTimeoutError::Timeout) =
+                waiting.recv_timeout(Duration::from_secs(2))
+            {
+                let _ = writeln!(
+                    io::stderr().lock(),
+                    "semguard: checking {} …",
+                    root.display()
+                );
+            }
+        })
+        .ok()?;
+    Some(done)
 }
 
 fn write_stdout(text: &str) -> io::Result<()> {

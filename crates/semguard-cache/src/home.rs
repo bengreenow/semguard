@@ -26,6 +26,8 @@ pub struct Home {
 /// Whether `semguard check` asks `semguard server` (RFD0002).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerMode {
+    /// Keep projects warm; run loose scans in the foreground, where they can be interrupted.
+    Auto,
     /// Ask the server, starting it if none runs.
     On,
     /// Check in the process: `SEMGUARD_SERVER=off`, or in CI, where a daemon would outlive
@@ -34,14 +36,15 @@ pub enum ServerMode {
 }
 
 impl ServerMode {
-    /// `SEMGUARD_SERVER` (`on` or `off`), else `Off` when `CI` is set, else `On`.
+    /// `SEMGUARD_SERVER` (`on` or `off`), else `Off` in CI, else `Auto`.
     #[must_use]
     pub fn from_env() -> Self {
-        let off = match std::env::var("SEMGUARD_SERVER") {
-            Ok(mode) => matches!(mode.as_str(), "off" | "0" | "false"),
-            Err(_) => in_ci(),
-        };
-        if off { Self::Off } else { Self::On }
+        match std::env::var("SEMGUARD_SERVER").as_deref() {
+            Ok("off" | "0" | "false") => Self::Off,
+            Ok("on" | "1" | "true") => Self::On,
+            _ if in_ci() => Self::Off,
+            _ => Self::Auto,
+        }
     }
 }
 

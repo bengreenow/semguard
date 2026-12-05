@@ -39,8 +39,9 @@ struct Cli {
 enum Command {
     /// Run every rule; exit 1 if a rule that denies has a violation.
     ///
-    /// Asks `semguard server`, starting it if none runs, unless `--no-server`, `--no-cache`,
-    /// `SEMGUARD_SERVER=off`, or `CI` is set.
+    /// In a Git or semguard project, asks the server unless disabled. Outside a project
+    /// the check runs in this process so cancelling it stops the scan. Use
+    /// `SEMGUARD_SERVER=on` to request the server for a loose directory too.
     Check {
         #[arg(long, value_enum, default_value_t = CheckFormat::Human)]
         format: CheckFormat,
@@ -154,11 +155,10 @@ fn run(cli: Cli) -> Result<ExitCode> {
     };
     match cli.command {
         Command::Check { format, no_server } => {
-            let place = match &cache {
-                CacheMode::Home(home) if !no_server && ServerMode::from_env() == ServerMode::On => {
-                    Place::Server(home)
-                }
-                _ => Place::Here,
+            let place = if no_server {
+                Place::Here
+            } else {
+                Place::for_root(&root, &cache)
             };
             check(&root, &cache, &place, format)
         }
@@ -183,6 +183,24 @@ enum Place<'a> {
     Server(&'a Home),
     /// In this process.
     Here,
+}
+
+impl<'a> Place<'a> {
+    fn for_root(root: &Path, cache: &'a CacheMode) -> Self {
+        let CacheMode::Home(home) = cache else {
+            return Self::Here;
+        };
+        match ServerMode::from_env() {
+            ServerMode::On => Self::Server(home),
+            ServerMode::Auto
+                if root.ancestors().any(|p| p.join(".git").exists())
+                    || semguard_check::project_root(root).is_some() =>
+            {
+                Self::Server(home)
+            }
+            ServerMode::Auto | ServerMode::Off => Self::Here,
+        }
+    }
 }
 
 fn check(
@@ -210,7 +228,7 @@ fn check(
 }
 
 fn check_human(root: &Path, cache: &CacheMode, place: &Place<'_>) -> Result<ExitCode> {
-    let output = render::Human::default();
+    let output = render::Human::new(root);
     if let Place::Server(home) = place {
         match server::check_streaming(home, root, &mut |found| output.diagnostics(found)) {
             Ok(Ok(checked)) => {
@@ -312,12 +330,8 @@ fn hook_command(agent: hook::Agent, cache: &CacheMode) -> ExitCode {
     if let Err(err) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
         return failed(&format!("reading the hook's input: {err}"));
     }
-    let place = match cache {
-        CacheMode::Home(home) if ServerMode::from_env() == ServerMode::On => Place::Server(home),
-        _ => Place::Here,
-    };
     let check = |root: &Path| {
-        checked(root, cache, &place)
+        checked(root, cache, &Place::for_root(root, cache))
             .map(|(report, _)| report)
             .map_err(|err| err.to_string())
     };

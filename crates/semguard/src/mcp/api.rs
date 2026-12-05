@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use semguard_cache::{Home, Inputs, ServerMode};
+use semguard_cache::{Home, Inputs};
 use semguard_check::catalog;
 use semguard_check::rules::{Rule, Scope};
 use semguard_check::{CacheMode, Project};
@@ -76,10 +76,7 @@ struct Facts {
 }
 
 fn check(at: &Asked<'_>) -> Answer {
-    let place = match at.cache {
-        CacheMode::Home(home) if ServerMode::from_env() == ServerMode::On => Place::Server(home),
-        _ => Place::Here,
-    };
+    let place = Place::for_root(at.root, at.cache);
     let (report, served) = crate::checked(at.root, at.cache, &place)?;
     let served = served.as_ref().map(render::Served::json);
     Ok(serde_json::to_value(semguard_check::json::report(
