@@ -59,7 +59,7 @@ to the current directory. Use `--no-server` for a foreground check. To adopt
 a rule with existing violations, review them before running `semguard baseline`.
 Commit the resulting baseline if the team agrees; new errors still fail CI.
 
-**On `main` (not yet released):** `semguard check` prints new errors as they
+**Since v0.7:** `semguard check` prints new errors as they
 arrive, then lists every new warning by file and rule. The advice appears
 once; every match has its own row, even when two edits are on the same line:
 
