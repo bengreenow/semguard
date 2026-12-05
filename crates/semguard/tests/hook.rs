@@ -66,7 +66,7 @@ fn break_a_rule(root: &Path) {
 }
 
 #[test]
-fn a_turn_that_breaks_a_rule_is_sent_back_to_fix_it_three_times() {
+fn a_turn_that_breaks_a_rule_hears_about_it_once() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();
     // From a directory inside the project: the hook finds its root.
@@ -76,31 +76,19 @@ fn a_turn_that_breaks_a_rule_is_sent_back_to_fix_it_three_times() {
         answer(&hook(home.path(), &event("UserPromptSubmit", &cwd))),
         None
     );
-    assert_eq!(
-        answer(&hook(home.path(), &event("Stop", &cwd))),
-        None,
-        "the cycle the project had isn't the turn's"
-    );
-
     break_a_rule(tmp.path());
-    for _ in 0..3 {
-        let sent_back = answer(&hook(home.path(), &event("Stop", &cwd))).unwrap();
-        assert_eq!(sent_back["decision"], "block");
-        let reason = sent_back["reason"].as_str().unwrap();
-        assert!(
-            reason.starts_with("semguard check: this turn introduced 2 violations"),
-            "{reason}"
-        );
-        assert!(reason.contains("error[no-module-cycles]"), "{reason}");
-        assert!(reason.contains("Module: demo::c"), "{reason}");
-        assert!(!reason.contains("demo::a"), "{reason}");
-        assert!(reason.contains("Why these rules exist"), "{reason}");
-    }
-    let told = answer(&hook(home.path(), &event("Stop", &cwd))).unwrap();
-    assert_eq!(
-        told["systemMessage"],
-        "semguard: this turn still breaks the project's rules after 3 attempts to fix it."
+    let sent_back = answer(&hook(home.path(), &event("Stop", &cwd))).unwrap();
+    assert_eq!(sent_back["decision"], "block");
+    let reason = sent_back["reason"].as_str().unwrap();
+    assert!(
+        reason.starts_with("semguard check: this turn introduced 2 violations"),
+        "{reason}"
     );
+    assert!(reason.contains("error[no-module-cycles]"), "{reason}");
+    assert!(reason.contains("Module: demo::c"), "{reason}");
+    assert!(!reason.contains("demo::a"), "{reason}");
+    assert!(reason.contains("Why these rules exist"), "{reason}");
+    assert_eq!(answer(&hook(home.path(), &event("Stop", &cwd))), None);
 
     // The next turn starts with the cycle: it isn't that turn's.
     assert_eq!(
@@ -111,7 +99,7 @@ fn a_turn_that_breaks_a_rule_is_sent_back_to_fix_it_three_times() {
 }
 
 #[test]
-fn a_turn_that_breaks_the_check_itself_is_sent_back() {
+fn a_checker_failure_at_stop_is_for_the_person_and_does_not_restart_the_turn() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();
     assert_eq!(
@@ -119,15 +107,29 @@ fn a_turn_that_breaks_the_check_itself_is_sent_back() {
         None
     );
     write(tmp.path(), "semguard.toml", "[rules\n");
-    let sent_back = answer(&hook(home.path(), &event("Stop", tmp.path()))).unwrap();
-    assert_eq!(sent_back["decision"], "block");
+    let notice = answer(&hook(home.path(), &event("Stop", tmp.path()))).unwrap();
+    assert!(notice.get("decision").is_none());
     assert!(
-        sent_back["reason"]
+        notice["systemMessage"]
             .as_str()
             .unwrap()
-            .starts_with("semguard check could run when this turn started, and now can't."),
-        "{sent_back}"
+            .contains("skipped")
     );
+    assert_eq!(answer(&hook(home.path(), &event("Stop", tmp.path()))), None);
+}
+
+#[test]
+fn a_failed_prompt_check_cannot_reuse_an_earlier_turns_baseline() {
+    let tmp = project();
+    let home = tempfile::tempdir().unwrap();
+    let start = event("UserPromptSubmit", tmp.path());
+    assert_eq!(answer(&hook(home.path(), &start)), None);
+    write(tmp.path(), "semguard.toml", "[rules\n");
+    let notice = answer(&hook(home.path(), &start)).unwrap();
+    assert!(notice.get("decision").is_none());
+    write(tmp.path(), "semguard.toml", "");
+    break_a_rule(tmp.path());
+    assert_eq!(answer(&hook(home.path(), &event("Stop", tmp.path()))), None);
 }
 
 #[test]

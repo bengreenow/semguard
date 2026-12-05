@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "semguard",
     "shortDescription": "Keep your program's shape: the project's rules, checked every turn",
-    "longDescription": "When a turn starts, semguard records the violations of the project's rules. When the turn is about to end it checks again, and if the turn introduced a violation of a rule that denies, Codex is sent back to fix it, with why the rule exists, at most three times a turn.",
+    "longDescription": "When a turn starts, semguard records the violations of the project's rules. When the turn is about to end it checks again, and if the turn introduced a violation of a rule that denies, Codex is sent back to fix it, with why the rule exists, once per user turn.",
     "developerName": "Leandro Ostera",
     "category": "Developer Tools",
     "capabilities": [

@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${SEMGUARD_BIN:-semguard} hook claude",
-            "timeout": 300
+            "command": "exec \"${SEMGUARD_BIN:-semguard}\" hook claude",
+            "timeout": 1
           }
         ]
       }
@@ -16,8 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${SEMGUARD_BIN:-semguard} hook claude",
-            "timeout": 300
+            "command": "exec \"${SEMGUARD_BIN:-semguard}\" hook claude",
+            "timeout": 1
           }
         ]
       }

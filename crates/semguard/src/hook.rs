@@ -1,7 +1,7 @@
 //! `semguard hook <agent>`: what an agent's hooks run (RFD0004, "Agent plugins"). When a
 //! turn starts it records the project's violations; when the turn is about to end it
 //! checks again and, if the turn introduced a violation of a rule that denies, has the
-//! agent go on and fix it, at most [`MAX_ATTEMPTS`] times a turn.
+//! agent go on and fix it. The first stop consumes the baseline; a corrective turn can stop.
 //!
 //! Claude Code and Codex send the same JSON on stdin (`hook_event_name`, `session_id`,
 //! `cwd`) and read the same answer on stdout; the opencode plugin speaks it too. A hook's
@@ -17,8 +17,6 @@ use semguard_cache::{Digest, Home};
 use semguard_check::{Identity, Report, RuleInfo, Severity, Status, Violation};
 use serde::{Deserialize, Serialize};
 
-/// How many times a turn is asked to fix what it broke before the person is told instead.
-const MAX_ATTEMPTS: u32 = 3;
 /// How many violations the agent is shown; it can run `semguard check` for the rest.
 const SHOWN: usize = 20;
 /// How many sessions' turns are kept: the least recently written are forgotten.
@@ -149,22 +147,11 @@ fn site(violation: &Violation) -> Option<String> {
         .map(|site| format!("{}:{}", site.file, site.line))
 }
 
-/// What the project had when the turn started.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Start {
-    Violations(Vec<Known>),
-    /// It couldn't be checked, so the turn isn't.
-    Failed(String),
-}
-
-/// A turn, as the hook remembers it between its start and its end.
+/// A single-use baseline, recorded only if the start check succeeded.
 #[derive(Debug, Serialize, Deserialize)]
 struct Turn {
     root: PathBuf,
-    start: Start,
-    /// How many times the agent was asked to go on and fix what it broke.
-    attempts: u32,
+    violations: Vec<Known>,
 }
 
 /// Where a session's turn is kept.
@@ -186,8 +173,11 @@ fn turn_path(home: &Home, agent: Agent, session: &str) -> PathBuf {
         .join(format!("{name}.json"))
 }
 
-fn load(path: &Path) -> Option<Turn> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+fn take(path: &Path) -> Option<Turn> {
+    let bytes = std::fs::read(path).ok()?;
+    // Only the stop that consumes this baseline may check or ask the agent to continue.
+    std::fs::remove_file(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
 fn save(path: &Path, turn: &Turn) -> Result<(), String> {
@@ -253,60 +243,39 @@ pub fn answer(
 }
 
 fn start(path: &Path, root: PathBuf, check: &Check<'_>) -> Result<Answer, String> {
-    let (start, answer) = match check(&root) {
-        Ok(report) => (
-            Start::Violations(report.violations.iter().map(Known::of).collect()),
-            Answer::Nothing,
-        ),
-        Err(failed) => (
-            Start::Failed(failed.clone()),
-            Answer::Tell(format!(
-                "semguard can't check this project, so this turn won't be checked: {failed}"
-            )),
-        ),
+    // A host can time out while the checker runs. Never leave an earlier turn armed.
+    match std::fs::remove_file(path) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err.to_string()),
+        _ => {}
+    }
+    let report = match check(&root) {
+        Ok(report) => report,
+        Err(failed) => return Ok(skipped(&failed)),
     };
-    save(
-        path,
-        &Turn {
-            root,
-            start,
-            attempts: 0,
-        },
-    )?;
-    Ok(answer)
+    let violations = report.violations.iter().map(Known::of).collect();
+    save(path, &Turn { root, violations })?;
+    Ok(Answer::Nothing)
 }
 
 fn end(path: &Path, root: &Path, check: &Check<'_>) -> Result<Answer, String> {
     // Only compare with a turn that started in this project.
-    let Some(mut turn) = load(path).filter(|turn| turn.root == root) else {
+    let Some(turn) = take(path).filter(|turn| turn.root == root) else {
         return Ok(Answer::Nothing);
     };
-    let Start::Violations(known) = &turn.start else {
-        return Ok(Answer::Nothing);
+    let report = match check(root) {
+        Ok(report) => report,
+        Err(failed) => return Ok(skipped(&failed)),
     };
-    let reason = match check(&turn.root) {
-        // It checked when the turn started, so the turn broke it (a manifest, semguard.toml,
-        // a rule).
-        Err(failed) => format!(
-            "semguard check could run when this turn started, and now can't. Fix what broke it:\n\n{failed}"
-        ),
-        Ok(report) => {
-            let found = introduced(known, &report.violations);
-            if !found.iter().any(|v| v.severity == Severity::Deny) {
-                return Ok(Answer::Nothing);
-            }
-            message(&found, &report.rules)
-        }
-    };
-    if turn.attempts >= MAX_ATTEMPTS {
-        return Ok(Answer::Tell(format!(
-            "semguard: this turn still breaks the project's rules after {} attempts to fix it.",
-            turn.attempts
-        )));
+    let found = introduced(&turn.violations, &report.violations);
+    if found.iter().any(|v| v.severity == Severity::Deny) {
+        Ok(Answer::Continue(message(&found, &report.rules)))
+    } else {
+        Ok(Answer::Nothing)
     }
-    turn.attempts += 1;
-    save(path, &turn)?;
-    Ok(Answer::Continue(reason))
+}
+
+fn skipped(failed: &str) -> Answer {
+    Answer::Tell(format!("semguard skipped this turn's check: {failed}"))
 }
 
 /// The violations that fail the check now that the turn's start didn't have. Two are the
@@ -478,6 +447,23 @@ mod tests {
         );
         assert!(parse(r#"{"hook_event_name":"Stop"}"#).is_err());
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn an_unconfigured_repository_never_calls_the_checker() {
+        let repo = tempfile::tempdir().unwrap();
+        std::fs::create_dir(repo.path().join(".git")).unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let home = Home::at(state.path().to_owned());
+        for event in ["UserPromptSubmit", "Stop"] {
+            let input = serde_json::json!({
+                "session_id": "live", "cwd": repo.path(), "hook_event_name": event,
+            });
+            let reply = answer(Agent::Codex, &home, &input.to_string(), &|_| {
+                panic!("unconfigured {event} called the checker")
+            });
+            assert_eq!(reply.unwrap(), None);
+        }
     }
 
     #[test]
