@@ -37,6 +37,14 @@ test('llms.txt tells an agent how to install, prioritize agent hooks/plugins, se
   expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Write the project'));
 });
 
+test('setup derives project rules from the repository’s agent guides', async () => {
+  const guide = await handle(new Request('https://x/llms.txt'))!.text();
+  const rules = guide.split('## Write the project')[1]?.split('## Adopt')[0] ?? '';
+  for (const instruction of ['.agents/*.md', 'scope and exceptions', 'semguard rules',
+    'violating example and an allowed example', 'before baselining'])
+    expect(rules).toContain(instruction);
+});
+
 test('what the static assets serve is not a page, and pages are only read', async () => {
   expect(handle(new Request('https://x/site.css'))).toBeNull();
   expect(handle(new Request('https://x/', { method: 'POST' }))!.status).toBe(405);

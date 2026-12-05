@@ -124,7 +124,8 @@ Add \`"opencode-semguard"\` to the \`"plugins"\` array in \`opencode.json\` (at 
 
 ### Fallback & team instructions (always do this too)
 
-Add a short note to the project's \`AGENTS.md\` (and \`CLAUDE.md\` if present) instructing every
+Read the project's \`AGENTS.md\` and \`.agents/*.md\` guides before editing team instructions.
+If the check is not already documented, add a short note to the project's \`AGENTS.md\` (and \`CLAUDE.md\` if present) instructing every
 agent to run \`semguard check\` before finishing a task and fix what it reports.
 
 ## Set up
@@ -134,7 +135,6 @@ In the project's root (the directory with its \`Cargo.toml\`, \`package.json\`, 
 
 \`\`\`sh
 semguard init      # writes semguard.toml with packs for the project's languages and structure
-semguard baseline  # accepts existing violations so only new ones fail a check
 semguard check
 \`\`\`
 
@@ -142,10 +142,22 @@ semguard check
 
 ## Write the project's rules
 
-Once the hooks and baseline are in place, ask the person what must stay true about their
-program: which module alone reads the environment or the clock, which layers may not call
-which, what is being replaced. Write each as a rule, verify it catches what it should (plant a
-violation, run \`semguard check\`, remove it), and show the person what it finds today.
+Start with the repository's own instructions, not a generic rule list. Read each
+\`.agents/*.md\` file and note the scope and exceptions it gives. If there are no guides,
+ask the maintainer for one constraint they want enforced.
+
+For each concrete constraint, check \`semguard rules\` and existing \`.semguard/rules/\` first.
+Reuse a matching rule. Otherwise inspect real code and facts, then write the smallest query
+that catches the forbidden case without flagging the allowed one. Cite the guide's path and
+heading in the rule comment. For example, if \`.agents/config.md\` says only the config module
+may read the environment, use the actual module and environment API from this project in the
+rule below. Leave workflow instructions in prose; ask about ambiguous guidance rather than
+turning a preference into an error.
+
+Test each new rule with a violating example and an allowed example in a temporary fixture.
+Run \`semguard check\` on the project and show which guide each rule covers, where it fires,
+and which instructions still need human review. Review existing findings with the maintainer
+before baselining; do not overwrite an existing baseline during setup.
 
 A rule is \`.semguard/rules/<name>.dl\`: a \`%\` comment whose first line says what must hold (the
 rest says why, and how to fix it), then a query. Every answer is a violation; its File and
