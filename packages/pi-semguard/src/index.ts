@@ -1,6 +1,4 @@
-// pi-semguard: when a run starts, records the project's semguard violations; when the run is
-// about to settle, checks again and hands the agent the violations the run introduced, at
-// most MAX_ATTEMPTS times, then tells the person.
+// One baseline, one review per user prompt. Corrective work can settle without rechecking.
 
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,20 +6,15 @@ import { delimiter, join } from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
+import { check, type Check } from "./check.ts";
 import { configuredRoot } from "./project.ts";
-import { introduced, live, messageForAgent, parseReport, type Report, ReportError } from "./report.ts";
+import { introduced, live, messageForAgent, type Violation } from "./report.ts";
 
-const MAX_ATTEMPTS = 3;
-const TIMEOUT_MS = 120_000;
 const STATUS = "semguard";
-
-/** What a check gave: a report, or why there is none. */
-type Check = { kind: "report"; report: Report } | { kind: "failed"; message: string };
 
 interface Run {
   root: string;
-  baseline: Check;
-  attempts: number;
+  baseline: Violation[];
 }
 
 /**
@@ -45,25 +38,6 @@ export default function (pi: ExtensionAPI) {
   const bin = findBin(process.env, homedir());
   let run: Run | undefined;
 
-  async function check(root: string, signal?: AbortSignal): Promise<Check> {
-    const result = await pi.exec(bin, ["--root", root, "check", "--format", "json"], {
-      cwd: root,
-      timeout: TIMEOUT_MS,
-      signal,
-    });
-    // 0: passed, 1: a rule that denies has a violation; both print a report.
-    if (result.code !== 0 && result.code !== 1) {
-      const why = result.killed ? "was stopped" : `exited with ${result.code}`;
-      return { kind: "failed", message: `\`${bin} check\` ${why}: ${result.stderr.trim() || result.stdout.trim()}` };
-    }
-    try {
-      return { kind: "report", report: parseReport(result.stdout) };
-    } catch (err) {
-      if (err instanceof ReportError) return { kind: "failed", message: err.message };
-      throw err;
-    }
-  }
-
   function status(ctx: ExtensionContext, checked: Check) {
     if (!ctx.hasUI) return;
     if (checked.kind === "failed") {
@@ -79,7 +53,7 @@ export default function (pi: ExtensionAPI) {
   }
 
   function clear(ctx: ExtensionContext) {
-    if (run !== undefined && ctx.hasUI) ctx.ui.setStatus(STATUS, undefined);
+    if (ctx.hasUI) ctx.ui.setStatus(STATUS, undefined);
     run = undefined;
   }
 
@@ -89,44 +63,37 @@ export default function (pi: ExtensionAPI) {
       clear(ctx);
       return;
     }
-    const baseline = await check(root, ctx.signal);
-    if (baseline.kind === "failed") tell(ctx, `semguard can't check this project, so this run won't be checked: ${baseline.message}`);
+    const baseline = await check(bin, root, ctx.signal);
     status(ctx, baseline);
-    run = { root, baseline, attempts: 0 };
+    if (baseline.kind === "failed") {
+      tell(ctx, `semguard can't check this project, so this run won't be checked: ${baseline.message}`);
+      run = undefined;
+      return;
+    }
+    run = { root, baseline: baseline.report.violations };
   });
 
   pi.on("agent_before_settle", async (event, ctx) => {
-    if (run === undefined || run.baseline.kind === "failed" || event.outcome !== "completed") return;
-    if (configuredRoot(ctx.cwd) !== run.root) {
+    const started = run;
+    run = undefined; // consume before awaiting: repeated settle events cannot re-arm this review
+    if (started === undefined || event.outcome !== "completed") return;
+    if (configuredRoot(ctx.cwd) !== started.root) {
       clear(ctx);
       return;
     }
-    const current = await check(run.root, ctx.signal);
+    const current = await check(bin, started.root, ctx.signal);
     status(ctx, current);
-
-    let content: string;
-    let details: unknown;
     if (current.kind === "failed") {
-      // It checked when the run started, so the run broke it (a manifest, semguard.toml, a rule).
-      content = `semguard check could run when this run started, and now can't. Fix what broke it:\n\n${current.message}`;
-      details = { failed: current.message };
-    } else {
-      const found = introduced(run.baseline.report.violations, current.report.violations);
-      if (!found.some((v) => v.severity === "error")) return;
-      content = messageForAgent(found, current.report.rules);
-      details = { violations: found };
+      // A missing binary, bad report or timeout is not evidence that the agent broke code.
+      tell(ctx, `semguard couldn't finish checking this run: ${current.message}`);
+      return;
     }
+    const found = introduced(started.baseline, live(current.report.violations));
+    if (!found.some((v) => v.severity === "error")) return;
+    const content = messageForAgent(found, current.report.rules);
+    const details = { violations: found };
 
-    // The message is a user-role entry, which is what lets pi continue: the run's context
-    // ends with the assistant's reply until it's added, so event.context.canContinue is
-    // false here, and pi checks again after every handler has proposed its entries.
-    if (run.attempts >= MAX_ATTEMPTS) {
-      tell(ctx, `semguard: this run still breaks the project's rules after ${run.attempts} attempts to fix it.`);
-      return {
-        entries: [...event.entries, { type: "custom_message", customType: "semguard", content, display: true, details }],
-      };
-    }
-    run.attempts += 1;
+    // A user-role custom entry admits the single correction before the agent settles.
     return {
       entries: [...event.entries, { type: "custom_message", customType: "semguard", content, display: true, details }],
       continue: true,
@@ -141,7 +108,7 @@ export default function (pi: ExtensionAPI) {
         ctx.ui.notify("No semguard.toml or .semguard/rules in this project. Run `semguard init` to enable it.", "info");
         return;
       }
-      const checked = await check(root, ctx.signal);
+      const checked = await check(bin, root, ctx.signal, "manual");
       status(ctx, checked);
       if (checked.kind === "failed") {
         ctx.ui.notify(checked.message, "error");

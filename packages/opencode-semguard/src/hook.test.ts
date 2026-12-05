@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { HookError, parseAnswer, runHook, Turns } from "./hook.ts";
+import { HookError, parseAnswer, runHook, supportsReview, Turns } from "./hook.ts";
 
 test("an answer is to go on, to tell the person, or nothing", () => {
   assert.deepEqual(parseAnswer(""), { kind: "nothing" });
@@ -49,6 +49,32 @@ test("automatic hooks do not even spawn semguard without project opt-in", async 
   assert.deepEqual(await turns.run(missing, "Stop", "s", root), { kind: "nothing" });
   writeFileSync(config, "");
   assert.deepEqual(await turns.run(missing, "Stop", "s", root), { kind: "nothing" });
+});
+
+test("an idle correction cannot re-arm another review or consume another session", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "opencode-semguard-"));
+  const bin = fakeSemguard(`case $(cat) in *Stop*) echo '{"decision":"block","reason":"fixture"}';; esac`);
+  t.after(() => { rmSync(root, { recursive: true }); rmSync(dirname(bin), { recursive: true }); });
+  writeFileSync(join(root, "semguard.toml"), "");
+  const turns = new Turns();
+  await Promise.all(["a", "b"].map((id) => turns.run(bin, "UserPromptSubmit", id, root)));
+  for (const id of ["a", "b"]) {
+    assert.equal((await turns.run(bin, "Stop", id, root)).kind, "continue");
+    assert.deepEqual(await turns.run("/nonexistent", "Stop", id, root), { kind: "nothing" });
+  }
+});
+
+test("a hung hook is killed, not left running after idle", { timeout: 4000 }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "opencode-semguard-"));
+  const bin = fakeSemguard("trap '' TERM; echo $$ > pid; exec sleep 30");
+  t.after(() => { rmSync(root, { recursive: true }); rmSync(dirname(bin), { recursive: true }); });
+  await assert.rejects(runHook(bin, "Stop", "s", root), HookError);
+  assert.throws(() => process.kill(Number(readFileSync(join(root, "pid"), "utf8")), 0), { code: "ESRCH" });
+});
+
+test("don't register only half a review on older hosts", () => {
+  for (const version of [undefined, "unknown", "2.0.20", "1.9.4"]) assert.equal(supportsReview(version), false);
+  assert.equal(supportsReview("2.3.0"), true);
 });
 
 test("semguard failing or missing is an error, not an answer", async () => {

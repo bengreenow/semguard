@@ -1,7 +1,7 @@
 // Running `semguard hook opencode`: the same JSON Claude Code and Codex hooks send, and the
 // answer they read, parsed into what the plugin does next.
 
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 
 import { configuredRoot } from "./project.ts";
 
@@ -15,6 +15,12 @@ export type Answer =
   | { kind: "nothing" };
 
 export class HookError extends Error {}
+
+/** Minimum host version of this plugin, not the version of the imported SDK. */
+export function supportsReview(version: string | undefined): boolean {
+  const match = /^v?(\d+)\.(\d+)\./.exec(version ?? "");
+  return match !== null && (Number(match[1]) > 2 || (Number(match[1]) === 2 && Number(match[2]) >= 3));
+}
 
 /** Parses what `semguard hook` printed: nothing, or one JSON object. */
 export function parseAnswer(stdout: string): Answer {
@@ -48,7 +54,9 @@ export class Turns {
     }
 
     const answer = await runHook(bin, moment, sessionID, cwd);
-    if ((moment === "UserPromptSubmit" && answer.kind === "nothing") || answer.kind === "continue") {
+    // A corrective synthetic message belongs to this prompt; it must be able
+    // to go idle without spawning another checker, even with an older binary.
+    if (moment === "UserPromptSubmit" && answer.kind === "nothing") {
       this.roots.set(sessionID, root);
     }
     return answer;
@@ -58,15 +66,15 @@ export class Turns {
 /** Runs `bin hook opencode` for `moment` of the session's turn, in `cwd`. */
 export function runHook(bin: string, moment: Moment, sessionID: string, cwd: string): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, ["hook", "opencode"], { cwd, stdio: ["pipe", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
-    child.on("error", (err) => reject(new HookError(`running ${bin}: ${err.message}`)));
-    child.on("close", (code) => {
-      if (code !== 0) {
-        reject(new HookError(`${bin} hook opencode exited with ${code}: ${stderr.trim()}`));
+    // This is on the prompt/idle critical path. A checker that ignores TERM
+    // must not hold the session open, even if it never reads the hook input.
+    const timeout = 1000;
+    const child = execFile(bin, ["hook", "opencode"], {
+      cwd, timeout, killSignal: "SIGKILL", maxBuffer: 1024 * 1024,
+    }, (err, stdout, stderr) => {
+      if (err) {
+        const why = err.killed ? `stopped (budget ${timeout}ms)` : `exited with ${err.code}: ${stderr.trim() || err.message}`;
+        reject(new HookError(`${bin} hook opencode ${why}`));
         return;
       }
       try {
@@ -75,6 +83,9 @@ export function runHook(bin: string, moment: Moment, sessionID: string, cwd: str
         reject(err);
       }
     });
-    child.stdin.end(JSON.stringify({ hook_event_name: moment, session_id: sessionID, cwd }));
+    // EPIPE/ENOENT while writing to a checker that already exited must not
+    // become an unhandled stream error in the host. execFile reports its exit.
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(JSON.stringify({ hook_event_name: moment, session_id: sessionID, cwd }));
   });
 }

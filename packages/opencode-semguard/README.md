@@ -1,7 +1,8 @@
 # opencode-semguard
 
 An [opencode](https://opencode.ai) plugin (2.3 or later) that keeps the
-agent inside a project's [semguard](../../README.md) rules.
+agent inside a project's [semguard](../../README.md) rules. Older hosts cannot
+review at idle; if they load the plugin it leaves their turns unchecked.
 
 Automatic checks run only in projects with a `semguard.toml` or a
 `.semguard/rules/` directory. To opt in, run `semguard init` in your project.
@@ -10,8 +11,8 @@ When a turn starts (the person sends a prompt), the plugin records the
 violations `semguard check` already reports. When the turn is about to end,
 it checks again, and if the turn introduced a violation of a rule that
 denies, it sends the agent back with those violations, each rule's
-summary and help, and asks it to fix them before it finishes. It does so
-at most three times a turn, then tells the person.
+summary and help, and asks it to fix them before it finishes. The baseline is
+single-use: corrective work can finish without starting another checker.
 
 A violation is the same violation when it breaks the same rule about the
 same things (every binding but `File` and `Line`), so moving code doesn't
@@ -19,10 +20,8 @@ count as introducing one; a second one about the same things does.
 Warnings are only passed along with errors, never on their own. What the
 project's baseline accepts doesn't count.
 
-Projects without an `semguard.toml` or an `.semguard` directory, here or above,
-are left alone. If `semguard check` can't run when a turn starts, the turn
-isn't checked; if it could then and can't at the end, the agent is told
-what broke.
+Unconfigured projects never start a checker. Each automatic hook has a one-second
+budget. If the checker is missing, fails, or times out, the turn goes on.
 
 The plugin registers two session hooks, `prompt` and
 `experimental.idle`, that run `semguard hook opencode`; when it says to go
