@@ -195,8 +195,15 @@ source is kept.
 agent's protocol. At a turn's start it records the project's violations;
 at its end it checks again and, if the turn introduced a violation of a
 rule that denies, asks the agent to continue with those violations and
-why each rule exists (pi-anvil's message), at most three times a turn.
-Each plugin wires its agent's hooks to it.
+why each rule exists. Each plugin wires its agent's hooks to it.
+
+A turn belongs to the agent, not the checker. An installed plugin must
+be silent without project opt-in. A check gets a short deadline; if it
+fails, times out, or is canceled, the agent can finish. One user prompt
+allows at most one request to correct new errors. A turn can finish even
+when the agent does not fix them. Warnings and unchanged errors cannot
+request a correction. This supersedes the three-attempt policy below.
+Explicit CLI and CI checks still report findings and fail normally.
 
 ### Lifecycle and failure semantics
 

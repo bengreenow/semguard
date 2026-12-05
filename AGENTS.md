@@ -49,6 +49,8 @@ A body says why. Run `cargo fmt` before committing.
   `X.Y.0` in their manifests. For each release, `.github/workflows/release.yml` builds each platform's
   archive and publishes them, which `setup-semguard` (`action.yml`) and
   `scripts/install.sh` install. Move the `v0` tag to the newest `v0.x`.
+- Before tagging a release, run the installed-agent turn gate on both Macs
+  (`bench/live-agents/`). A hook unit test alone cannot prove an agent finishes.
 - Design decisions live in `docs/rfds/`.
 - `packages/pi-semguard` is the pi extension; it has no build step.
 - `sites/semguard.leostera.dev` is the website, a Worker: `bun test`, `bun run
