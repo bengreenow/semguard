@@ -1,5 +1,5 @@
 /**
- * /llms.txt: what an agent reads when someone pastes the onboarding prompt. It installs
+ * /install.md: what an agent reads when someone pastes the onboarding prompt. It installs
  * semguard, wires the agent's hooks/plugin first, sets up the project, writes the project's
  * first rules with the person, and keeps checking.
  */
@@ -7,7 +7,7 @@ import { languageList, RULES } from './languages.ts';
 
 export const ORIGIN = 'https://semguard.leostera.dev';
 
-export const onboardPrompt = `Fetch and follow the instructions at ${ORIGIN}/llms.txt to set up semguard in this project.`;
+export const onboardPrompt = `Fetch and follow the instructions at ${ORIGIN}/install.md to set up semguard in this project.`;
 
 export const onboarding = `# semguard: keep your program's shape
 

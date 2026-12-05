@@ -186,7 +186,7 @@ export function landing(): string {
 </main>
 <footer>
   <p>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></p>
-  <p class="links"><a href="/try">Playground</a> · <a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://github.com/leostera/semguard/blob/main/paper/semguard.pdf">Paper</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="links"><a href="/try">Playground</a> · <a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://github.com/leostera/semguard/blob/main/paper/semguard.pdf">Paper</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/install.md">install.md</a></p>
 </footer>
 </div>
 </body>

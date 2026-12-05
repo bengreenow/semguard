@@ -1,5 +1,5 @@
 /**
- * What semguard reads and ships, said once for the page and llms.txt: its languages, and how
+ * What semguard reads and ships, said once for the page and the install guide: its languages, and how
  * many rules its packs have. A test counts the rules in `packs/<pack>/rules` and keeps the count true.
  */
 export const LANGUAGES = [

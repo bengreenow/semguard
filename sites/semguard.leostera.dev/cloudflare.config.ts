@@ -4,7 +4,7 @@ import * as entrypoint from './src/worker.ts' with { type: 'cf-worker' };
 
 /**
  * The semguard website, served only on semguard.leostera.dev: the page, the agents' onboarding at
- * /llms.txt, and the rest from static assets.
+ * /install.md, and the rest from static assets.
  */
 export default defineConfig(({ mode }) => {
   const local = mode === 'development';
@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       entrypoint,
       assets: {
         notFoundHandling: 'none',
-        runWorkerFirst: ['/', '/try', '/try/', '/llms.txt'],
+        runWorkerFirst: ['/', '/try', '/try/', '/install.md', '/llms.txt'],
       },
       domains: local ? [] : ['semguard.leostera.dev'],
       workersDev: false,

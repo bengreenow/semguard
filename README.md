@@ -31,7 +31,7 @@ src/domain.rs:7  error[layers]: Nothing refers to a layer above its own.
 
 Paste this into your coding agent from the project root:
 
-> Follow https://semguard.leostera.dev/llms.txt to set up semguard here.
+> Follow https://semguard.leostera.dev/install.md to set up semguard here.
 > Read `AGENTS.md` and `.agents/*.md`. For conventions you can check in code,
 > reuse an existing rule or write one in `.semguard/rules/`. Show me a case
 > it catches and one it allows.

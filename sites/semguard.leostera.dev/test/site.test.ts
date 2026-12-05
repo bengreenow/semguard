@@ -10,16 +10,20 @@ import { join } from 'node:path';
 import { LANGUAGES, RULES } from '../src/languages.ts';
 import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
-test('the page names semguard, links GitHub, and onboards from llms.txt', async () => {
+test('the page names semguard, links GitHub, and onboards from install.md', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('<h1 id="title">semguard</h1>');
   expect(page).toContain('class="gh-corner"');
-  expect(page).toContain('https://semguard.leostera.dev/llms.txt');
+  expect(page).toContain('https://semguard.leostera.dev/install.md');
+  expect(page).toContain('href="/install.md">install.md</a>');
   expect(page).toContain('href="/try"');
 });
 
-test('llms.txt tells an agent how to install, prioritize agent hooks/plugins, set up, write rules and keep checking', async () => {
-  const text = await handle(new Request('https://x/llms.txt'))!.text();
+test('install.md tells an agent how to install, prioritize agent hooks/plugins, set up, write rules and keep checking', async () => {
+  const response = handle(new Request('https://x/install.md'))!;
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+  const text = await response.text();
   for (const step of [
     '## Install',
     '## Install the agent plugin and hooks (priority)',
@@ -37,8 +41,8 @@ test('llms.txt tells an agent how to install, prioritize agent hooks/plugins, se
   expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Write the project'));
 });
 
-test('llms.txt distinguishes a turn correction from a mandatory Git or Stop hook', async () => {
-  const guide = await handle(new Request('https://x/llms.txt'))!.text();
+test('install.md distinguishes a turn correction from a mandatory Git or Stop hook', async () => {
+  const guide = await handle(new Request('https://x/install.md'))!.text();
   const words = guide.replace(/\s+/g, ' ');
   expect(words).toContain('one correction per user prompt');
   expect(words).toContain('If the checker fails or times out, let the agent finish');
@@ -48,11 +52,32 @@ test('llms.txt distinguishes a turn correction from a mandatory Git or Stop hook
 });
 
 test('setup derives project rules from the repository’s agent guides', async () => {
-  const guide = await handle(new Request('https://x/llms.txt'))!.text();
+  const guide = await handle(new Request('https://x/install.md'))!.text();
   const rules = guide.split('## Write the project')[1]?.split('## Adopt')[0] ?? '';
   for (const instruction of ['.agents/*.md', 'scope and exceptions', 'semguard rules',
     'violating example and an allowed example', 'before baselining'])
     expect(rules).toContain(instruction);
+});
+
+test('old onboarding links redirect permanently to the install guide', () => {
+  for (const method of ['GET', 'HEAD']) {
+    const response = handle(new Request('https://x/llms.txt?ref=saved', { method }))!;
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('https://x/install.md?ref=saved');
+    expect(response.body).toBeNull();
+  }
+});
+
+test('the guide supports HEAD but neither guide URL accepts writes', () => {
+  const head = handle(new Request('https://x/install.md', { method: 'HEAD' }))!;
+  expect(head.status).toBe(200);
+  expect(head.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+  expect(head.body).toBeNull();
+  for (const path of ['/install.md', '/llms.txt']) {
+    const response = handle(new Request('https://x' + path, { method: 'POST' }))!;
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET, HEAD');
+  }
 });
 
 test('what the static assets serve is not a page, and pages are only read', async () => {
