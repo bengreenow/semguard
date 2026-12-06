@@ -1,0 +1,247 @@
+{
+  "method": "Physical LF-delimited lines (including comments, blanks, tests, generated and vendored source) in snapshot regular files with listed extensions; nonempty final unterminated line counts. No symlinks, binary files, Git internals, or benchmark download directories.",
+  "extensions": [
+    "asm",
+    "bash",
+    "c",
+    "cc",
+    "cjs",
+    "cpp",
+    "cs",
+    "cts",
+    "cu",
+    "cuh",
+    "cxx",
+    "dl",
+    "go",
+    "h",
+    "hh",
+    "hpp",
+    "java",
+    "js",
+    "jsx",
+    "kt",
+    "kts",
+    "m",
+    "mjs",
+    "mm",
+    "mts",
+    "proto",
+    "py",
+    "pyi",
+    "pyx",
+    "rb",
+    "rs",
+    "s",
+    "sh",
+    "spock",
+    "swift",
+    "ts",
+    "tsx",
+    "zsh"
+  ],
+  "projects": {
+    "axo": {
+      "revision": "9ca8b841cce95c692c42d558d5d2c60b28dfce97",
+      "scope": "root",
+      "loc": 454579,
+      "files": 1953,
+      "by_extension": {
+        "cc": 1038,
+        "cpp": 103409,
+        "cs": 3340,
+        "h": 71963,
+        "js": 40,
+        "mjs": 5785,
+        "mts": 11,
+        "py": 7204,
+        "rs": 103323,
+        "sh": 1779,
+        "spock": 9392,
+        "swift": 71583,
+        "ts": 67081,
+        "tsx": 8631
+      }
+    },
+    "cinex": {
+      "revision": "99f88a0520281bbc5885c0aabef55285c914f4ef",
+      "scope": "root",
+      "loc": 194551,
+      "files": 1140,
+      "by_extension": {
+        "cs": 8061,
+        "js": 2036,
+        "jsx": 2076,
+        "mjs": 2847,
+        "mts": 175,
+        "py": 383,
+        "rs": 43379,
+        "sh": 718,
+        "spock": 1658,
+        "swift": 28263,
+        "ts": 93919,
+        "tsx": 11036
+      }
+    },
+    "cargo-gc": {
+      "revision": "6b3a45442af59115b5317446a8ba00cec78e1d15",
+      "scope": "root",
+      "loc": 7889,
+      "files": 45,
+      "by_extension": {
+        "js": 71,
+        "py": 288,
+        "rb": 51,
+        "rs": 5503,
+        "spock": 390,
+        "ts": 1586
+      }
+    },
+    "git-twig": {
+      "revision": "de9dfb4ee40041f1ea822f101e44504245d7a2d3",
+      "scope": "root",
+      "loc": 29689,
+      "files": 148,
+      "by_extension": {
+        "c": 91,
+        "dl": 14,
+        "js": 111,
+        "py": 1971,
+        "rb": 54,
+        "rs": 21235,
+        "sh": 46,
+        "spock": 906,
+        "ts": 5031,
+        "tsx": 230
+      }
+    },
+    "fatedb": {
+      "revision": "57ac03a97206ba8eed1e306580bdc710dee0f504",
+      "scope": "root",
+      "loc": 44037,
+      "files": 240,
+      "by_extension": {
+        "dl": 97,
+        "sh": 66,
+        "spock": 4608,
+        "ts": 33922,
+        "tsx": 5344
+      }
+    },
+    "cloudcache": {
+      "revision": "d55204e720c19168ad4d3ee09217a9bb3606ff35",
+      "scope": "root",
+      "loc": 13268,
+      "files": 69,
+      "by_extension": {
+        "mjs": 45,
+        "rs": 6575,
+        "sh": 13,
+        "spock": 1349,
+        "ts": 4623,
+        "tsx": 663
+      }
+    },
+    "semguard": {
+      "revision": "9060d8dc8b9560f18d87b274e6e5939641954bd3",
+      "scope": "root",
+      "loc": 105382,
+      "files": 2015,
+      "by_extension": {
+        "c": 289,
+        "cpp": 264,
+        "cs": 349,
+        "dl": 26187,
+        "go": 521,
+        "hpp": 3,
+        "java": 496,
+        "js": 3363,
+        "kt": 341,
+        "kts": 3,
+        "m": 189,
+        "mjs": 232,
+        "proto": 169,
+        "py": 2784,
+        "rb": 324,
+        "rs": 54957,
+        "s": 29,
+        "sh": 624,
+        "spock": 1432,
+        "swift": 344,
+        "ts": 12257,
+        "zsh": 225
+      }
+    },
+    "kubernetes": {
+      "revision": "df21f90a167d330a22d67cc01da5202341520a80",
+      "scope": "root",
+      "loc": 5835254,
+      "files": 18884,
+      "by_extension": {
+        "bash": 97,
+        "c": 336,
+        "go": 5712483,
+        "js": 914,
+        "proto": 55794,
+        "py": 827,
+        "s": 12891,
+        "sh": 51912
+      }
+    },
+    "pytorch": {
+      "revision": "4f8e8059e7f12c689ccad49d00b77f9286539c86",
+      "scope": "root",
+      "loc": 5119949,
+      "files": 11010,
+      "by_extension": {
+        "c": 42514,
+        "cc": 145858,
+        "cpp": 879393,
+        "cu": 99175,
+        "cuh": 24488,
+        "h": 641679,
+        "hpp": 20269,
+        "java": 2695,
+        "js": 6849,
+        "mjs": 329,
+        "mm": 36982,
+        "py": 3188035,
+        "pyi": 4119,
+        "s": 11207,
+        "sh": 16060,
+        "ts": 297
+      }
+    },
+    "linux": {
+      "revision": "d14d00a5fea1ee2540be6a2238314b7ba1e41f86",
+      "scope": "root",
+      "loc": 39228507,
+      "files": 68719,
+      "by_extension": {
+        "asm": 5887,
+        "c": 27091284,
+        "cc": 1862,
+        "cpp": 595,
+        "h": 11178960,
+        "m": 89,
+        "py": 135430,
+        "pyi": 742,
+        "rb": 29,
+        "rs": 210514,
+        "s": 369737,
+        "sh": 233378
+      }
+    },
+    "linux-subtree": {
+      "revision": "d14d00a5fea1ee2540be6a2238314b7ba1e41f86",
+      "scope": "kernel/",
+      "loc": 591768,
+      "files": 671,
+      "by_extension": {
+        "c": 556231,
+        "h": 35487,
+        "sh": 50
+      }
+    }
+  }
+}

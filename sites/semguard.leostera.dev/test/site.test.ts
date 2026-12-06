@@ -124,7 +124,7 @@ test('the homepage separates runnable rules, language coverage, and measured pro
   expect(page).toContain('/marks/spock.svg');
   expect(page).not.toContain('/langs/');
   expect(page).not.toContain('tc-row');
-  for (const value of ['266,998','195,488','136 ms','153 ms']) expect(page).toContain(value);
+  for (const value of ['454,579','194,551','5,835,254','5,119,949','591,768','136 ms','153 ms']) expect(page).toContain(value);
 });
 
 test('all configured projects share one visible table sorted by total enabled rules', async () => {
