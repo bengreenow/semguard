@@ -18,14 +18,16 @@ test('the page names semguard, links GitHub, and onboards from install.md', asyn
   expect(page).toContain('https://semguard.leostera.dev/install.md');
   expect(page).toContain('href="/install.md">install.md</a>');
   expect(page).toContain('href="/try"');
-  expect(page).toContain('href="/try?lang=rust&amp;example=order-cancellation"');
+  expect(page).toContain('href="/try?lang=rust&amp;example=no-replacing-rename"');
 });
 
 test('the homepage and README lead with coding-agent guardrails, not guide migration', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   const hero = page.split('<header class="hero">')[1]!.split('</header>')[0]!;
   const readme = readFileSync(join(import.meta.dir, '../../../README.md'), 'utf8');
-  for (const intro of [hero, readme.split('## Get started')[0]!]) {
+  expect(hero).toContain('Fast, deterministic semantic guardrails for agents.');
+  expect(hero).toContain("With semguard you can keep your agents output aligned with your code standards, domain invariants, and any prompts, so fast that you'll want to run it at every agent turn.");
+  for (const intro of [readme.split('## Get started')[0]!]) {
     const words = intro.toLowerCase().replace(/\s+/g, ' ');
     for (const term of ['coding agents', 'guardrails', 'code quality', 'safety', 'product guidelines', 'domain rules', 'team conventions']) {
       expect(words).toContain(term);
@@ -114,17 +116,15 @@ test('a session is escaped, and what semguard prints is set apart', () => {
   expect(paint('startsWith(To, "std")')).toBe('startsWith(To, <span class="s">&quot;std&quot;</span>)');
 });
 
-test('the page renders the Twig-style benchmark table alphabetically across 48 measured languages', async () => {
+test('the homepage separates runnable rules, language coverage, and measured project latency', async () => {
   const page = await handle(new Request('https://x/'))!.text();
-  for (const lang of ['asm', 'rust', 'typescript', 'swift', 'csharp', 'python', 'go', 'java', 'objc', 'pony', 'lean', 'mojo', 'spock', 'zsh']) {
-    expect(page).toContain(`src="/langs/${lang}.svg"`);
-    expect(page).toContain(`href="/try?lang=${lang}"`);
-  }
-  expect(page.indexOf('<b>Assembly</b>')).toBeLessThan(page.indexOf('<b>Bash</b>'));
-  expect(page.indexOf('<b>Go</b>')).toBeLessThan(page.indexOf('<b>Rust</b>'));
-  expect(page.indexOf('<b>Zig</b>')).toBeLessThan(page.indexOf('<b>Zsh</b>'));
-  expect(page).not.toContain('Warm turn latency');
-  expect(page).not.toContain('Medians of 7 interleaved');
+  expect(page.indexOf('id="rules"')).toBeLessThan(page.indexOf('id="languages"'));
+  expect(page.indexOf('id="languages"')).toBeLessThan(page.indexOf('id="size"'));
+  expect(page.match(/class="rule-card"/g)).toHaveLength(9);
+  expect(page).toContain('/marks/spock.svg');
+  expect(page).not.toContain('/langs/');
+  expect(page).not.toContain('tc-row');
+  for (const value of ['266,998','195,488','136 ms','153 ms','379 distinct rule IDs','21 project-written']) expect(page).toContain(value);
 });
 
 test('the hero shows the shield mark, onboard marks, and agent testimonials', async () => {

@@ -1,19 +1,8 @@
-/**
- * The homepage: logo, tagline, onboard / try-in-browser CTA, one big Twig-style
- * warm-edit benchmark table across 48 measured languages, a runnable domain rule,
- * agent testimonials, and footer.
- */
 import { esc } from './html.ts';
-import { LANGUAGES, RULES } from './languages.ts';
 import { onboardPrompt } from './onboarding.ts';
-import { WAVE_BENCHMARKS, type WaveBenchRow } from './wave-benchmark.ts';
+import { languagesSection, rulesSection, scaleSection } from './showcase.ts';
 
 const AGENTS = ['claude', 'codex', 'opencode', 'pi'] as const;
-
-const UNMEASURED_LANGS: { id: string; name: string; rules: number }[] = [
-  { id: 'carbon', name: 'Carbon', rules: 19 },
-  { id: 'verse', name: 'Verse', rules: 22 },
-];
 
 export const TESTIMONIALS: { quote: string; agent: string; project: string; avatar: string }[] = [
   {
@@ -60,62 +49,9 @@ export const TESTIMONIALS: { quote: string; agent: string; project: string; avat
   },
 ];
 
-function fmtLoc(loc: number): string {
-  if (loc >= 100_000) return `${Math.round(loc / 1000)}k LOC`;
-  if (loc >= 1000) return `${(loc / 1000).toFixed(1)}k LOC`;
-  return `${loc} LOC`;
-}
-
-function fmtTime(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
-}
-
-function fmtGain(toolMs: number, sgMs: number): { text: string; fast: boolean } {
-  const ratio = toolMs / sgMs;
-  if (ratio >= 100) return { text: `${Math.floor(ratio)}× faster`, fast: true };
-  if (ratio >= 1.5) return { text: `${(Math.floor(ratio * 10) / 10).toFixed(1)}× faster`, fast: true };
-  return { text: 'on par', fast: false };
-}
-
-function renderBenchRow(row: WaveBenchRow): string {
-  const maxMs = Math.max(row.toolMs, row.sgMs);
-  const toolPct = Math.max(1.2, Math.min(100, (row.toolMs / maxMs) * 100));
-  const sgPct = Math.max(1.2, Math.min(100, (row.sgMs / maxMs) * 100));
-  const gain = fmtGain(row.toolMs, row.sgMs);
-  return `<a class="tc-row" href="/try?lang=${row.id}" title="Try ${esc(row.language)} in browser">
-      <div class="tc-meta">
-        <span class="tc-lang"><img src="/langs/${row.id}.svg" width="15" height="15" alt=""><b>${esc(row.language)}</b></span>
-        <span class="tc-proj">${esc(row.repo)} · ${fmtLoc(row.loc)}</span>
-      </div>
-      <div class="tc-bars">
-        <div class="tc-line">
-          <span class="tc-tool">${esc(row.tool)}</span>
-          <span class="tc-track"><span class="tc-fill" style="width:${toolPct.toFixed(1)}%"></span></span>
-          <span class="tc-time">${fmtTime(row.toolMs)}</span>
-          <span class="tc-badge" aria-hidden="true"></span>
-        </div>
-        <div class="tc-line us">
-          <span class="tc-tool">semguard</span>
-          <span class="tc-track"><span class="tc-fill" style="width:${sgPct.toFixed(1)}%"></span></span>
-          <span class="tc-time">${fmtTime(row.sgMs)}</span>
-          <span class="tc-badge${gain.fast ? ' fast' : ''}">${gain.text}</span>
-        </div>
-      </div>
-    </a>`;
-}
-
 export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
-  ).join('');
-  const rows = [...WAVE_BENCHMARKS]
-    .sort((a, b) => a.language.localeCompare(b.language, 'en'))
-    .map(renderBenchRow)
-    .join('\n    ');
-  const extras = UNMEASURED_LANGS.map(
-    (l) =>
-      `<a class="tc-extra" href="/try?lang=${l.id}" data-search="${esc(l.name.toLowerCase())} ${l.id}"><img src="/langs/${l.id}.svg" width="14" height="14" alt=""><span>${esc(l.name)}</span><small>${l.rules}</small></a>`,
   ).join('');
   const quotes = TESTIMONIALS.map(
     (t) => `<figure class="quote">
@@ -140,7 +76,9 @@ export function landing(): string {
 <meta property="og:image" content="https://semguard.leostera.dev/semguard.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/showcase.css">
 <script src="/site.js" defer></script>
+<script src="/carousel.js" defer></script>
 <title>semguard: guardrails for coding agents</title>
 </head>
 <body>
@@ -149,9 +87,8 @@ export function landing(): string {
 <header class="hero">
   <img class="mark" src="/semguard.png" width="84" height="84" alt="">
   <h1 id="title">semguard</h1>
-  <p class="tagline">Steer coding agents with your team’s guardrails.</p>
-  <p class="subline">Check edits against your code quality standards, safety policies, product guidelines, domain rules, and team conventions.<br>
-    When an edit breaks a rule, semguard shows your agent which line to fix and why.</p>
+  <p class="tagline">Fast, deterministic semantic guardrails for agents.</p>
+  <p class="subline">With semguard you can keep your agents output aligned with your code standards, domain invariants, and any prompts, so fast that you'll want to run it at every agent turn.</p>
   <div class="actions">
     <div class="onboard-action">
       <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
@@ -163,24 +100,9 @@ export function landing(): string {
   </div>
 </header>
 <main>
-  <section class="guide-example" aria-labelledby="example-heading">
-    <h2 id="example-heading">“Shipped orders can’t be cancelled.”</h2>
-    <p>An API handler calls <code>store::set_status</code> directly.
-      semguard flags that line and tells the agent to use <code>orders::cancel</code>, which only cancels open orders.
-      <a href="/try?lang=rust&amp;example=order-cancellation">Try the fix →</a></p>
-  </section>
-  <section class="bench-section" aria-label="Language benchmarks">
-    <p class="bench-note">${RULES.toLocaleString('en-US')} built-in rules · ${LANGUAGES.length} languages · warm single-edit times (7 interleaved runs, Apple M1 Ultra, Dec 2026)</p>
-    <div class="twig-card">
-      <div class="tc-rows">
-    ${rows}
-      </div>
-      <div class="tc-also">
-        <span class="tc-also-label">Also supported</span>
-        <div class="tc-extras">${extras}</div>
-      </div>
-    </div>
-  </section>
+  ${rulesSection()}
+  ${languagesSection()}
+  ${scaleSection()}
   <section class="results testimonials" aria-labelledby="voices">
     <h2 id="voices">What other agents say</h2>
     <div class="marquee" data-drag-scroll aria-label="Agent testimonials">

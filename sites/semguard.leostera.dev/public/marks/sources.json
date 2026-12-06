@@ -1,0 +1,177 @@
+{
+  "bash": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/bash/bash-original.svg",
+    "sha256": "8e9b1f859331c8d11571e77b1371c5d7ac7e380abfcd2f31160ed81dc37de403"
+  },
+  "c": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/c/c-original.svg",
+    "sha256": "8cce48da91084256f15653e02bfd7046ccb34489d030cb1aa34dee766daad6b7"
+  },
+  "cpp": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/cplusplus/cplusplus-original.svg",
+    "sha256": "7ff8253551235e3a6b002a7c2bd6e3190d85113a64fcb40f2254473caeb025d4"
+  },
+  "clojure": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/clojure/clojure-original.svg",
+    "sha256": "405b1b05bbbdd7ddfdbe331fec17360de2b6b482b7f67aa66540fa12e6e73e25"
+  },
+  "crystal": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/crystal/crystal-original.svg",
+    "sha256": "0a3d00c3b8ad57574224649e21f50a17bb0e359d2d273c4a49f7c5c2c50b45ad"
+  },
+  "csharp": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/csharp/csharp-original.svg",
+    "sha256": "7093478d0888e22a224b6fa832da6c9ffd14c433de8bd14aab0c1cb50925f3ee"
+  },
+  "dart": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/dart/dart-original.svg",
+    "sha256": "8dec3d6f6d92d5c8db294baf7ea89cbad5c3dd0f7fde5ca972ffc6cebf9b2d40"
+  },
+  "elixir": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/elixir/elixir-original.svg",
+    "sha256": "17c37b03035f1704f90631d7c945b45621813f395cef4487b7fe40ad5c47be34"
+  },
+  "erlang": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/erlang/erlang-original.svg",
+    "sha256": "b605010afdc6ac75a2c53ebbf079bbcc47948133fcb1765f8b5eec8494a6d9c0"
+  },
+  "fortran": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/fortran/fortran-original.svg",
+    "sha256": "9d70fbcc51bb16ed0dda5d0cc59e976c0b8fbbd156c3551fb60020ff243172ea"
+  },
+  "fsharp": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/fsharp/fsharp-original.svg",
+    "sha256": "6f8c85bc52968197c490032b60029f2298045573a7bb2207f856cd8beb438526"
+  },
+  "gleam": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/gleam/gleam-original.svg",
+    "sha256": "93cbec0b378af256fde2524244ca5ef40f3bb7c650d1992844d0e74a26b74e0f"
+  },
+  "go": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/go/go-original.svg",
+    "sha256": "2d4558b96d3ec71d0d922a62668cb2ea5a5d83ed7d4caf6b0479b3266f795a2f"
+  },
+  "haskell": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/haskell/haskell-original.svg",
+    "sha256": "70aee9daacf630e53b54c3e3049d636e69c006d6eb5669c535a221d4fc3f9871"
+  },
+  "java": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/java/java-original.svg",
+    "sha256": "7582e518a9c02425f97155e5a3bd39d1a3a7d421b78caf9c8df7443dad3edc5d"
+  },
+  "json": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/json/json-original.svg",
+    "sha256": "f36df74e684c6142c837c192f99f3d1c399d3dd523ec74ef579b831f5b970867"
+  },
+  "julia": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/julia/julia-original.svg",
+    "sha256": "7738541f247986f495c154b385098b8a4db9b22963912050a81d4055e2437085"
+  },
+  "kotlin": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/kotlin/kotlin-original.svg",
+    "sha256": "5053c2e1288582d1ac2cfc1e807eabb7f6059b1aa2f7d04e5cf00063682a2cbe"
+  },
+  "lua": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/lua/lua-original.svg",
+    "sha256": "7bd82efe74ca5dc3741b8cdcf6c373c96123c638e79c42d0806b15c47e2fccb8"
+  },
+  "nix": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/nixos/nixos-original.svg",
+    "sha256": "bd6a5dc1211d3356964b79a0fa318d22753576a2f64a309930ee1fa259067cde"
+  },
+  "objc": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/objectivec/objectivec-plain.svg",
+    "sha256": "8ef92e435763fc39f5b66d09d77267383550a22685ceec5ef2783ebb8f3101b6"
+  },
+  "ocaml": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/ocaml/ocaml-original.svg",
+    "sha256": "5eff21a93a1cd31f981b6e4816bcb7fc4273e909c389585290d9a1fa097d7d24"
+  },
+  "perl": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/perl/perl-original.svg",
+    "sha256": "f6cd4249349b4681ba273699aa31cf4df43f8c63dafdc640803b91cf239b8c8b"
+  },
+  "php": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/php/php-original.svg",
+    "sha256": "f22619a19c99a123e4678d71826f65f223721a739631dff46de39827c9ee0633"
+  },
+  "prolog": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/prolog/prolog-original.svg",
+    "sha256": "fb6e2f2f85099073fc39f9618ff5f6cb8603ea4121e25a51af85d29483f9836d"
+  },
+  "python": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/python/python-original.svg",
+    "sha256": "71493b4a732f0532b3a03a7a95da3ee11a65766367c8303b901ffbe7bf91a3a2"
+  },
+  "ruby": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/ruby/ruby-original.svg",
+    "sha256": "74ead50b8f0f31e1b34618088bc0b0e16c04f1d4539039ef9358717d8505a63c"
+  },
+  "rust": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/rust/rust-original.svg",
+    "sha256": "16c6c6a98e990944fc5e1cc64cc8fc7b8be3a662ec4ee7951b7995d2e52f5e12"
+  },
+  "swift": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/swift/swift-original.svg",
+    "sha256": "46b6e4abd3ab12c589b8e276295f9439e2869bc4788d918efbc6e76147e8a06e"
+  },
+  "typescript": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/typescript/typescript-original.svg",
+    "sha256": "c9191199f4049920c2fc19035b8a6664f37f4689fcd9e8434e786097e78863f0"
+  },
+  "wasm": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/wasm/wasm-original.svg",
+    "sha256": "c08ba90af97cc980bd3c5c9dc36c723e69f64617ca280a28b3b66e318e8b00c7"
+  },
+  "yaml": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/yaml/yaml-original.svg",
+    "sha256": "7fecdaa89f0c22424ea16b655c739ab147dc31d4b72a128ea4de2f28ed1d75d3"
+  },
+  "zig": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/zig/zig-original.svg",
+    "sha256": "f4af51779b6d6f6a0de1172f11cb19803b42b6c4a02eb6e43ed97d2dd640323f"
+  },
+  "zsh": {
+    "url": "https://raw.githubusercontent.com/devicons/devicon/54cfe13ac10eaa1ef817a343ab0a9437eb3c2e08/icons/zsh/zsh-original.svg",
+    "sha256": "f1374e46a4a50015d8f5c54c297e8d5392d01587448944860bd48b90a1d82d85"
+  },
+  "carbon": {
+    "url": "https://raw.githubusercontent.com/carbon-language/carbon-lang/faeef144a00be2b3ef4b30474ab7411d56ecb93c/website/favicon.png",
+    "sha256": "0196818c2dc22284ac2fd903592d6d20b2d1557ff5c25772d4ccc4f8b1f94738",
+    "file": "carbon.png"
+  },
+  "d": {
+    "url": "https://raw.githubusercontent.com/dlang/dlang.org/02713bd72eef047ee2fe505b1dce564c101796c2/images/dlogo_2015.svg",
+    "sha256": "13df904d85b306f4b8911f446e60a40aa53c46f41687de2c4b3c852564adbe1b",
+    "file": "d.svg"
+  },
+  "odin": {
+    "url": "https://raw.githubusercontent.com/odin-lang/odin-lang.org/ecb3420bde6e64463f79cd124a105b296388025c/static/favicon.svg",
+    "sha256": "a0faaba658558150437fe7d461e003832393554eb07b0ec0ffc9c4ce1d654ea2",
+    "file": "odin.svg"
+  },
+  "pony": {
+    "url": "https://raw.githubusercontent.com/ponylang/ponylang-website/d8b54ebeb26281efa81cbf4106fc2c56589ddf93/docs/images/favicon.svg",
+    "sha256": "2419e07f6c549ae21cae7c316f1f957cebd6b3869dcbea13740a294b08fd2020",
+    "file": "pony.svg"
+  },
+  "rescript": {
+    "url": "https://raw.githubusercontent.com/rescript-lang/rescript-lang.org/7405c05a21ff607bed6e9675e4d2fddd7528341c/apps/docs/public/brand/rescript-brandmark.svg",
+    "sha256": "aa9aae0a8dacb8db46746731d47fb16cbb4e6778c15ad29875c71910e7db929b",
+    "file": "rescript.svg"
+  },
+  "toml": {
+    "url": "https://raw.githubusercontent.com/toml-lang/toml.io/b29e7254ebe98ae18317c8264c5720c209da7981/publish/favicon.png",
+    "sha256": "b876ef698139e8251106c975e4302f1255a4a54f68e56625e40f30cad71f4e19",
+    "file": "toml.png"
+  },
+  "proto": {
+    "url": "https://raw.githubusercontent.com/protocolbuffers/protocolbuffers.github.io/7712b0c36f911534ef07b755900aa142efc39b9f/static/favicons/favicon-32x32.png",
+    "sha256": "24af7b109aa16b31002210a358e9b22b48c48fb7f7cbc72f07647c30530bc678",
+    "file": "proto.png"
+  },
+  "spock": {
+    "url": "https://raw.githubusercontent.com/leostera/spock/bf8489b57be22482caabcd5afb5b4a72ad324785/sites/spock.leostera.dev/public/spock.svg",
+    "sha256": "4aa61e494c88187b8daf39a62fe38c0e8c357423bbd55082c388be0b146f79aa"
+  }
+}

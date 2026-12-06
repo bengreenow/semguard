@@ -9,10 +9,10 @@ import { createToaster } from '@ui-sdk/web';
 
 import {
   BUNDLE_FOR_LANG,
-  PLAYGROUND_LANGUAGES,
   type PlaygroundExample,
   type PlaygroundLanguage,
 } from '../../public/playground-examples.js';
+import { playgroundLanguages as PLAYGROUND_LANGUAGES } from '../field-rules.ts';
 import { CodeEditor } from './editor.ts';
 import { highlightSnippet } from './highlight.ts';
 import {

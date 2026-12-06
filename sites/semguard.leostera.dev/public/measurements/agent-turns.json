@@ -1,0 +1,358 @@
+{
+  "runs": [
+    {
+      "n": "axo",
+      "i": 0,
+      "cold": 1219.469291,
+      "warm": 25.611125,
+      "edit": 131.589208,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 0,
+      "cold": 1284.099667,
+      "warm": 14.201417,
+      "edit": 140.319583,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 1,
+      "cold": 1345.224625,
+      "warm": 16.505334,
+      "edit": 153.324334,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    },
+    {
+      "n": "axo",
+      "i": 1,
+      "cold": 1343.452667,
+      "warm": 15.797042,
+      "edit": 136.264791,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "axo",
+      "i": 2,
+      "cold": 1390.402791,
+      "warm": 22.3785,
+      "edit": 126.11075,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 2,
+      "cold": 1414.645833,
+      "warm": 16.62525,
+      "edit": 155.628375,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 3,
+      "cold": 1369.822458,
+      "warm": 18.102666,
+      "edit": 146.860709,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    },
+    {
+      "n": "axo",
+      "i": 3,
+      "cold": 1361.341209,
+      "warm": 16.503208,
+      "edit": 128.602,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "axo",
+      "i": 4,
+      "cold": 1430.139167,
+      "warm": 17.67375,
+      "edit": 156.605417,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 4,
+      "cold": 1671.486875,
+      "warm": 22.482292,
+      "edit": 175.86425,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 5,
+      "cold": 1624.657917,
+      "warm": 16.2465,
+      "edit": 152.907459,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    },
+    {
+      "n": "axo",
+      "i": 5,
+      "cold": 1497.9295,
+      "warm": 18.274333,
+      "edit": 143.942333,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "axo",
+      "i": 6,
+      "cold": 1229.616625,
+      "warm": 17.820541,
+      "edit": 142.806959,
+      "rules": 224,
+      "files": {
+        "total": 982,
+        "by_stat": 0,
+        "by_content": 3,
+        "computed": 979
+      },
+      "counts": {
+        "errors": 88,
+        "warnings": 3689,
+        "baselined": 0
+      },
+      "after": {
+        "errors": 88,
+        "warnings": 3690,
+        "baselined": 0
+      }
+    },
+    {
+      "n": "cinex",
+      "i": 6,
+      "cold": 1517.817625,
+      "warm": 16.969625,
+      "edit": 162.704875,
+      "rules": 224,
+      "files": {
+        "total": 1066,
+        "by_stat": 0,
+        "by_content": 0,
+        "computed": 1066
+      },
+      "counts": {
+        "errors": 16,
+        "warnings": 2718,
+        "baselined": 76
+      },
+      "after": {
+        "errors": 16,
+        "warnings": 2719,
+        "baselined": 76
+      }
+    }
+  ],
+  "projects": {
+    "axo": {
+      "sha": "9ca8b841cce95c692c42d558d5d2c60b28dfce97",
+      "loc": 266998,
+      "config": "25e376ee00f04207712028f08dcedb1653a4eddf95b1e87477112d4d4314b2e2",
+      "edit": "packages/axo-api-worker/tests/push-delivery.test.ts"
+    },
+    "cinex": {
+      "sha": "99f88a0520281bbc5885c0aabef55285c914f4ef",
+      "loc": 195488,
+      "config": "9c4b8c8f6e233d069dc5d0caa867d394b21c3997e927db69fd49110fa4fa1cb7",
+      "edit": "workers/api/test/show-cards.test.ts"
+    }
+  },
+  "binary": "95ad1315e5d15e4f0fe51eacca4ea5edb6eaf3611d4441994cc5f042035780e9",
+  "cpu": "Apple M1 Ultra",
+  "os": "macOS-26.5-arm64-arm-64bit-Mach-O",
+  "version": "semguard 0.7.0"
+}
