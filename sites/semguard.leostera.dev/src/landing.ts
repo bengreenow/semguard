@@ -1,7 +1,7 @@
 import { esc } from './html.ts';
 import { onboardPrompt } from './onboarding.ts';
-import { openSourceSection } from './open-source.ts';
-import { languagesSection, rulesSection, scaleSection } from './showcase.ts';
+import { scaleSection } from './scale.ts';
+import { languagesSection, rulesSection } from './showcase.ts';
 
 const AGENTS = ['claude', 'codex', 'opencode', 'pi'] as const;
 
@@ -104,7 +104,6 @@ export function landing(): string {
   ${rulesSection()}
   ${languagesSection()}
   ${scaleSection()}
-  ${openSourceSection()}
   <section class="results testimonials" aria-labelledby="voices">
     <h2 id="voices">What other agents say</h2>
     <div class="marquee" data-drag-scroll aria-label="Agent testimonials">
