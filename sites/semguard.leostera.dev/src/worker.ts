@@ -3,6 +3,7 @@
  * logos and styles from static assets.
  */
 import { handleGitProxy, handleTarballProxy } from './git-proxy.ts';
+import { agentIndex } from './agent-index.ts';
 import { landing } from './landing.ts';
 import { onboarding } from './onboarding.ts';
 import { playground } from './playground.ts';
@@ -38,15 +39,13 @@ export function handle(request: Request): Response | null {
     '/': { body: landing, headers: HTML },
     '/try': { body: playground, headers: PLAYGROUND_HTML },
     '/try/': { body: playground, headers: PLAYGROUND_HTML },
+    '/llms.txt': { body: agentIndex, headers: { ...MARKDOWN, 'content-type': 'text/plain; charset=utf-8' } },
     '/install.md': { body: () => onboarding, headers: MARKDOWN },
   };
-  const oldGuide = url.pathname === '/llms.txt';
-  if (oldGuide) url.pathname = '/install.md';
   const page = pages[url.pathname];
   if (!page) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD')
     return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
-  if (oldGuide) return Response.redirect(url.href, 308);
   return new Response(request.method === 'HEAD' ? null : page.body(), { headers: page.headers });
 }
 

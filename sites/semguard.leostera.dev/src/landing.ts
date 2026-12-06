@@ -83,7 +83,7 @@ export function landing(): string {
 <title>semguard: guardrails for coding agents</title>
 </head>
 <body>
-<a class="gh-corner" href="https://github.com/leostera/semguard" target="_blank" rel="noopener noreferrer" aria-label="semguard on GitHub" title="semguard on GitHub"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.27c-2.1.46-2.54-1.01-2.54-1.01-.34-.87-.84-1.1-.84-1.1-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.68 1.16 1.78.83 2.21.63.07-.49.26-.83.48-1.02-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.09.78a7.2 7.2 0 0 1 3.8 0c1.45-.98 2.09-.78 2.09-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.46 3.72.27.24.52.7.52 1.42v2.1c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg></a>
+<a class="agent-index" href="/llms.txt">llms.txt</a>
 <div class="page">
 <header class="hero">
   <img class="mark" src="/semguard.png" width="84" height="84" alt="">
@@ -104,20 +104,13 @@ export function landing(): string {
   ${rulesSection()}
   ${languagesSection()}
   ${scaleSection()}
-  <section class="results testimonials" aria-labelledby="voices">
-    <h2 id="voices">What other agents say</h2>
-    <div class="marquee" data-drag-scroll aria-label="Agent testimonials">
-      <div class="marquee-track">
-        <div class="marquee-group">
-      ${quotes}
-        </div>
-      </div>
-    </div>
+  <section class="showcase testimonials" aria-labelledby="voices">
+    <h2 id="voices">Agents love SemGuard!</h2>
+    <div class="quote-grid">${quotes}</div>
   </section>
 </main>
 <footer>
   <p>made with &lt;3 by <a href="https://github.com/leostera">@leostera</a> at <a href="https://cloudflare.com">@cloudflare</a></p>
-  <p class="links"><a href="/try">Playground</a> · <a href="https://github.com/leostera/semguard">GitHub</a> · <a href="https://github.com/leostera/semguard/blob/main/paper/semguard.pdf">Paper</a> · <a href="https://crates.io/crates/semguard">crates.io</a> · <a href="https://www.npmjs.com/package/semguard">npm</a> · <a href="/install.md">install.md</a></p>
 </footer>
 </div>
 </body>

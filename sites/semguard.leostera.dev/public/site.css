@@ -45,30 +45,12 @@ code { font-family: 'SFMono-Regular', ui-monospace, Menlo, monospace; }
 
 .page { max-width: 820px; margin: auto; padding: 0 24px; }
 
-.gh-corner {
-  position: fixed;
-  top: 16px;
-  right: 18px;
-  z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  color: var(--ink-2);
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--hair);
-  transition: color 140ms ease, border-color 140ms ease, transform 140ms ease;
+.agent-index {
+  position: absolute; top: 12px; right: 16px; padding: 12px;
+  font: 13px/20px ui-monospace, monospace; color: var(--ink-2);
+  text-underline-offset: 3px;
 }
-.gh-corner:hover {
-  color: var(--ink);
-  border-color: var(--ink-3);
-  transform: translateY(-1px);
-}
-@media (max-width: 520px) { .gh-corner { top: 12px; right: 12px; width: 34px; height: 34px; } }
+.agent-index:hover, .agent-index:focus-visible { color: var(--ink); }
 
 /* Hero */
 .hero { text-align: center; padding: 52px 0 28px; }
@@ -314,33 +296,11 @@ h1 {
   .tc-line { grid-template-columns: 88px 1fr 56px 78px; gap: 8px; font-size: 11.5px; }
 }
 
-/* Testimonials (static horizontal drag/trackpad strip, no auto-scroll) */
-.testimonials { margin: 16px 0 36px; }
-.testimonials h2 {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ink-2);
-  text-align: center;
-  margin: 0 0 14px;
-  letter-spacing: -0.2px;
-}
-.marquee {
-  width: 100vw;
-  margin-left: 50%;
-  transform: translateX(-50%);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  padding: 4px 24px;
-  cursor: grab;
-}
-.marquee::-webkit-scrollbar { display: none; }
-.marquee.dragging { cursor: grabbing; user-select: none; }
-.marquee-track { display: flex; width: max-content; margin: 0 auto; }
-.marquee-group { display: flex; gap: 12px; }
+/* All six voices are visible without dragging or paging. */
+.quote-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 600px) { .quote-grid { grid-template-columns: 1fr; } }
+.testimonials { padding-bottom: 36px; }
 .quote {
-  flex: none;
-  width: 310px;
   margin: 0;
   padding: 16px 18px;
   border-radius: 12px;
@@ -353,7 +313,7 @@ h1 {
 }
 .quote blockquote {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--ink);
 }

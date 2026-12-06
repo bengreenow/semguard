@@ -11,12 +11,14 @@ import { LANGUAGES, RULES } from '../src/languages.ts';
 import { onboardPrompt } from '../src/onboarding.ts';
 import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } from '../src/results.ts';
 
-test('the page names semguard, links GitHub, and onboards from install.md', async () => {
+test('the page names semguard, links the agent index, and onboards from install.md', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('<h1 id="title">semguard</h1>');
-  expect(page).toContain('class="gh-corner"');
+  expect(page).toContain('href="/llms.txt">llms.txt</a>');
   expect(page).toContain('https://semguard.leostera.dev/install.md');
-  expect(page).toContain('href="/install.md">install.md</a>');
+  const footer = page.split('<footer>')[1]!.split('</footer>')[0]!;
+  expect(footer.match(/<a /g)).toHaveLength(2);
+  expect(footer.replace(/<[^>]+>/g, '').trim()).toBe('made with &lt;3 by @leostera at @cloudflare');
   expect(page).toContain('href="/try"');
   expect(page).toContain('href="/try?lang=rust&amp;example=no-replacing-rename"');
 });
@@ -81,13 +83,17 @@ test('setup offers full, scoped, or no migration without pruning source instruct
     expect(audit).toContain(step);
 });
 
-test('old onboarding links redirect permanently to the install guide', () => {
-  for (const method of ['GET', 'HEAD']) {
-    const response = handle(new Request('https://x/llms.txt?ref=saved', { method }))!;
-    expect(response.status).toBe(308);
-    expect(response.headers.get('location')).toBe('https://x/install.md?ref=saved');
-    expect(response.body).toBeNull();
+test('agents get the site in plain text without following a redirect', async () => {
+  const request = new Request('https://x/llms.txt');
+  const response = handle(request)!;
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+  const index = await response.text();
+  for (const path of ['/install.md', '/try', '/#rules', '/#languages', '/#size', '/#voices']) {
+    expect(index).toContain('https://semguard.leostera.dev' + path);
   }
+  expect(index).toContain('no-replacing-rename');
+  expect(handle(new Request(request, { method: 'HEAD' }))!.body).toBeNull();
 });
 
 test('the guide supports HEAD but neither guide URL accepts writes', () => {
@@ -144,6 +150,8 @@ test('the hero shows the shield mark, onboard marks, and agent testimonials', as
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('src="/semguard.png"');
   expect(page).not.toContain('install-tabs');
+  expect(page).toContain('<h2 id="voices">Agents love SemGuard!</h2>');
+  expect(page.match(/<figure class="quote">/g)).toHaveLength(6);
   for (const name of ['Storm', 'Poneglyph', 'Axo', 'Clankmail', 'Datafox', 'Spock']) {
     expect(page).toContain(`<b>${name}</b>`);
   }
