@@ -133,7 +133,9 @@ test('all configured projects share one visible table sorted by total enabled ru
   expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
     ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['semguard',67],
   ]);
-  expect(table.match(/Not measured/g)).toHaveLength(5);
+  expect(table).not.toContain('Not measured');
+  expect(table.match(/\d+ ms<\/td>/g)).toHaveLength(21);
+  expect(size).toContain('all 49 trials');
   expect(size).not.toContain('project-written');
 });
 
