@@ -1,0 +1,256 @@
+{
+  "version": "semguard 0.7.0",
+  "cpu": "Apple M1 Ultra",
+  "binary_sha256": "95ad1315e5d15e4f0fe51eacca4ea5edb6eaf3611d4441994cc5f042035780e9",
+  "pilots": [
+    {
+      "project": "kubernetes/kubernetes",
+      "revision": "df21f90a167d330a22d67cc01da5202341520a80",
+      "scope": "root",
+      "packs": [
+        "go",
+        "structure"
+      ],
+      "probe": "pkg/probe/tcp/tcp.go",
+      "rule": "go/time-after-in-loop",
+      "trial": {
+        "cold": {
+          "exit": 1,
+          "wall_ms": 88851,
+          "answer": "checked",
+          "files": {
+            "total": 13930,
+            "by_stat": 0,
+            "by_content": 354,
+            "computed": 13576
+          },
+          "rules": 51,
+          "counts": {
+            "errors": 21898,
+            "warnings": 11936,
+            "baselined": 0
+          },
+          "target": 0,
+          "findings_sha": "4a190a59fdcb56c6a43ff19ebf00a1c20752f38dd64de39e48ccd08a7c0911be"
+        },
+        "warm": {
+          "exit": 1,
+          "wall_ms": 96,
+          "answer": "reused",
+          "files": {
+            "total": 13930,
+            "by_stat": 0,
+            "by_content": 354,
+            "computed": 13576
+          },
+          "rules": 51,
+          "counts": {
+            "errors": 21898,
+            "warnings": 11936,
+            "baselined": 0
+          },
+          "target": 0,
+          "findings_sha": "4a190a59fdcb56c6a43ff19ebf00a1c20752f38dd64de39e48ccd08a7c0911be"
+        },
+        "edit": {
+          "exit": 1,
+          "wall_ms": 1143,
+          "answer": "checked",
+          "files": {
+            "total": 13930,
+            "by_stat": 13929,
+            "by_content": 0,
+            "computed": 1
+          },
+          "rules": 51,
+          "counts": {
+            "errors": 21899,
+            "warnings": 11937,
+            "baselined": 0
+          },
+          "target": 1,
+          "findings_sha": "d281ff51dba1e0008224922dd87732afb291d0f22f4cc46efb32e19fed40d512"
+        }
+      },
+      "verified": true,
+      "label": "Kubernetes"
+    },
+    {
+      "project": "pytorch/pytorch",
+      "revision": "4f8e8059e7f12c689ccad49d00b77f9286539c86",
+      "packs": [
+        "python",
+        "bash",
+        "d",
+        "structure"
+      ],
+      "probe": "torch/utils/data/dataset.py",
+      "rule": "python/no-mutable-defaults",
+      "append": "\n\ndef semguard_timing_probe(items=[]):\n    return items\n",
+      "trial": {
+        "cold": {
+          "exit": 1,
+          "wall_ms": 5497,
+          "answer": "checked",
+          "files": {
+            "total": 5027,
+            "by_stat": 0,
+            "by_content": 175,
+            "computed": 4852
+          },
+          "rules": 99,
+          "counts": {
+            "errors": 20479,
+            "warnings": 51784,
+            "baselined": 0
+          },
+          "target": 0,
+          "findings_sha": "7b560ff71e78b8e38f3ac52a913de0474baf364944ffab7145c19e066c6ff621"
+        },
+        "warm": {
+          "exit": 1,
+          "wall_ms": 82,
+          "answer": "reused",
+          "files": {
+            "total": 5027,
+            "by_stat": 0,
+            "by_content": 175,
+            "computed": 4852
+          },
+          "rules": 99,
+          "counts": {
+            "errors": 20479,
+            "warnings": 51784,
+            "baselined": 0
+          },
+          "target": 0,
+          "findings_sha": "7b560ff71e78b8e38f3ac52a913de0474baf364944ffab7145c19e066c6ff621"
+        },
+        "edit": {
+          "exit": 1,
+          "wall_ms": 1197,
+          "answer": "checked",
+          "files": {
+            "total": 5027,
+            "by_stat": 5026,
+            "by_content": 0,
+            "computed": 1
+          },
+          "rules": 99,
+          "counts": {
+            "errors": 20480,
+            "warnings": 51784,
+            "baselined": 0
+          },
+          "target": 1,
+          "findings_sha": "7fd10dccffa2364f4920b5e4669c1b77f4ab0cffca736f7ed09f58cfc37f7821"
+        }
+      },
+      "verified": true,
+      "label": "PyTorch",
+      "scope": "root"
+    },
+    {
+      "project": "torvalds/linux",
+      "revision": "d14d00a5fea1ee2540be6a2238314b7ba1e41f86",
+      "packs": [
+        "c",
+        "structure"
+      ],
+      "probe": "init/main.c",
+      "rule": "c/no-goto",
+      "append": "\nstatic int semguard_timing_probe(void) { goto done; done: return 0; }\n",
+      "trial": {
+        "cold": {
+          "stopped": "24 GiB RSS limit",
+          "sampled_peak_kib": 25461648
+        }
+      },
+      "verified": false,
+      "label": "Linux (full tree)",
+      "scope": "root"
+    },
+    {
+      "project": "torvalds/linux",
+      "revision": "d14d00a5fea1ee2540be6a2238314b7ba1e41f86",
+      "packs": [
+        "c",
+        "structure"
+      ],
+      "probe": "kernel/sched/core.c",
+      "rule": "c/no-goto",
+      "append": "\nstatic int semguard_timing_probe(void) { goto done; done: return 0; }\n",
+      "trial": {
+        "cold": {
+          "exit": 1,
+          "wall_ms": 2748,
+          "answer": "checked",
+          "files": {
+            "total": 670,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 670
+          },
+          "rules": 45,
+          "counts": {
+            "errors": 112,
+            "warnings": 5531,
+            "baselined": 0
+          },
+          "target": 58,
+          "findings_sha": "315e9d523e1ef6c45b2ee355d515f04c042aab637c72d2c30c10a2a6d51d79b8"
+        },
+        "warm": {
+          "exit": 1,
+          "wall_ms": 20,
+          "answer": "reused",
+          "files": {
+            "total": 670,
+            "by_stat": 0,
+            "by_content": 0,
+            "computed": 670
+          },
+          "rules": 45,
+          "counts": {
+            "errors": 112,
+            "warnings": 5531,
+            "baselined": 0
+          },
+          "target": 58,
+          "findings_sha": "315e9d523e1ef6c45b2ee355d515f04c042aab637c72d2c30c10a2a6d51d79b8"
+        },
+        "edit": {
+          "exit": 1,
+          "wall_ms": 205,
+          "answer": "checked",
+          "files": {
+            "total": 670,
+            "by_stat": 669,
+            "by_content": 0,
+            "computed": 1
+          },
+          "rules": 45,
+          "counts": {
+            "errors": 112,
+            "warnings": 5532,
+            "baselined": 0
+          },
+          "target": 59,
+          "findings_sha": "a95e69737d91e34ea904a53334def8cce51e7404c2a54e2f6a708d319694c7ef"
+        }
+      },
+      "verified": true,
+      "label": "Linux (kernel/ only)",
+      "scope": "kernel/"
+    },
+    {
+      "project": "microsoft/vscode",
+      "revision": "3a1b4ed48dd0c8518f4cbee18e546b51979a71f4",
+      "label": "VS Code",
+      "scope": "root",
+      "trial": {},
+      "verified": false,
+      "unavailable": "Not run: GitHub rate-limited the checkout (HTTP 429)."
+    }
+  ]
+}
