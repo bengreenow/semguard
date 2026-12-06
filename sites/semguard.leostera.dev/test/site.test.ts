@@ -131,7 +131,7 @@ test('all configured projects share one visible table sorted by total enabled ru
   const size = (await handle(new Request('https://x/'))!.text()).split('id="size"')[1]!.split('</section>')[0]!;
   const table = size.split('<details>')[0]!.split('<tbody>')[1]!.split('</tbody>')[0]!;
   expect(size.match(/<table/g)).toHaveLength(1);
-  expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><small>[^<]+<\/small><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
+  expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
     ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['PyTorch',99], ['semguard',67], ['Kubernetes',51], ['Linux (kernel/ only)',45],
   ]);
   expect(table).not.toContain('Not measured');

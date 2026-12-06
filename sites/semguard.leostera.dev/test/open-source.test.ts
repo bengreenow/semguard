@@ -17,5 +17,6 @@ test('published edit timings require a checked edit after an identical reused re
     expect(edit?.files?.computed).toBe(1);
   }
   expect(section).toContain('not upstream configurations');
-  expect(section).toContain('Fresh install · 1 run');
+  expect(table).not.toContain('<small>');
+  expect(section).toContain('single trials; other rows show seven-run medians');
 });
