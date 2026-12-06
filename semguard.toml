@@ -2,7 +2,7 @@
 # shape in .semguard/rules.
 
 [files]
-exclude = ["packs/*/fixture/**"]
+exclude = ["packs/*/fixture/**", "sites/semguard.leostera.dev/wasm/vendor/datafox/**"]
 
 [rules]
 packs = ["rust", "structure"]

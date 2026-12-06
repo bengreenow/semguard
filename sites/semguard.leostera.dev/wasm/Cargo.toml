@@ -1,5 +1,9 @@
 [workspace]
 
+# 0.6.0 needs a pointer-width-safe bit budget on wasm32 (see vendor/README.md).
+[patch.crates-io]
+datafox = { path = "vendor/datafox" }
+
 [package]
 name = "semguard-wasm"
 version = "0.7.0"

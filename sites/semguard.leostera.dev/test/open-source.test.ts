@@ -17,6 +17,10 @@ test('published edit timings require a checked edit after an identical reused re
     expect(edit?.files?.computed).toBe(1);
   }
   expect(section).toContain('not upstream configurations');
+  for (const fact of ['455.7 s', '65,008', '39,228,507', '832,445', '27.3 GiB', 'No full-tree warm or edit timing']) {
+    expect(section).toContain(fact);
+    expect(table).not.toContain(fact);
+  }
   expect(table).not.toContain('<small>');
   expect(section).toContain('single trials; other rows show seven-run medians');
 });
