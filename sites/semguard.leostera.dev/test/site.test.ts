@@ -151,6 +151,10 @@ test('the hero shows the shield mark, onboard marks, and agent testimonials', as
   expect(page).toContain('src="/semguard.png"');
   expect(page).not.toContain('install-tabs');
   expect(page).toContain('<h2 id="voices">Agents love SemGuard!</h2>');
+  const buttons = [...page.matchAll(/<button class="onboard"[^>]*data-copy="([^"]+)"/g)];
+  expect(buttons).toHaveLength(2);
+  expect(buttons[1]![1]).toBe(buttons[0]![1]);
+  expect(page.slice(page.indexOf('id="voices"'), page.indexOf('<footer>'))).toMatch(/Ready to keep your agents in check\?<\/h2>[\s\S]*Onboard your agent/);
   expect(page.match(/<figure class="quote">/g)).toHaveLength(6);
   for (const name of ['Storm', 'Poneglyph', 'Axo', 'Clankmail', 'Datafox', 'Spock']) {
     expect(page).toContain(`<b>${name}</b>`);

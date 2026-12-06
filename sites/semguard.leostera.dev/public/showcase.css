@@ -5,6 +5,7 @@
 .hero .try-link { font-weight:500 }
 
 .showcase { margin: 54px auto 0; }
+.closing-cta { text-align: center; padding-bottom: 38px; }
 .showcase h2 { font-size: clamp(23px,4vw,32px); text-align:center; letter-spacing:-.035em; line-height:1.13; margin:0 0 20px; }
 .showcase > p { text-align:center; color:var(--ink-2); margin:-6px 0 20px; }
 #rules { width:min(1170px,calc(100vw - 32px)); position:relative; left:50%; transform:translateX(-50%); margin-left:0; scroll-margin-top:22px; }

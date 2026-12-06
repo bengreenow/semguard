@@ -54,6 +54,12 @@ export function landing(): string {
   const marks = AGENTS.map(
     (agent) => `<img src="/logos/${agent}.svg" width="22" height="22" alt="">`,
   ).join('');
+  const onboardButton = `<div class="onboard-action">
+      <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
+        <span>Onboard your agent</span><span class="marks">${marks}</span>
+      </button>
+      <p class="copy-toast" role="status" hidden></p>
+    </div>`;
   const quotes = TESTIMONIALS.map(
     (t) => `<figure class="quote">
       <blockquote>“${esc(t.quote)}”</blockquote>
@@ -91,12 +97,7 @@ export function landing(): string {
   <p class="tagline">Fast, deterministic semantic guardrails for agents.</p>
   <p class="subline">With semguard you can keep your agents output aligned with your code standards, domain invariants, and any prompts, so fast that you'll want to run it at every agent turn.</p>
   <div class="actions">
-    <div class="onboard-action">
-      <button class="onboard" type="button" data-copy="${esc(onboardPrompt)}" data-toast="Prompt copied: paste it into your agent">
-        <span>Onboard your agent</span><span class="marks">${marks}</span>
-      </button>
-      <p class="copy-toast" role="status" hidden></p>
-    </div>
+    ${onboardButton}
     <span class="actions-or">or <a class="try-link" href="/try">try it in browser</a></span>
   </div>
 </header>
@@ -107,6 +108,10 @@ export function landing(): string {
   <section class="showcase testimonials" aria-labelledby="voices">
     <h2 id="voices">Agents love SemGuard!</h2>
     <div class="quote-grid">${quotes}</div>
+  </section>
+  <section class="showcase closing-cta" aria-labelledby="ready">
+    <h2 id="ready">Ready to keep your agents in check?</h2>
+    ${onboardButton}
   </section>
 </main>
 <footer>
