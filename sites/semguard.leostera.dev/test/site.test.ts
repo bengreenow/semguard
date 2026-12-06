@@ -124,7 +124,17 @@ test('the homepage separates runnable rules, language coverage, and measured pro
   expect(page).toContain('/marks/spock.svg');
   expect(page).not.toContain('/langs/');
   expect(page).not.toContain('tc-row');
-  for (const value of ['266,998','195,488','136 ms','153 ms','379 distinct rule IDs','21 project-written']) expect(page).toContain(value);
+  for (const value of ['266,998','195,488','136 ms','153 ms']) expect(page).toContain(value);
+});
+
+test('all configured projects share one visible table sorted by total enabled rules', async () => {
+  const size = (await handle(new Request('https://x/'))!.text()).split('id="size"')[1]!.split('</section>')[0]!;
+  const table = size.split('<details>')[0]!.split('<tbody>')[1]!.split('</tbody>')[0]!;
+  expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
+    ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['semguard',67],
+  ]);
+  expect(table.match(/Not measured/g)).toHaveLength(5);
+  expect(size).not.toContain('project-written');
 });
 
 test('the hero shows the shield mark, onboard marks, and agent testimonials', async () => {
