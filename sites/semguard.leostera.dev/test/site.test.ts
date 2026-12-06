@@ -14,7 +14,9 @@ import { capabilityTable, speedTable, speedupList, speedups, type Benchmark } fr
 test('the page names semguard, links the agent index, and onboards from install.md', async () => {
   const page = await handle(new Request('https://x/'))!.text();
   expect(page).toContain('<h1 id="title">semguard</h1>');
-  expect(page).toContain('href="/llms.txt">llms.txt</a>');
+  const corner = page.split('<nav class="corner-links"')[1]!.split('</nav>')[0]!;
+  expect(corner).toContain('href="/llms.txt">llms.txt</a>');
+  expect(corner).toContain('href="https://github.com/leostera/semguard" aria-label="semguard on GitHub"><svg');
   expect(page).toContain('https://semguard.leostera.dev/install.md');
   const footer = page.split('<footer>')[1]!.split('</footer>')[0]!;
   expect(footer.match(/<a /g)).toHaveLength(2);
