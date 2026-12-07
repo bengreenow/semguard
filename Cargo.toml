@@ -25,7 +25,7 @@ semguard-scip = { version = "0.7.0", path = "crates/semguard-scip" }
 semguard-server = { version = "0.7.0", path = "crates/semguard-server" }
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
-datafox = "0.6"
+datafox = "0.9"
 glob = "0.3"
 ignore = "0.4"
 globset = "0.4"

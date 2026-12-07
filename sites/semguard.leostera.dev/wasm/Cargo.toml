@@ -1,6 +1,6 @@
 [workspace]
 
-# 0.6.0 needs a pointer-width-safe bit budget on wasm32 (see vendor/README.md).
+# 0.9.0 needs a pointer-width-safe bit budget on wasm32 (see vendor/README.md).
 [patch.crates-io]
 datafox = { path = "vendor/datafox" }
 

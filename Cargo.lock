@@ -447,9 +447,9 @@ dependencies = [
 
 [[package]]
 name = "datafox"
-version = "0.6.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2dc8a6758c53a59d99f82930d5581d531d739c455c1b44afe19db6d790b4646f"
+checksum = "aa751e73517f8c2dc48239c8c6c2fdded8692a97fcefb9fdb89f799efe14b91a"
 dependencies = [
  "async-trait",
  "hashbrown 0.15.5",

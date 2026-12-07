@@ -30,7 +30,7 @@ to what, what's never used. datafox finds every answer, fast.
 
 ```toml
 [dependencies]
-datafox = "0.6"
+datafox = "0.9"
 ```
 
 To enable optional GPU compute acceleration (zero extra dependencies when disabled, still
@@ -38,7 +38,7 @@ zero `unsafe`):
 
 ```toml
 [dependencies]
-datafox = { version = "0.6", features = ["gpu"] }
+datafox = { version = "0.9", features = ["gpu"] }
 ```
 
 datafox needs Rust 1.88 or later.
@@ -111,6 +111,10 @@ path(1, Y); out(X, N), N > 10; layer(Name, Level), startsWith(Name, "ht")
 | String constant | `"dbg!"` |
 | Integer constant | `42` |
 | Wildcard | `_` |
+
+A relation holds the store's facts of it, the program's facts of it, and whatever its rules
+derive: above, `layer` is the program's two facts plus any the store holds, and `path` starts
+from any `path` facts the store has. A program adds to a store's relations; it never hides them.
 | Conjunction | `node(Node), text(Node, Text)` |
 | Negation | `node(Node), !test(Node)` |
 | Query set | `node(Node); edge(From, To)` |

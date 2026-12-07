@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use serde_json::value::RawValue;
 
-/// The longest message read: a report of a large project is a few MiB.
+/// Maximum incoming request size.
 pub const MAX_MESSAGE: u64 = 256 * 1024 * 1024;
 
 /// How much a connection buffers each way: a report of a large project in one write and a
@@ -162,15 +162,30 @@ pub const INTERNAL_ERROR: i64 = -32603;
 /// # Errors
 /// If the stream fails, or the line is too long or isn't the message expected.
 pub fn read<T: DeserializeOwned>(reader: &mut impl BufRead) -> io::Result<Option<T>> {
+    read_limited(reader, MAX_MESSAGE)
+}
+
+/// Read a daemon reply. The full Linux report alone exceeds 300 MiB.
+///
+/// # Errors
+/// If the frame exceeds 512 MiB, is incomplete, or cannot be decoded.
+pub fn read_response(reader: &mut impl BufRead) -> io::Result<Option<Response>> {
+    read_limited(reader, 512 * 1024 * 1024)
+}
+
+fn read_limited<T: DeserializeOwned>(
+    reader: &mut impl BufRead,
+    limit: u64,
+) -> io::Result<Option<T>> {
     let mut line = Vec::new();
-    reader.take(MAX_MESSAGE).read_until(b'\n', &mut line)?;
+    reader.take(limit).read_until(b'\n', &mut line)?;
     if line.is_empty() {
         return Ok(None);
     }
     if line.last() != Some(&b'\n') {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "a message ended without a newline, or is over 256 MiB",
+            format!("a message ended without a newline, or exceeds {limit} bytes"),
         ));
     }
     serde_json::from_slice(&line)
@@ -222,6 +237,12 @@ mod tests {
         let second: Request<Call> = read(&mut reader).unwrap().unwrap();
         assert_eq!(second.call, Call::Echo { text: "hi".into() });
         assert!(read::<Request<Call>>(&mut reader).unwrap().is_none());
+    }
+
+    #[test]
+    fn the_frame_limit_includes_the_newline() {
+        assert_eq!(read_limited::<u8>(&mut &b"12\n"[..], 3).unwrap(), Some(12));
+        assert!(read_limited::<u8>(&mut &b"12\n"[..], 2).is_err());
     }
 
     #[test]

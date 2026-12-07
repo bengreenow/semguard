@@ -124,7 +124,7 @@ impl Client {
             },
         )?;
         let response = loop {
-            let frame: Response = jsonrpc::read(&mut self.reader)?
+            let frame: Response = jsonrpc::read_response(&mut self.reader)?
                 .ok_or_else(|| CallError::Died("closed the connection".to_owned()))?;
             if frame.method.is_none() {
                 break frame;
