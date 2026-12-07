@@ -9,6 +9,7 @@
  * multiple linear heaps up front.
  */
 import { loadSemguardWasm } from '../../public/wasi-vfs.js';
+import { WasmBundles } from './wasm-bundles.ts';
 
 interface SemguardInstance {
   check(files: Record<string, string>): unknown;
@@ -31,51 +32,26 @@ interface WorkerGlobal {
 }
 
 const workerScope = globalThis as unknown as WorkerGlobal;
-const compiledModules = new Map<string, Promise<WebAssembly.Module>>();
-const instances = new Map<string, Promise<SemguardInstance>>();
-
-function getCompiledModule(bundle: string): Promise<WebAssembly.Module> {
-  let pending = compiledModules.get(bundle);
-  if (!pending) {
-    pending = (async () => {
-      const resp = await fetch(`/wasm/${bundle}.wasm.gz`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading /wasm/${bundle}.wasm.gz`);
-      const ds = new DecompressionStream('gzip');
-      const raw = await new Response(resp.body!.pipeThrough(ds)).arrayBuffer();
-      return WebAssembly.compile(raw);
-    })();
-    pending.catch(() => {
-      if (compiledModules.get(bundle) === pending) compiledModules.delete(bundle);
-    });
-    compiledModules.set(bundle, pending);
-  }
-  return pending;
-}
-
-function getInstance(bundle: string): Promise<SemguardInstance> {
-  let pending = instances.get(bundle);
-  if (!pending) {
-    pending = (async () => {
-      const mod = await getCompiledModule(bundle);
-      return (await loadSemguardWasm(mod)) as SemguardInstance;
-    })();
-    pending.catch(() => {
-      if (instances.get(bundle) === pending) instances.delete(bundle);
-    });
-    instances.set(bundle, pending);
-  }
-  return pending;
-}
+const bundles = new WasmBundles<SemguardInstance>(
+  async (bundle, priority) => {
+    const resp = await fetch(`/wasm/${bundle}.wasm.gz`, { priority });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} loading /wasm/${bundle}.wasm.gz`);
+    const ds = new DecompressionStream('gzip');
+    const raw = await new Response(resp.body!.pipeThrough(ds)).arrayBuffer();
+    return WebAssembly.compile(raw);
+  },
+  async module => (await loadSemguardWasm(module)) as SemguardInstance,
+);
 
 workerScope.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
   const msg = ev.data;
   try {
     if (msg.type === 'prefetch') {
-      await getCompiledModule(msg.bundle);
+      await bundles.prefetch(msg.bundle);
       workerScope.postMessage({ id: msg.id, ok: true, data: true });
       return;
     }
-    const sg = await getInstance(msg.bundle);
+    const sg = await bundles.load(msg.bundle);
     if (msg.type === 'load') {
       workerScope.postMessage({ id: msg.id, ok: true, data: true });
     } else if (msg.type === 'packs') {

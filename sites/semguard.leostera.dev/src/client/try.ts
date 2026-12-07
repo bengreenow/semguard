@@ -14,6 +14,8 @@ import {
 } from '../../public/playground-examples.js';
 import { playgroundLanguages as PLAYGROUND_LANGUAGES } from '../field-rules.ts';
 import { CodeEditor } from './editor.ts';
+import { preloadBundles } from './wasm-bundles.ts';
+import { diagnosticLanguage, filterDiagnosticLanguages, toggleDiagnosticLanguage } from './diagnostic-filter.ts';
 import { highlightSnippet } from './highlight.ts';
 import {
   detectFileLang,
@@ -128,6 +130,7 @@ class WasmWorkerClient {
       w.onerror = (ev) => {
         this.rejectAll(new Error(ev.message || 'WASM worker crashed'));
         this.worker = null;
+        prefetchStarted = false;
       };
       this.worker = w;
     }
@@ -212,6 +215,7 @@ const state = {
   repo: null as FetchedRepo | null,
   repoOriginalFiles: null as Record<string, string> | null,
   diagLimit: DIAG_PAGE_SIZE,
+  diagnosticLanguages: new Set<string>(),
   treeShowAll: false,
 };
 
@@ -242,27 +246,12 @@ function escapeText(s: string): string {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-const ALL_BUNDLES = ['core', 'systems', 'scripting', 'functional', 'sql', 'polyglot', 'native', 'lean'] as const;
 let prefetchStarted = false;
 
-function startBackgroundPrefetch(skipBundle: string) {
+function startBackgroundPrefetch() {
   if (prefetchStarted) return;
   prefetchStarted = true;
-  const queue = ALL_BUNDLES.filter((b) => b !== skipBundle);
-  const next = () => {
-    const b = queue.shift();
-    if (!b) return;
-    if (checkInFlight || repoAbort) {
-      queue.unshift(b);
-      setTimeout(next, 600);
-      return;
-    }
-    wasmClient
-      .prefetch(b)
-      .catch(() => undefined)
-      .finally(() => setTimeout(next, 250));
-  };
-  setTimeout(next, 400);
+  void preloadBundles(bundle => wasmClient.prefetch(bundle));
 }
 
 function ensurePacksInBackground(bundle: string) {
@@ -278,7 +267,7 @@ function ensurePacksInBackground(bundle: string) {
         packsPromise = null;
       });
   }
-  startBackgroundPrefetch(bundle);
+  startBackgroundPrefetch();
 }
 
 
@@ -357,6 +346,7 @@ function clearRepoMode() {
   }
   state.repo = null;
   state.repoOriginalFiles = null;
+  state.diagnosticLanguages.clear();
   repoPill.hidden = true;
   repoBanner.hidden = true;
   repoBanner.innerHTML = '';
@@ -738,6 +728,8 @@ function renderResults() {
     return;
   }
 
+  renderLanguageFilters();
+  const diagnostics = filterDiagnosticLanguages(res.violations, state.diagnosticLanguages);
   const errors = res.violations.filter((v) => v.severity === 'error');
   const warnings = res.violations.filter((v) => v.severity === 'warning');
   const activePacks = state.repo
@@ -746,7 +738,8 @@ function renderResults() {
   const packRulesCount =
     activePacks.reduce((acc, p) => acc + (packCatalog.get(p)?.rules.length ?? 0), 0) || res.rules_count;
 
-  updateSegmentCounts(res.violations.length, errors.length, warnings.length, packRulesCount);
+  updateSegmentCounts(diagnostics.length, diagnostics.filter(v => v.severity === 'error').length,
+    diagnostics.filter(v => v.severity === 'warning').length, packRulesCount);
 
   if (res.violations.length === 0) {
     verdictEl.innerHTML = `<span class="vbadge vbadge-ok">✓ 0 issues</span>`;
@@ -758,7 +751,8 @@ function renderResults() {
   }
 
   const timePart = res.elapsed_ms >= 0.5 ? `${Math.round(res.elapsed_ms)}ms · ` : '';
-  statsEl.textContent = `${timePart}${res.rules_count} rules · ${res.facts} facts`;
+  const filteredCount = state.diagnosticLanguages.size ? `${diagnostics.length}/${res.violations.length} diagnostics · ` : '';
+  statsEl.textContent = `${filteredCount}${timePart}${res.rules_count} rules · ${res.facts} facts`;
   statsEl.title = `${res.elapsed_ms} ms · ${res.rules_count} rules · ${res.symbols} symbols · ${res.facts} facts`;
 
   resultsEl.innerHTML = '';
@@ -768,7 +762,7 @@ function renderResults() {
     return;
   }
 
-  const visible = res.violations
+  const visible = diagnostics
     .filter((v) => state.filter === 'all' || v.severity === state.filter)
     .sort((a, b) => {
       if (a.severity !== b.severity) return a.severity === 'error' ? -1 : 1;
@@ -785,8 +779,11 @@ function renderResults() {
       h.textContent = `0 violations across ${res.rules_count} rules`;
       p.textContent = `${res.symbols} symbols · ${res.facts} facts`;
     } else {
-      h.textContent = `No ${state.filter}s`;
-      p.textContent = 'Switch filter to inspect other diagnostics.';
+      const kind = state.filter === 'all' ? 'diagnostics' : `${state.filter}s`;
+      h.textContent = `No ${kind}${state.diagnosticLanguages.size ? ' for selected languages' : ''}`;
+      p.textContent = state.diagnosticLanguages.size
+        ? 'Choose All languages or another severity to inspect hidden diagnostics.'
+        : 'Switch filter to inspect other diagnostics.';
     }
     empty.append(h, p);
     resultsEl.appendChild(empty);
@@ -984,19 +981,51 @@ function renderRepoProgress(p: RepoProgress) {
   resultsEl.appendChild(box);
 }
 
+function renderLanguageFilters() {
+  const group = repoBanner.querySelector<HTMLElement>('.rbanner-langs');
+  if (!state.repo || !group) return;
+  const languages = new Set(state.repo.detectedLanguages);
+  for (const button of group.querySelectorAll<HTMLButtonElement>('button[data-language]')) {
+    if (button.dataset.language) languages.add(button.dataset.language);
+  }
+  for (const diagnostic of state.lastResult?.violations ?? []) {
+    languages.add(diagnosticLanguage(diagnostic.file));
+  }
+  for (const language of ['', ...languages]) {
+    let button = group.querySelector<HTMLButtonElement>(`button[data-language="${language}"]`);
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rlang';
+      button.dataset.language = language;
+      button.title = language ? `Toggle ${language} diagnostics; enabled rules are unchanged` : 'Show diagnostics from all languages';
+      if (language && language !== 'other') {
+        const icon = document.createElement('img');
+        icon.src = `/langs/${language}.svg`;
+        icon.width = 12;
+        icon.height = 12;
+        icon.alt = '';
+        button.appendChild(icon);
+      }
+      button.appendChild(document.createTextNode(language === 'other' ? 'Other' : language || 'All'));
+      button.addEventListener('click', () => {
+        state.diagnosticLanguages = toggleDiagnosticLanguage(state.diagnosticLanguages, language);
+        state.diagLimit = DIAG_PAGE_SIZE;
+        renderLanguageFilters();
+        renderResults();
+      });
+      group.insertBefore(button, group.querySelector('.rnote'));
+    }
+    const pressed = language ? state.diagnosticLanguages.has(language) : state.diagnosticLanguages.size === 0;
+    button.setAttribute('aria-pressed', String(pressed));
+  }
+}
+
 function renderRepoBanner(repo: FetchedRepo) {
   const shortSha = repo.commit.slice(0, 7);
   repoPillLink.href = repo.spec.webUrl;
   repoPillLink.textContent = `${repo.spec.displayName} @ ${shortSha}`;
   repoPill.hidden = false;
-
-  const langChips = repo.detectedLanguages
-    .slice(0, 6)
-    .map(
-      (id) =>
-        `<span class="rlang"><img src="/langs/${escapeText(id)}.svg" width="12" height="12" alt="">${escapeText(id)}</span>`,
-    )
-    .join('');
 
   const capNote =
     repo.skippedByCap > 0
@@ -1011,9 +1040,10 @@ function renderRepoBanner(repo: FetchedRepo) {
       </div>
       <button id="copy-local-cmd" type="button" class="mini-btn" title="Copy CLI command">npx semguard check</button>
     </div>
-    ${langChips ? `<div class="rbanner-langs">${langChips}${repo.hasOwnConfig ? '<span class="rnote">using repo semguard.toml</span>' : ''}</div>` : ''}
+    <div class="rbanner-langs" role="group" aria-label="Filter diagnostics by language">${repo.hasOwnConfig ? '<span class="rnote">using repo semguard.toml</span>' : ''}</div>
   `;
   repoBanner.hidden = false;
+  renderLanguageFilters();
 
   const copyBtn = repoBanner.querySelector<HTMLButtonElement>('#copy-local-cmd');
   copyBtn?.addEventListener('click', async () => {
@@ -1046,6 +1076,8 @@ async function loadRepository(rawInput: string, updateUrl = true) {
     if (controller.signal.aborted) return;
 
     state.repo = repo;
+    state.lastResult = null;
+    state.diagnosticLanguages.clear();
     state.repoOriginalFiles = { ...repo.files };
     state.files = { ...repo.files };
     state.diagLimit = DIAG_PAGE_SIZE;
@@ -1082,10 +1114,8 @@ async function loadRepository(rawInput: string, updateUrl = true) {
     });
 
     const seq = ++checkSeq;
-    for (const b of bundles) {
-      await wasmClient.load(b);
-      if (controller.signal.aborted || seq !== checkSeq) return;
-    }
+    await Promise.all(bundles.map(bundle => wasmClient.load(bundle)));
+    if (controller.signal.aborted || seq !== checkSeq) return;
 
     renderRepoProgress({
       stage: 'check',
@@ -1347,6 +1377,11 @@ populateCommandPalette();
 const params = new URLSearchParams(location.search);
 const repoParam = params.get('repo');
 const shared = decodeSharedHash(location.hash);
+
+// Start the selected engine and its complete rule catalog before speculative downloads.
+// Repository acquisition overlaps all bundle fetches/compilation from page boot.
+const initialLang = getLang(shared?.lang ?? params.get('lang') ?? 'rust');
+ensurePacksInBackground(BUNDLE_FOR_LANG[initialLang.id] ?? 'core');
 
 if (repoParam) {
   repoInput.value = repoParam;

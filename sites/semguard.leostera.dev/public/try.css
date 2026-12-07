@@ -1101,13 +1101,19 @@ ui-dialog-content.repo-modal[data-ending-style] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  min-height: 28px;
+  padding: 3px 7px;
   border-radius: 5px;
+  cursor: pointer;
   background: var(--card);
   border: 1px solid var(--hair);
   font: 500 11px/1.2 var(--mono);
   color: var(--ink-2);
 }
+.rlang:hover { border-color: var(--hair-strong); color: var(--ink); }
+.rlang[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.rlang:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+@media (pointer: coarse) { .rlang { min-height: 44px; } }
 .repo-progress {
   margin: 14px 12px;
   padding: 14px 16px;
