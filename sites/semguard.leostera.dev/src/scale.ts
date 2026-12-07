@@ -56,10 +56,10 @@ function render(row: Row) {
 
 export function scaleSection() {
   const rows = [...(Object.keys(projects.projects) as Project[]).map(configured), ...completedPilots(), fullLinux()]
-    .sort((a,b) => b.rules - a.rules || a.name.localeCompare(b.name));
+    .sort((a,b) => b.loc - a.loc || a.name.localeCompare(b.name));
   return `<section class="showcase" id="size"><h2 id="open-source">Guardrails for any size</h2>
     <p>How long does a check take after your agent changes one file?</p>
-    <div class="scrollbench"><table class="latency"><thead><tr><th>Codebase</th><th>Enabled rules</th><th>LOC</th><th>Files checked</th><th>Cold</th><th>Warm</th><th>One file changed</th></tr></thead>
+    <div class="scrollbench"><table class="latency"><thead><tr><th>Codebase</th><th>Enabled rules</th><th aria-sort="descending">LOC</th><th>Files checked</th><th>Cold</th><th>Warm</th><th>One file changed</th></tr></thead>
     <tbody>${rows.map(render).join('')}</tbody></table></div>
     <p class="method">Trials ran on an Apple M1 Ultra</p>
     </section>`;

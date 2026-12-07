@@ -135,12 +135,12 @@ test('the homepage separates runnable rules, language coverage, and measured pro
   for (const value of ['454,579','194,551','5,835,254','5,119,949','136 ms','153 ms']) expect(page).toContain(value);
 });
 
-test('all configured projects share one visible table sorted by total enabled rules', async () => {
+test('all configured projects share one visible table sorted by LOC from highest to lowest', async () => {
   const size = (await handle(new Request('https://x/'))!.text()).split('id="size"')[1]!.split('</section>')[0]!;
   const table = size.split('<tbody>')[1]!.split('</tbody>')[0]!;
   expect(size.match(/<table/g)).toHaveLength(1);
   expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
-    ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['PyTorch',99], ['semguard',67], ['Kubernetes',51], ['Linux (full repository)',45],
+    ['Linux (full repository)',45], ['Kubernetes',51], ['PyTorch',99], ['Axo',224], ['Cinex',224], ['semguard',67], ['FateDB',162], ['git-twig',208], ['cloudcache',99], ['cargo-gc',230],
   ]);
   expect(table).not.toContain('Not measured');
   expect(table.match(/(?:ms| s)<\/td>/g)).toHaveLength(30);
