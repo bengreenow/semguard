@@ -16,7 +16,7 @@ The same rules can run locally and in CI.
 
 ## Get started
 - [Installation and agent setup](${site}/install.md): install the CLI, initialize a repository, configure agent hooks and verify a check. The guide distinguishes the released CLI from each agent plugin. Ask before converting existing guides into rules; test an allowed example, a violation, and any reasoned exception before baselining.
-- [Browser playground](${site}/try): edit an example or open a public repository, run the WebAssembly checker, then fix the code and check again. No local installation required.
+- [Browser playground](${site}/try): edit an example or open a public repository, run the WebAssembly checker, then fix the code and check again. No local installation required. JSON rules also read JSONC configurations such as Wrangler files, including comments.
 
 ## What's on the homepage
 - [Runnable rules](${site}/#rules): examples of project-written rules and enabled pack rules. Each links to its source and an editable example.
