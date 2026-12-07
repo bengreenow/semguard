@@ -48,14 +48,14 @@ fn wrangler_requires_explicit_false_for_both_preview_settings() {
         ),
         ["preview_urls", "workers_dev"]
     );
-    assert!(
+    assert_eq!(
         check(
             r#"{
       /* Keep both ephemeral endpoints off. */
       "workers_dev": false,
       "preview_urls": false,
     }"#
-        )
-        .is_empty()
+        ),
+        Vec::<String>::new()
     );
 }
