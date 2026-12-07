@@ -37,8 +37,8 @@ and tells you which instructions still need human judgment.
 
 ### Manual setup
 
-The current release is [v0.5](https://github.com/leostera/semguard/releases/tag/v0.5)
-(`0.5.0` on npm and crates.io). Pick one install method:
+Install the [latest release](https://github.com/leostera/semguard/releases/latest).
+Pick one install method:
 
 ```sh
 npm install -g semguard
@@ -92,8 +92,7 @@ the exact commit.
 ### In your agent
 
 Plugins run only in projects with `semguard.toml` or `.semguard/rules/`.
-They compare findings at the start and end of a turn. Published v0.5 can
-ask for a fix more than once. On `main` (unreleased), a new error can request
+They compare findings at the start and end of a turn. A new error can request
 **one correction per user prompt**; unchanged findings, warnings alone,
 timeouts, and checker failures do not request another reply. Use
 `semguard check --format json` for the full report.
@@ -123,7 +122,7 @@ fail it:
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: leostera/semguard@v0.7
+- uses: leostera/semguard@v0.8
 ```
 
 semguard reads the project as it is, so install its dependencies in a step
