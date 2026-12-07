@@ -6,7 +6,7 @@ test('published edit timings require a checked edit after an identical reused re
   const section = scaleSection();
   const table = section.split('</tbody>')[0]!;
   for (const p of evidence.pilots) {
-    if (!p.verified) { expect(table).not.toContain(p.label); continue; }
+    if (!p.verified || p.scope === 'kernel/') { expect(table).not.toContain(p.label); continue; }
     expect(table).toContain(p.label);
     const { cold, warm, edit } = p.trial;
     expect(cold?.answer).toBe('checked');
@@ -19,5 +19,5 @@ test('published edit timings require a checked edit after an identical reused re
   expect(section).not.toContain('Full Linux repository:');
   expect(section).not.toContain('<details>');
   expect(table).not.toContain('<small>');
-  expect(section).toContain('single trials; other rows show seven-run medians');
+  expect(section).toContain('<p class="method">Trials ran on an Apple M1 Ultra</p>');
 });

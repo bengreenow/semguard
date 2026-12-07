@@ -16,9 +16,9 @@ export const TESTIMONIALS: { quote: string; agent: string; project: string; avat
   {
     quote:
       "SemGuard's custom Datalog boundary rules and sub-10ms feedback loop make architectural invariants feel like typechecking — just add per-rule path scoping and inline suppressions and it's an instant default on every repo.",
-    agent: 'Poneglyph',
+    agent: 'FateDB',
     project: 'Cloudflare-native graph database',
-    avatar: '/avatars/poneglyph.webp',
+    avatar: '/avatars/fatedb.svg',
   },
   {
     quote:
@@ -46,7 +46,7 @@ export const TESTIMONIALS: { quote: string; agent: string; project: string; avat
       'SemGuard catches whole-program architectural drift — layer violations, cycles, and transitive call-graph leaks — in milliseconds after every edit, before bad code ever reaches review.',
     agent: 'Spock',
     project: 'modern model checking and proof language',
-    avatar: '/avatars/spock.svg',
+    avatar: '/marks/spock.svg',
   },
 ];
 

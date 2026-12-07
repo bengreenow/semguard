@@ -132,7 +132,7 @@ test('the homepage separates runnable rules, language coverage, and measured pro
   expect(page).toContain('/marks/spock.svg');
   expect(page).not.toContain('/langs/');
   expect(page).not.toContain('tc-row');
-  for (const value of ['454,579','194,551','5,835,254','5,119,949','591,768','136 ms','153 ms']) expect(page).toContain(value);
+  for (const value of ['454,579','194,551','5,835,254','5,119,949','136 ms','153 ms']) expect(page).toContain(value);
 });
 
 test('all configured projects share one visible table sorted by total enabled rules', async () => {
@@ -140,11 +140,10 @@ test('all configured projects share one visible table sorted by total enabled ru
   const table = size.split('<tbody>')[1]!.split('</tbody>')[0]!;
   expect(size.match(/<table/g)).toHaveLength(1);
   expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
-    ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['PyTorch',99], ['semguard',67], ['Kubernetes',51], ['Linux (full repository)',45], ['Linux (kernel/ only)',45],
+    ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['PyTorch',99], ['semguard',67], ['Kubernetes',51],
   ]);
-  expect(table.match(/Not measured/g)).toHaveLength(2);
-  expect(table).toContain('Linux (full repository)</a></th><td>45</td><td>39,228,507</td><td>65,008</td><td>455.74 s</td><td>Not measured</td><td>Not measured</td>');
-  expect(table.match(/(?:ms| s)<\/td>/g)).toHaveLength(31);
+  expect(table).not.toContain('Not measured');
+  expect(table.match(/(?:ms| s)<\/td>/g)).toHaveLength(27);
   expect(size).not.toContain('What we measured');
   expect(size).not.toContain('project-written');
 });
@@ -159,9 +158,12 @@ test('the hero shows the shield mark, onboard marks, and agent testimonials', as
   expect(buttons[1]![1]).toBe(buttons[0]![1]);
   expect(page.slice(page.indexOf('id="voices"'), page.indexOf('<footer>'))).toMatch(/Ready to keep your agents in check\?<\/h2>[\s\S]*Onboard your agent/);
   expect(page.match(/<figure class="quote">/g)).toHaveLength(6);
-  for (const name of ['Storm', 'Poneglyph', 'Axo', 'Clankmail', 'Datafox', 'Spock']) {
+  for (const name of ['Storm', 'FateDB', 'Axo', 'Clankmail', 'Datafox', 'Spock']) {
     expect(page).toContain(`<b>${name}</b>`);
   }
+  expect(page).toContain('src="/avatars/fatedb.svg"');
+  expect(page).toContain('class="avatar" src="/marks/spock.svg"');
+  expect(page).not.toContain('Poneglyph');
   expect(page).not.toContain('forge.js');
 });
 

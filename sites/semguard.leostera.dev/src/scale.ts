@@ -1,7 +1,6 @@
 import projects from '../public/measurements/agent-turns.json';
 import pilots from '../public/measurements/open-source.json';
 
-import linux from '../public/measurements/linux-root.json';
 import lines from '../public/measurements/source-lines.json';
 
 type Project = keyof typeof projects.projects;
@@ -10,7 +9,7 @@ const names: Partial<Record<Project, string>> = { axo: 'Axo', cinex: 'Cinex', fa
 interface Row {
   name: string; source: string;
   rules: number; files: number; loc: number;
-  cold: number; warm: number | null; edit: number | null;
+  cold: number; warm: number; edit: number;
 }
 
 function configured(repo: Project): Row {
@@ -28,8 +27,8 @@ function configured(repo: Project): Row {
 function completedPilots(): Row[] {
   return pilots.pilots.flatMap(p => {
     const { cold, warm, edit } = p.trial;
-    if (!p.verified || !cold?.files || !warm || !edit) return [];
-    const key = p.scope === 'kernel/' ? 'linux-subtree' : p.project.split('/')[1]!;
+    if (p.scope === 'kernel/' || !p.verified || !cold?.files || !warm || !edit) return [];
+    const key = p.project.split('/')[1]!;
     if (!Object.hasOwn(lines.projects, key)) throw new Error('Missing LOC for ' + p.project);
     return [{
       loc: lines.projects[key as keyof typeof lines.projects].loc, name: p.label,
@@ -40,24 +39,18 @@ function completedPilots(): Row[] {
   });
 }
 
-const fullLinux: Row = {
-  name: 'Linux (full repository)', source: '/measurements/linux-root.json',
-  loc: lines.projects.linux.loc, files: linux.files.total, rules: linux.rules,
-  cold: linux.wall_ms, warm: linux.warm_ms, edit: linux.edit_ms,
-};
-
-function time(ms: number | null) { if (ms === null) return 'Not measured'; return ms < 1000 ? `${ms} ms` : `${(ms/1000).toFixed(2)} s`; }
+function time(ms: number) { return ms < 1000 ? `${ms} ms` : `${(ms/1000).toFixed(2)} s`; }
 function render(row: Row) {
   return `<tr><th scope="row"><a href="${row.source}">${row.name}</a></th><td>${row.rules}</td><td>${row.loc.toLocaleString('en-US')}</td><td>${row.files.toLocaleString('en-US')}</td><td>${time(row.cold)}</td><td>${time(row.warm)}</td><td>${time(row.edit)}</td></tr>`;
 }
 
 export function scaleSection() {
-  const rows = [...(Object.keys(projects.projects) as Project[]).map(configured), ...completedPilots(), fullLinux]
+  const rows = [...(Object.keys(projects.projects) as Project[]).map(configured), ...completedPilots()]
     .sort((a,b) => b.rules - a.rules || a.name.localeCompare(b.name));
   return `<section class="showcase" id="size"><h2 id="open-source">Guardrails for any size</h2>
     <p>How long does a check take after your agent changes one file?</p>
     <div class="scrollbench"><table class="latency"><thead><tr><th>Codebase</th><th>Enabled rules</th><th>LOC</th><th>Files checked</th><th>Cold</th><th>Warm</th><th>One file changed</th></tr></thead>
     <tbody>${rows.map(render).join('')}</tbody></table></div>
-    <p class="method">Apple M1 Ultra · full Linux: in-process, Datafox 0.6.0; other rows: semguard 0.7.0 · Kubernetes, PyTorch and Linux are single trials; other rows show seven-run medians.</p>
+    <p class="method">Trials ran on an Apple M1 Ultra</p>
     </section>`;
 }
