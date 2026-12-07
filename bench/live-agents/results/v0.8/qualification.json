@@ -1,0 +1,67 @@
+{
+  "native_source": "1e76f6e78a0eea462706e474ccee422bfd81df14",
+  "binary_sha256": "61c00cef64099c77cefa3510e34f1187d194b1e03fb5d4804bf9973d7536faaf",
+  "provider": "loopback",
+  "primary": {
+    "mac_studio": {
+      "pass": 110,
+      "fail": 1
+    },
+    "second_mac": {
+      "pass": 111
+    }
+  },
+  "repeats": {
+    "pass": 6
+  },
+  "no_repo": [
+    {
+      "host": "mac_studio",
+      "binary_sha256": "61c00cef64099c77cefa3510e34f1187d194b1e03fb5d4804bf9973d7536faaf",
+      "source": "/Users/leostera/Developer/github.com/leostera/semguard/release-v0.8",
+      "scope": "5 paired persistent Pi sessions; 20 measured prompts each; first prompt retained as warmup; plain nested non-Git cwd; loopback model; missing checker tap proves zero starts",
+      "samples": 210,
+      "by_enabled": {
+        "False": {
+          "n": 100,
+          "median_ms": 2.662167,
+          "p95_ms": 4.677292,
+          "max_ms": 6.93125
+        },
+        "True": {
+          "n": 100,
+          "median_ms": 2.7652295000000002,
+          "p95_ms": 4.0685,
+          "max_ms": 4.846416
+        }
+      }
+    },
+    {
+      "host": "old_macbook_pro",
+      "binary_sha256": "61c00cef64099c77cefa3510e34f1187d194b1e03fb5d4804bf9973d7536faaf",
+      "source": "/Users/leostera/.cache/anvil-pk/release08-gate/source",
+      "scope": "5 paired persistent Pi sessions; 20 measured prompts each; first prompt retained as warmup; plain nested non-Git cwd; loopback model; missing checker tap proves zero starts",
+      "samples": 210,
+      "by_enabled": {
+        "False": {
+          "n": 100,
+          "median_ms": 2.255938,
+          "p95_ms": 2.994166,
+          "max_ms": 3.422584
+        },
+        "True": {
+          "n": 100,
+          "median_ms": 2.3562089999999998,
+          "p95_ms": 3.114,
+          "max_ms": 3.620125
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Loopback providers, not fresh hosted-provider qualification.",
+    "One initial Claude no-opt-in whole-CLI timing miss (+2441ms); three paired repeats passed.",
+    "The person explicitly accepted only the hosted-provider and timing exceptions before publication.",
+    "Persistent-session timing isolates Pi prompt-to-settle, not startup or a real hosted model."
+  ]
+}
