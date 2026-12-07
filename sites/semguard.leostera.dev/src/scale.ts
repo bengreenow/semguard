@@ -1,6 +1,7 @@
 import projects from '../public/measurements/agent-turns.json';
 import pilots from '../public/measurements/open-source.json';
 
+import linux from '../public/measurements/linux-root.json';
 import lines from '../public/measurements/source-lines.json';
 
 type Project = keyof typeof projects.projects;
@@ -39,13 +40,22 @@ function completedPilots(): Row[] {
   });
 }
 
+function fullLinux(): Row {
+  const {cold, warm, edit} = linux.trial;
+  return {
+    name: 'Linux (full repository)', source: '/measurements/linux-root.json',
+    loc: lines.projects.linux.loc, files: cold.files.total, rules: cold.rules,
+    cold: cold.wall_ms, warm: warm.wall_ms, edit: edit.wall_ms,
+  };
+}
+
 function time(ms: number) { return ms < 1000 ? `${ms} ms` : `${(ms/1000).toFixed(2)} s`; }
 function render(row: Row) {
   return `<tr><th scope="row"><a href="${row.source}">${row.name}</a></th><td>${row.rules}</td><td>${row.loc.toLocaleString('en-US')}</td><td>${row.files.toLocaleString('en-US')}</td><td>${time(row.cold)}</td><td>${time(row.warm)}</td><td>${time(row.edit)}</td></tr>`;
 }
 
 export function scaleSection() {
-  const rows = [...(Object.keys(projects.projects) as Project[]).map(configured), ...completedPilots()]
+  const rows = [...(Object.keys(projects.projects) as Project[]).map(configured), ...completedPilots(), fullLinux()]
     .sort((a,b) => b.rules - a.rules || a.name.localeCompare(b.name));
   return `<section class="showcase" id="size"><h2 id="open-source">Guardrails for any size</h2>
     <p>How long does a check take after your agent changes one file?</p>

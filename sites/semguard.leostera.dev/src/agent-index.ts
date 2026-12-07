@@ -20,14 +20,14 @@ The same rules can run locally and in CI.
 - [Runnable rules](${site}/#rules): examples of project-written rules and enabled pack rules. Each links to its source and an editable example.
 ${fieldRules.map(r => `  - [${r.title}](${site}/try?lang=${r.lang}&example=${r.id}): ${r.repo}, ${r.rule}.`).join('\n')}
 - [Language coverage](${site}/#languages): ${playgroundLanguages.map(l => l.name).join(', ')}.
-- [Project measurements](${site}/#size): repository LOC, files checked, enabled rules and cold, unchanged and one-file-edit timings. Project configurations and fresh-install experiments have different provenance. The Linux kernel/ subtree turn timings do not describe the full repository.
+- [Project measurements](${site}/#size): repository LOC, files checked, enabled rules and cold, unchanged and one-file-edit timings. Project configurations and fresh-install experiments have different provenance. The Linux row is a single cold, warm and one-file-edit trial on the full repository using Datafox 0.9.0.
 - [Agents love SemGuard!](${site}/#voices): six attributed accounts of checks in practice. These are testimonials, not benchmark measurements.
 
 ## Evidence and references
 - [Configured project trials](${site}/measurements/agent-turns.json)
 - [Fresh-install trials](${site}/measurements/open-source.json)
 - [Source line counts and counting method](${site}/measurements/source-lines.json)
-- [Full Linux repository: cold, in-process only](${site}/measurements/linux-root.json)
+- [Full Linux repository: cold, warm and one-file-edit results](${site}/measurements/linux-root.json)
 - [Source and documentation](https://github.com/leostera/semguard)
 - [Paper](https://github.com/leostera/semguard/blob/main/paper/semguard.pdf)
 - [Rust crate](https://crates.io/crates/semguard) and [npm CLI](https://www.npmjs.com/package/semguard)

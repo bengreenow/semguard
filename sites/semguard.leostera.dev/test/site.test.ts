@@ -140,10 +140,10 @@ test('all configured projects share one visible table sorted by total enabled ru
   const table = size.split('<tbody>')[1]!.split('</tbody>')[0]!;
   expect(size.match(/<table/g)).toHaveLength(1);
   expect(Array.from(table.matchAll(/<th scope="row"><a [^>]+>([^<]+)<\/a><\/th><td>(\d+)<\/td>/g), m => [m[1], Number(m[2])])).toEqual([
-    ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['PyTorch',99], ['semguard',67], ['Kubernetes',51],
+    ['cargo-gc',230], ['Axo',224], ['Cinex',224], ['git-twig',208], ['FateDB',162], ['cloudcache',99], ['PyTorch',99], ['semguard',67], ['Kubernetes',51], ['Linux (full repository)',45],
   ]);
   expect(table).not.toContain('Not measured');
-  expect(table.match(/(?:ms| s)<\/td>/g)).toHaveLength(27);
+  expect(table.match(/(?:ms| s)<\/td>/g)).toHaveLength(30);
   expect(size).not.toContain('What we measured');
   expect(size).not.toContain('project-written');
 });
