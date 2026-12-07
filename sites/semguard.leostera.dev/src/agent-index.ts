@@ -1,5 +1,7 @@
 import { fieldRules, playgroundLanguages } from './field-rules.ts';
 
+import rubrics from './rubrics.json';
+
 const site = 'https://semguard.leostera.dev';
 
 export function agentIndex(): string {
@@ -13,16 +15,18 @@ The CLI reports the rule and source location so an agent can fix the edit and ch
 The same rules can run locally and in CI.
 
 ## Get started
-- [Installation and agent setup](${site}/install.md): install the CLI, initialize a repository, configure agent hooks and verify a check. Ask before converting existing guides into rules.
+- [Installation and agent setup](${site}/install.md): install the CLI, initialize a repository, configure agent hooks and verify a check. The guide distinguishes the released CLI from each agent plugin. Ask before converting existing guides into rules; test an allowed example, a violation, and any reasoned exception before baselining.
 - [Browser playground](${site}/try): edit an example or open a public repository, run the WebAssembly checker, then fix the code and check again. No local installation required.
 
 ## What's on the homepage
 - [Runnable rules](${site}/#rules): examples of project-written rules and enabled pack rules. Each links to its source and an editable example.
 ${fieldRules.map(r => `  - [${r.title}](${site}/try?lang=${r.lang}&example=${r.id}): ${r.repo}, ${r.rule}.`).join('\n')}
-- [Guardrails for anything](${site}/#rubrics): fifteen kinds of project rules, each linked to a runnable playground example. Design and readability checks flag code for review.
+- [Guardrails for anything](${site}/#rubrics): ${rubrics.length} project policies and review checks. The comparison is against typical linter defaults, not custom plugins. Design and readability checks flag code for review.
+${rubrics.map(r => `  - [${r.label}](${site}/try?lang=${r.lang}&example=${r.id}): ${r.desc}`).join('\n')}
 - [Language coverage](${site}/#languages): ${playgroundLanguages.map(l => l.name).join(', ')}.
-- [Project measurements](${site}/#size): repository LOC, files checked, enabled rules and cold, unchanged and one-file-edit timings. Project configurations and fresh-install experiments have different provenance. The Linux row is a single cold, warm and one-file-edit trial on the full repository using Datafox 0.9.0.
+- [Project measurements](${site}/#size): codebases ordered by descending repository LOC, with files checked, enabled rules and cold, unchanged and one-file-edit timings on an Apple M1 Ultra. Project configurations and fresh-install experiments have different provenance. The Linux row is a single cold, warm and one-file-edit trial on the full repository using Datafox 0.9.0.
 - [Agents love SemGuard!](${site}/#voices): six attributed accounts of checks in practice. These are testimonials, not benchmark measurements.
+- [Ready to keep your agents in check?](${site}/#ready): copy the onboarding prompt to start from the installation guide.
 
 ## Evidence and references
 - [Configured project trials](${site}/measurements/agent-turns.json)
