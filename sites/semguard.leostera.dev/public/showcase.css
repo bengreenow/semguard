@@ -31,6 +31,12 @@
 .logo-wall a { display:grid; place-items:center; min-height:44px; border-radius:8px; }
 .logo-wall a:hover,.logo-wall a:focus-visible { background:var(--card); }
 .showcase .also-langs { margin:16px 0 0; font-size:13px; line-height:1.7; }
+.rubrics { border-collapse:collapse; width:100%; font-size:14px; }
+.rubrics th, .rubrics td { border-bottom:1px solid var(--hair); padding:10px 6px; }
+.rubrics th:first-child { text-align:left; }
+.rubrics td { text-align:center; width:14%; }
+.rubrics tbody th span { display:block; margin-top:3px; font-weight:400; line-height:1.4; color:var(--ink-2); }
+.rubrics a { text-underline-offset:3px; }
 .scrollbench { overflow-x:auto; }
 .latency { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
 .latency th,.latency td { padding:12px 8px; border-bottom:1px solid var(--hair); text-align:right; }

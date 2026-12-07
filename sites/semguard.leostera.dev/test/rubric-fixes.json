@@ -1,0 +1,62 @@
+{
+  "local-mcp-via-daemon": {
+    "from": "fn inbox() -> u32 { crate::store::unread()",
+    "to": "fn inbox() -> u32 { crate::daemon::unread()"
+  },
+  "no-replacing-rename": {
+    "from": "std::fs::rename(stage, dest)",
+    "to": "std::fs::hard_link(stage, dest)?;\n    std::fs::remove_file(stage)"
+  },
+  "examples-use-public-api": {
+    "from": "../packages/fatedb/src/client",
+    "to": "fatedb"
+  },
+  "no-fixtures-in-products": {
+    "from": "../test/accounts",
+    "to": "./accounts"
+  },
+  "spock-has-bug-model": {
+    "from": "    invariants = [State::kept];\n}",
+    "to": "    invariants = [State::kept];\n}\n\nmodel lost_write {\n    const DROP = true;\n    init = State::init;\n    next = State::next;\n    invariants = [State::kept];\n    expect = invariant(State::kept);\n}"
+  },
+  "project-reads": {
+    "from": "std::fs::read_to_string(path)",
+    "to": "inputs.read(path)"
+  },
+  "client-sdk-node-safe": {
+    "from": "import { env } from \"cloudflare:workers\";\nexport const region = env.REGION;",
+    "to": "export const region = \"default\";"
+  },
+  "json-edges": {
+    "from": "pub fn accepts(data: serde_json::Value) -> bool { data.is_object() }",
+    "to": "pub struct Order { pub items: usize }\npub fn accepts(order: Order) -> bool { order.items > 0 }"
+  },
+  "clock": {
+    "from": "SystemTime",
+    "to": "Instant"
+  },
+  "printing": {
+    "from": "fn report(count: usize) { println!(\"{count} findings\"); }",
+    "to": "fn report(count: usize) -> String { format!(\"{count} findings\") }"
+  },
+  "newtype-primitives": {
+    "from": "pub fn duration(start: u64, end: u64) -> u64 { end.saturating_sub(start) }",
+    "to": "pub struct Window { pub start: u64, pub end: u64 }\npub fn duration(window: Window) -> u64 { window.end.saturating_sub(window.start) }"
+  },
+  "functions-become-methods": {
+    "from": "pub fn add(cart: &mut Cart) { cart.items += 1; }\npub fn remove(cart: &mut Cart) { cart.items = cart.items.saturating_sub(1); }\npub fn clear(cart: &mut Cart) { cart.items = 0; }",
+    "to": "impl Cart {\n    pub fn add(&mut self) { self.items += 1; }\n    pub fn remove(&mut self) { self.items = self.items.saturating_sub(1); }\n    pub fn clear(&mut self) { self.items = 0; }\n}"
+  },
+  "no-forwarding": {
+    "from": "fn total(items: &[u32]) -> u32 { subtotal(items) }\n\npub fn receipt(items: &[u32]) -> String { format!(\"Total: {}\", total(items)) }",
+    "to": "pub fn receipt(items: &[u32]) -> String { format!(\"Total: {}\", subtotal(items)) }"
+  },
+  "comment-change-narration": {
+    "from": "This used to round down.",
+    "to": "A partial page still needs its own slot."
+  },
+  "skip-without-reason": {
+    "from": "@pytest.mark.skip",
+    "to": "@pytest.mark.skip(reason=\"Receipt sandbox is offline during the API migration\")"
+  }
+}

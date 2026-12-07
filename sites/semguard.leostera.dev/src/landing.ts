@@ -1,5 +1,6 @@
 import { esc } from './html.ts';
 import { onboardPrompt } from './onboarding.ts';
+import { rubricSection } from './rubric-section.ts';
 import { scaleSection } from './scale.ts';
 import { languagesSection, rulesSection } from './showcase.ts';
 
@@ -106,6 +107,7 @@ export function landing(): string {
 </header>
 <main>
   ${rulesSection()}
+  ${rubricSection()}
   ${languagesSection()}
   ${scaleSection()}
   <section class="showcase testimonials" aria-labelledby="voices">

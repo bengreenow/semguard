@@ -1,5 +1,7 @@
 import { PLAYGROUND_LANGUAGES as builtIns, type PlaygroundExample } from '../public/playground-examples.js';
 
+import { rubricExamples } from './rubric-examples.ts';
+
 export interface FieldRule extends PlaygroundExample {
   lang: string;
   repo: string;
@@ -148,5 +150,6 @@ export const fieldRules: FieldRule[] = [
   }
 ];
 export const playgroundLanguages = builtIns.map(lang => ({
-  ...lang, examples: [...lang.examples, ...fieldRules.filter(rule => rule.lang === lang.id)],
+  ...lang,
+  examples: [...lang.examples, ...fieldRules.filter(rule => rule.lang === lang.id), ...rubricExamples.filter(e => e.lang === lang.id)],
 }));

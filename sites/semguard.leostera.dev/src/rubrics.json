@@ -1,0 +1,107 @@
+[
+  {
+    "label": "Architecture boundaries",
+    "desc": "Route mail tools through the daemon, not straight to the store.",
+    "lang": "rust",
+    "id": "local-mcp-via-daemon",
+    "rule": "local-mcp-via-daemon"
+  },
+  {
+    "label": "Domain invariants",
+    "desc": "Install staged files without overwriting someone else’s work.",
+    "lang": "rust",
+    "id": "no-replacing-rename",
+    "rule": "no-replacing-rename"
+  },
+  {
+    "label": "Public API contracts",
+    "desc": "Examples import from the published package, not its private source tree.",
+    "lang": "typescript",
+    "id": "examples-use-public-api",
+    "rule": "examples-use-public-api"
+  },
+  {
+    "label": "Test isolation",
+    "desc": "Keep test fixtures out of shipped modules, including re-exports.",
+    "lang": "typescript",
+    "id": "no-fixtures-in-products",
+    "rule": "no-fixtures-in-products"
+  },
+  {
+    "label": "Specification requirements",
+    "desc": "Include a model that demonstrates which invariant the bug breaks.",
+    "lang": "spock",
+    "id": "spock-has-bug-model",
+    "rule": "spock-has-bug-model"
+  },
+  {
+    "label": "Cache correctness",
+    "desc": "Flag a project-file read that bypasses the inputs tracked by the cache.",
+    "lang": "rust",
+    "id": "project-reads",
+    "rule": "project-reads"
+  },
+  {
+    "label": "Runtime portability",
+    "desc": "Keep Worker-only imports out of a portable SDK, even inside a helper.",
+    "lang": "typescript",
+    "id": "client-sdk-node-safe",
+    "rule": "client-sdk-node-safe"
+  },
+  {
+    "label": "Typed data boundaries",
+    "desc": "Decode JSON at the edge. Pass typed records to the checker.",
+    "lang": "rust",
+    "id": "json-edges",
+    "rule": "json-edges"
+  },
+  {
+    "label": "Time and determinism",
+    "desc": "Measure elapsed time without reading the wall clock.",
+    "lang": "rust",
+    "id": "clock",
+    "rule": "clock"
+  },
+  {
+    "label": "Output ownership",
+    "desc": "Return findings from the library; let the CLI decide what to print.",
+    "lang": "rust",
+    "id": "printing",
+    "rule": "printing"
+  },
+  {
+    "label": "APIs that resist misuse",
+    "desc": "Make the start and end of a time window hard to swap.",
+    "lang": "rust",
+    "id": "newtype-primitives",
+    "rule": "rust/newtype-primitives"
+  },
+  {
+    "label": "Behavior belongs with its type",
+    "desc": "Three free functions mutate the same Cart. Should they be methods?",
+    "lang": "rust",
+    "id": "functions-become-methods",
+    "rule": "rust/functions-become-methods"
+  },
+  {
+    "label": "Abstractions that earn their name",
+    "desc": "Review wrappers that only pass their arguments to another function.",
+    "lang": "rust",
+    "id": "no-forwarding",
+    "rule": "rust/no-forwarding"
+  },
+  {
+    "label": "Comments for the next reader",
+    "desc": "Explain the constraint worth preserving, not what changed in this PR.",
+    "lang": "rust",
+    "id": "comment-change-narration",
+    "rule": "rust/comment-change-narration"
+  },
+  {
+    "label": "Exceptions with a reason",
+    "desc": "When a test is skipped, say why it cannot run.",
+    "lang": "python",
+    "id": "skip-without-reason",
+    "rule": "python/skip-without-reason"
+  }
+]

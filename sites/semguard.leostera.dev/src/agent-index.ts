@@ -19,6 +19,7 @@ The same rules can run locally and in CI.
 ## What's on the homepage
 - [Runnable rules](${site}/#rules): examples of project-written rules and enabled pack rules. Each links to its source and an editable example.
 ${fieldRules.map(r => `  - [${r.title}](${site}/try?lang=${r.lang}&example=${r.id}): ${r.repo}, ${r.rule}.`).join('\n')}
+- [Guardrails for anything](${site}/#rubrics): fifteen kinds of project rules, each linked to a runnable playground example. Design and readability checks flag code for review.
 - [Language coverage](${site}/#languages): ${playgroundLanguages.map(l => l.name).join(', ')}.
 - [Project measurements](${site}/#size): repository LOC, files checked, enabled rules and cold, unchanged and one-file-edit timings. Project configurations and fresh-install experiments have different provenance. The Linux row is a single cold, warm and one-file-edit trial on the full repository using Datafox 0.9.0.
 - [Agents love SemGuard!](${site}/#voices): six attributed accounts of checks in practice. These are testimonials, not benchmark measurements.
