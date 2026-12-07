@@ -15,10 +15,10 @@ pub type Frontend = Sitter<Json>;
 /// Json's syntax relations: a rule that reads one is checked one file at a time.
 pub const SYNTAX: &[Relation] = ast_relations!("json");
 
-/// JSON has no comments.
-pub const NO_COMMENTS: Comments = Comments {
-    line: &[],
-    block: &[],
+/// JSONC uses the JSON grammar's line and block comment nodes.
+const JSONC_COMMENTS: Comments = Comments {
+    line: &["//"],
+    block: &[("/*", "*/")],
     doc: &[],
 };
 
@@ -29,16 +29,16 @@ impl Units for Json {
 impl Grammar for Json {
     const NAME: &'static str = "json";
     const PREFIX: &'static str = "json";
-    const EXTENSIONS: &'static [&'static str] = &["json"];
+    const EXTENSIONS: &'static [&'static str] = &["json", "jsonc"];
     const SKIPPED: &'static [&'static str] = &[".git", "node_modules", "target", ".next", "dist"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
     const TAGS: &'static str = include_str!("../queries/json/tags.scm");
     const IMPORTS: &'static str = include_str!("../queries/json/imports.scm");
     const SEPARATORS: &'static [&'static str] = &["."];
-    const COMMENT_NODES: &'static [&'static str] = &[];
-    const COMMENTS: Comments = NO_COMMENTS;
+    const COMMENT_NODES: &'static [&'static str] = &["comment"];
+    const COMMENTS: Comments = JSONC_COMMENTS;
 
     fn language() -> tree_sitter::Language {
         tree_sitter_json::LANGUAGE.into()

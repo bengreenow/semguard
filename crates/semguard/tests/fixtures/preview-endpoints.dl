@@ -1,0 +1,9 @@
+% Require the root Wrangler configuration to disable both preview endpoints.
+setting("workers_dev").
+setting("preview_urls").
+disabled(Key) :-
+  json:node(D, "document", _, _, _), json:parent(Obj, D, _, _),
+  json:parent(P, Obj, _, _), json:parent(K, P, "key", _),
+  json:parent(C, K, _, _), json:text(C, Key),
+  json:parent(V, P, "value", _), json:node(V, "false", _, _, _).
+json:file(File), File = "wrangler.jsonc", setting(Key), !disabled(Key)
