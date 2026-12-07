@@ -58,7 +58,9 @@ test('install.md tells an agent how to install, prioritize agent hooks/plugins, 
     'semguard init',
   ])
     expect(text).toContain(step);
-  expect(text).toMatch(/`uses: leostera\/semguard@v\d+\.\d+`/);
+  expect(text).toContain('leostera/semguard@<release-tag>');
+  expect(text).toContain('/releases/latest');
+  expect(text).not.toMatch(/\bv\d+\b|\b\d+\.\d+\b/);
   expect(text.indexOf('## Install the agent plugin and hooks')).toBeLessThan(text.indexOf('## Set up'));
   expect(text.indexOf('## Set up')).toBeLessThan(text.indexOf('## Ask before migrating agent rules'));
 });

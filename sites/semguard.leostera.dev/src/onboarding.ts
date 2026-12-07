@@ -22,8 +22,7 @@ guardrails is optional; ask before migrating anything.
 
 ## Install
 
-Check \`semguard --version\` first. The [current release](https://github.com/leostera/semguard/releases/tag/v0.5)
-is v0.5 (package version \`0.5.0\`). If the CLI isn't installed, choose **one** method:
+Check \`semguard --version\` against the [latest CLI release](https://github.com/leostera/semguard/releases/latest). If you need to install or upgrade, choose **one** method:
 
 \`\`\`sh
 npm install -g semguard
@@ -41,8 +40,9 @@ CLI on the machine. For CLI or CI use only, skip to **Set up**. Automatic checks
 require a \`semguard.toml\` or \`.semguard/rules/\` in the project; an explicit
 \`semguard check\` also works without them.
 
-The published v0.5 integrations can request a fix more than once. On \`main\`
-(unreleased), a new error can request one correction per user prompt; unchanged
+Install the CLI and agent plugin separately; their published versions need not match.
+Check the [pi package](https://www.npmjs.com/package/pi-semguard) or [OpenCode package](https://www.npmjs.com/package/opencode-semguard) for the plugin you use.
+A new error can request one correction per user prompt; unchanged
 findings and warnings alone do not restart the turn. If the checker fails or times
 out, let the agent finish. Use \`semguard check\` when you need the full report.
 
@@ -85,7 +85,7 @@ codex plugin add semguard@semguard
 Verify with \`codex plugin list\`, and remind the user to approve/trust the plugin's hooks when
 Codex prompts.
 
-### OpenCode 2.3 or later (\`opencode.json\` / \`opencode.jsonc\`)
+### OpenCode with plugin support (\`opencode.json\` / \`opencode.jsonc\`)
 
 Add \`"opencode-semguard"\` to the \`"plugins"\` array in \`opencode.json\` (at the project root or
 \`~/.config/opencode/opencode.json\`), creating the file if it doesn't exist:
@@ -108,8 +108,7 @@ semguard init      # writes semguard.toml with packs for the project's languages
 semguard check
 \`\`\`
 
-Git hooks are separate from agent plugins. Published v0.5 doesn't install Git hooks.
-On \`main\` (unreleased), interactive init offers pre-commit and pre-push with neither
+Git hooks are separate from agent plugins. Interactive init offers pre-commit and pre-push with neither
 selected by default. Leave it that way unless the maintainer requests one. Use
 \`semguard init --git-hooks none\` in scripts only if \`semguard init --help\` lists that flag.
 
@@ -146,6 +145,9 @@ disable any source guidance, including Markdown, skills, or Cursor rules.
    that the allowed case produces no such finding. Then run \`semguard check\`
    in the real project. Review findings with the maintainer before baselining;
    never overwrite an existing baseline as part of migration.
+   If an exception must be justified, add \`% semguard-ignore: reason\` to the rule.
+   In the code, use \`// semguard: -<rule> -- <reason>\` for a line or
+   \`// semguard-file: -<rule> -- <reason>\` for a file. Test the exception too.
 4. **Report coverage in your reply.** For each source claim, list its rule or
    existing check and the test result, or explain why it still needs human review.
    Don't count an untested rule as covered.
@@ -214,5 +216,5 @@ rule is wrong for the change, say so instead of working around it. Do not turn a
 automatic check into a retry loop.
 
 Use \`semguard check --no-server\` for a foreground check. In GitHub Actions, add
-\`uses: leostera/semguard@v0.7\` after checkout and dependency setup.
+the SemGuard action after checkout and dependency setup. Use \`uses: leostera/semguard@<release-tag>\`, replacing the placeholder with an immutable numbered tag from the [releases page](https://github.com/leostera/semguard/releases), or pin its full commit SHA.
 `;
