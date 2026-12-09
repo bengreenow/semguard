@@ -66,6 +66,63 @@ fn break_a_rule(root: &Path) {
 }
 
 #[test]
+fn a_baseline_does_not_hide_a_second_swallowed_exception() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let home = tempfile::tempdir().unwrap();
+    write(
+        root,
+        "semguard.toml",
+        "[rules]\npacks = [\"python\"]\ndeny = [\"python/no-swallowed-exceptions\"]\n",
+    );
+    let original = "def old(c):\n    try:\n        return c.get(\"/x\")\n    except Exception:\n        pass\n";
+    write(root, "app.py", original);
+    let accepted = Command::new(env!("CARGO_BIN_EXE_semguard"))
+        .args(["--root", root.to_str().unwrap(), "baseline"])
+        .env("SEMGUARD_HOME", home.path())
+        .env("SEMGUARD_SERVER", "off")
+        .output()
+        .unwrap();
+    assert!(accepted.status.success(), "{accepted:?}");
+    let baseline_path = root.join(".semguard/baseline.json");
+    let baseline = std::fs::read(&baseline_path).unwrap();
+    assert_eq!(
+        answer(&hook(home.path(), &event("UserPromptSubmit", root))),
+        None
+    );
+
+    let changed = format!(
+        "{original}\n\ndef added(c):\n    try:\n        return c.get(\"/x\")\n    except Exception:\n        pass\n"
+    );
+    write(root, "app.py", &changed);
+    let checked = Command::new(env!("CARGO_BIN_EXE_semguard"))
+        .args([
+            "--root",
+            root.to_str().unwrap(),
+            "check",
+            "--no-server",
+            "--format",
+            "json",
+        ])
+        .env("SEMGUARD_HOME", home.path())
+        .env("SEMGUARD_SERVER", "off")
+        .output()
+        .unwrap();
+    assert_eq!(checked.status.code(), Some(1));
+    let stopped = answer(&hook(home.path(), &event("Stop", root))).unwrap();
+    assert_eq!(stopped["decision"], "block");
+    let reason = stopped["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("python/no-swallowed-exceptions"),
+        "{reason}"
+    );
+    assert!(reason.contains("app.py:11"), "{reason}");
+    assert!(!reason.contains("app.py:4"), "{reason}");
+    assert_eq!(answer(&hook(home.path(), &event("Stop", root))), None);
+    assert_eq!(std::fs::read(&baseline_path).unwrap(), baseline);
+}
+
+#[test]
 fn a_turn_that_breaks_a_rule_hears_about_it_once() {
     let tmp = project();
     let home = tempfile::tempdir().unwrap();

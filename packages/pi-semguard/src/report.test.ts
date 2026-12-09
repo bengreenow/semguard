@@ -116,6 +116,31 @@ test("a second violation about the same things is introduced, at its new site", 
   assert.deepEqual(introduced([violation("env", "a::f", 3)], [violation("env", "a::f", 3), added]), [added]);
 });
 
+test("baselined duplicates cannot hide an added violation with the same identity", () => {
+  const unbound = (line: number, status: Violation["status"]): Violation => ({
+    ...violation("r", "", line), bindings: [], status,
+  });
+  const start = [unbound(1, "baselined"), unbound(2, "baselined")];
+  for (const now of [
+    [unbound(1, "baselined"), unbound(2, "baselined"), unbound(7, "new")],
+    [unbound(1, "new"), unbound(2, "baselined"), unbound(7, "baselined")],
+  ]) {
+    assert.deepEqual(introduced(start, now).map(v => v.line), [7], "choose sites independently of arbitrary baseline labels");
+  }
+  assert.deepEqual(introduced(start, [unbound(1, "baselined"), unbound(7, "baselined")]), []);
+});
+
+test("the introduced count is capped by the current unbaselined count", () => {
+  const start = [violation("r", "a", 1)];
+  const now = [violation("r", "a", 1), violation("r", "a", 2), violation("r", "a", 3)];
+  now[0]!.status = "baselined";
+  now[1]!.status = "baselined";
+  assert.equal(introduced(start, now).length, 1);
+  now[2]!.status = "baselined";
+  assert.deepEqual(introduced(start, now), []);
+  assert.deepEqual(introduced([], [now[0]!]), []);
+});
+
 test("a fixed violation introduces nothing", () => {
   assert.deepEqual(introduced([violation("env", "a::f", 3)], []), []);
 });

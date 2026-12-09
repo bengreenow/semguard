@@ -88,7 +88,7 @@ export default function (pi: ExtensionAPI) {
       tell(ctx, `semguard couldn't finish checking this run: ${current.message}`);
       return;
     }
-    const found = introduced(started.baseline, live(current.report.violations));
+    const found = introduced(started.baseline, current.report.violations);
     if (!found.some((v) => v.severity === "error")) return;
     const content = messageForAgent(found, current.report.rules);
     const details = { violations: found };

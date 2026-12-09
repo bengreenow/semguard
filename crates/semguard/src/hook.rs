@@ -293,11 +293,9 @@ fn introduced<'a>(known: &[Known], now: &'a [Violation]) -> Vec<&'a Violation> {
         .collect();
     let identities: Vec<Identity> = now.iter().map(Identity::of).collect();
     let mut by_identity: HashMap<&Identity, Vec<usize>> = HashMap::new();
-    for (index, (violation, identity)) in now.iter().zip(&identities).enumerate() {
-        // Only what fails the check counts: the baseline accepts the rest.
-        if violation.status == Status::New {
-            by_identity.entry(identity).or_default().push(index);
-        }
+    // Both sides count the complete identity group, including baselined occurrences.
+    for (index, identity) in identities.iter().enumerate() {
+        by_identity.entry(identity).or_default().push(index);
     }
     let mut found = HashSet::new();
     for (identity, mut group) in by_identity {
@@ -308,8 +306,14 @@ fn introduced<'a>(known: &[Known], now: &'a [Violation]) -> Vec<&'a Violation> {
             let site = site(&now[*index]);
             sites.contains(&(identity, site.as_deref()))
         };
+        // The baseline accepts a count, not particular sites. Its status limits how
+        // many can fail; the turn snapshot tells us which sites are newly added.
+        let failing = group
+            .iter()
+            .filter(|&&index| now[index].status == Status::New)
+            .count();
         group.sort_by_key(seen_at);
-        found.extend(group.into_iter().take(excess));
+        found.extend(group.into_iter().take(excess.min(failing)));
     }
     now.iter()
         .enumerate()
@@ -411,6 +415,49 @@ mod tests {
         let mut accepted = violation("r", "b", 1);
         accepted.status = Status::Baselined;
         assert_eq!(introduced(&[], &[accepted]).len(), 0);
+    }
+
+    #[test]
+    fn baselined_duplicates_do_not_hide_an_added_site() {
+        let unbound = |line, status| Violation {
+            bindings: Vec::new(),
+            status,
+            ..violation("r", "", line)
+        };
+        let start = known(&[unbound(1, Status::Baselined), unbound(2, Status::Baselined)]);
+        for now in [
+            [
+                unbound(1, Status::Baselined),
+                unbound(2, Status::Baselined),
+                unbound(7, Status::New),
+            ],
+            [
+                unbound(1, Status::New),
+                unbound(2, Status::Baselined),
+                unbound(7, Status::Baselined),
+            ],
+        ] {
+            let found = introduced(&start, &now);
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].site.as_ref().map(|s| s.line), Some(7));
+        }
+        let accepted = [unbound(1, Status::Baselined), unbound(7, Status::Baselined)];
+        assert_eq!(introduced(&start, &accepted).len(), 0);
+    }
+
+    #[test]
+    fn the_turn_delta_cannot_exceed_the_current_unbaselined_count() {
+        let start = known(&[violation("r", "a", 1)]);
+        let mut now = [
+            violation("r", "a", 1),
+            violation("r", "a", 2),
+            violation("r", "a", 3),
+        ];
+        now[0].status = Status::Baselined;
+        now[1].status = Status::Baselined;
+        assert_eq!(introduced(&start, &now).len(), 1);
+        now[2].status = Status::Baselined;
+        assert_eq!(introduced(&start, &now).len(), 0);
     }
 
     #[test]

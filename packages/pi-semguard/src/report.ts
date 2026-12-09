@@ -196,6 +196,7 @@ function site(violation: Violation): string {
  * The violations `current` has that `baseline` doesn't. Two violations are the same when
  * they break the same rule about the same things (every binding but `File` and `Line`), so
  * moving code doesn't introduce a violation; a second one about the same things does.
+ * Both inputs must include baselined violations: status limits the count, not the sites.
  */
 export function introduced(baseline: Violation[], current: Violation[]): Violation[] {
   const known = new Map<string, number>();
@@ -212,9 +213,11 @@ export function introduced(baseline: Violation[], current: Violation[]): Violati
   for (const [key, group] of byIdentity) {
     const excess = group.length - (known.get(key) ?? 0);
     if (excess <= 0) continue;
-    // Of a group with new members, the new ones are likeliest those at sites not seen before.
+    // A baseline accepts a count, not sites. Bound the count by its unaccepted
+    // occurrences, then prefer sites the turn did not start with, regardless of status.
+    const failing = group.filter((v) => v.status === "new").length;
     const ordered = [...group.filter((v) => !knownSites.has(site(v))), ...group.filter((v) => knownSites.has(site(v)))];
-    found.push(...ordered.slice(0, excess));
+    found.push(...ordered.slice(0, Math.min(excess, failing)));
   }
   return current.filter((violation) => found.includes(violation));
 }
