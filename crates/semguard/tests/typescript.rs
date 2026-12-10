@@ -369,3 +369,92 @@ fn a_rule_reads_the_facts_in_memory_and_the_database_together() {
         "{found:#?}"
     );
 }
+
+#[test]
+fn vue_single_file_components_are_discovered_resolved_and_focused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "package.json", "{ \"name\": \"vue-demo\" }\n");
+    write(
+        root,
+        "src/data/api.ts",
+        "export function fetchUser() { return 1; }\n",
+    );
+    write(
+        root,
+        "src/ui/Badge.vue",
+        "<template><span class=\"badge\" /></template>\n",
+    );
+    write(
+        root,
+        "src/ui/Profile.vue",
+        "<template>\n  <Badge />\n</template>\n\n\
+         <script lang=\"ts\">\n\
+         export interface ProfileProps { id: number }\n\
+         </script>\n\n\
+         <script setup lang=\"ts\">\n\
+         import { fetchUser } from '../data/api';\n\
+         import Badge from './Badge.vue';\n\
+         const user = fetchUser();\n\
+         </script>\n",
+    );
+    write(
+        root,
+        "src/main.ts",
+        "import Profile from './ui/Profile.vue';\nexport const root = Profile;\n",
+    );
+    write(
+        root,
+        ".semguard/rules/no-ui-to-data.dl",
+        "% UI files must not import from data.\n\
+         ts:import(File, _, Target, _, Line), within(File, \"src/ui\"), within(Target, \"src/data\")\n",
+    );
+    write(
+        root,
+        ".semguard/rules/no-fetch-calls.dl",
+        "% Do not call fetchUser directly.\n\
+         ts:expr(E, _, call, \"fetchUser\", File, Line)\n",
+    );
+
+    let home = tempfile::tempdir().unwrap();
+    let (found, report) = checked(root, home.path());
+    assert_eq!(report["files"]["total"], 4, "two .ts and two .vue files");
+    assert_eq!(
+        rules(&found),
+        ["no-fetch-calls", "no-ui-to-data"],
+        "{found:#?}"
+    );
+
+    let violations = report["violations"].as_array().unwrap();
+    let import_hit = violations
+        .iter()
+        .find(|v| v["rule"] == "no-ui-to-data")
+        .unwrap();
+    assert_eq!(import_hit["file"], "src/ui/Profile.vue");
+    assert_eq!(import_hit["line"], 10);
+
+    let call_hit = violations
+        .iter()
+        .find(|v| v["rule"] == "no-fetch-calls")
+        .unwrap();
+    assert_eq!(call_hit["file"], "src/ui/Profile.vue");
+    assert_eq!(call_hit["line"], 12);
+    assert_eq!(call_hit["span"]["start"]["line"], 12);
+    assert_eq!(call_hit["span"]["snippet"], "fetchUser()");
+
+    // A .ts file importing a .vue file resolves to that .vue file with no parse errors.
+    let output = semguard(
+        root,
+        home.path(),
+        &[
+            "query",
+            "--format",
+            "json",
+            "ts:import(\"src/main.ts\", _, Target, _, Line)",
+        ],
+    );
+    let answers = json(&output);
+    assert_eq!(answers.as_array().unwrap().len(), 1, "{answers}");
+    assert_eq!(answers[0]["Target"], "src/ui/Profile.vue");
+    assert_eq!(answers[0]["Line"], 1);
+}

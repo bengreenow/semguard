@@ -17,6 +17,7 @@ mod statements;
 mod syntax;
 mod types;
 mod values;
+mod vue;
 mod walk;
 
 use semguard_graph::Relation;
@@ -143,7 +144,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 10);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 11);
 
 /// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
 /// that reads it.

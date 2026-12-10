@@ -60,7 +60,41 @@ pub fn extract(imports: &Imports, extraction: Extraction, path: &str, text: &str
     out.file();
     let file_path = out.path();
     out.row("ts:file", vec![file_path]);
+    let mut syntax_state = crate::syntax::State::default();
+    if crate::vue::is_vue(path) {
+        for script in crate::vue::scripts(text) {
+            out.set_offset(script.offset);
+            extract_source(
+                imports,
+                extraction,
+                script.text,
+                script.source_type,
+                &mut out,
+                &mut syntax_state,
+            );
+        }
+        return out.finish();
+    }
     let source_type = SourceType::from_path(path).unwrap_or_default();
+    extract_source(
+        imports,
+        extraction,
+        text,
+        source_type,
+        &mut out,
+        &mut syntax_state,
+    );
+    out.finish()
+}
+
+fn extract_source(
+    imports: &Imports,
+    extraction: Extraction,
+    text: &str,
+    source_type: SourceType,
+    out: &mut Out,
+    syntax_state: &mut crate::syntax::State,
+) {
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, text, source_type)
         .with_options(parse_options())
@@ -82,7 +116,7 @@ pub fn extract(imports: &Imports, extraction: Extraction, path: &str, text: &str
         );
     }
     if parsed.fatal_error {
-        return out.finish();
+        return;
     }
     let semantic = SemanticBuilder::new()
         .with_build_nodes(true)
@@ -107,18 +141,18 @@ pub fn extract(imports: &Imports, extraction: Extraction, path: &str, text: &str
     file.references();
     file.method_calls();
     let known = (extraction.syntax == Syntax::Wanted).then(|| file.known());
-    let File { mut out, .. } = file;
+    let File { out, .. } = file;
     if let Some(known) = known {
         let program = &parsed.program;
         crate::syntax::extract(
-            &mut out,
+            out,
             known,
             semantic.scoping(),
             semantic.nodes(),
             program,
+            syntax_state,
         );
     }
-    out.finish()
 }
 
 /// How files are parsed: their regular expressions too, and a `return` outside a function
@@ -133,7 +167,7 @@ fn parse_options() -> ParseOptions {
 
 /// A file being read: its semantic model and what was found so far.
 struct File<'s, 'a> {
-    out: Out,
+    out: &'s mut Out,
     imports: &'s Imports,
     scoping: &'s Scoping,
     nodes: &'s AstNodes<'a>,

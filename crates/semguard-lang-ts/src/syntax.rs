@@ -11,11 +11,21 @@ use oxc_semantic::{AstNodes, Scoping};
 use oxc_span::GetSpan;
 
 use crate::cx::Cx;
-use crate::ids::{Ids, Known};
+use crate::ids::{Counters, Ids, Known};
 use crate::out::Out;
 use crate::repeated::Repeats;
 use crate::types::Expansions;
 use crate::{ast, bindings, comments, identifiers, statements, types, values};
+
+/// Per-file syntax ID offsets carried across script blocks in a single file so node,
+/// comment, expression and repeat IDs never collide.
+#[derive(Default)]
+pub(crate) struct State {
+    node_offset: u32,
+    comment_offset: usize,
+    repeat_offset: usize,
+    counters: Counters,
+}
 
 /// The syntax facts of the file at `path`, given what its extraction already named.
 pub(crate) fn extract(
@@ -24,10 +34,24 @@ pub(crate) fn extract(
     scoping: &Scoping,
     nodes: &AstNodes<'_>,
     program: &Program<'_>,
+    state: &mut State,
 ) {
     let path = out.path.to_string();
-    let ids = Ids::new(known, &path, nodes, scoping);
-    let mut cx = Cx::new(out, ids, scoping, nodes);
+    let ids = Ids::new(
+        known,
+        &path,
+        nodes,
+        scoping,
+        std::mem::take(&mut state.counters),
+    );
+    let mut cx = Cx::new(
+        out,
+        ids,
+        scoping,
+        nodes,
+        state.node_offset,
+        state.comment_offset,
+    );
     ast::file(&mut cx);
     bindings::symbols(&mut cx);
     comments::file(&mut cx);
@@ -40,7 +64,13 @@ pub(crate) fn extract(
     let Walker {
         mut cx, repeats, ..
     } = walker;
-    repeats.put(&mut cx);
+    let repeated = repeats.put(&mut cx, state.repeat_offset);
+    state.node_offset = state
+        .node_offset
+        .saturating_add(u32::try_from(nodes.len()).unwrap_or(u32::MAX));
+    state.comment_offset += program.comments.len();
+    state.repeat_offset += repeated;
+    state.counters = cx.ids.into_counters();
 }
 
 struct Walker<'s, 'a> {

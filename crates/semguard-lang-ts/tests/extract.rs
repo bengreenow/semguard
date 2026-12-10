@@ -500,3 +500,301 @@ fn files_and_type_vs_value_import_kinds_are_project_facts() {
         ]
     );
 }
+
+#[test]
+fn vue_script_setup_extracts_imports_and_maps_lines_and_spans() {
+    let app = "\
+<template>
+  <div>{{ message }}</div>
+</template>
+
+<script setup lang=\"ts\">
+import { greet } from './helper';
+import Child from './Child.vue';
+const message = greet('world');
+</script>
+";
+    let tmp = project(&[
+        (
+            "src/helper.ts",
+            "export function greet(name: string) { return name; }\n",
+        ),
+        ("src/Child.vue", "<template><span /></template>\n"),
+        ("src/App.vue", app),
+    ]);
+    let facts = syntax_of(tmp.path(), "src/App.vue");
+    assert!(rows(&facts, "ts:parse_error").is_empty(), "{facts:?}");
+    assert_eq!(
+        rows(&facts, "ts:import"),
+        [
+            "src/App.vue Child src/Child.vue default 7",
+            "src/App.vue greet src/helper.ts greet 6",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "ts:import_kind"),
+        [
+            "src/App.vue ./Child.vue src/Child.vue value",
+            "src/App.vue ./helper src/helper.ts value",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "ts:resolved"),
+        [
+            "src/App.vue ./Child.vue src/Child.vue",
+            "src/App.vue ./helper src/helper.ts",
+        ]
+    );
+    let refs = rows(&facts, "ref");
+    assert!(
+        refs.contains(&"src/App.vue#message src/helper.ts#greet call src/App.vue 8".to_owned()),
+        "{refs:#?}"
+    );
+    assert_eq!(
+        rows(&facts, "dep"),
+        [
+            "src src/App.vue src/Child.vue",
+            "src src/App.vue src/helper.ts",
+        ]
+    );
+    // Every ts:source_span for a call expression points to the exact bytes in the .vue file.
+    let call_id = facts
+        .get("ts:expr")
+        .iter()
+        .find_map(|row| match row.as_slice() {
+            [
+                FactValue::Str(id),
+                _,
+                FactValue::Str(kind),
+                FactValue::Str(text),
+                _,
+                FactValue::Int(line),
+            ] if kind.as_ref() == "call" && text.as_ref() == "greet" => {
+                assert_eq!(*line, 8);
+                Some(id.to_string())
+            }
+            _ => None,
+        })
+        .expect("call expression fact");
+    let call_span = facts
+        .get("ts:source_span")
+        .iter()
+        .find_map(|row| match row.as_slice() {
+            [
+                FactValue::Str(rel),
+                FactValue::Str(id),
+                FactValue::Int(start),
+                FactValue::Int(end),
+            ] if rel.as_ref() == "ts:expr" && id.as_ref() == call_id => {
+                Some(usize::try_from(*start).unwrap()..usize::try_from(*end).unwrap())
+            }
+            _ => None,
+        })
+        .expect("call source span");
+    assert_eq!(&app[call_span], "greet('world')");
+}
+
+#[test]
+fn vue_two_script_blocks_map_lines_and_keep_syntax_ids_apart() {
+    let comp = "\
+<template>
+  <button>{{ label }}</button>
+</template>
+
+<script lang=\"ts\">
+// First block comment
+import type { Label } from './types';
+export interface Props { label: Label }
+export const DEFAULT_LABEL = 'ok';
+</script>
+
+<script setup lang=\"ts\">
+// Second block comment
+import { format } from './format';
+const label = format(DEFAULT_LABEL);
+</script>
+";
+    let tmp = project(&[
+        ("src/types.ts", "export type Label = string;\n"),
+        (
+            "src/format.ts",
+            "export function format(s: string) { return s; }\n",
+        ),
+        ("src/Button.vue", comp),
+    ]);
+    let facts = syntax_of(tmp.path(), "src/Button.vue");
+    assert!(rows(&facts, "ts:parse_error").is_empty(), "{facts:?}");
+    assert_eq!(
+        rows(&facts, "ts:import"),
+        [
+            "src/Button.vue Label src/types.ts Label 7",
+            "src/Button.vue format src/format.ts format 14",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "ts:import_kind"),
+        [
+            "src/Button.vue ./format src/format.ts value",
+            "src/Button.vue ./types src/types.ts type",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "ts:export"),
+        [
+            "src/Button.vue DEFAULT_LABEL src/Button.vue#DEFAULT_LABEL",
+            "src/Button.vue Props src/Button.vue#Props",
+        ]
+    );
+    let defined = rows(&facts, "defined_at");
+    for expected in [
+        "src/Button.vue#Props src/Button.vue 8",
+        "src/Button.vue#DEFAULT_LABEL src/Button.vue 9",
+        "src/Button.vue#label src/Button.vue 15",
+    ] {
+        assert!(
+            defined.contains(&expected.to_owned()),
+            "{expected} in {defined:#?}"
+        );
+    }
+    assert_eq!(
+        rows(&facts, "ts:comment"),
+        [
+            "src/Button.vue~c0 line First block comment src/Button.vue 6",
+            "src/Button.vue~c1 line Second block comment src/Button.vue 13",
+        ]
+    );
+    // AST node IDs and source spans across both script blocks never collide.
+    let mut node_ids: Vec<i64> = facts
+        .get("ts:node_span")
+        .iter()
+        .map(|row| match row.as_slice() {
+            [
+                FactValue::Int(id),
+                FactValue::Int(start),
+                FactValue::Int(end),
+            ] => {
+                let start = usize::try_from(*start).unwrap();
+                let end = usize::try_from(*end).unwrap();
+                assert!(start <= end && end <= comp.len());
+                *id
+            }
+            other => panic!("unexpected ts:node_span row: {other:?}"),
+        })
+        .collect();
+    let total_nodes = node_ids.len();
+    node_ids.sort_unstable();
+    node_ids.dedup();
+    assert_eq!(node_ids.len(), total_nodes, "unique node IDs across blocks");
+}
+
+#[test]
+fn ts_file_resolves_imports_of_vue_files() {
+    let tmp = project(&[
+        (
+            "tsconfig.json",
+            r#"{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }"#,
+        ),
+        (
+            "src/components/Card.vue",
+            "<script setup lang=\"ts\">\nconst n = 1;\n</script>\n",
+        ),
+        (
+            "src/app.ts",
+            "import Card from './components/Card.vue';\n\
+             import AliasCard from '@/components/Card.vue';\n\
+             export const views = [Card, AliasCard];\n",
+        ),
+    ]);
+    let facts = facts_of(tmp.path(), "src/app.ts");
+    assert_eq!(
+        rows(&facts, "ts:resolved"),
+        [
+            "src/app.ts ./components/Card.vue src/components/Card.vue",
+            "src/app.ts @/components/Card.vue src/components/Card.vue",
+        ]
+    );
+    assert_eq!(
+        rows(&facts, "ts:import"),
+        [
+            "src/app.ts AliasCard src/components/Card.vue default 2",
+            "src/app.ts Card src/components/Card.vue default 1",
+        ]
+    );
+    assert_eq!(rows(&facts, "ts:unresolved"), Vec::<String>::new());
+    assert_eq!(rows(&facts, "dep"), ["src src/app.ts src/components"]);
+}
+
+#[test]
+fn vue_template_only_file_produces_no_script_facts_or_parse_error() {
+    let tmp = project(&[(
+        "src/Divider.vue",
+        "<template>\n  <hr class=\"divider\" />\n</template>\n\n<style scoped>\n.divider { border: 0; }\n</style>\n",
+    )]);
+    let facts = syntax_of(tmp.path(), "src/Divider.vue");
+    for relation in [
+        "ts:parse_error",
+        "ts:import",
+        "ts:export",
+        "ref",
+        "dep",
+        "ts:expr",
+        "ts:node",
+    ] {
+        assert_eq!(rows(&facts, relation), Vec::<String>::new(), "{relation}");
+    }
+    assert_eq!(
+        rows(&facts, "symbol"),
+        ["src/Divider.vue module Divider.vue"],
+        "nothing but the file"
+    );
+}
+
+#[test]
+fn vue_script_supports_plain_js_tsx_generic_and_maps_parse_errors() {
+    let tmp = project(&[
+        ("src/helper.js", "export const v = 1;\n"),
+        (
+            "src/Plain.vue",
+            "<template><div /></template>\n<script>\nimport { v } from './helper';\nexport default { data() { return { v }; } };\n</script>\n",
+        ),
+        (
+            "src/Jsx.vue",
+            "<script setup lang=\"tsx\">\nimport { v } from './helper';\nconst el = <span>{v}</span>;\n</script>\n",
+        ),
+        (
+            "src/Generic.vue",
+            "<script setup lang=\"ts\" generic=\"T extends Record<string, number>\">\nimport { v } from './helper';\nconst x = v;\n</script>\n",
+        ),
+        (
+            "src/Broken.vue",
+            "<template><div /></template>\n\n<script setup lang=\"ts\">\nconst ok = 1;\nexport function (\n</script>\n",
+        ),
+    ]);
+
+    let plain = facts_of(tmp.path(), "src/Plain.vue");
+    assert_eq!(rows(&plain, "ts:parse_error"), Vec::<String>::new());
+    assert_eq!(
+        rows(&plain, "ts:import"),
+        ["src/Plain.vue v src/helper.js v 3"]
+    );
+
+    let jsx = facts_of(tmp.path(), "src/Jsx.vue");
+    assert_eq!(rows(&jsx, "ts:parse_error"), Vec::<String>::new());
+    assert_eq!(rows(&jsx, "ts:import"), ["src/Jsx.vue v src/helper.js v 2"]);
+
+    let generic = facts_of(tmp.path(), "src/Generic.vue");
+    assert_eq!(rows(&generic, "ts:parse_error"), Vec::<String>::new());
+    assert_eq!(
+        rows(&generic, "ts:import"),
+        ["src/Generic.vue v src/helper.js v 2"]
+    );
+
+    let broken = facts_of(tmp.path(), "src/Broken.vue");
+    assert_eq!(
+        rows(&broken, "ts:parse_error"),
+        [
+            "src/Broken.vue 5 Expected function name",
+            "src/Broken.vue 6 Expected `)` but found `EOF`",
+        ]
+    );
+}
