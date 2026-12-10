@@ -515,6 +515,21 @@ fn status_lists_the_projects_kept_and_stop_stops() {
 
 #[test]
 fn changing_only_the_ignore_policy_invalidates_a_suppressed_daemon_result() {
+    assert_ignore_policy_change_is_seen(PolicyCheckTiming::Immediately);
+}
+
+#[test]
+fn a_watcher_refreshed_ignore_policy_can_be_reused_without_suppressing_the_finding() {
+    assert_ignore_policy_change_is_seen(PolicyCheckTiming::AfterWatcher);
+}
+
+#[derive(Clone, Copy)]
+enum PolicyCheckTiming {
+    Immediately,
+    AfterWatcher,
+}
+
+fn assert_ignore_policy_change_is_seen(timing: PolicyCheckTiming) {
     let repo = tempfile::tempdir().unwrap();
     let root = repo.path();
     let home = Home::new();
@@ -534,9 +549,26 @@ fn changing_only_the_ignore_policy_invalidates_a_suppressed_daemon_result() {
         ".semguard/rules/order.dl",
         &source.replace("ignore: reason", "ignore: never"),
     );
+    if matches!(timing, PolicyCheckTiming::AfterWatcher) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while checks(&home.status()) < 2 {
+            assert!(Instant::now() < deadline, "the policy edit wasn't checked");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
     let changed = home.check(root);
     assert_eq!(changed["counts"]["errors"], 1, "{changed}");
-    assert_eq!(changed["server"]["answer"], "checked");
+    // The watcher may have refreshed the report before this client asked.
+    assert!(
+        matches!(
+            changed["server"]["answer"].as_str(),
+            Some("checked" | "reused")
+        ),
+        "unexpected server answer: {changed}"
+    );
+    if matches!(timing, PolicyCheckTiming::AfterWatcher) {
+        assert_eq!(changed["server"]["answer"], "reused", "{changed}");
+    }
     assert!(
         changed["violations"][0]["note"]
             .as_str()
