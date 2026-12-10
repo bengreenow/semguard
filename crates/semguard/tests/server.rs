@@ -514,6 +514,45 @@ fn status_lists_the_projects_kept_and_stop_stops() {
 }
 
 #[test]
+fn changing_only_the_ignore_policy_invalidates_a_suppressed_daemon_result() {
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    let home = Home::new();
+    write(root, "package.json", "{}");
+    let source = "% Supply an order.\n% semguard-ignore: reason\nts:expr(E, _, call, sort, File, Line), !ts:argument(E, 0, _)\n";
+    write(root, ".semguard/rules/order.dl", source);
+    write(
+        root,
+        "a.ts",
+        "// semguard-file: -order -- generated file\na.sort();\n",
+    );
+    assert_eq!(home.check(root)["counts"]["errors"], 0);
+    assert_eq!(home.check(root)["server"]["answer"], "reused");
+
+    write(
+        root,
+        ".semguard/rules/order.dl",
+        &source.replace("ignore: reason", "ignore: never"),
+    );
+    let changed = home.check(root);
+    assert_eq!(changed["counts"]["errors"], 1, "{changed}");
+    assert_eq!(changed["server"]["answer"], "checked");
+    assert!(
+        changed["violations"][0]["note"]
+            .as_str()
+            .unwrap()
+            .contains("cannot be ignored")
+    );
+    let reused = home.check(root);
+    assert_eq!(reused["server"]["answer"], "reused");
+    assert_eq!(reused["violations"], changed["violations"]);
+    assert_eq!(
+        json(&check_here(root, home.path()))["violations"],
+        changed["violations"]
+    );
+}
+
+#[test]
 fn fresh_and_reused_diagnostics_locate_only_the_current_source() {
     let repo = tempfile::tempdir().unwrap();
     let root = repo.path();

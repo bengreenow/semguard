@@ -164,10 +164,10 @@ impl Library {
     }
 }
 
-/// Whether inline `semguard: -<rule>` comments must state a reason to ignore a rule.
+/// Whether suppression comments may ignore a rule, and whether they need a reason.
 ///
-/// Every rule can be suppressed inline; a rule chooses only whether a reason is required
-/// via `% semguard-ignore: reason` in its leading comment.
+/// A rule opts into `reason` or `never` via `% semguard-ignore:` in its leading comment.
+/// Rules allow suppression unless their authors choose otherwise.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum IgnorePolicy {
@@ -176,6 +176,8 @@ pub enum IgnorePolicy {
     Allow,
     /// Inline `semguard: -<rule>` comments must include a non-empty reason.
     RequireReason,
+    /// Inline and file-level suppression comments cannot suppress this rule.
+    Never,
 }
 
 /// A rule, ready to run.
@@ -188,7 +190,7 @@ pub struct Rule {
     /// The rest of the leading comment.
     pub help: String,
     pub severity: Severity,
-    /// Whether inline suppressions for this rule require a reason.
+    /// Whether suppression comments may ignore this rule.
     pub ignore: IgnorePolicy,
     /// The rule's file, relative to the project root.
     pub path: PathBuf,
@@ -691,12 +693,13 @@ fn parse_ignore_policy(path: &Path, line: usize, value: &str) -> Result<IgnorePo
     match value {
         "reason" => Ok(IgnorePolicy::RequireReason),
         "allow" => Ok(IgnorePolicy::Allow),
+        "never" => Ok(IgnorePolicy::Never),
         other => Err(RuleError::Parse {
             path: path.to_path_buf(),
             line,
             column: 1,
             message: format!(
-                "invalid `semguard-ignore:` value `{other}`: expected `reason` or `allow`"
+                "invalid `semguard-ignore:` value `{other}`: expected `reason`, `allow`, or `never`"
             ),
         }),
     }
@@ -918,6 +921,21 @@ mod tests {
     }
 
     #[test]
+    fn shipped_packs_do_not_forbid_suppression_comments() {
+        for pack in crate::packs::all() {
+            for (name, source) in pack.rules {
+                assert_ne!(
+                    header(&pack.path("rules", name), source).unwrap().ignore,
+                    IgnorePolicy::Never,
+                    "{}/{}",
+                    pack.name,
+                    name
+                );
+            }
+        }
+    }
+
+    #[test]
     fn semguard_ignore_header_is_parsed_and_stripped_from_help() {
         let r = rule(
             "% Only config reads env.\n%\n% semguard-ignore: reason\n% Keep config centralized.\nref(From, To, _, File, Line)\n",
@@ -930,9 +948,24 @@ mod tests {
         let default_r = rule("% Default.\nref(From, To, _, File, Line)\n").unwrap();
         assert_eq!(default_r.ignore, IgnorePolicy::Allow);
 
-        let err = rule("% Bad.\n% semguard-ignore: never\nref(From, To, _, File, Line)\n")
+        let never =
+            rule("% Keep the invariant.\n% semguard-ignore: never\nref(From, To, _, File, Line)\n")
+                .unwrap();
+        assert_eq!(never.ignore, IgnorePolicy::Never);
+        assert_eq!(never.summary, "Keep the invariant.");
+        assert_eq!(never.help, "");
+        assert_eq!(serde_json::to_string(&never.ignore).unwrap(), "\"never\"");
+        assert_eq!(
+            serde_json::from_str::<IgnorePolicy>("\"never\"").unwrap(),
+            IgnorePolicy::Never
+        );
+
+        let err = rule("% Bad.\n% semguard-ignore: sometimes\nref(From, To, _, File, Line)\n")
             .unwrap_err()
             .to_string();
-        assert!(err.contains("expected `reason` or `allow`"), "{err}");
+        assert!(
+            err.contains("expected `reason`, `allow`, or `never`"),
+            "{err}"
+        );
     }
 }

@@ -82,6 +82,27 @@ relations only the ones a file has of itself: `symbol`, `parent`, `module_of`,
 `defined_at`. A rule that reads `ref`, `dep` or `within` is checked over the project, and
 can't read a file's syntax.
 
+## Suppression comments
+
+A rule allows suppression comments by default:
+`// semguard: -my-rule -- justification` suppresses a line, and
+`// semguard-file: -my-rule -- justification` suppresses a whole file.
+Use the source language's comment marker, such as `#` for Python.
+
+The rule's leading comment can opt into a stricter policy:
+
+- `% semguard-ignore: reason`: a suppression needs a non-empty justification.
+- `% semguard-ignore: never`: neither line nor file comments can suppress it,
+  even with a justification.
+- `% semguard-ignore: allow`: the default; a justification is optional.
+
+A rejected suppression leaves the finding visible with an explanatory note.
+To make a pack rule non-suppressible in your project, copy its source into a
+new `.semguard/rules/<local-name>.dl`, add the `never` header, and turn the
+original `<pack>/<rule>` off to avoid running duplicate checks. This does not
+change the shipped pack's policy. Repository owners can still disable rules
+or accept findings in a baseline: `never` governs suppression comments only.
+
 ## Severity and packs
 
 `semguard.toml`'s `[rules]` names rules that are errors (`deny`), warnings (`warn`) or not run

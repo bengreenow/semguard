@@ -2,8 +2,8 @@
 //!
 //! Recognizes suppression comments across every supported language's comment syntax
 //! (`//`, `#`, `--`, `%`, `/* ... */`, `(* ... *)`, `{- ... -}`, `/- ... -/`).
-//! Every rule can be suppressed inline; rules that declare `% semguard-ignore: reason`
-//! require a non-empty reason after the rule name(s).
+//! Rules allow suppressions by default. `% semguard-ignore: reason` requires a non-empty
+//! reason; `% semguard-ignore: never` rejects line and file suppression comments.
 
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -65,7 +65,7 @@ impl<'a> Filter<'a> {
         }
     }
 
-    /// A suppression that needs a reason but has none leaves the violation with a note.
+    /// A suppression forbidden by the rule leaves the violation with an explanatory note.
     pub(crate) fn apply(&self, violations: &mut Vec<Violation>) {
         if violations.is_empty() {
             return;
@@ -102,10 +102,18 @@ fn keep_violation(
         if !matches_violation(suppression, &violation.rule, line) {
             continue;
         }
-        if policy == IgnorePolicy::Allow || !suppression.reason.is_empty() {
-            return false;
+        match policy {
+            IgnorePolicy::Allow => return false,
+            IgnorePolicy::RequireReason if !suppression.reason.is_empty() => return false,
+            IgnorePolicy::RequireReason => matched_bare = true,
+            IgnorePolicy::Never => {
+                violation.note = Some(format!(
+                    "`{}` cannot be ignored by suppression comments (`semguard-ignore: never`).",
+                    violation.rule
+                ));
+                return true;
+            }
         }
-        matched_bare = true;
     }
     if matched_bare {
         violation.note = Some(format!(
@@ -445,6 +453,87 @@ foo();
     fn ignores_directive_inside_string_literal() {
         let src = "let msg = \"// semguard: -rust/no-unwrap\";\nfoo.unwrap();\n";
         assert_eq!(parse_file(src), []);
+    }
+
+    #[test]
+    fn never_rejects_line_and_file_comments_even_with_a_reason() {
+        for (marker, close) in [
+            ("//", ""),
+            ("#", ""),
+            ("--", ""),
+            ("%", ""),
+            ("/*", "*/"),
+            ("(*", "*)"),
+            ("{-", "-}"),
+            ("/-", "-/"),
+        ] {
+            for directive in ["semguard", "semguard-file"] {
+                for reason in ["", " -- intentional exception"] {
+                    let source = format!("{marker} {directive}: -guard{reason} {close}\nrun();\n");
+                    let suppressions = parse_file(&source);
+                    let mut violation = Violation {
+                        rule: "guard".to_owned(),
+                        severity: crate::Severity::Deny,
+                        summary: "Keep the invariant.".to_owned(),
+                        site: Some(crate::Site::at_line("source".to_owned(), 2)),
+                        bindings: Vec::new(),
+                        file_scoped: false,
+                        status: crate::Status::New,
+                        note: None,
+                    };
+                    assert!(
+                        keep_violation(&mut violation, 2, &suppressions, IgnorePolicy::Never),
+                        "{source}"
+                    );
+                    assert!(
+                        violation
+                            .note
+                            .as_deref()
+                            .is_some_and(|note| note.contains("cannot be ignored")),
+                        "{source}"
+                    );
+                    // The same comment still works for an ordinary pack rule.
+                    assert!(
+                        !keep_violation(&mut violation, 2, &suppressions, IgnorePolicy::Allow),
+                        "{source}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn never_adds_a_note_only_for_an_attempt_to_suppress_this_finding() {
+        let mut violation = Violation {
+            rule: "guard".to_owned(),
+            severity: crate::Severity::Deny,
+            summary: "Keep the invariant.".to_owned(),
+            site: Some(crate::Site::at_line("source".to_owned(), 2)),
+            bindings: Vec::new(),
+            file_scoped: false,
+            status: crate::Status::New,
+            note: None,
+        };
+        for source in [
+            "// No suppression.\nrun();\n",
+            "// semguard: -other\nrun();\n",
+            "first();\nrun();\n// semguard: -guard\nnext();\n",
+        ] {
+            assert!(keep_violation(
+                &mut violation,
+                2,
+                &parse_file(source),
+                IgnorePolicy::Never
+            ));
+            assert_eq!(violation.note, None);
+        }
+        let source = "// semguard-file: -guard\n// semguard: -guard -- another reason\nrun();\n";
+        assert!(keep_violation(
+            &mut violation,
+            3,
+            &parse_file(source),
+            IgnorePolicy::Never
+        ));
     }
 
     #[test]
