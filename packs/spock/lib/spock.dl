@@ -3,7 +3,8 @@
 spock_nests("if_expr").
 spock_nests("match_expr").
 spock_nests("quant_all").
-spock_nests("quant_any").
+spock_nests("quant_exists").
+spock_nests("any_expr").
 spock_nests("quant_choose").
 spock_level(X) :- spock:node(X, Kind, _, _, _), spock_nests(Kind).
 spock_anc(X, X) :- spock_level(X).

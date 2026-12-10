@@ -9,7 +9,7 @@ use semguard_lang::ast::{MAX_TEXT, emit_header};
 use semguard_lang::{FileSummary, NumberedFile};
 use spock_syntax::Span;
 use spock_syntax::ast::{
-    Block, Expr, ExprKind, File, FnItem, FnKind, Item, ModelEntry, Quant, Stmt,
+    AnyBody, Block, Expr, ExprKind, File, FnItem, FnKind, Item, ModelEntry, Quant, Stmt,
 };
 
 use super::Spock;
@@ -190,10 +190,10 @@ impl Emitter<'_> {
             Item::Use(u) => {
                 let id = self.push_node("use_item", u.span, 1, Some(edge));
                 self.push_leaf(
-                    "ident",
-                    u.file.span,
-                    &u.file.text,
-                    ParentEdge::new(id, "file", 0),
+                    "path",
+                    u.module.span,
+                    &u.module.text(),
+                    ParentEdge::new(id, "module", 0),
                 );
             }
             Item::Const(c) => {
@@ -368,6 +368,9 @@ impl Emitter<'_> {
             ExprKind::Int(_) => {
                 self.push_node("int", expr.span, 0, Some(edge));
             }
+            ExprKind::BitVec(_) => {
+                self.push_node("bitvec", expr.span, 0, Some(edge));
+            }
             ExprKind::Path(_) => {
                 self.push_node("path", expr.span, 0, Some(edge));
             }
@@ -376,6 +379,24 @@ impl Emitter<'_> {
             }
             ExprKind::Block(block) => self.emit_block(block, edge),
             _ => self.emit_compound_expr(expr, edge),
+        }
+    }
+
+    fn emit_any(&mut self, body: &AnyBody, span: Span, edge: ParentEdge<'_>) {
+        let children = match body {
+            AnyBody::Arms(arms) => arms.len(),
+            AnyBody::Block(_) => 1,
+        };
+        let id = self.push_node("any_expr", span, children, Some(edge));
+        match body {
+            AnyBody::Arms(arms) => {
+                for (i, arm) in arms.iter().enumerate() {
+                    self.emit_expr(arm, ParentEdge::new(id, "arm", i));
+                }
+            }
+            AnyBody::Block(block) => {
+                self.emit_block(block, ParentEdge::new(id, "body", 0));
+            }
         }
     }
 
@@ -404,7 +425,7 @@ impl Emitter<'_> {
             ExprKind::Quant { quant, body, .. } => {
                 let kind = match quant {
                     Quant::All => "quant_all",
-                    Quant::Any => "quant_any",
+                    Quant::Exists => "quant_exists",
                     Quant::Choose => "quant_choose",
                 };
                 let id = self.push_node(kind, expr.span, 1, Some(edge));
@@ -443,10 +464,23 @@ impl Emitter<'_> {
                 let id = self.push_node("unary_expr", expr.span, 1, Some(edge));
                 self.emit_expr(operand, ParentEdge::new(id, "operand", 0));
             }
-            ExprKind::AnyOf(items)
-            | ExprKind::Seq(items)
-            | ExprKind::Set(items)
-            | ExprKind::Tuple(items) => {
+            ExprKind::Any { body, .. } => self.emit_any(body, expr.span, edge),
+            ExprKind::Within { body, .. } => {
+                let id = self.push_node("within_expr", expr.span, 1, Some(edge));
+                self.emit_block(body, ParentEdge::new(id, "body", 0));
+            }
+            ExprKind::Random { name, set, outcome } => {
+                let id = self.push_node("random_expr", expr.span, 3, Some(edge));
+                self.push_leaf(
+                    "ident",
+                    name.span,
+                    &name.text,
+                    ParentEdge::new(id, "name", 0),
+                );
+                self.emit_expr(set, ParentEdge::new(id, "set", 1));
+                self.emit_block(outcome, ParentEdge::new(id, "outcome", 2));
+            }
+            ExprKind::Seq(items) | ExprKind::Set(items) | ExprKind::Tuple(items) => {
                 let id = self.push_node("list_expr", expr.span, items.len(), Some(edge));
                 for (i, item) in items.iter().enumerate() {
                     self.emit_expr(item, ParentEdge::new(id, "item", i));

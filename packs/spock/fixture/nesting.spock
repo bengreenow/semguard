@@ -1,0 +1,23 @@
+fn quantified() -> Bool {
+    all p: Proc {
+        exists q: Proc {
+            all r: Proc {
+                exists s: Proc {
+                    all t: Proc { check(p, q, r, s, t) }
+                }
+            }
+        }
+    }
+}
+
+action choices() -> State {
+    any p: Proc {
+        any q: Proc {
+            any r: Proc {
+                any s: Proc {
+                    any t: Proc { step(p, q, r, s, t) }
+                }
+            }
+        }
+    }
+}

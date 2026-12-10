@@ -8,7 +8,7 @@ use semguard_lang::summary::{
     Unknown,
 };
 use spock_syntax::Span;
-use spock_syntax::ast::{Block, Expr, ExprKind, FnItem, Item, ModelEntry, Stmt};
+use spock_syntax::ast::{AnyBody, Block, Expr, ExprKind, FnItem, Item, ModelEntry, Stmt};
 
 use super::ast::ParsedSpock;
 
@@ -62,7 +62,11 @@ fn collect_item(item: &Item, lines: &Lines, summary: &mut FileSummary) {
     match item {
         Item::Use(u) => {
             summary.imports.push(Import {
-                path: vec![u.file.text.clone()],
+                path: u
+                    .module
+                    .segments()
+                    .map(|segment| segment.text.clone())
+                    .collect(),
                 alias: u.alias.as_ref().map(|a| a.text.clone()),
                 is_static: false,
                 level: 0,
@@ -248,7 +252,9 @@ fn collect_expr(expr: &Expr, scope: Option<u32>, lines: &Lines, summary: &mut Fi
                 collect_expr(&arm.body, scope, lines, summary);
             }
         }
-        ExprKind::Block(block) | ExprKind::Quant { body: block, .. } => {
+        ExprKind::Block(block)
+        | ExprKind::Quant { body: block, .. }
+        | ExprKind::Within { body: block, .. } => {
             collect_block(block, scope, lines, summary);
         }
         ExprKind::Closure { body, .. } => collect_expr(body, scope, lines, summary),
@@ -257,10 +263,19 @@ fn collect_expr(expr: &Expr, scope: Option<u32>, lines: &Lines, summary: &mut Fi
             collect_expr(rhs, scope, lines, summary);
         }
         ExprKind::Unary { operand, .. } => collect_expr(operand, scope, lines, summary),
-        ExprKind::AnyOf(items)
-        | ExprKind::Set(items)
-        | ExprKind::Seq(items)
-        | ExprKind::Tuple(items) => {
+        ExprKind::Any { body, .. } => match body {
+            AnyBody::Arms(arms) => {
+                for arm in arms {
+                    collect_expr(arm, scope, lines, summary);
+                }
+            }
+            AnyBody::Block(block) => collect_block(block, scope, lines, summary),
+        },
+        ExprKind::Random { set, outcome, .. } => {
+            collect_expr(set, scope, lines, summary);
+            collect_block(outcome, scope, lines, summary);
+        }
+        ExprKind::Set(items) | ExprKind::Seq(items) | ExprKind::Tuple(items) => {
             for item in items {
                 collect_expr(item, scope, lines, summary);
             }

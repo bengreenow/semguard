@@ -12,6 +12,8 @@ spock/comment-tracker-reference comments.spock:9
 spock/comment-vague-todo comments.spock:5
 spock/comment-vague-todo mutex.spock:2
 spock/deep-nesting mutex.spock:23
+spock/deep-nesting nesting.spock:1
+spock/deep-nesting nesting.spock:13
 spock/function-size long.spock:1
 spock/no-empty-model mutex.spock:36
 spock/no-hole mutex.spock:20

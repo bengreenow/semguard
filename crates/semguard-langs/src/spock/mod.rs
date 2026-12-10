@@ -32,7 +32,7 @@ impl LangFrontend for Spock {
     const EXTENSIONS: &'static [&'static str] = &["spock"];
     const SKIPPED: &'static [&'static str] = &["target", "node_modules", ".git"];
     const SYNTAX: &'static [Relation] = SYNTAX;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
     const USES_AST: bool = true;
 
     type Scopes = UnitScopes<Self>;
