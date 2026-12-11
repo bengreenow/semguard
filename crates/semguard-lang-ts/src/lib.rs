@@ -18,6 +18,7 @@ mod syntax;
 mod types;
 mod values;
 mod vue;
+mod vue_template;
 mod walk;
 
 use semguard_graph::Relation;
@@ -81,6 +82,10 @@ pub const SYNTAX: &[&str] = &[
     "ts:multiline",
     "ts:identifier",
     "ts:repeated",
+    "vue:node",
+    "vue:parent",
+    "vue:node_span",
+    "vue:text",
 ];
 
 /// Relations whose first column names the written subject and whose last two
@@ -117,7 +122,7 @@ const OF_A_FILE: &[&str] = &[
 /// may read it.
 #[must_use]
 pub fn of_a_file(relation: &str) -> bool {
-    relation.starts_with("ts:") || OF_A_FILE.contains(&relation)
+    relation.starts_with("ts:") || relation.starts_with("vue:") || OF_A_FILE.contains(&relation)
 }
 
 /// Whether a file's syntax facts are extracted.
@@ -144,7 +149,7 @@ pub fn extractor_key() -> String {
 
 /// The extractor's name and version: facts extracted by another version are extracted
 /// again.
-pub const EXTRACTOR: (&str, u32) = ("typescript", 11);
+pub const EXTRACTOR: (&str, u32) = ("typescript", 12);
 
 /// The TypeScript relations. A file's syntax ([`SYNTAX`]) is extracted only for a rule
 /// that reads it.
@@ -422,5 +427,30 @@ pub const RELATIONS: &[Relation] = &[
         "ts:repeated",
         &["X", "Key"],
         "Expression or type `X` is written, character for character, as another of its file; every one of them has the same `Key`. Names, literals, `this` and keyword types are left out.",
+    ),
+    Relation::new(
+        "vue:tag",
+        &["File", "Tag", "Line"],
+        "`File`'s Vue `<template>` renders a tag named `Tag` as written at `Line`.",
+    ),
+    Relation::new(
+        "vue:node",
+        &["Id", "Kind", "Line", "EndLine", "Children"],
+        "Each syntax tree node in a Vue `<template>`, numbered within the file, with its tree-sitter kind, 1-based start and end lines, and named child count.",
+    ),
+    Relation::new(
+        "vue:parent",
+        &["Id", "Parent"],
+        "Vue template CST node `Id`'s parent node `Parent`.",
+    ),
+    Relation::new(
+        "vue:node_span",
+        &["Id", "Start", "End"],
+        "The byte span (`Start`..`End`) of Vue template CST node `Id` in the file.",
+    ),
+    Relation::new(
+        "vue:text",
+        &["Id", "Text"],
+        "The source text of leaf node `Id` (or an `ERROR` node) in a Vue `<template>`, trimmed of trailing whitespace, when it is on one line (up to 200 bytes).",
     ),
 ];

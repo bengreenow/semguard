@@ -338,37 +338,51 @@ fn each_overload_is_a_function_of_its_own() {
 
 #[test]
 fn every_relation_only_syntax_has_is_one_of_the_syntax_facts() {
-    let tmp = project(&[(
-        "src/a.ts",
-        "import { z } from 'zod';\n\
-         /** The input. */\n\
-         export type In = { a?: string; [k: string]: unknown } & Readonly<string[]>;\n\
-         type Box<T> = { v: T };\n\
-         export interface I<T = number> extends Base { m(this: Window, x: T): x is T }\n\
-         export function f<T extends object>(this: unknown, { a }: In, ...r: [number]) {\n\
-         \x20 const o = { ...r, a, b: a ? 1 : 2 } as const satisfies object;\n\
-         \x20 let n: number = 1; // one\n\
-         \x20 n = n.valueOf() + n.valueOf();\n\
-         \x20 // It was given a number,\n\
-         \x20 // SAFETY: it's a number.\n\
-         \x20 const b: Box<string> = { v: n as unknown as string };\n\
-         \x20 const { v } = b;\n\
-         \x20 try { v!.trim(); } catch {}\n\
-         \x20 switch (typeof o) {\n\
-         \x20   case 'x': {\n\
-         \x20     return z.string().parse(`${n}`);\n\
-         \x20   }\n\
-         \x20 }\n\
-         \x20 return (() => <T,>(t: T) => t)();\n\
-         }\n",
-    )]);
-    let without = extract(
+    let tmp = project(&[
+        (
+            "src/a.ts",
+            "import { z } from 'zod';\n\
+             /** The input. */\n\
+             export type In = { a?: string; [k: string]: unknown } & Readonly<string[]>;\n\
+             type Box<T> = { v: T };\n\
+             export interface I<T = number> extends Base { m(this: Window, x: T): x is T }\n\
+             export function f<T extends object>(this: unknown, { a }: In, ...r: [number]) {\n\
+             \x20 const o = { ...r, a, b: a ? 1 : 2 } as const satisfies object;\n\
+             \x20 let n: number = 1; // one\n\
+             \x20 n = n.valueOf() + n.valueOf();\n\
+             \x20 // It was given a number,\n\
+             \x20 // SAFETY: it's a number.\n\
+             \x20 const b: Box<string> = { v: n as unknown as string };\n\
+             \x20 const { v } = b;\n\
+             \x20 try { v!.trim(); } catch {}\n\
+             \x20 switch (typeof o) {\n\
+             \x20   case 'x': {\n\
+             \x20     return z.string().parse(`${n}`);\n\
+             \x20   }\n\
+             \x20 }\n\
+             \x20 return (() => <T,>(t: T) => t)();\n\
+             }\n",
+        ),
+        (
+            "src/b.vue",
+            "<template><div v-for=\"x in xs\" :key=\"x\">{{ x }}</div></template>\n\
+             <script setup lang=\"ts\">\nconst xs = [1];\n</script>\n",
+        ),
+    ]);
+    let mut without = extract(
         &Imports::new(tmp.path()),
         semguard_lang_ts::Extraction::default(),
         "src/a.ts",
         &std::fs::read_to_string(tmp.path().join("src/a.ts")).unwrap(),
     );
-    let with = syntax_of(tmp.path(), "src/a.ts");
+    without.extend(extract(
+        &Imports::new(tmp.path()),
+        semguard_lang_ts::Extraction::default(),
+        "src/b.vue",
+        &std::fs::read_to_string(tmp.path().join("src/b.vue")).unwrap(),
+    ));
+    let mut with = syntax_of(tmp.path(), "src/a.ts");
+    with.extend(syntax_of(tmp.path(), "src/b.vue"));
     let only: Vec<&str> = with
         .relations()
         .filter(|(relation, tuples)| !tuples.is_empty() && without.get(relation).is_empty())
@@ -747,6 +761,83 @@ fn vue_template_only_file_produces_no_script_facts_or_parse_error() {
         ["src/Divider.vue module Divider.vue"],
         "nothing but the file"
     );
+    assert_eq!(rows(&facts, "vue:tag"), ["src/Divider.vue hr 2"]);
+    assert_ne!(facts.get("vue:node").len(), 0);
+}
+
+#[test]
+fn vue_template_emits_tags_cst_directives_and_exact_spans() {
+    let comp = "\
+<template>
+  <Layout>
+    <ChildCard v-for=\"item in items\" :key=\"item.id\" @click.prevent=\"open(item)\" />
+    <span>{{ title }}</span>
+  </Layout>
+</template>
+
+<script setup lang=\"ts\">
+import ChildCard from './ChildCard.vue';
+const items = [{ id: 1 }];
+const title = 'hi';
+</script>
+";
+    let tmp = project(&[
+        ("src/ChildCard.vue", "<template><div /></template>\n"),
+        ("src/List.vue", comp),
+    ]);
+    let facts = syntax_of(tmp.path(), "src/List.vue");
+    assert_eq!(rows(&facts, "ts:parse_error"), Vec::<String>::new());
+    assert_eq!(
+        rows(&facts, "vue:tag"),
+        [
+            "src/List.vue ChildCard 3",
+            "src/List.vue Layout 2",
+            "src/List.vue span 4",
+        ]
+    );
+    let self_closing_id = facts
+        .get("vue:node")
+        .iter()
+        .find_map(|row| match row.as_slice() {
+            [
+                FactValue::Int(id),
+                FactValue::Str(kind),
+                FactValue::Int(line),
+                ..,
+            ] if kind.as_ref() == "self_closing_tag" => {
+                assert_eq!(*line, 3);
+                Some(*id)
+            }
+            _ => None,
+        })
+        .expect("self_closing_tag node");
+    let span = facts
+        .get("vue:node_span")
+        .iter()
+        .find_map(|row| match row.as_slice() {
+            [
+                FactValue::Int(id),
+                FactValue::Int(start),
+                FactValue::Int(end),
+            ] if *id == self_closing_id => {
+                Some(usize::try_from(*start).unwrap()..usize::try_from(*end).unwrap())
+            }
+            _ => None,
+        })
+        .expect("self_closing_tag span");
+    assert_eq!(
+        &comp[span],
+        "<ChildCard v-for=\"item in items\" :key=\"item.id\" @click.prevent=\"open(item)\" />"
+    );
+    let texts = rows(&facts, "vue:text");
+    assert!(texts.iter().any(|r| r.ends_with(" v-for")), "{texts:#?}");
+    assert!(
+        texts.iter().any(|r| r.ends_with(" item in items")),
+        "{texts:#?}"
+    );
+    assert!(texts.iter().any(|r| r.ends_with(" key")), "{texts:#?}");
+    assert!(texts.iter().any(|r| r.ends_with(" prevent")), "{texts:#?}");
+    assert!(texts.iter().any(|r| r.ends_with("  title")), "{texts:#?}");
 }
 
 #[test]

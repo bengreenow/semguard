@@ -458,3 +458,129 @@ fn vue_single_file_components_are_discovered_resolved_and_focused() {
     assert_eq!(answers[0]["Target"], "src/ui/Profile.vue");
     assert_eq!(answers[0]["Line"], 1);
 }
+
+fn vue_template_project() -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    write(root, "package.json", "{ \"name\": \"vue-templates\" }\n");
+    write(
+        root,
+        "src/ui/UsedCard.vue",
+        "<template><div /></template>\n",
+    );
+    write(
+        root,
+        "src/ui/UnusedCard.vue",
+        "<template><div /></template>\n",
+    );
+    write(
+        root,
+        "src/ui/Page.vue",
+        "<template>\n\
+           <Tabs>\n\
+             <TabPanel>\n\
+               <UsedCard />\n\
+             </TabPanel>\n\
+           </Tabs>\n\
+           <TabPanel />\n\
+           <ul>\n\
+             <li v-for=\"a in xs\" :key=\"a\">{{ a }}</li>\n\
+             <li v-for=\"b in ys\">{{ b }}</li>\n\
+           </ul>\n\
+           <button>Save</button>\n\
+         </template>\n\n\
+         <script setup lang=\"ts\">\n\
+         import UsedCard from './UsedCard.vue';\n\
+         import UnusedCard from './UnusedCard.vue';\n\
+         const xs = [1];\n\
+         const ys = [2];\n\
+         </script>\n",
+    );
+    write(
+        root,
+        ".semguard/rules/unused-vue-component-import.dl",
+        "% Imported .vue component must be rendered in the template.\n\
+         ts:import(File, Local, Target, default, Line), matchesRegex(Target, \"[.]vue$\"), !vue:tag(File, Local, _)\n",
+    );
+    write(
+        root,
+        ".semguard/rules/v-for-requires-key.dl",
+        "% Elements with v-for must bind :key.\n\
+         has_v_for(Tag) :-\n\
+           vue:parent(Dir, Tag), vue:node(Dir, \"directive_attribute\", _, _, _),\n\
+           vue:parent(Name, Dir), vue:node(Name, \"directive_name\", _, _, _), vue:text(Name, \"v-for\").\n\
+         has_key(Tag) :-\n\
+           vue:parent(Dir, Tag), vue:node(Dir, \"directive_attribute\", _, _, _),\n\
+           vue:parent(Sigil, Dir), vue:node(Sigil, \":\", _, _, _),\n\
+           vue:parent(Val, Dir), vue:node(Val, \"directive_value\", _, _, _), vue:text(Val, \"key\").\n\
+         ts:file(File), vue:node(Tag, \"start_tag\", Line, _, _), has_v_for(Tag), !has_key(Tag)\n",
+    );
+    write(
+        root,
+        ".semguard/rules/tabpanel-inside-tabs.dl",
+        "% TabPanel must be rendered inside Tabs.\n\
+         ancestor(Child, Anc) :- vue:parent(Child, Anc).\n\
+         ancestor(Child, Anc) :- vue:parent(Child, Mid), ancestor(Mid, Anc).\n\
+         el_tag(El, Name) :-\n\
+           vue:parent(Tag, El), vue:parent(N, Tag), vue:node(N, \"tag_name\", _, _, _), vue:text(N, Name).\n\
+         in_tabs(El) :- ancestor(El, Anc), el_tag(Anc, \"Tabs\").\n\
+         ts:file(File), vue:node(El, \"element\", Line, _, _), el_tag(El, \"TabPanel\"), !in_tabs(El)\n",
+    );
+    write(
+        root,
+        ".semguard/rules/no-raw-button.dl",
+        "% Use the design-system button instead of raw <button>.\n\
+         vue:tag(File, \"button\", Line)\n",
+    );
+    tmp
+}
+
+#[test]
+fn vue_template_rules_check_directives_nesting_and_unused_component_imports() {
+    let tmp = vue_template_project();
+    let home = tempfile::tempdir().unwrap();
+    let (found, report) = checked(tmp.path(), home.path());
+    assert_eq!(
+        rules(&found),
+        [
+            "no-raw-button",
+            "tabpanel-inside-tabs",
+            "unused-vue-component-import",
+            "v-for-requires-key",
+        ],
+        "{found:#?}"
+    );
+
+    let violations = report["violations"].as_array().unwrap();
+
+    let unused = violations
+        .iter()
+        .find(|v| v["rule"] == "unused-vue-component-import")
+        .unwrap();
+    assert_eq!(unused["file"], "src/ui/Page.vue");
+    assert_eq!(unused["line"], 17);
+
+    let v_for = violations
+        .iter()
+        .find(|v| v["rule"] == "v-for-requires-key")
+        .unwrap();
+    assert_eq!(v_for["file"], "src/ui/Page.vue");
+    assert_eq!(v_for["line"], 10);
+    assert_eq!(v_for["span"]["start"]["line"], 10);
+    assert_eq!(v_for["span"]["snippet"], "<li v-for=\"b in ys\">");
+
+    let panel = violations
+        .iter()
+        .find(|v| v["rule"] == "tabpanel-inside-tabs")
+        .unwrap();
+    assert_eq!(panel["file"], "src/ui/Page.vue");
+    assert_eq!(panel["line"], 7);
+    assert_eq!(panel["span"]["snippet"], "<TabPanel />");
+
+    let raw_btn = violations
+        .iter()
+        .find(|v| v["rule"] == "no-raw-button")
+        .unwrap();
+    assert_eq!(raw_btn["file"], "src/ui/Page.vue");
+    assert_eq!(raw_btn["line"], 12);
+}

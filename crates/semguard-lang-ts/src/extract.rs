@@ -62,6 +62,7 @@ pub fn extract(imports: &Imports, extraction: Extraction, path: &str, text: &str
     out.row("ts:file", vec![file_path]);
     let mut syntax_state = crate::syntax::State::default();
     if crate::vue::is_vue(path) {
+        crate::vue_template::extract(text, extraction.syntax, &mut out);
         for script in crate::vue::scripts(text) {
             out.set_offset(script.offset);
             extract_source(
